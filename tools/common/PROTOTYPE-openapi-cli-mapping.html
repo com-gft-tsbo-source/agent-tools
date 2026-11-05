@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE – OpenAPI to CLI mapping</title>
+<style>
+  :root { --fg:#1d232a; --muted:#5b6672; --bg:#f7f8fa; --card:#fff; --line:#dde2e8; --accent:#2f6fde; --bad:#c4352b; --ok:#1f8a4c; --warn:#b26b00; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 10px; }
+  .banner { background:#fff4d6; border:1px solid #f0d58c; padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin:16px 0; }
+  .muted { color:var(--muted); }
+  code, pre, input.cmd { font-family: ui-monospace, Consolas, monospace; font-size:13px; }
+  pre { background:#f2f4f7; padding:10px; border-radius:6px; overflow:auto; margin:6px 0; white-space:pre-wrap; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input.cmd { flex:1; min-width:260px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; }
+  button { border:1px solid var(--accent); background:#fff; color:var(--accent); padding:6px 12px; border-radius:6px; cursor:pointer; font-size:13px; }
+  button.primary { background:var(--accent); color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+  select { padding:6px; border-radius:6px; border:1px solid var(--line); }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width:800px) { .grid { grid-template-columns:1fr; } }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  td, th { border-bottom:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+  .tag.ok { background:#e2f4ea; color:var(--ok); } .tag.bad { background:#fbe5e3; color:var(--bad); } .tag.warn { background:#fdf0d9; color:var(--warn); }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; color:var(--muted); }
+  .tabs button.active { border-bottom-color:var(--accent); color:var(--fg); font-weight:600; }
+  .step { display:flex; gap:8px; align-items:center; margin:6px 0; }
+  .step.done code { text-decoration: line-through; color:var(--muted); }
+  .changed { background:#fff8c4; }
+</style>
+</head>
+<body>
+<main>
+<div class="banner"><b>PROTOTYPE — throwaway.</b> Ticket "OpenAPI to CLI mapping". Contracts are stubs; nothing here is production code except the idea of the rules.</div>
+
+<h1>Can one set of rules turn every OpenAPI operation into a CLI command?</h1>
+<p class="muted">Each Tool has an OpenAPI contract. The question: can a generic dispatcher in <code>common</code> derive the whole CLI from it — subcommands, flags, help, exit codes — <b>without per-tool exceptions</b>? Type a command (or use the walkthroughs) and watch how it is mapped to an operation, a request, a simulated answer from the Tool's core, and an exit code. Look for the moments where the rules feel wrong.</p>
+
+<div class="card">
+  <h2>The rules being tested</h2>
+  <table>
+    <tr><th>OpenAPI</th><th>CLI</th></tr>
+    <tr><td>contract <code>info.x-tool</code></td><td>executable name (<code>task</code>)</td></tr>
+    <tr><td><code>operationId</code>, dot-separated kebab words</td><td>subcommand words: <code>blocker.add</code> → <code>task blocker add</code></td></tr>
+    <tr><td>path parameters</td><td>positional arguments, in path order</td></tr>
+    <tr><td>query + header parameters</td><td><code>--kebab-name value</code>; arrays = repeat the flag; booleans = <code>--x</code> / <code>--no-x</code></td></tr>
+    <tr><td>request body, top-level scalar / scalar-array properties</td><td>flags, like query parameters</td></tr>
+    <tr><td>request body, nested objects</td><td><b>candidate A:</b> dotted flags <code>--acceptance.reviewer</code> · <b>candidate B:</b> only via <code>--body '{json}'</code> (or stdin / <code>--body @file</code> in the real tool)</td></tr>
+    <tr><td>2xx response</td><td>JSON on stdout, exit 0</td></tr>
+    <tr><td>error responses</td><td>fixed table: 400→2 usage · 404→3 not found · 409→4 conflict · 422→5 rejected · 5xx→1 internal</td></tr>
+    <tr><td>summary / description / schema</td><td><code>--help</code> text</td></tr>
+  </table>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Try a command</h2>
+    <div class="row">
+      <input class="cmd" id="cmd" value="task create --title &quot;Analyse module X&quot; --input docs/x.md">
+      <button class="primary" id="run">Run</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label>Nested objects: <select id="nested"><option value="dotted">A — dotted flags</option><option value="body">B — --body only</option></select></label>
+      <label>Tool core answers: <select id="answer">
+        <option value="ok">success</option><option value="404">not found</option><option value="409">revision conflict</option>
+        <option value="422">rejected (illegal state change)</option><option value="500">internal error</option></select></label>
+    </div>
+    <p class="muted" style="font-size:13px">Examples:
+      <a href="#" data-ex="task --help">task --help</a> ·
+      <a href="#" data-ex="task create --help">task create --help</a> ·
+      <a href="#" data-ex="task list --status ready --label p1 --label p2">task list …</a> ·
+      <a href="#" data-ex="task show T-0007">task show T-0007</a> ·
+      <a href="#" data-ex="prompt-runner --help">prompt-runner --help</a>
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Guided walkthroughs</h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="scenario"></div>
+  </div>
+</div>
+
+<div class="card" id="state"></div>
+
+<div class="card">
+  <h2>Contract checks (done once, when the Tool starts)</h2>
+  <div id="lint"></div>
+</div>
+</main>
+
+<script>
+// ===== Portable logic module: pure functions, no DOM. =====
+const Mapping = (() => {
+  const EXIT = { ok: 0, internal: 1, usage: 2, notFound: 3, conflict: 4, rejected: 5 };
+  const STATUS_EXIT = s => s < 300 ? EXIT.ok : s === 404 ? EXIT.notFound : s === 409 ? EXIT.conflict
+    : s === 422 ? EXIT.rejected : s >= 500 ? EXIT.internal : EXIT.usage;
+
+  const kebab = s => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+
+  // contract -> list of commands
+  function commands(contract) {
+    const out = [];
+    for (const [path, item] of Object.entries(contract.paths))
+      for (const [method, op] of Object.entries(item)) {
+        const params = op.parameters || [];
+        const bodySchema = op.requestBody?.content?.['application/json']?.schema;
+        out.push({
+          words: op.operationId.split('.'), op, method: method.toUpperCase(), path,
+          positional: params.filter(p => p.in === 'path').sort((a, b) => path.indexOf(`{${a.name}}`) - path.indexOf(`{${b.name}}`)),
+          options: params.filter(p => p.in === 'query' || p.in === 'header'),
+          body: bodySchema || null,
+          streaming: Object.values(op.responses || {}).some(r => r.content && !r.content['application/json']),
+        });
+      }
+    return out;
+  }
+
+  function lint(contract) {
+    const issues = [];
+    for (const c of commands(contract)) {
+      const names = new Map();
+      const add = (n, src) => { if (names.has(n)) issues.push({ level: 'bad', text: `${c.op.operationId}: flag --${n} comes from both ${names.get(n)} and ${src}` }); names.set(n, src); };
+      c.options.forEach(p => add(kebab(p.name), p.in));
+      for (const [n] of Object.entries(c.body?.properties || {})) add(kebab(n), 'body');
+      if (!/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(c.op.operationId)) issues.push({ level: 'bad', text: `${c.op.operationId}: operationId is not dot-separated kebab words` });
+      if (c.streaming) issues.push({ level: 'warn', text: `${c.op.operationId}: response is not JSON (${Object.keys(Object.values(c.op.responses).find(r => r.content).content)}) — the rules say nothing about streaming output` });
+    }
+    const all = commands(contract).map(c => c.words.join(' '));
+    all.forEach((w, i) => { if (all.some((o, j) => j !== i && o.startsWith(w + ' '))) issues.push({ level: 'warn', text: `"${w}" is both a command and a group prefix of another command` }); });
+    return issues;
+  }
+
+  function tokenize(line) {
+    const out = []; let cur = '', q = null, has = false;
+    for (const ch of line) {
+      if (q) { if (ch === q) q = null; else cur += ch; continue; }
+      if (ch === '"' || ch === "'") { q = ch; has = true; continue; }
+      if (/\s/.test(ch)) { if (cur || has) out.push(cur); cur = ''; has = false; continue; }
+      cur += ch;
+    }
+    if (cur || has) out.push(cur);
+    return out;
+  }
+
+  function coerce(schema, raw, name) {
+    const t = schema.type;
+    if (schema.enum && !schema.enum.includes(raw)) throw usage(`--${name}: "${raw}" is not one of ${schema.enum.join(', ')}`);
+    if (t === 'integer') { if (!/^-?\d+$/.test(raw)) throw usage(`--${name}: "${raw}" is not an integer`); return +raw; }
+    if (t === 'boolean') return raw === true || raw === 'true';
+    return raw;
+  }
+  const usage = msg => ({ kind: 'usage', msg });
+
+  // argv line -> { command, request } or { error } or { help }
+  function parse(contract, line, opts) {
+    const argv = tokenize(line);
+    if (argv[0] !== contract.info['x-tool']) return { error: usage(`unknown tool "${argv[0]}"`) };
+    const cmds = commands(contract);
+    let rest = argv.slice(1), cmd = null;
+    // longest match on subcommand words
+    for (const c of [...cmds].sort((a, b) => b.words.length - a.words.length))
+      if (c.words.every((w, i) => rest[i] === w)) { cmd = c; rest = rest.slice(c.words.length); break; }
+    if (!cmd) {
+      if (rest.length === 0 || rest[0] === '--help') return { help: helpTool(contract, cmds) };
+      return { error: usage(`unknown command "${rest.join(' ')}"`), help: helpTool(contract, cmds) };
+    }
+    if (rest.includes('--help')) return { help: helpCommand(contract, cmd, opts) };
+
+    const flagSpecs = {};
+    cmd.options.forEach(p => flagSpecs[kebab(p.name)] = { where: p.in, name: p.name, schema: p.schema, required: p.required });
+    const props = cmd.body?.properties || {};
+    for (const [n, s] of Object.entries(props)) {
+      if (s.type === 'object') {
+        if (opts.nested === 'dotted') for (const [sn, ss] of Object.entries(s.properties || {}))
+          flagSpecs[`${kebab(n)}.${kebab(sn)}`] = { where: 'body', path: [n, sn], schema: ss };
+      } else flagSpecs[kebab(n)] = { where: 'body', path: [n], schema: s, required: (cmd.body.required || []).includes(n) };
+    }
+    if (cmd.body) flagSpecs['body'] = { where: 'rawBody', schema: { type: 'string' } };
+
+    const positional = [], query = {}, headers = {}, body = {};
+    try {
+      for (let i = 0; i < rest.length; i++) {
+        const tok = rest[i];
+        if (!tok.startsWith('--')) { positional.push(tok); continue; }
+        let [key, val] = tok.slice(2).split(/=(.*)/s);
+        let neg = false;
+        if (!flagSpecs[key] && key.startsWith('no-') && flagSpecs[key.slice(3)]?.schema.type === 'boolean') { key = key.slice(3); neg = true; }
+        const spec = flagSpecs[key];
+        if (!spec) throw usage(`unknown option --${key}` + (cmd.body && opts.nested === 'body' && key.includes('.') ? ' (nested fields only via --body in candidate B)' : ''));
+        const isBool = spec.schema.type === 'boolean';
+        if (val === undefined) val = isBool ? !neg : rest[++i];
+        if (val === undefined) throw usage(`--${key} needs a value`);
+        if (spec.where === 'rawBody') {
+          try { Object.assign(body, JSON.parse(val)); } catch { throw usage('--body is not valid JSON'); }
+          continue;
+        }
+        const isArr = spec.schema.type === 'array';
+        const v = isArr ? coerce(spec.schema.items, val, key) : coerce(spec.schema, val, key);
+        const target = spec.where === 'query' ? query : spec.where === 'header' ? headers : body;
+        const keyPath = spec.path || [spec.name];
+        let obj = target; for (const k of keyPath.slice(0, -1)) obj = obj[k] ??= {};
+        const last = keyPath.at(-1);
+        if (isArr) (obj[last] ??= []).push(v); else obj[last] = v;
+      }
+      if (positional.length !== cmd.positional.length)
+        throw usage(`expected ${cmd.positional.length} argument(s) ${cmd.positional.map(p => `<${kebab(p.name)}>`).join(' ')}, got ${positional.length}`);
+      for (const [k, s] of Object.entries(flagSpecs)) {
+        if (!s.required) continue;
+        const present = s.where === 'query' ? query[s.name] !== undefined : s.where === 'header' ? headers[s.name] !== undefined : body[s.path[0]] !== undefined;
+        if (!present) throw usage(`missing required --${k}`);
+      }
+    } catch (e) { if (e.kind) return { command: cmd, error: e }; throw e; }
+
+    let path = cmd.path;
+    cmd.positional.forEach((p, i) => path = path.replace(`{${p.name}}`, encodeURIComponent(positional[i])));
+    return { command: cmd, request: { method: cmd.method, path, query, headers, body: cmd.body ? body : undefined } };
+  }
+
+  // simulated answer of the Tool's core -> what the CLI prints
+  function respond(cmd, request, answer) {
+    const status = answer === 'ok' ? +Object.keys(cmd.op.responses).find(s => s < 300) : +answer;
+    const resp = cmd.op.responses[status] || cmd.op.responses.default;
+    const exit = STATUS_EXIT(status);
+    if (exit === 0) {
+      if (cmd.streaming) return { status, exit, stdout: '(stream of text/event-stream events … the rules do not say how these reach stdout, or when the command ends)', stderr: '' };
+      return { status, exit, stdout: JSON.stringify(resp?.['x-example'] ?? { ok: true }, null, 2), stderr: '' };
+    }
+    const msg = { 404: 'not found', 409: 'revision conflict: task changed since you read it', 422: 'rejected: illegal state change', 500: 'internal error' }[status];
+    return { status, exit, stdout: '', stderr: JSON.stringify({ error: msg, status }, null, 2) };
+  }
+
+  function helpTool(contract, cmds) {
+    return `${contract.info['x-tool']} — ${contract.info.title}\n\nCommands:\n` +
+      cmds.map(c => `  ${(c.words.join(' ') + ' ' + c.positional.map(p => `<${kebab(p.name)}>`).join(' ')).padEnd(34)}${c.op.summary}`).join('\n');
+  }
+  function helpCommand(contract, c, opts) {
+    const lines = [`${contract.info['x-tool']} ${c.words.join(' ')} ${c.positional.map(p => `<${kebab(p.name)}>`).join(' ')}`, '', c.op.summary, ''];
+    const flag = (n, s, req, from) => `  --${n.padEnd(22)}${(s.type === 'array' ? `${s.items.type}… (repeatable)` : s.enum ? s.enum.join('|') : s.type).padEnd(30)}${req ? 'required ' : ''}[${from}]`;
+    c.options.forEach(p => lines.push(flag(kebab(p.name), p.schema, p.required, p.in)));
+    for (const [n, s] of Object.entries(c.body?.properties || {})) {
+      if (s.type === 'object') {
+        if (opts.nested === 'dotted') for (const [sn, ss] of Object.entries(s.properties)) lines.push(flag(`${kebab(n)}.${kebab(sn)}`, ss, false, 'body'));
+        else lines.push(`  (${n}: nested object — pass via --body)`);
+      } else lines.push(flag(kebab(n), s, (c.body.required || []).includes(n), 'body'));
+    }
+    if (c.body) lines.push(flag('body', { type: 'json' }, false, 'whole body'));
+    return lines.join('\n');
+  }
+
+  return { commands, lint, parse, respond, tokenize, EXIT };
+})();
+
+// ===== Stub contracts (normally openapi.yaml in each Tool's jar). =====
+const CONTRACTS = {
+  task: {
+    openapi: '3.1.0', info: { title: 'Tasks, dependencies, Blockers, Reviews', 'x-tool': 'task' },
+    paths: {
+      '/tasks': {
+        get: { operationId: 'list', summary: 'List Tasks',
+          parameters: [
+            { name: 'status', in: 'query', schema: { type: 'string', enum: ['open', 'ready', 'in-progress', 'blocked', 'review', 'done'] } },
+            { name: 'label', in: 'query', schema: { type: 'array', items: { type: 'string' } } },
+            { name: 'limit', in: 'query', schema: { type: 'integer' } }],
+          responses: { 200: { 'x-example': [{ id: 'T-0007', title: 'Analyse module X', status: 'ready', revision: 3 }] } } },
+        post: { operationId: 'create', summary: 'Create a Task',
+          requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['title'], properties: {
+            title: { type: 'string' }, description: { type: 'string' },
+            input: { type: 'array', items: { type: 'string' } }, output: { type: 'array', items: { type: 'string' } },
+            dependsOn: { type: 'array', items: { type: 'string' } },
+            acceptance: { type: 'object', properties: { reviewer: { type: 'string', enum: ['agent', 'human'] }, criteria: { type: 'array', items: { type: 'string' } } } } } } } } },
+          responses: { 201: { 'x-example': { id: 'T-0012', status: 'open', revision: 1 } }, 422: {} } } },
+      '/tasks/{taskId}': {
+        get: { operationId: 'show', summary: 'Show one Task', parameters: [{ name: 'taskId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { 'x-example': { id: 'T-0007', title: 'Analyse module X', status: 'ready', revision: 3, input: ['docs/x.md'] } }, 404: {} } },
+        patch: { operationId: 'update', summary: 'Change a Task (needs the revision you read)',
+          parameters: [{ name: 'taskId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'If-Match', in: 'header', required: true, schema: { type: 'integer' } }],
+          requestBody: { content: { 'application/json': { schema: { type: 'object', properties: {
+            status: { type: 'string', enum: ['open', 'ready', 'in-progress', 'blocked', 'review', 'done'] }, title: { type: 'string' } } } } } },
+          responses: { 200: { 'x-example': { id: 'T-0007', status: 'in-progress', revision: 4 } }, 404: {}, 409: {}, 422: {} } } },
+      '/tasks/{taskId}/blockers': {
+        post: { operationId: 'blocker.add', summary: 'Raise a Blocker on a Task', parameters: [{ name: 'taskId', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['reason'], properties: { reason: { type: 'string' } } } } } },
+          responses: { 201: { 'x-example': { id: 'B-0002', task: 'T-0007', state: 'open' } }, 404: {} } } },
+      '/tasks/{taskId}/blockers/{blockerId}/resolve': {
+        post: { operationId: 'blocker.resolve', summary: 'Resolve a Blocker',
+          parameters: [{ name: 'taskId', in: 'path', required: true, schema: { type: 'string' } }, { name: 'blockerId', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['answer'], properties: { answer: { type: 'string' } } } } } },
+          responses: { 200: { 'x-example': { id: 'B-0002', state: 'resolved' } }, 404: {} } } },
+    } },
+  'prompt-runner': {
+    openapi: '3.1.0', info: { title: 'Runs Agents', 'x-tool': 'prompt-runner' },
+    paths: {
+      '/runs': { post: { operationId: 'run', summary: 'Run one Agent on a rendered Prompt',
+        requestBody: { content: { 'application/json': { schema: { type: 'object', required: ['prompt'], properties: {
+          prompt: { type: 'string' }, timeout: { type: 'integer' }, model: { type: 'string' } } } } } },
+        responses: { 201: { 'x-example': { run: 'R-0031', status: 'succeeded', exitCode: 0, durationMs: 41233 } } } } },
+      '/loops': { post: { operationId: 'loop', summary: 'Run the Orchestrator until the human is needed',
+        requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { 'maxIterations': { type: 'integer' } } } } } },
+        responses: { 200: { content: { 'text/event-stream': {} } } } } },
+    } },
+};
+
+// ===== Page shell (throwaway). =====
+const $ = id => document.getElementById(id);
+let last = null;
+
+function contractFor(line) { const t = Mapping.tokenize(line)[0]; return CONTRACTS[t] || CONTRACTS.task; }
+
+function run(line) {
+  $('cmd').value = line;
+  const contract = contractFor(line);
+  const opts = { nested: $('nested').value };
+  const parsed = Mapping.parse(contract, line, opts);
+  const result = parsed.request ? Mapping.respond(parsed.command, parsed.request, $('answer').value) : null;
+  render(line, parsed, result, contract);
+}
+
+function kv(obj) {
+  const e = Object.entries(obj || {});
+  return e.length ? e.map(([k, v]) => `<tr><td><code>${k}</code></td><td><code>${esc(JSON.stringify(v))}</code></td></tr>`).join('') : '<tr><td class="muted" colspan="2">—</td></tr>';
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+function render(line, parsed, result, contract) {
+  let h = `<h2>What happened</h2><pre>$ ${esc(line)}</pre>`;
+  if (parsed.help && !parsed.error) h += `<p><span class="tag ok">help, exit 0</span> generated entirely from the contract:</p><pre>${esc(parsed.help)}</pre>`;
+  if (parsed.error) h += `<p><span class="tag bad">rejected before reaching the Tool's core — exit ${Mapping.EXIT.usage} (usage)</span></p><pre>${esc(parsed.error.msg)}</pre>` + (parsed.help ? `<pre>${esc(parsed.help)}</pre>` : '');
+  if (parsed.request) {
+    const c = parsed.command, r = parsed.request;
+    h += `<div class="grid"><div>
+      <p><b>1. Matched operation</b><br><code>${c.op.operationId}</code> — ${esc(c.op.summary)}<br><code>${c.method} ${c.path}</code></p>
+      <p><b>2. Request handed to the core</b><br><code>${r.method} ${esc(r.path)}</code></p>
+      <table><tr><th colspan="2">query</th></tr>${kv(r.query)}<tr><th colspan="2">headers</th></tr>${kv(r.headers)}</table>
+      ${r.body !== undefined ? `<p class="muted" style="margin:8px 0 0">body</p><pre>${esc(JSON.stringify(r.body, null, 2))}</pre>` : ''}
+    </div><div>
+      <p><b>3. Core answered</b> HTTP-equivalent status <code>${result.status}</code></p>
+      <p><b>4. CLI result</b> <span class="tag ${result.exit === 0 ? 'ok' : 'bad'}">exit ${result.exit}</span>${c.streaming ? ' <span class="tag warn">streaming – rules don\'t cover this</span>' : ''}</p>
+      ${result.stdout ? `<p class="muted" style="margin:0">stdout</p><pre>${esc(result.stdout)}</pre>` : ''}
+      ${result.stderr ? `<p class="muted" style="margin:0">stderr</p><pre>${esc(result.stderr)}</pre>` : ''}
+    </div></div>`;
+  }
+  $('state').innerHTML = h;
+  $('lint').innerHTML = Object.entries(CONTRACTS).map(([n, ct]) => {
+    const issues = Mapping.lint(ct);
+    return `<p><b>${n}</b>: ` + (issues.length ? issues.map(i => `<br><span class="tag ${i.level}">${i.level === 'bad' ? 'error' : 'warning'}</span> ${esc(i.text)}`).join('') : '<span class="tag ok">all operations map cleanly</span>') + '</p>';
+  }).join('');
+}
+
+const SCENARIOS = [
+  { name: 'Happy path', text: 'Create a Task with repeated <code>--input</code> flags, list Tasks with a filter, show one by id (path parameter → positional argument).', setup: { nested: 'dotted', answer: 'ok' },
+    steps: ['task --help', 'task create --title "Analyse module X" --input docs/x.md --input docs/y.md --depends-on T-0003', 'task list --status ready --label p1 --label p2', 'task show T-0007'] },
+  { name: 'Nested body', text: 'The <code>acceptance</code> field is an object. Compare candidate A (dotted flags) with candidate B (<code>--body</code> only). Which one would an Agent and a human rather type?', setup: { nested: 'dotted', answer: 'ok' },
+    steps: ['task create --help', 'task create --title "Spec module X" --acceptance.reviewer human --acceptance.criteria "covers all public functions"', 'SET nested=body', 'task create --help', 'task create --title "Spec module X" --acceptance.reviewer human', `task create --title "Spec module X" --body '{"acceptance":{"reviewer":"human","criteria":["covers all public functions"]}}'`] },
+  { name: 'Revision conflict', text: 'Optimistic concurrency: <code>update</code> requires the revision you read (header <code>If-Match</code> → <code>--if-match</code>). Another Agent changed the Task in between. Does <code>--if-match</code> read well, or does this header deserve a nicer flag name — which would be a per-tool exception?', setup: { nested: 'dotted', answer: '409' },
+    steps: ['task update T-0007 --status in-progress', 'task update T-0007 --if-match 3 --status in-progress', 'SET answer=ok', 'task update T-0007 --if-match 3 --status in-progress'] },
+  { name: 'Wrong input', text: 'Everything here must fail with exit 2 before the core is touched: wrong enum, wrong type, missing positional argument, unknown option.', setup: { nested: 'dotted', answer: 'ok' },
+    steps: ['task list --status finished', 'task list --limit ten', 'task show', 'task create --titel "typo"', 'task frobnicate'] },
+  { name: 'Groups', text: 'Dotted operationIds give two-word commands. <code>blocker resolve</code> takes two positional arguments; the order comes from the path. Then the Tool core says the Task does not exist.', setup: { nested: 'dotted', answer: 'ok' },
+    steps: ['task blocker add T-0007 --reason "Which Python version is the target?"', 'task blocker resolve T-0007 B-0002 --answer "3.13"', 'SET answer=404', 'task blocker resolve T-9999 B-0002 --answer "3.13"'] },
+  { name: 'Long-running loop', text: 'The edge of the rules: <code>prompt-runner loop</code> runs for minutes and emits progress, not one JSON answer. Look at the contract-check warning below. Does this need an extension (e.g. <code>x-cli-stream</code>: NDJSON lines on stdout, final exit code from the stop reason) — or is the loop not an API operation at all?', setup: { nested: 'dotted', answer: 'ok' },
+    steps: ['prompt-runner --help', 'prompt-runner run --prompt prompts/analyst/inventory.md --timeout 600', 'prompt-runner loop --max-iterations 20'] },
+];
+
+let active = 0, stepIdx = 0;
+function renderTabs() {
+  $('tabs').innerHTML = SCENARIOS.map((s, i) => `<button class="${i === active ? 'active' : ''}" data-tab="${i}">${s.name}</button>`).join('');
+  const s = SCENARIOS[active];
+  $('scenario').innerHTML = `<p>${s.text}</p>` + s.steps.map((st, i) => `<div class="step ${i < stepIdx ? 'done' : ''}">
+    <button data-step="${i}" ${i !== stepIdx ? 'disabled' : ''}>${i + 1}</button><code>${esc(st.startsWith('SET ') ? 'switch: ' + st.slice(4) : st)}</code></div>`).join('') +
+    `<p><button data-restart>Restart this walkthrough</button></p>`;
+}
+function startScenario(i) {
+  active = i; stepIdx = 0;
+  const s = SCENARIOS[i]; $('nested').value = s.setup.nested; $('answer').value = s.setup.answer;
+  renderTabs();
+}
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.tab !== undefined) startScenario(+t.dataset.tab);
+  else if (t.dataset.restart !== undefined) startScenario(active);
+  else if (t.dataset.step !== undefined) {
+    const st = SCENARIOS[active].steps[stepIdx++];
+    if (st.startsWith('SET ')) { const [k, v] = st.slice(4).split('='); $(k).value = v; run($('cmd').value); }
+    else run(st);
+    renderTabs();
+  } else if (t.dataset.ex) { e.preventDefault(); run(t.dataset.ex); }
+});
+$('run').onclick = () => run($('cmd').value);
+$('cmd').onkeydown = e => { if (e.key === 'Enter') run($('cmd').value); };
+['nested', 'answer'].forEach(id => $(id).onchange = () => run($('cmd').value));
+startScenario(0); run($('cmd').value);
+</script>
+</body>
+</html>
