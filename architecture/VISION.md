@@ -1,0 +1,82 @@
+# Vision
+
+> Status: complete for the Build Roadmap's planning stage (all decisions in [roadmap/map.md](roadmap/map.md) resolved, 2026-11-05). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+
+## Goal
+
+A small, self-built agentic framework for **source-code Transformations**. Above all it migrates legacy code to a modern, re-architected codebase, with humans in the loop at every decisive step. The Transformation Plan is developed and refined together with them.
+
+## Transformations
+
+| Kind | From → to | Example |
+|---|---|---|
+| `migration` | existing source code → re-architected codebase | Test Project: Rust CLI → Python 3.13 |
+| `creation` | nothing → new product | this framework, built with its own Tools |
+| `documentation` | existing source code → documentation only | Test Project: its documentation then feeds a separate Creation |
+
+Each Transformation lives in its own **Workspace**. It starts from a human-authored **Transformation Brief** (kind, goals, constraints, target stack, whether the target architecture is given or still to be proposed). The **Transformation Plan** derived from it is organised into **Groups**.
+
+## Actors
+
+| Actor | Kind | Job |
+|---|---|---|
+| Orchestrator | Agent | Drives a Transformation through a headless loop. It makes three judgement calls: plan the next Group or revise the plan; retry a failed Run or raise a Blocker; write the Stop Summary for the human. |
+| Meta-Agent | Agent | Plans: drafts the Transformation Plan with the human (draft + Blockers + human Review) and derives the Tasks of each Group. |
+| Analyst-Agent | Agent | Reads Legacy Source and produces analyses. |
+| Author-Agent | Agent | Writes ADRs (incl. target-architecture options) and specs. |
+| Coder-Agent | Agent | Produces Target Source. |
+| Review-Agent | Agent | Checks other Agents' output and writes Review Reports. |
+| Human | — | Writes the Brief, owns decisions, answers Blockers, approves Reviews, owns the Template Search Path, grants Parallel Mode. |
+
+An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a deterministic Java CLI program without AI. Low-level work is always done by Tools, and anything that can be decided deterministically is decided by a Tool, not by an Agent.
+
+## How it runs
+
+1. The human writes the Brief. Analysts analyse the Legacy Source (if any).
+2. The target architecture is documented, or proposed as options, in an ADR. The human chooses and approves it.
+3. The Meta-Agent drafts the Transformation Plan, asking the human through Blockers until the human approves it.
+4. Per Group, the Meta-Agent creates Tasks; Authors, Coders and Reviewers work through them.
+5. The Orchestrator runs **headless**, looped by `at-prompt-runner`. Each iteration asks `at-task next` for the first **Ready Task** in **Planned Order** and has it rendered (`at-template render`) and run.
+6. **Stop the line**: a single open Blocker halts processing (exit 10, [ADR 0003](adr/0003-stop-the-line.md)). The Orchestrator writes a Stop Summary, the human answers, and the loop restarts. When nothing is left, the loop exits 11.
+7. Agents run **sequentially**. Several run at once only when the human explicitly grants Parallel Mode.
+
+## Tools
+
+`at-task` · `at-template` · `at-spec` · `at-doc` · `at-prompt-runner` · `at-workspace` · `at-source-inventory`. Jobs and layout: [README.md](README.md).
+
+## Design principles
+
+- **Local and self-built** over third-party applications.
+- **Java OpenJDK 21**, JDK out of the box. External modules only via the **Whitelist** (proposed: snakeyaml-engine, commonmark, gson, jmustache). Build: Maven + JUnit 5, with the enforcer guarding the Whitelist.
+- **GNU motto**: each Tool does one thing, well and comprehensively. Tools are separate executables sharing a `common` module.
+- **Clean Architecture** in every Tool: core (domain + use cases) → ports → adapters.
+- **API-first**: each Tool has an OpenAPI contract. The CLI is **derived at runtime** from it by a generic dispatcher ([ADR 0002](adr/0002-cli-derived-from-openapi.md)). HTTP API and MCP follow from the same contract.
+- **Agent-friendly CLIs**: executables prefixed `at-`; JSON on stdout, RFC 9457 errors on stderr, and a fixed exit-code table that tells "waiting for the human" (10) from "done" (11) ([CLI conventions](roadmap/tickets/005-cli-conventions.md)).
+- **Agent Commands**: Agents get dedicated operations that each answer exactly one question (`next`, `ready`, `start`, `log`, `finish`, `render`, …), marked `x-agent: true`. Prompt Templates may use only those; general commands are for humans.
+- **State changes only through transitions**: Task states change only via dedicated commands that enforce their rules (output checks, rework limit); "ready" and "blocked" are derived, never stored ([Task model](roadmap/tickets/007-task-model.md)).
+- **Generic prompts, project-specific Brief**: one Prompt Template per role × step, with inputs named by role and the supported Transformation kinds declared. Templates are independent of any codebase; everything project-specific lives in the Brief ([Prompt inventory](roadmap/tickets/009-prompt-inventory.md)).
+- **Logic-less Prompts**: Mustache semantics (JMustache) with no expressions; decisions live in Tools and the Meta-Agent. Templates are found via a Workspace-specific **Template Search Path** keyed by Task group and role ([Template tool syntax and features](roadmap/tickets/008-template-tool.md)).
+- **Plain files as storage**: Documents (incl. Tasks) are Markdown with frontmatter carrying a `revision` for optimistic concurrency. Each Tool owns a JSON index that is only a rebuildable cache.
+- **Two identities**: an internal Document ID (`SPEC-<ULID>`) that never changes, and a short Handle (`SPEC-0007`) that humans and Agents use ([ADR 0001](adr/0001-document-id-and-handle.md)).
+- **Approved means frozen**: approved Documents are never edited, only superseded, so every piece of code can be traced to exactly the spec it was built from.
+- **No git in the product**: the framework never uses git for its operation (development of the framework uses git normally).
+
+## Build strategy
+
+**Self-hosting**: `at-task` and `at-template` come first. From the end of P1, the framework's own work is tracked as Tasks in its own `creation` Workspace (the repo root). From P2, its ADRs and specs live in `docs/`. From P3, it is built with the same generic prompts it ships ([Self-hosting Workspace](roadmap/tickets/010-self-hosting-workspace.md)).
+
+| Phase | Content | Status |
+|---|---|---|
+| [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | ready to build |
+| [P1](roadmap/phase-1-task-and-template.md) | `at-task` + `at-template`; Document handling in `common`; handover to self-hosting | ready to build |
+| [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | outline |
+| [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `at-source-inventory`; analyst/author/review-document prompts | outline |
+| [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
+| [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Meta-Agent prompts, Parallel Mode | outline |
+| [P6](roadmap/phase-6-api-and-mcp.md) | HTTP API and MCP adapters from the same contracts | outline |
+
+Phases P2–P6 are detailed as their turn comes, from the open areas listed in the map's "Not yet specified" section.
+
+## Test Project
+
+`minijinja-cli` is used **only** to exercise the framework end to end: as a Migration (Rust → Python 3.13), and as a Documentation Transformation whose approved Documents then feed a separate Creation. Nothing specific to it enters framework design, prompts or Tools.

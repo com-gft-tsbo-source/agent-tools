@@ -1,0 +1,165 @@
+# agent-tools
+
+A small agentic framework for source-code Transformations — above all migrating legacy code to a modern, re-architected codebase — with a human in the loop at every decisive step.
+
+## Transformations
+
+**Transformation**:
+Everything one Workspace carries out: turning a starting point into a result, together with a human.
+_Avoid_: project, migration (unless the kind is meant)
+
+**Migration**:
+The Transformation kind `migration`: existing source code to a re-architected codebase (something → something).
+_Avoid_: port, rewrite
+
+**Creation**:
+The Transformation kind `creation`: nothing to a new product (nothing → something).
+_Avoid_: greenfield project, new build
+
+**Documentation Transformation**:
+The Transformation kind `documentation`: existing source code to documentation only, without runnable output (something → documentation).
+_Avoid_: reverse engineering, analysis project
+
+## Planning
+
+**Build Roadmap**:
+The phased plan for building this framework itself, kept in `architecture/roadmap/`.
+_Avoid_: roadmap (unqualified), plan
+
+**Transformation Plan**:
+A Document the framework produces at runtime, together with a human, describing how one Transformation is carried out, organised into Groups.
+_Avoid_: Migration Plan, migration roadmap, roadmap
+
+**Transformation Brief**:
+The human-authored Document stating a Transformation's kind, goals, constraints, target stack and whether the target architecture is given or still to be proposed; the first approved input of every Transformation Plan.
+_Avoid_: Migration Brief, requirements, guidelines, project config
+
+**Stop Summary**:
+The Orchestrator's short report to the human whenever processing stops: what is done, what is blocked and why, and what is needed.
+_Avoid_: status report, log
+
+**Test Project**:
+A codebase used solely to exercise the framework end to end (currently `minijinja-cli`: Migration Rust → Python 3.13, and a Documentation Transformation whose output feeds a separate Creation); its specifics never shape the framework itself.
+_Avoid_: pilot, reference project, sample project
+
+**Workspace**:
+The directory holding everything for one Transformation — legacy sources, Transformation Plan, documents, tasks, generated code — separate from the framework repository.
+_Avoid_: project, repo
+
+## Documents
+
+**Document**:
+A Markdown file with frontmatter inside a Workspace, managed by the Tools; Tasks, specs, ADRs, analyses, the Transformation Plan, review reports and Run records are Documents.
+_Avoid_: file, artefact, page
+
+**Legacy Source**:
+The existing source code a Migration or Documentation Transformation starts from; read-only inside the Workspace and never a Document.
+_Avoid_: old code, input code
+
+**Target Source**:
+The source code produced by Coder-Agents in the target architecture; not a Document.
+_Avoid_: new code, output code, generated code
+
+**Document Type**:
+The kind of a Document (brief, analysis, spec, adr, transformation-plan, task, review-report, run), fixing its mandatory fields and lifecycle.
+
+**Document ID**:
+The permanent internal identity of a Document: its type prefix plus a ULID; the only identity the Tools' core works with.
+_Avoid_: UUID, key
+
+**Handle**:
+The short, human- and Agent-facing name of a Document (type prefix plus a sequence number), unique within a Workspace, never changed or reused, translated to the Document ID at the Tool boundary.
+_Avoid_: short id, alias, number
+
+**Reference**:
+A typed relation from one Document to another (derives-from, implements, supersedes, reviews, depends-on).
+_Avoid_: link, dependency
+
+## Work
+
+**Task**:
+A unit of work assigned to one Agent, with declared input documents, expected output documents and dependencies on other Tasks.
+_Avoid_: job, ticket, issue
+
+**Blocker**:
+A recorded reason a Task cannot proceed until a human supplies something.
+_Avoid_: question, impediment
+
+**In Review**:
+The Task state in which an Agent's output awaits approval by a Review-Agent or a human.
+_Avoid_: Review (unqualified) — `review` is also a Document status
+
+**Review Report**:
+The Document in which a Review-Agent or a human records the verdict on a Task's output.
+_Avoid_: review, review document
+
+**Planned Order**:
+The sequence in which Tasks are processed: dependencies first, then the order in which they were planned, adjustable only by an explicit reorder.
+_Avoid_: priority, queue order
+
+**Agent Command**:
+A Tool operation dedicated to answering exactly one question an Agent asks (e.g. "what is my next Task?"); the only kind of operation Prompt Templates may use.
+_Avoid_: agent API, shortcut, alias
+
+**Ready Task**:
+An open Task whose dependencies are done, whose inputs are present and which has no open Blocker; derived, never stored.
+_Avoid_: available task, unblocked task
+
+**Run**:
+One recorded execution of an Agent by the prompt-runner Tool.
+_Avoid_: session, call, execution
+
+**Parallel Mode**:
+An explicit human permission to run several Agents at once; without it, Agents run strictly one after another.
+
+## Governance
+
+**Whitelist**:
+The list of external modules the framework may depend on; anything not on it is forbidden.
+_Avoid_: allowlist, approved libraries
+
+## Actors
+
+**Agent**:
+One AI CLI invocation on a rendered prompt, acting in a single role, reading input documents and producing output documents.
+_Avoid_: bot, assistant, worker
+
+**Tool**:
+A deterministic Java CLI program that does one thing well; contains no AI.
+_Avoid_: utility, script, agent
+
+**Orchestrator**:
+The Agent that drives a Transformation: it delegates tasks to sub-agents via Tools, has Meta-Agents build those tasks, and loops in the human when information is missing, a blocker is raised, or a review state is reached.
+_Avoid_: controller, scheduler
+
+**Meta-Agent**:
+An Agent that plans: it builds the Transformation Plan and the tasks derived from it.
+_Avoid_: planner
+
+**Analyst-Agent**:
+An Agent that reads source code and produces documents describing it.
+
+**Author-Agent**:
+An Agent that writes specs.
+
+**Coder-Agent**:
+An Agent that produces source code.
+
+**Review-Agent**:
+An Agent that checks the output of other Agents for quality.
+_Avoid_: QA-Agent, checker
+
+## Prompts
+
+**Prompt Template**:
+The source text from which the template Tool renders a prompt.
+
+**Template Search Path**:
+The ordered, Workspace-specific list of locations where a Prompt Template is looked up, which may vary with a Task's group and role.
+
+**Group**:
+The single phase or wave of a Transformation Plan a Task belongs to.
+_Avoid_: phase (reserved for the Build Roadmap), epic, wave
+
+**Prompt**:
+The rendered text fed to one Agent invocation.

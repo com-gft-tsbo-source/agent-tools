@@ -1,0 +1,7 @@
+# P2 — spec/ADR Tool + doc store
+
+**Goal**: manage specs, ADRs and all other documents in a Workspace; validate document types and links.
+
+**Scope (outline)**: `spec` Tool (create/list/supersede specs and ADRs), `doc` Tool (store, retrieve by id/type/link, `lint`/`validate`). Generic `at-doc import <file|dir>` (validate against type schema, assign Document ID, keep Handle if free); import `architecture/adr/*` and hand-written specs into `docs/`; write the framework's Transformation Brief (from VISION.md) and its Transformation Plan (Groups = P2–P6) (see [Self-hosting Workspace](tickets/010-self-hosting-workspace.md)). Schema for `transformation-plan` and `brief` (with `kind`).
+
+**To add detail**: resolve the map's "Spec/ADR tool and document store" fog once P1's document model is fixed. Built using the P1 Tools.
