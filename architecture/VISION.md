@@ -1,6 +1,6 @@
 # Vision
 
-> Status: complete for the Build Roadmap's planning stage (all decisions in [roadmap/map.md](roadmap/map.md) resolved, 2026-11-05). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+> Status: complete except for four reopened decisions on `at-task` (Group definitions and variables, Templated Task definitions, Sets and iteration, Recovering from aborted Runs — see [roadmap/map.md](roadmap/map.md)). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
 
 ## Goal
 
@@ -68,7 +68,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | Phase | Content | Status |
 |---|---|---|
 | [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | ready to build |
-| [P1](roadmap/phase-1-task-and-template.md) | `at-task` + `at-template`; Document handling in `common`; handover to self-hosting | ready to build |
+| [P1](roadmap/phase-1-task-and-template.md) | `at-task` + `at-template`; Document handling in `common`; handover to self-hosting | waiting for four reopened map tickets |
 | [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | outline |
 | [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |

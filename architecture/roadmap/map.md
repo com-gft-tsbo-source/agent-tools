@@ -1,9 +1,9 @@
 ---
 labels: [wayfinder:map]
-status: closed
+status: open
 ---
 
-> **Closed 2026-11-05: destination reached.** VISION.md is final, P0 and P1 are ready to build, and P2–P6 carry outlines plus instructions for adding detail. This map is now read-only planning history (see [Self-hosting Workspace](tickets/010-self-hosting-workspace.md)). The "Not yet specified" section below is the starting point for detailing P2–P6.
+> **Reopened 2026-11-05** (closed earlier the same day). A change request (Mustache templates in Task definitions) and the question of processing large source sets in small Tasks touch `at-task`, Groups defined up front with their own variables were added too. P1 is back to "not ready to build" until the four new tickets are closed. P0 stays ready to build.
 
 # Map: Build Roadmap for agent-tools
 
@@ -48,7 +48,7 @@ Settled while charting (recorded in [VISION.md](../VISION.md)): Build Roadmap vs
 
 - **Spec/ADR tool and document store (P2)**: commands, templates for specs/ADRs, retrieval beyond id/type/link, how lint/validate checks document types.
 - **prompt-runner (P3)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter is configured.
-- **source-inventory (P3)**: which deterministic facts are worth extracting from a legacy codebase in any language.
+- **source-inventory (P3)**: which deterministic facts are worth extracting from a legacy codebase in any language; deterministic narrowing (`search` for terms, ORM mappings, SQL), and size/token estimates per file as Set items for token-based batching.
 - **Orchestrator (P5)**: selection and stop conditions are settled ([Task model](tickets/007-task-model.md)), as are its three judgement calls and the Stop Summary ([Prompt inventory](tickets/009-prompt-inventory.md)). Still open: the retry policy in detail, the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
 - **Review gates**: the mechanism is settled (per-Task `review` field, checklist partials per Document Type). Still open: the default `review` setting per role/Document Type, and the content of the built-in checklists.
 - **Parallel Mode**: how the human grants it and how it is scoped.
