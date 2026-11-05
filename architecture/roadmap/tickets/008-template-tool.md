@@ -16,7 +16,7 @@ What does the template Tool render and how: placeholder syntax, variable sources
 Test Project isolation noted: the Test Project is itself a template engine; it did not inform this design, and Jinja-style engines were deliberately not considered.
 
 1. **Engine**: logic-less Mustache semantics (placeholders, sections, inverted sections, partials; no expressions or filters), implemented with **JMustache** `com.samskivert:jmustache:1.16` (BSD, zero runtime deps, 81 KB) — added to the Whitelist. Configured with `escapeHTML(false)` and `strictSections(true)`; missing variables fail (JMustache default) → exit 2. Hidden behind a small `TemplateEngine` interface (fallback: mustache.java or an own subset), because the last JMustache release is from 2023. Comparison: verified against Maven Central / GitHub on 2026-11-05 (zero-dep, strict default, `withLoader`, `Map.get` resolution).
-2. **Variables** (high → low): `--var k=v` → `--vars <file.json|yaml>` → `--task <Handle>` (`task.*`, named inputs as `inputs.<name>.*` incl. `body`) → Workspace config `common`.
+2. **Variables** — superseded by the merged `vars.*` namespace and precedence in [Group definitions and variables](014-group-definitions-and-variables.md); original decision (high → low): `--var k=v` → `--vars <file.json|yaml>` → `--task <Handle>` (`task.*`, named inputs as `inputs.<name>.*` incl. `body`) → Workspace config `common`.
 3. **Escaping**: none; Prompts are plain text.
 4. **Lookup**:
    - New Task field **`group`** (exactly one value, set by the Meta-Agent from the Transformation Plan; also reported by `at-task progress`) — amends [Task model](007-task-model.md).

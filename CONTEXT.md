@@ -61,7 +61,7 @@ The source code produced by Coder-Agents in the target architecture; not a Docum
 _Avoid_: new code, output code, generated code
 
 **Document Type**:
-The kind of a Document (brief, analysis, spec, adr, transformation-plan, task, review-report, run), fixing its mandatory fields and lifecycle.
+The kind of a Document (brief, analysis, spec, adr, transformation-plan, group, task, review-report, run), fixing its mandatory fields and lifecycle.
 
 **Document ID**:
 The permanent internal identity of a Document: its type prefix plus a ULID; the only identity the Tools' core works with.
@@ -93,8 +93,19 @@ _Avoid_: Review (unqualified) — `review` is also a Document status
 The Document in which a Review-Agent or a human records the verdict on a Task's output.
 _Avoid_: review, review document
 
+**Task List**:
+All entries in a Workspace's Task directory — Groups and Tasks; exactly one per Workspace.
+_Avoid_: backlog, queue, task file
+
+**Group**:
+An entry in the Task List, defined before the Tasks that belong to it, carrying a title, variables and default Task fields; usually one phase or wave of a Transformation Plan.
+_Avoid_: phase (reserved for the Build Roadmap), epic, wave
+
+**Default Group**:
+The Group every Task List has automatically, holding all Tasks created without an explicit Group.
+
 **Planned Order**:
-The sequence in which Tasks are processed: dependencies first, then the order in which they were planned, adjustable only by an explicit reorder.
+The sequence in which Tasks are processed: Group order first, then dependencies, then the order in which they were planned, adjustable only by an explicit reorder.
 _Avoid_: priority, queue order
 
 **Agent Command**:
@@ -168,10 +179,6 @@ The source text from which the template Tool renders a prompt.
 
 **Template Search Path**:
 The ordered, Workspace-specific list of locations where a Prompt Template is looked up, which may vary with a Task's group and role.
-
-**Group**:
-The single phase or wave of a Transformation Plan a Task belongs to.
-_Avoid_: phase (reserved for the Build Roadmap), epic, wave
 
 **Prompt**:
 The rendered text fed to one Agent invocation.

@@ -2,7 +2,7 @@
 
 **Goal**: the two Tools needed to build everything after them (self-hosting). From the end of P1 on, Build Roadmap work is tracked as Tasks and Prompts are rendered from templates.
 
-**Status**: not ready to build — waiting for [Templated Task definitions](tickets/011-templated-task-definitions.md), [Sets and iteration](tickets/012-sets-and-iteration.md) and [Group definitions and variables](tickets/014-group-definitions-and-variables.md), which all change `at-task`. Additionally decided and to be built in P1: `release`, `recover`, `attempts`, Lease, exit 14, `enrich` outputs and the output-overlap rule per [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md). Everything below stays valid and will be extended. The switch to self-hosting at the end of P1 additionally needs [Self-hosting Workspace](tickets/010-self-hosting-workspace.md) resolved.
+**Status**: not ready to build — waiting for [Templated Task definitions](tickets/011-templated-task-definitions.md), and [Sets and iteration](tickets/012-sets-and-iteration.md), which both change `at-task`. Additionally decided and to be built in P1: `release`, `recover`, `attempts`, Lease, exit 14, `enrich` outputs and the output-overlap rule per [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md); Groups as Task List entries (`group.add`, `group.update`, Default Group), Group order in the Planned Order, dependency-direction check and merged `vars.*` per [Group definitions and variables](tickets/014-group-definitions-and-variables.md). Everything below stays valid and will be extended. The switch to self-hosting at the end of P1 additionally needs [Self-hosting Workspace](tickets/010-self-hosting-workspace.md) resolved.
 
 ## Prerequisites
 
@@ -32,7 +32,7 @@
    - Template Search Path with `{group}` / `{role}` placeholders, `--template-path`, `path:` direct templates, partials along the same path.
    - Template frontmatter (`role`, `requires`, `outputs`, `agent-commands`) checked by `lint` and by `at-task create`.
    - Operations: Agent Command `render`; `which`, `lint`.
-4. **Built-in types and a first Prompt Template**: frontmatter schemas for the eight Document Types (`brief`, `analysis`, `spec`, `adr`, `transformation-plan`, `task`, `review-report`, `run`); one minimal template + partial listing the `at-task` Agent Commands, to exercise `render` end to end.
+4. **Built-in types and a first Prompt Template**: frontmatter schemas for the nine Document Types (`brief`, `analysis`, `spec`, `adr`, `transformation-plan`, `group`, `task`, `review-report`, `run`); one minimal template + partial listing the `at-task` Agent Commands, to exercise `render` end to end.
 
 ## Done when
 

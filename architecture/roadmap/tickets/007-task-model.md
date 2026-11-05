@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Group definitions and variables](014-group-definitions-and-variables.md): Groups are entries in the Task List (`group.add`, `group.update`, Default Group); Planned Order = Group order → dependencies → Handle order; dependencies may only point to the same or an earlier Group (exit 5 on `create`, `update`, `reorder`).
+>
 > Amended by [Recovering from aborted Runs](013-recovering-from-aborted-runs.md): new transition `release` (prompt-runner/human), Task fields `attempts` and `lease-until`, human command `recover`, exit 14 "busy" for `next`, `enrich` outputs, and the output-overlap rule that keeps conflicting Tasks from running at the same time (also applied by `ready` and `next --claim`).
 
 Terms added/changed in `CONTEXT.md`: In Review (was "Review"), Review Report (Document Type key `review-report`, was `review`), Ready Task, Planned Order, Agent Command.

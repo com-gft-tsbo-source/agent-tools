@@ -13,7 +13,7 @@ How does a large input (e.g. ~2000 source files, "all files related to table X")
 
 The human proposes a **Set**: a defined collection of iterable objects, produced by a shell command (one object per line, e.g. `find . -type f -name '*.py'`) or by a prompt. The Set is an input dependency of the Tasks that iterate over it. To decide:
 
-- Is the Set a Task type, a Document Type (`set`) produced by an ordinary "Set Task", or both?
+- Is the Set a Task type, a Document Type (`set`) produced by an ordinary "Set Task", or both? Given by [Group definitions and variables](014-group-definitions-and-variables.md): the Task List holds Groups and Tasks as typed entries in `<ws>/tasks/`; a Set definition could be another entry type there. Iteration items are available as `item`/`items`/`index`/`count` and override Group/Task `vars`.
 - Producers: Tool command (e.g. `at-source-inventory`), shell command, prompt. Safety of shell producers, since Task definitions may be written by Agents exposed to prompt injection from Legacy Source (human approval, allowlist in the Workspace config?); which shell runs them on Windows vs POSIX; Review of prompt-produced Sets.
 - Items: plain lines vs JSON Lines (structured items such as path, size, language); what the iterating template sees (`{{items}}`, `{{index}}`, `{{count}}`).
 - Batching: fixed count vs token budget (needs size estimates per item).
