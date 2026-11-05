@@ -25,4 +25,4 @@ Starting point from [OpenAPI to CLI mapping](004-openapi-cli-mapping.md): exit c
 8. **Launcher names**: prefix `at-` (`at-task`, `at-template`, `at-spec`, `at-doc`, `at-prompt-runner`, `at-workspace`, `at-source-inventory`); equals `info.x-tool`.
 9. **stdin**: read only with `--body -`; never implicitly.
 
-Complete exit-code table: 0 OK · 1 internal · 2 usage · 3 not found · 4 conflict · 5 rejected · 10 waiting for human · 11 done · 12 iteration limit · 13 budget/time limit · 130 interrupted.
+Complete exit-code table: 0 OK · 1 internal · 2 usage · 3 not found · 4 conflict · 5 rejected · 10 waiting for human · 11 done · 12 iteration limit · 13 budget/time limit · 14 busy (added by [Recovering from aborted Runs](013-recovering-from-aborted-runs.md)) · 130 interrupted.

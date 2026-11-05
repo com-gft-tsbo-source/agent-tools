@@ -50,7 +50,7 @@ Terms added to `CONTEXT.md`: Transformation Brief (new Document Type `brief`), S
 
 **Orchestrator judgement** (everything else stays deterministic in the Tools):
 1. Group finished → plan the next Group (create a `plan-tasks` Task) or revise the Transformation Plan first.
-2. Failed Run (non-zero exit, `is_error`) → retry once, or raise a Blocker with a diagnosis.
+2. Failed Run → ~~retry once, or raise a Blocker~~ the retry decision became a Tool rule (attempts limit) in [Recovering from aborted Runs](013-recovering-from-aborted-runs.md); the Orchestrator writes the **diagnosis** into the automatically raised Blocker. New partial `_partials/progress-logging`.
 3. On every stop → write a **Stop Summary** for the human (done, blocked and why, what is needed).
 
 **Working with the human on the Transformation Plan**: asynchronous — draft + one Blocker per open question; answers lead to a revised draft in the next Run; approval is a human Review.

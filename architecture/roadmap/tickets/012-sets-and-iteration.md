@@ -20,4 +20,5 @@ The human proposes a **Set**: a defined collection of iterable objects, produced
 - Expansion: when and by which command an iterating Task is expanded into instance Tasks; how this fits the decision for flat Tasks ([Task model](007-task-model.md)) — does the iterating Task run, become `done` with its instances, or remain a pure template?
 - Reduce: how the results of all instances are consolidated (one Reduce Task, or a reduce tree when there are too many results for one Run); whether per-instance results need a lighter Document Type (e.g. `finding`).
 - Superseded Sets: what happens to existing instances when a Set is produced again.
+- Given by [Recovering from aborted Runs](013-recovering-from-aborted-runs.md): instances that write the same Document (`enrich`) or overlapping globs never run at the same time; parallel section contributions to one Document were rejected. Reduce via a shared enriched Document is therefore sequential.
 - Interaction with stop the line ([ADR 0003](../../adr/0003-stop-the-line.md)) and Parallel Mode.

@@ -109,6 +109,18 @@ _Avoid_: available task, unblocked task
 One recorded execution of an Agent by the prompt-runner Tool.
 _Avoid_: session, call, execution
 
+**Aborted Run**:
+A Run that ended early for a reason outside its Task (credits or usage limit, interruption, machine failure, expired Lease); it does not count as an attempt.
+_Avoid_: crashed run, cancelled run
+
+**Failed Run**:
+A Run that ended without success for a reason inside its Task or Agent (time or turn limit, AI-CLI error, ending without finishing or raising a Blocker); it counts as an attempt.
+_Avoid_: broken run, error run
+
+**Lease**:
+The time until which a started Task is considered actively worked on; once it expires, the Task is released as if its Run had been aborted.
+_Avoid_: lock, timeout
+
 **Parallel Mode**:
 An explicit human permission to run several Agents at once; without it, Agents run strictly one after another.
 
