@@ -15,6 +15,8 @@ Which Prompt Templates does the framework need — per role (Orchestrator, Meta-
 
 Terms added to `CONTEXT.md`: Transformation Brief (new Document Type `brief`), Stop Summary.
 
+> Amended by [Sets and iteration](012-sets-and-iteration.md): Prompt Templates and partials are written in Go `text/template` syntax ([ADR 0004](../../adr/0004-go-templates.md)); per-batch results use the new `finding` Document Type.
+>
 > Amended by [Self-hosting Workspace](010-self-hosting-workspace.md): templates name inputs by role, not Document Type, and declare the Transformation `kinds` they support (`migration`: all; `creation`: no analysts; `documentation`: no coders, no `review-code`).
 
 **Principles**

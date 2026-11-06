@@ -13,6 +13,8 @@ What does the template Tool render and how: placeholder syntax, variable sources
 
 ## Resolution
 
+> **Amended by [Sets and iteration](012-sets-and-iteration.md) / [ADR 0004](../../adr/0004-go-templates.md):** the engine is **Go `text/template`, implemented in-house** in `common/template`, not JMustache (JMustache leaves the Whitelist). Syntax: `{{ .task.title }}`, `{{ if }}`, `{{ range }}`, partials via `{{ template "_partials/…" . }}` (looked up along the same Template Search Path); strict on missing keys; no escaping. Lookup, search path, frontmatter, `render`/`which`/`lint` below stay valid.
+
 Test Project isolation noted: the Test Project is itself a template engine; it did not inform this design, and Jinja-style engines were deliberately not considered.
 
 1. **Engine**: logic-less Mustache semantics (placeholders, sections, inverted sections, partials; no expressions or filters), implemented with **JMustache** `com.samskivert:jmustache:1.16` (BSD, zero runtime deps, 81 KB) — added to the Whitelist. Configured with `escapeHTML(false)` and `strictSections(true)`; missing variables fail (JMustache default) → exit 2. Hidden behind a small `TemplateEngine` interface (fallback: mustache.java or an own subset), because the last JMustache release is from 2023 — and because a Jinja2-compatible engine is likely needed later (see [Templated Task definitions](011-templated-task-definitions.md)). Comparison: verified against Maven Central / GitHub on 2026-11-05 (zero-dep, strict default, `withLoader`, `Map.get` resolution).

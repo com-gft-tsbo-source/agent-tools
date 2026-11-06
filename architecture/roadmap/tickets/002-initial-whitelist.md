@@ -13,6 +13,8 @@ Which popular, simple Java libraries for JSON, YAML (frontmatter) and Markdown f
 
 ## Resolution
 
+> Note: JMustache, added later by [Template tool syntax and features](008-template-tool.md), was removed again by [ADR 0004](../../adr/0004-go-templates.md) (Go templates implemented in-house). The runtime Whitelist proposal is back to snakeyaml-engine, commonmark, gson.
+
 Findings: branch `research/initial-whitelist`, file `research/initial-whitelist.md` (local only; push pending SSH auth).
 
 Recommended runtime Whitelist (4 jars, ~0.87 MB, Apache-2.0 / BSD-2-Clause):

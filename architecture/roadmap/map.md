@@ -1,9 +1,9 @@
 ---
 labels: [wayfinder:map]
-status: open
+status: closed
 ---
 
-> **Reopened 2026-11-05** (closed earlier the same day). A change request (Mustache templates in Task definitions) and the question of processing large source sets in small Tasks touch `at-task`, Groups defined up front with their own variables were added too. P1 is back to "not ready to build" until the four new tickets are closed. P0 stays ready to build.
+> **Closed again 2026-11-06: destination reached.** Reopened on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs; all of these are resolved, and the template language switched to Go `text/template` ([ADR 0004](../adr/0004-go-templates.md)). P0 and P1 are ready to build; P2–P6 carry outlines plus instructions for adding detail. Read-only planning history from here on; "Not yet specified" is the starting point for detailing P2–P6.
 
 # Map: Build Roadmap for agent-tools
 
@@ -20,7 +20,7 @@ Done when all three hold:
 - **Tracker**: local markdown. This file is the map; tickets live in `tickets/NNN-slug.md` with frontmatter `labels`, `status` (open|closed), `assignee`, `blocked_by` (ticket ids). Frontier = open, unassigned tickets whose `blocked_by` are all closed. Resolution goes into a `## Resolution` section of the ticket.
 - **Execution override**: resolving a ticket also writes its outcome into the destination files (VISION.md, README.md, phase files).
 - **Vocabulary**: `CONTEXT.md` at repo root. Build Roadmap ≠ Transformation Plan.
-- **Standing constraints**: Java OpenJDK 21, JDK out of the box; external modules only via the Whitelist (simple, popular JSON/YAML/Markdown libs may be added when needed). Local, self-built tools over third-party apps. GNU motto: one Tool, one job, done comprehensively. Clean Architecture (core → ports → adapters). OpenAPI contract per Tool; CLI first, HTTP API and MCP later.
+- **Standing constraints**: Java OpenJDK 21, JDK out of the box; external modules only via the Whitelist (simple, popular JSON/YAML/Markdown libs may be added when needed). Templates: Go `text/template`, in-house ([ADR 0004](../adr/0004-go-templates.md)). Local, self-built tools over third-party apps. GNU motto: one Tool, one job, done comprehensively. Clean Architecture (core → ports → adapters). OpenAPI contract per Tool; CLI first, HTTP API and MCP later.
 - **Product never uses git** for its operation; development uses git normally (work branch, commits, PRs).
 - **Sequential by default**: Agents run one after another unless the human explicitly grants Parallel Mode.
 - **Test Project isolation**: `minijinja-cli` (Rust → Python 3.13) is only a test project. Nothing specific to it may enter framework design, prompts or tools.
@@ -32,12 +32,14 @@ Done when all three hold:
 <!-- one line per closed ticket -->
 
 - [Repository layout](tickets/001-repository-layout.md): Tool modules under `tools/`, top-level `prompts/`, `dist/` with shared `lib/`, sh + cmd launchers, `WHITELIST.md` enforced by the parent POM, ADRs in `architecture/adr/`.
+- [Sets and iteration](tickets/012-sets-and-iteration.md): Sets (generators `command`/`task`/`template`/`list`/`outputs-of`; modes `static`/`positional`/`dynamic`) and Loops with inline, nestable steps expanded inside `next`; Command, Update and callable Tasks; `finding` Document Type; all commands allowed (accepted risk); Go templates everywhere ([ADR 0004](../adr/0004-go-templates.md)).
+- [Jinja2-compatible template engine for Java](tickets/015-jinja2-compatible-engine.md): Jinjava is Jinja-faithful but brings ~9.6 MB / 19+ jars; Pebble is small but a Twig dialect; no fit — led to Go templates implemented in-house.
 - [Templated Task definitions](tickets/011-templated-task-definitions.md): Task fields rendered on read (Run record keeps what the Agent saw); `title` fixed, new rendered `display`; ordered `vars` without loops; nested namespaces only; `redo --group` with transitive `reopen`.
 - [Group definitions and variables](tickets/014-group-definitions-and-variables.md): the Task List is all entries in `<ws>/tasks/` (one per Workspace); Groups are entries there with vars and defaults, plus an automatic Default Group; Group order leads the Planned Order; no dependencies on later Groups; merged `vars.*` precedence.
 - [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md): `release` by prompt-runner; aborted vs failed Runs; attempts limit → auto-Blocker; Lease-based stale detection; exit 14 busy; overlapping outputs (shared Document or globs) never run in parallel, `ready` returns a conflict-free set; `enrich` outputs with snapshots for retries.
 - [Self-hosting Workspace](tickets/010-self-hosting-workspace.md): Transformations of three kinds (migration, creation, documentation), renamed to Transformation Plan/Brief; the repo root is the framework's own `creation` Workspace with a real Transformation Plan; templates declare `kinds` and role-named inputs; `at-doc import` in P2; ADRs 0002/0003.
 - [Prompt inventory](tickets/009-prompt-inventory.md): one template per role × step (13 templates, P3–P5), generic reviewers with per-type checklist partials, Transformation Brief as eighth Document Type, target architecture may emerge after analysis, Orchestrator's three judgement calls.
-- [Template tool syntax and features](tickets/008-template-tool.md): logic-less Mustache via JMustache (whitelisted, behind an interface); Workspace-specific Template Search Path keyed by Task `group`/`role`, or `path:` direct; `render` is an Agent Command.
+- [Template tool syntax and features](tickets/008-template-tool.md): engine now Go templates (originally JMustache, superseded by ADR 0004); Workspace-specific Template Search Path keyed by Task `group`/`role`, or `path:` direct; `render` is an Agent Command.
 - [Task model](tickets/007-task-model.md): five stored states, ready/blocked derived; Planned Order; one open Blocker stops the line (exit 10); transitions only via dedicated commands; Agent Command pattern (`next`, `ready`, `start`, `log`, `finish`, …).
 - [Document identity and types](tickets/006-document-identity-and-types.md): internal `<TYPE>-<ULID>` Document IDs, Handles `<TYPE>-<NNNN>` for humans and Agents, per-Tool rebuildable indexes, typed named refs, `draft→review→approved→superseded`, built-in Document Types (eight since Prompt inventory added `brief`).
 - [CLI conventions](tickets/005-cli-conventions.md): JSON stdout, RFC 9457 errors on stderr, `.agent-tools/` Workspace marker, layered YAML config, exit codes incl. 10–13 stop reasons, `at-` launcher prefix, stdin only via `--body -`.
@@ -50,14 +52,13 @@ Settled while charting (recorded in [VISION.md](../VISION.md)): Build Roadmap vs
 ## Not yet specified
 
 - **Spec/ADR tool and document store (P2)**: commands, templates for specs/ADRs, retrieval beyond id/type/link, how lint/validate checks document types.
-- **prompt-runner (P3)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter is configured.
-- **source-inventory (P3)**: which deterministic facts are worth extracting from a legacy codebase in any language; deterministic narrowing (`search` for terms, ORM mappings, SQL), and size/token estimates per file as Set items for token-based batching.
-- **Orchestrator (P5)**: selection and stop conditions are settled ([Task model](tickets/007-task-model.md)), as are its three judgement calls and the Stop Summary ([Prompt inventory](tickets/009-prompt-inventory.md)). Still open: the retry policy in detail, the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
+- **prompt-runner (P3)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
+- **source-inventory (P3)**: which deterministic facts are worth extracting from a legacy codebase in any language; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
+- **Orchestrator (P5)**: selection, stop conditions and retries are settled ([Task model](tickets/007-task-model.md), [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md)), as are its judgement calls and the Stop Summary ([Prompt inventory](tickets/009-prompt-inventory.md)). Still open: the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
 - **Review gates**: the mechanism is settled (per-Task `review` field, checklist partials per Document Type). Still open: the default `review` setting per role/Document Type, and the content of the built-in checklists.
 - **Parallel Mode**: how the human grants it and how it is scoped.
 - **Test Project setup**: how the Test Project is provisioned as Workspaces (Migration; Documentation Transformation feeding a separate Creation) and what end-to-end checks each phase runs against them.
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).
-- **Jinja2-compatible template engine**: the human expects to need expressions/filters later; when and how to replace JMustache behind `TemplateEngine` (whitelist candidate, migration of existing templates, keeping Test Project specifics out).
 - **API/MCP (P6)**: order of adapters, hosting, auth for a local HTTP API.
 
 ## Out of scope

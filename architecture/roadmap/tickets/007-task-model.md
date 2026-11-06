@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Sets and iteration](012-sets-and-iteration.md): the Task List also holds Sets (`S-`) and Loops (`L-`); Command Tasks (`command:`, run by prompt-runner's exec adapter), callable Tasks (`callable: true`, never returned by `next`/`ready`), Update Tasks (`update: S-…`), Loop expansion into Instance Tasks and Set production both happen inside `next`.
+>
 > Amended by [Templated Task definitions](011-templated-task-definitions.md): Task fields are templates rendered on read (`vars`, `display`, `review`, `template`, `labels`, `inputs`, `outputs`, body; `title` fixed); new field `display`; `render: false`; human command `redo --group` with new transition `reopen` (done/in-review → open, transitive for dependants).
 >
 > Amended by [Group definitions and variables](014-group-definitions-and-variables.md): Groups are entries in the Task List (`group.add`, `group.update`, Default Group); Planned Order = Group order → dependencies → Handle order; dependencies may only point to the same or an earlier Group (exit 5 on `create`, `update`, `reorder`).

@@ -2,7 +2,7 @@
 
 **Goal**: run single Agents reproducibly and produce the first analysis documents and specs from a legacy codebase.
 
-**Scope (outline)**: `prompt-runner` (pluggable AI-CLI adapter, Run records), `workspace` (`init` incl. a Transformation Brief skeleton, `status`), `source-inventory`. First end-to-end check against the Test Project. From here on the framework itself is built with the generic prompts.
+**Scope (outline)**: `prompt-runner` (pluggable AI-CLI adapter, **exec adapter** for Command Tasks per [Sets and iteration](tickets/012-sets-and-iteration.md), Run records, `release` on abnormal ends), `workspace` (`init` incl. a Transformation Brief skeleton, `status`), `source-inventory`. First end-to-end check against the Test Project. From here on the framework itself is built with the generic prompts.
 
 **Prompt Templates** (per [Prompt inventory](tickets/009-prompt-inventory.md)): `analyst/system-overview`, `analyst/module-analysis`, `analyst/behaviour-inventory`, `author/target-adr` (given architecture or options + Blocker), `author/component-spec`, `reviewer/review-document`; partials `agent-commands`, `document-conventions`, `blocker-protocol`, `finish-checklist`, `checklists/<document-type>`; schema for the `brief` Document Type.
 

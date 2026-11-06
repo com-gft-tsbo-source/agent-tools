@@ -1,6 +1,6 @@
 # Vision
 
-> Status: complete except for one reopened decision on `at-task` (Sets and iteration — see [roadmap/map.md](roadmap/map.md)). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+> Status: complete for the Build Roadmap's planning stage (all decisions in [roadmap/map.md](roadmap/map.md) resolved, last on 2026-11-06). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
 
 ## Goal
 
@@ -47,7 +47,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 ## Design principles
 
 - **Local and self-built** over third-party applications.
-- **Java OpenJDK 21**, JDK out of the box. External modules only via the **Whitelist** (proposed: snakeyaml-engine, commonmark, gson, jmustache). Build: Maven + JUnit 5, with the enforcer guarding the Whitelist.
+- **Java OpenJDK 21**, JDK out of the box. External modules only via the **Whitelist** (proposed: snakeyaml-engine, commonmark, gson). Build: Maven + JUnit 5, with the enforcer guarding the Whitelist.
 - **GNU motto**: each Tool does one thing, well and comprehensively. Tools are separate executables sharing a `common` module.
 - **Clean Architecture** in every Tool: core (domain + use cases) → ports → adapters.
 - **API-first**: each Tool has an OpenAPI contract. The CLI is **derived at runtime** from it by a generic dispatcher ([ADR 0002](adr/0002-cli-derived-from-openapi.md)). HTTP API and MCP follow from the same contract.
@@ -55,9 +55,10 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 - **Agent Commands**: Agents get dedicated operations that each answer exactly one question (`next`, `ready`, `start`, `log`, `finish`, `render`, …), marked `x-agent: true`. Prompt Templates may use only those; general commands are for humans.
 - **State changes only through transitions**: Task states change only via dedicated commands that enforce their rules (output checks, rework limit); "ready" and "blocked" are derived, never stored ([Task model](roadmap/tickets/007-task-model.md)).
 - **Generic prompts, project-specific Brief**: one Prompt Template per role × step, with inputs named by role and the supported Transformation kinds declared. Templates are independent of any codebase; everything project-specific lives in the Brief ([Prompt inventory](roadmap/tickets/009-prompt-inventory.md)).
-- **Logic-less templates, for now**: Prompt Templates and Task definitions use Mustache semantics (JMustache) with no expressions; decisions live in Tools and the Meta-Agent. A Jinja2-compatible engine is expected later, behind the same `TemplateEngine` interface. Templates are found via a Workspace-specific **Template Search Path** keyed by Task group and role ([Template tool syntax and features](roadmap/tickets/008-template-tool.md)).
+- **One small template language, secure by construction**: Prompt Templates and Task, Set and Loop definitions all use Go `text/template`, implemented completely in-house. Templates can call only functions we register, and most decisions still live in Tools and the Meta-Agent ([ADR 0004](adr/0004-go-templates.md)). Templates are found via a Workspace-specific **Template Search Path** keyed by Task group and role ([Template tool syntax and features](roadmap/tickets/008-template-tool.md)).
 - **Plain files as storage**: Documents (incl. Tasks) are Markdown with frontmatter carrying a `revision` for optimistic concurrency. Each Tool owns a JSON index that is only a rebuildable cache.
 - **Cheap to interrupt**: a Run that ends abnormally releases its Task. Aborted Runs (credits, machine) cost no attempt, failed Runs count towards a limit that raises a Blocker, and expired Leases clean up stale Tasks without a daemon. Tasks with overlapping outputs never run at the same time ([Recovering from aborted Runs](roadmap/tickets/013-recovering-from-aborted-runs.md)).
+- **Large inputs in small Tasks**: Sets (static, positional or dynamic lists from a command, a Task, a template or inline values) and nestable Loops expand into many small Instance Tasks, whose Findings are combined by reduce Tasks. Every shell command is allowed — an accepted risk, made traceable through Run records ([Sets and iteration](roadmap/tickets/012-sets-and-iteration.md)).
 - **Two identities**: an internal Document ID (`SPEC-<ULID>`) that never changes, and a short Handle (`SPEC-0007`) that humans and Agents use ([ADR 0001](adr/0001-document-id-and-handle.md)).
 - **Approved means frozen**: approved Documents are never edited, only superseded, so every piece of code can be traced to exactly the spec it was built from.
 - **No git in the product**: the framework never uses git for its operation (development of the framework uses git normally).
@@ -69,7 +70,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | Phase | Content | Status |
 |---|---|---|
 | [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | ready to build |
-| [P1](roadmap/phase-1-task-and-template.md) | `at-task` + `at-template`; Document handling in `common`; handover to self-hosting | waiting for one reopened map ticket |
+| [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting | ready to build |
 | [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | outline |
 | [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
