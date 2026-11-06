@@ -1,0 +1,59 @@
+# Architecture
+
+See [VISION.md](VISION.md) for the big picture and [roadmap/](roadmap/map.md) for the Build Roadmap.
+
+## Repository layout
+
+Decided in [Repository layout](roadmap/tickets/001-repository-layout.md).
+
+```
+agent-tools/
+├── pom.xml                 parent POM: module list, dependencyManagement (only place versions live), enforcer
+├── WHITELIST.md            allowed runtime + test libraries; separate list of Maven build plugins
+├── CONTEXT.md              glossary
+├── architecture/
+│   ├── VISION.md
+│   ├── README.md           this file
+│   ├── adr/                framework ADRs, NNNN-slug.md
+│   └── roadmap/            Build Roadmap: map, tickets, phase files
+├── tools/
+│   ├── common/             shared module
+│   └── <tool>/             one Maven module per Tool
+│       ├── pom.xml
+│       ├── src/main/java/com/gft/tsbo/agenttools/<tool>/{domain,usecase,port,adapter/cli}/
+│       ├── src/main/resources/openapi.yaml
+│       └── src/test/java/
+├── prompts/<role>/<name>.md   Prompt Templates (content, not code)
+├── .agent-tools/           marks the repo root as the framework's own Workspace (from end of P1)
+│   ├── config.yaml         committed
+│   ├── index/ · logs/      gitignored
+├── docs/<type>/            the framework's Documents (from P2, via at-doc import) — committed
+├── tasks/                  the framework's Tasks (from end of P1) — committed
+├── runs/                   Run records — gitignored
+├── bin/                    launcher script templates (sh + cmd)
+├── dist/                   assembled distribution — gitignored
+│   ├── bin/                generated launchers (put on PATH)
+│   ├── lib/                Tool jars + Whitelist jars, shared
+│   └── prompts/
+└── workspaces/             development Workspaces — gitignored
+```
+
+- Maven coordinates: groupId `com.gft.tsbo.agenttools`, artifactId = Tool name.
+- Build output stays in each module's `target/`; `dist/` is assembled from it.
+- Prompt Templates in `dist/prompts/` can be overridden per Workspace.
+- The repo root is the framework's own Workspace (Transformation kind `creation`); `architecture/` stays the human-curated narrative and holds no Documents.
+- Hand-written ADRs (`architecture/adr/`) already carry Document frontmatter without `id`/`revision` and are imported into `docs/` with `at-doc import` in P2.
+
+## Tools
+
+| Tool | Executable | Job | Phase |
+|---|---|---|---|
+| task | `at-task` | Tasks, dependencies, input/output document checks, Blockers, Reviews, progress | P1 |
+| template | `at-template` | Renders Prompt Templates into Prompts | P1 |
+| spec | `at-spec` | Spec and ADR management | P2 |
+| doc | `at-doc` | Document storage and retrieval; `lint`/`validate` of document types and links | P2 |
+| prompt-runner | `at-prompt-runner` | Runs one Agent (or the Orchestrator loop) via a pluggable AI-CLI adapter; records each Run | P3 |
+| workspace | `at-workspace` | `init` / `status` of a Transformation Workspace | P3 |
+| source-inventory | `at-source-inventory` | Deterministic scan of a legacy codebase (files, languages, sizes, module graph) | P3 |
+
+Every Tool: separate executable, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](roadmap/tickets/004-openapi-cli-mapping.md)), shared behaviour per [CLI conventions](roadmap/tickets/005-cli-conventions.md).

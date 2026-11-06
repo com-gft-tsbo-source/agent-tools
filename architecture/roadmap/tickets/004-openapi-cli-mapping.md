@@ -1,0 +1,38 @@
+---
+id: 4
+title: OpenAPI to CLI mapping
+labels: [wayfinder:prototype]
+status: closed
+assignee: Thomas Brunko
+blocked_by: [2]
+---
+
+## Question
+
+Should a Tool's CLI be derived at runtime from its OpenAPI contract by a generic dispatcher in `common` (operationId → subcommand, parameters → flags, request body → stdin JSON / `--file`, responses → stdout JSON / exit codes), or hand-written and contract-tested against the OpenAPI file? Prototype the dispatcher against a stub task-tool contract and judge whether the mapping rules hold without per-tool exceptions.
+
+## Resolution
+
+Prototype: branch `prototype/openapi-cli-mapping`, file `tools/common/PROTOTYPE-openapi-cli-mapping.html` (single HTML file, open by double-click; stub `task` and `prompt-runner` contracts, six walkthroughs).
+
+**Verdict: derive the CLI at runtime.** A generic dispatcher in `common` reads the Tool's `openapi.yaml` at startup; adding an operation needs no CLI code. `--help` is generated from the contract.
+
+Mapping rules:
+
+| OpenAPI | CLI |
+|---|---|
+| `info.x-tool` | executable name |
+| `operationId`, dot-separated kebab words (enforced by contract check) | subcommand words: `blocker.add` → `task blocker add`; also the later MCP tool name |
+| path parameters | positional arguments, in path order |
+| query + header parameters | `--kebab-name value`; arrays repeat the flag; booleans `--x` / `--no-x` |
+| request body, scalar / scalar-array properties | flags, like query parameters |
+| request body, nested objects (any depth) | dotted flags `--a.b.c value`; `--body '{json}'` / `--body @file` / stdin for the whole body |
+| request body, arrays of objects | only via `--body` / stdin |
+| 2xx | JSON on stdout, exit 0 |
+| errors | fixed table (starting point for [CLI conventions](005-cli-conventions.md)): 0 OK · 1 internal · 2 usage · 3 not found · 4 conflict · 5 rejected |
+
+Only two CLI extensions, both generic (same meaning in every Tool):
+- `x-cli-name` on a parameter: overrides the derived flag name (e.g. `If-Match` → `--revision`).
+- `x-cli-stream: ndjson` on an operation: long-running operations (e.g. the Orchestrator loop) emit one JSON event per line on stdout; the exit code comes from the stop reason.
+
+Contract checks at startup reject: non-conforming `operationId`s, flag-name collisions (query/header vs body), a command that is also a group prefix, non-JSON responses without `x-cli-stream`.

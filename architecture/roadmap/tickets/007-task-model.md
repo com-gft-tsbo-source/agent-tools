@@ -1,0 +1,72 @@
+---
+id: 7
+title: Task model
+labels: [wayfinder:grilling]
+status: closed
+assignee: Thomas Brunko
+blocked_by: [6]
+---
+
+## Question
+
+What is the task tool's model: Task states and allowed transitions (including Blocker and Review), dependency semantics, how input/output document checks work, what the Markdown task file contains, the `index.json` schema and revision/optimistic-concurrency rules, progress tracking, and the operations (OpenAPI operationIds) the task tool offers?
+
+Given by [Document identity and types](006-document-identity-and-types.md): a Task is a Document of type `task` (Document ID + Handle `T-NNNN`, mandatory frontmatter, file in `<ws>/tasks/`); its index is `.agent-tools/index/tasks.json`, a rebuildable cache; inputs/outputs are Documents or source-path globs; a Blocker lives inside its Task.
+
+## Resolution
+
+> Amended by [Sets and iteration](012-sets-and-iteration.md): the Task List also holds Sets (`S-`) and Loops (`L-`); Command Tasks (`command:`, run by prompt-runner's exec adapter), callable Tasks (`callable: true`, never returned by `next`/`ready`), Update Tasks (`update: S-…`), Loop expansion into Instance Tasks and Set production both happen inside `next`.
+>
+> Amended by [Templated Task definitions](011-templated-task-definitions.md): Task fields are templates rendered on read (`vars`, `display`, `review`, `template`, `labels`, `inputs`, `outputs`, body; `title` fixed); new field `display`; `render: false`; human command `redo --group` with new transition `reopen` (done/in-review → open, transitive for dependants).
+>
+> Amended by [Group definitions and variables](014-group-definitions-and-variables.md): Groups are entries in the Task List (`group.add`, `group.update`, Default Group); Planned Order = Group order → dependencies → Handle order; dependencies may only point to the same or an earlier Group (exit 5 on `create`, `update`, `reorder`).
+>
+> Amended by [Recovering from aborted Runs](013-recovering-from-aborted-runs.md): new transition `release` (prompt-runner/human), Task fields `attempts` and `lease-until`, human command `recover`, exit 14 "busy" for `next`, `enrich` outputs, and the output-overlap rule that keeps conflicting Tasks from running at the same time (also applied by `ready` and `next --claim`).
+
+Terms added/changed in `CONTEXT.md`: In Review (was "Review"), Review Report (Document Type key `review-report`, was `review`), Ready Task, Planned Order, Agent Command.
+
+**States**
+- Stored: `open`, `in-progress`, `in-review`, `done`, `cancelled`.
+- Derived, never stored: **ready** = `open` ∧ all `depends-on` Tasks `done` ∧ all inputs satisfied ∧ no open Blocker; **blocked** = has an open Blocker.
+- State changes happen **only** through transition commands (`start`, `finish`, `review submit`, `blocker add`, `cancel`); `update --status` is rejected (exit 2).
+
+**Planned Order**: dependencies first, then Handle (= planning) order. No priority field; `reorder T-a --before T-b` adjusts it and is recorded in the history.
+
+**Stop the line**: a single open Blocker anywhere in the Workspace makes `next` and `ready` return nothing with exit 10 (the stop event names the Blocker(s)). Tasks In Review do **not** stop the line — their dependants wait anyway; if nothing is ready because everything waits on human review, exit 10 as well. Nothing left → exit 11.
+
+**Dependencies**: explicit `depends-on` refs only; lint warns when an input is another Task's declared output without a declared dependency. Cycles rejected on create (exit 5).
+
+**Inputs / outputs**
+- Inputs: Document refs must exist with status `approved` unless lowered per input (`min-status`); source globs must match ≥ 1 file.
+- Outputs, checked by `finish`: each declared Document exists with the expected type and a `derives-from` ref to the Task; each source glob matches ≥ 1 file changed after `start`. A failed check raises a Blocker automatically.
+
+**Execution fields**: `role` (analyst|author|coder|reviewer|meta), `template` (Prompt Template), `review` (none|agent|human|agent+human), `rework` counter, `run` (set by `start`). Flat Tasks; grouping via `labels`, plus exactly one `group` per Task (added by [Template tool syntax and features](008-template-tool.md), used for template lookup and `progress`). `template` is a template name or `path:<file>`.
+
+**Review**: on `finish` with `review ≠ none` → `in-review`. A Review Report (`reviews` ref to the Task, verdict `approved` | `changes-requested`) is linked by `review submit`. Approved → `done` (with `agent+human`, the human approves last). Changes requested → `open`, `rework`+1, the Review Report becomes an extra input of the next Run. `rework` above the configurable limit (default 2) raises a Blocker for the human.
+
+**Blockers**: in frontmatter `blockers: [{id: B1, question, raised-by, raised, answer?, resolved-by?, resolved?}]` (ids local to the Task). Raising one during a Run ends the Run and puts the Task back to `open`; the answer is part of the next Prompt.
+
+**History**: append-only `## History` section at the end of the body, maintained by `at-task` (transitions, reorders, log entries — timestamp, author, Run).
+
+**Task file**: frontmatter = mandatory Document fields + `role`, `template`, `review`, `rework`, `run`, `labels`, `inputs`, `outputs`, `blockers`; body = description by the Meta-Agent + `## History`. Path `<ws>/tasks/<HANDLE>-<slug>.md`.
+
+**Agent Command pattern**: dedicated operations answering exactly one Agent question, marked `x-agent: true` in the contract. Prompt Templates may use only Agent Commands; general commands are for humans. The MCP adapter (P6) may expose only Agent Commands.
+
+**Operations** (✱ = Agent Command)
+
+| operationId | Job |
+|---|---|
+| `create`, `show`, `cancel` | basics |
+| `update` | descriptive fields only (title, description, labels; inputs/outputs while `open`); needs `--revision` |
+| `list` | for humans; `--status` accepts stored and derived states |
+| ✱ `next` | first Ready Task in Planned Order; `--claim` claims it atomically; exit 10 / 11 as above |
+| ✱ `ready` | all Ready Tasks (Parallel Mode); same exit codes |
+| ✱ `start` | claim with `--revision` → `in-progress`, records the Run; conflict → exit 4 |
+| ✱ `log` | append a progress entry to History; no state change, no revision bump, no `--revision` needed |
+| ✱ `finish` | end the Run: output checks → `in-review` / `done`, or auto-Blocker |
+| ✱ `blocker.add` | raise a Blocker; ends the Run, Task → `open` |
+| `blocker.resolve` | human answers a Blocker |
+| ✱ `review.submit` | link a Review Report with its verdict |
+| `reorder` | adjust Planned Order |
+| `progress` | counts per stored/derived state and label, oldest open Blockers, Tasks waiting in Review, latest log entries |
+| `reindex` | rebuild `tasks.json` from the files |
