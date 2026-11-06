@@ -32,6 +32,7 @@ Done when all three hold:
 <!-- one line per closed ticket -->
 
 - [Repository layout](tickets/001-repository-layout.md): Tool modules under `tools/`, top-level `prompts/`, `dist/` with shared `lib/`, sh + cmd launchers, `WHITELIST.md` enforced by the parent POM, ADRs in `architecture/adr/`.
+- [Templated Task definitions](tickets/011-templated-task-definitions.md): Task fields rendered on read (Run record keeps what the Agent saw); `title` fixed, new rendered `display`; ordered `vars` without loops; nested namespaces only; `redo --group` with transitive `reopen`.
 - [Group definitions and variables](tickets/014-group-definitions-and-variables.md): the Task List is all entries in `<ws>/tasks/` (one per Workspace); Groups are entries there with vars and defaults, plus an automatic Default Group; Group order leads the Planned Order; no dependencies on later Groups; merged `vars.*` precedence.
 - [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md): `release` by prompt-runner; aborted vs failed Runs; attempts limit → auto-Blocker; Lease-based stale detection; exit 14 busy; overlapping outputs (shared Document or globs) never run in parallel, `ready` returns a conflict-free set; `enrich` outputs with snapshots for retries.
 - [Self-hosting Workspace](tickets/010-self-hosting-workspace.md): Transformations of three kinds (migration, creation, documentation), renamed to Transformation Plan/Brief; the repo root is the framework's own `creation` Workspace with a real Transformation Plan; templates declare `kinds` and role-named inputs; `at-doc import` in P2; ADRs 0002/0003.
@@ -56,6 +57,7 @@ Settled while charting (recorded in [VISION.md](../VISION.md)): Build Roadmap vs
 - **Parallel Mode**: how the human grants it and how it is scoped.
 - **Test Project setup**: how the Test Project is provisioned as Workspaces (Migration; Documentation Transformation feeding a separate Creation) and what end-to-end checks each phase runs against them.
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).
+- **Jinja2-compatible template engine**: the human expects to need expressions/filters later; when and how to replace JMustache behind `TemplateEngine` (whitelist candidate, migration of existing templates, keeping Test Project specifics out).
 - **API/MCP (P6)**: order of adapters, hosting, auth for a local HTTP API.
 
 ## Out of scope

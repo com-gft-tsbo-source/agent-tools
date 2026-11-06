@@ -1,6 +1,6 @@
 # Vision
 
-> Status: complete except for two reopened decisions on `at-task` (Templated Task definitions, Sets and iteration — see [roadmap/map.md](roadmap/map.md)). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+> Status: complete except for one reopened decision on `at-task` (Sets and iteration — see [roadmap/map.md](roadmap/map.md)). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
 
 ## Goal
 
@@ -55,7 +55,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 - **Agent Commands**: Agents get dedicated operations that each answer exactly one question (`next`, `ready`, `start`, `log`, `finish`, `render`, …), marked `x-agent: true`. Prompt Templates may use only those; general commands are for humans.
 - **State changes only through transitions**: Task states change only via dedicated commands that enforce their rules (output checks, rework limit); "ready" and "blocked" are derived, never stored ([Task model](roadmap/tickets/007-task-model.md)).
 - **Generic prompts, project-specific Brief**: one Prompt Template per role × step, with inputs named by role and the supported Transformation kinds declared. Templates are independent of any codebase; everything project-specific lives in the Brief ([Prompt inventory](roadmap/tickets/009-prompt-inventory.md)).
-- **Logic-less Prompts**: Mustache semantics (JMustache) with no expressions; decisions live in Tools and the Meta-Agent. Templates are found via a Workspace-specific **Template Search Path** keyed by Task group and role ([Template tool syntax and features](roadmap/tickets/008-template-tool.md)).
+- **Logic-less templates, for now**: Prompt Templates and Task definitions use Mustache semantics (JMustache) with no expressions; decisions live in Tools and the Meta-Agent. A Jinja2-compatible engine is expected later, behind the same `TemplateEngine` interface. Templates are found via a Workspace-specific **Template Search Path** keyed by Task group and role ([Template tool syntax and features](roadmap/tickets/008-template-tool.md)).
 - **Plain files as storage**: Documents (incl. Tasks) are Markdown with frontmatter carrying a `revision` for optimistic concurrency. Each Tool owns a JSON index that is only a rebuildable cache.
 - **Cheap to interrupt**: a Run that ends abnormally releases its Task. Aborted Runs (credits, machine) cost no attempt, failed Runs count towards a limit that raises a Blocker, and expired Leases clean up stale Tasks without a daemon. Tasks with overlapping outputs never run at the same time ([Recovering from aborted Runs](roadmap/tickets/013-recovering-from-aborted-runs.md)).
 - **Two identities**: an internal Document ID (`SPEC-<ULID>`) that never changes, and a short Handle (`SPEC-0007`) that humans and Agents use ([ADR 0001](adr/0001-document-id-and-handle.md)).
@@ -69,7 +69,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | Phase | Content | Status |
 |---|---|---|
 | [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | ready to build |
-| [P1](roadmap/phase-1-task-and-template.md) | `at-task` + `at-template`; Document handling in `common`; handover to self-hosting | waiting for two reopened map tickets |
+| [P1](roadmap/phase-1-task-and-template.md) | `at-task` + `at-template`; Document handling in `common`; handover to self-hosting | waiting for one reopened map ticket |
 | [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | outline |
 | [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
