@@ -2,7 +2,7 @@
 
 **Goal**: a buildable, reviewable skeleton every Tool will stand on. Kept separate from P1 so the human can review the foundation before any Tool is built.
 
-**Status**: built, awaiting human review (branch `p0/foundation`). The demo Tool `at-hello` is in `tools/hello`.
+**Status**: built, awaiting human review (branch `p0/foundation`). The demo Tool `at-hello` (`tools/hello`) is kept as the dispatcher's end-to-end test fixture.
 
 ## Prerequisites
 

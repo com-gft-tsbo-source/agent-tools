@@ -15,6 +15,8 @@ Starting point from [OpenAPI to CLI mapping](004-openapi-cli-mapping.md): exit c
 
 ## Resolution
 
+> Amended by [Declaring executables in the contract](020-declaring-executables.md): launcher names (item 8) equal the contract's top-level `tags` (`at-<name>`), not `info.x-tool`, which is the Tool name.
+
 1. **stdout**: always JSON by default; `--format text|md` for humans (a personal default may be set in the user config). No TTY detection.
 2. **Errors**: one JSON object on stderr in RFC 9457 problem-details shape (`type`, `title`, `status`, `detail`, `exit`, …). The same schema is the `default` error response in every contract.
 3. **Workspace discovery**: `--workspace <dir>` → env `AGENT_TOOLS_WORKSPACE` → upward search for the marker directory `.agent-tools/` (holds Workspace config and `index.json`). Not found → exit 2. Tools that need no Workspace (`at-template`, `at-workspace init`) skip discovery.
