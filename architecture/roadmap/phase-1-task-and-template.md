@@ -2,7 +2,7 @@
 
 **Goal**: the two Tools needed to build everything after them (self-hosting). From the end of P1 on, Build Roadmap work is tracked as Tasks and Prompts are rendered from templates.
 
-**Status**: ready to build (after P0 review) once [Structured Findings](tickets/019-structured-findings.md) is closed; it touches deliverable 5 only ([Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), which touched deliverables 2 and 5, is resolved). P1 is now the largest phase; it may be split into P1a (template engine + Document handling + `at-task` core) and P1b (Sets, Loops, recovery) at P0 review.
+**Status**: ready to build (after P0 review). [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md) and [Structured Findings](tickets/019-structured-findings.md) are resolved and folded into deliverables 2, 3 and 5. P1 is now the largest phase; it may be split into P1a (template engine + Document handling + `at-task` core) and P1b (Sets, Loops, recovery) at P0 review.
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@
    - Stored states `open | in-progress | in-review | done | cancelled`; derived `ready` / `blocked`; Loop state derived from its instances.
    - Planned Order = Group order → dependencies → Handle order; `reorder`; dependencies only to the same or earlier Group; stop the line (exit 10), nothing left (exit 11), busy (exit 14).
    - Rendered Task definitions (read-time rendering in fixed order, ordered `vars`, `display`, `render: false`, `delims`), merged `vars.*` namespace.
-   - Input checks (`min-status`, globs), output checks on `finish` incl. `enrich` outputs with snapshots, output-overlap rule (also in `ready` and `next --claim`), auto-Blockers.
+   - Input checks (`min-status`, globs), output checks on `finish` incl. `enrich` outputs with snapshots, output-overlap rule (also in `ready` and `next --claim`), auto-Blockers. A `finding` output that violates its Finding Kind is a Failed Run, with the violations passed to the next attempt.
    - Reviews with Review Reports, `rework` limit; Blockers in frontmatter; append-only `## History`.
    - Recovery: `release`, `attempts` limit, Lease with lazy cleanup, `recover`; `redo` (incl. `--group`, Sets) with transitive `reopen`, `--dry-run`.
    - **Sets**: generators `command` (shell, `task.shell`, default `bash`), `task` (inline or `callable` Command Task, in-process with full variable context), `template`, `list`, `outputs-of`; `format` `lines` (newline/`\0`) / `jsonl`, CRLF→LF; modes `static` / `positional` / `dynamic`; snapshots; produced inside `next`.
@@ -41,7 +41,7 @@
    - Template Search Path with `{group}` / `{role}` placeholders, `--template-path`, `path:` direct templates, partials (`{{ template "_partials/…" . }}`) along the same path.
    - Template frontmatter (`role`, `kinds`, `requires`, `outputs`, `agent-commands`) checked by `lint` and by `at-task create`.
    - Operations: Agent Command `render`; `which`, `lint`.
-5. **Built-in types and a first Prompt Template**: frontmatter schemas for the twelve Document Types (`brief`, `analysis`, `spec`, `adr`, `transformation-plan`, `group`, `task`, `set`, `loop`, `finding`, `review-report`, `run`), plus the shared `$defs/confidence` (`observed | inferred | hypothesis`); one minimal template + partial listing the `at-task` Agent Commands, to exercise `render` end to end.
+5. **Built-in types and a first Prompt Template**: frontmatter schemas for the twelve Document Types (`brief`, `analysis`, `spec`, `adr`, `transformation-plan`, `group`, `task`, `set`, `loop`, `finding`, `review-report`, `run`), plus the shared `$defs/confidence` (`observed | inferred | hypothesis`). Finding Kinds per [Structured Findings](tickets/019-structured-findings.md): required `kind` and frontmatter `items` (`key`, `confidence`, evidence names, flat kind fields) on `finding`; kind registry `finding.kind-<name>.schema.json` in `dist/types/` and `<ws>/.agent-tools/types/` (load error on duplicates) with `x-key` patterns and reserved `x-merge`; built-in kind `note`; `kind-mismatch` lint (warning when approved, error when draft); outputs `{type: finding, kind: …}` checked by `at-template lint` and `at-task create`. One minimal template + partial listing the `at-task` Agent Commands, to exercise `render` end to end.
 
 ## Done when
 
@@ -50,6 +50,7 @@
   - Group + three Tasks with a dependency → `next` returns the first in Planned Order → `start` / `log` / `finish` → Review with `changes-requested` then `approved` → `done`; a Blocker anywhere makes `next` and `ready` exit 10; nothing left → exit 11; a stale-revision `start` → exit 4; a running Task → exit 14.
   - A `positional` Set from `find … -print0` and a Loop with `batch: 2`, a `filter` and a nested Loop over a `dynamic` Set expand into the expected Instance Tasks; an Update Task changes only Loops expanded afterwards; a reduce Task over `outputs-of` waits for all instances.
   - An aborted Run (Lease expiry) releases without counting an attempt; three failed Runs raise a Blocker.
+  - A Finding with a duplicate `key` or a field its kind does not declare makes `finish` a Failed Run; a conforming one is approved automatically.
 - `at-template render --task <Handle> --format text` produces a Prompt from a template found via a group-specific search-path entry; `which` explains the lookup; a missing variable → exit 2.
 - `reindex` rebuilds `tasks.json` identical to the incrementally maintained one.
 - Human review of P1 passed before the framework's own work moves into `at-task`.

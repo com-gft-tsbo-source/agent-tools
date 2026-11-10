@@ -162,6 +162,10 @@ _Avoid_: refresh task
 A lightweight Document holding one Instance Task's result, approved automatically and used only as input for combining results.
 _Avoid_: partial, interim result
 
+**Finding Kind**:
+A registered kind of Finding that fixes the shape of the claims it carries, so that Findings of one kind can be combined by a Tool.
+_Avoid_: finding type, finding schema, subtype
+
 **Planned Order**:
 The sequence in which Tasks are processed: Group order first, then dependencies, then the order in which they were planned, adjustable only by an explicit reorder.
 _Avoid_: priority, queue order
