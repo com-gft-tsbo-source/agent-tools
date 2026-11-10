@@ -42,13 +42,14 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 
 ## Tools
 
-`at-task` · `at-template` · `at-spec` · `at-doc` · `at-prompt-runner` · `at-workspace` · `at-source-inventory`. Jobs and layout: [README.md](README.md).
+`at-task` · `at-template` · `at-spec` · `at-doc` · `at-prompt-runner` · `at-workspace` · `at-source-inventory` (P3) and `at-facts` (P7), both executables of the one `facts` Tool. Jobs and layout: [README.md](README.md).
 
 ## Design principles
 
 - **Local and self-built** over third-party applications.
 - **Java OpenJDK 21**, JDK out of the box. External modules only via the **Whitelist** (proposed: snakeyaml-engine, commonmark, gson). Build: Maven + JUnit 5, with the enforcer guarding the Whitelist.
-- **GNU motto**: each Tool does one thing, well and comprehensively. Tools are separate executables sharing a `common` module.
+- **GNU motto**: each Tool does one thing, well and comprehensively. Tools are separate programs sharing a `common` module; a Tool may expose several executables, each a tag-selected subset of its contract ([ADR 0005](adr/0005-tool-with-several-executables.md)).
+- **Facts are not Documents**: Tools extract Facts (entities and relations) from source code into immutable, hashed Scans in `<ws>/facts/`, with deterministic ids and the Evidence Anchor location syntax, so Documents can cite them and drift shows without git ([Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)).
 - **Clean Architecture** in every Tool: core (domain + use cases) → ports → adapters.
 - **API-first**: each Tool has an OpenAPI contract. The CLI is **derived at runtime** from it by a generic dispatcher ([ADR 0002](adr/0002-cli-derived-from-openapi.md)). HTTP API and MCP follow from the same contract.
 - **Agent-friendly CLIs**: executables prefixed `at-`; JSON on stdout, RFC 9457 errors on stderr, and a fixed exit-code table that tells "waiting for the human" (10) from "done" (11) ([CLI conventions](roadmap/tickets/005-cli-conventions.md)).
@@ -73,7 +74,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | ready to build |
 | [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting | ready to build once two open tickets are closed |
 | [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | outline |
-| [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `at-source-inventory`; analyst/author/review-document prompts | outline |
+| [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
 | [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Meta-Agent prompts, Parallel Mode | outline |
 | [P6](roadmap/phase-6-api-and-mcp.md) | HTTP API and MCP adapters from the same contracts | outline |

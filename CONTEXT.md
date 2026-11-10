@@ -87,6 +87,24 @@ _Avoid_: source link, citation
 How well a claim is backed: observed (seen in the sources), inferred (derived from observations) or hypothesis (assumed, unconfirmed).
 _Avoid_: certainty, probability
 
+## Facts
+
+**Fact**:
+An entity (such as a file or build unit) or a relation between two entities, extracted deterministically from source code; generated data, never a Document.
+_Avoid_: finding (a Finding is a Document), observation, record
+
+**Fact Base**:
+All Scans of a Workspace.
+_Avoid_: fact store, knowledge base, inventory
+
+**Scan**:
+One immutable extraction run over the scan roots, producing Facts and tied to the file hashes it saw.
+_Avoid_: snapshot (used for Set items), inventory run
+
+**Extractor**:
+A named, versioned rule set or command that produces Facts of the kinds it declares.
+_Avoid_: parser, scanner, analyzer
+
 ## Work
 
 **Task**:
@@ -188,7 +206,7 @@ One AI CLI invocation on a rendered prompt, acting in a single role, reading inp
 _Avoid_: bot, assistant, worker
 
 **Tool**:
-A deterministic Java CLI program that does one thing well; contains no AI.
+A deterministic Java CLI program that does one thing well, exposed through one or more executables that each offer a subset of its operations; contains no AI.
 _Avoid_: utility, script, agent
 
 **Orchestrator**:

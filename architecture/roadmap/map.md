@@ -3,7 +3,7 @@ labels: [wayfinder:map]
 status: open
 ---
 
-> **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). The first and last touch P1's Document handling and type schemas, so P1 waits for them (the first is now resolved; Document queries too). P0 stays ready to build.
+> **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). The first and last touch P1's Document handling and type schemas, so P1 waits for them (the first is now resolved; Document queries and Source inventory facts too). P0 stays ready to build.
 
 # Map: Build Roadmap for agent-tools
 
@@ -31,6 +31,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Source inventory facts](tickets/018-source-inventory-facts.md): one `facts` Tool exposed as `at-source-inventory` (P3) and `at-facts` (P7) via tag-selected operations ([ADR 0005](../adr/0005-tool-with-several-executables.md)); entity/relation JSONL with `<kind>:<key>` ids, registered kinds, Evidence Anchor locations; immutable hashed Scans in `<ws>/facts/`; P3 extracts files, directories, build units; lexical and external Extractors; chunks later.
 - [Document queries](tickets/017-document-queries.md): Agent Commands `at-doc find`/`show`; AND-ed `--where` dot-path filters (`=`, `!=`, `~`), one-step links both ways, `--covers` for evidence ranges, `--grep` bodies; superseded hidden by default; `json`/`jsonl` summaries; index holds full frontmatter; Sets use `command: at-doc find`.
 - [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md): closed type schemas plus additive Type Extensions; `rel` registry via `x-rels` per type; generic optional `evidence` anchors (path, lines, Tool-computed hash) with stale checks; shared `$defs/confidence`, no generic field.
 
@@ -54,16 +55,16 @@ Settled while charting (recorded in [VISION.md](../VISION.md)): Build Roadmap vs
 
 ## Not yet specified
 
-- **Spec/ADR tool and document store (P2)**: commands, templates for specs/ADRs, how lint/validate checks document types. (Queries are settled: [Document queries](tickets/017-document-queries.md).)
+- **Spec/ADR tool and document store (P2)**: commands, templates for specs/ADRs, how lint/validate checks document types. (Queries are settled: [Document queries](tickets/017-document-queries.md).) Whether `at-spec` becomes a second executable of `at-doc`'s Tool ([ADR 0005](../adr/0005-tool-with-several-executables.md)).
 - **prompt-runner (P3)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
-- **source-inventory (P3)**: which deterministic facts are worth extracting from a legacy codebase in any language, and their format: [Source inventory facts](tickets/018-source-inventory-facts.md); deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
+- **source-inventory (P3)**: Fact format, storage and P3 content are settled ([Source inventory facts](tickets/018-source-inventory-facts.md)). Still open: the built-in kind list and Extractor declaration format in detail, the manifest-file catalogue for build units; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
 - **Orchestrator (P5)**: selection, stop conditions and retries are settled ([Task model](tickets/007-task-model.md), [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md)), as are its judgement calls and the Stop Summary ([Prompt inventory](tickets/009-prompt-inventory.md)). Still open: the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
 - **Review gates**: the mechanism is settled (per-Task `review` field, checklist partials per Document Type). Still open: the default `review` setting per role/Document Type, and the content of the built-in checklists.
 - **Parallel Mode**: how the human grants it and how it is scoped.
 - **Test Project setup**: how the Test Project is provisioned as Workspaces (Migration; Documentation Transformation feeding a separate Creation) and what end-to-end checks each phase runs against them.
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).
 - **API/MCP (P6)**: order of adapters, hosting, auth for a local HTTP API.
-- **Analysis at scale (P7)**: Fact Base and reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](tickets/017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
+- **Analysis at scale (P7)**: Extractors beyond build units and the `at-facts` operations (on the format from [Source inventory facts](tickets/018-source-inventory-facts.md)), reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](tickets/017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
 
 ## Out of scope
 

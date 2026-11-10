@@ -13,6 +13,8 @@ Should a Tool's CLI be derived at runtime from its OpenAPI contract by a generic
 
 ## Resolution
 
+> Amended by [Source inventory facts](018-source-inventory-facts.md): a Tool may expose several executables ([ADR 0005](../../adr/0005-tool-with-several-executables.md)). The launcher passes its executable name, and the dispatcher exposes only operations whose standard OpenAPI `tags` include it. Every operation carries at least one executable tag (startup contract check).
+
 Prototype: branch `prototype/openapi-cli-mapping`, file `tools/common/PROTOTYPE-openapi-cli-mapping.html` (single HTML file, open by double-click; stub `task` and `prompt-runner` contracts, six walkthroughs).
 
 **Verdict: derive the CLI at runtime.** A generic dispatcher in `common` reads the Tool's `openapi.yaml` at startup; adding an operation needs no CLI code. `--help` is generated from the contract.

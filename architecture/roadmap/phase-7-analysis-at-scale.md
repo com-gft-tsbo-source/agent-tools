@@ -3,7 +3,7 @@
 **Goal**: source-only reconstruction of large legacy codebases with several sub-components and poor architecture: technical and business models backed by evidence, a frozen as-is baseline, and a mapping to a different target architecture.
 
 **Scope (outline)**, from [Legacy Transformation Method](../../research/legacy-transformation-method.md):
-- **Fact Base**: entity and relation facts extracted from Legacy Source, with file chunking and Legacy Source hashes; extends `at-source-inventory` or becomes a new Tool (`at-facts`), building on [Source inventory facts](tickets/018-source-inventory-facts.md).
+- **Fact Base**: Extractors for symbols, imports, calls, SQL, configuration wiring, endpoints and entry points (lexical rules and external commands), plus `chunk` entities, all added to the `facts` Tool built in P3 without a format change ([Source inventory facts](tickets/018-source-inventory-facts.md)). Its second executable `at-facts` ships here: `show`, `related` (relation traversal), `diff` between Scans.
 - **Reflexion Tool** (`at-reflexion`): high-level model + mapping + facts → convergences, divergences, absences, unmapped coverage, diff to the previous run; also used for conformance checks of Target Source.
 - **Document Types** `model`, `mapping`, `reflexion`, `view`, `rule`, `glossary`, with evidence anchors and confidence on the extension points from [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md).
 - **Deterministic merging** of structured Findings ([Structured Findings](tickets/019-structured-findings.md)); queries by scope and covered file exist from P2 ([Document queries](tickets/017-document-queries.md)); still open: multi-step link traversal and ranked/semantic search over Documents.
