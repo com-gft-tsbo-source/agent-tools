@@ -25,7 +25,8 @@
    - **Generic CLI dispatcher**: operationId → subcommand words, path params → positionals, query/header/body → flags, dotted flags at any depth, `--body '{json}'|@file|-`, `x-cli-name`, `x-cli-stream: ndjson`, generated `--help`, `--version`.
    - Shared conventions: JSON stdout + `--format text|md`, RFC 9457 errors on stderr, exit-code table, Workspace discovery (`--workspace` → `AGENT_TOOLS_WORKSPACE` → upward search for `.agent-tools/`), layered YAML config, `java.util.logging` to `<ws>/.agent-tools/logs/`.
 3. **Launcher templates** in `bin/` (sh + cmd) and the **`dist/` assembly** (`bin/`, shared `lib/`, `prompts/`).
-4. **A demo Tool** (e.g. `at-hello` with a two-operation contract) proving the dispatcher end to end; removed or kept as a fixture at P0 review.
+4. **`tools/CLAUDE.md`** for future sessions: build and test commands, module and package layout, test conventions. Link it from the root `CLAUDE.md`.
+5. **A demo Tool** (e.g. `at-hello` with a two-operation contract) proving the dispatcher end to end; removed or kept as a fixture at P0 review.
 
 ## Done when
 
