@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: Sample Tool
+  version: 2.3.4
+  x-tool: sample
+tags:
+  - name: at-sample
+  - name: at-sample-admin
+paths:
+  /items/{group}:
+    parameters:
+      - name: group
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      operationId: item.add
+      tags: [at-sample]
+      summary: Add an item.
+      parameters:
+        - name: If-Match
+          in: header
+          x-cli-name: revision
+          schema: {type: integer}
+        - name: dryRun
+          in: query
+          schema: {type: boolean}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewItem'}
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /items:
+    get:
+      operationId: item.list
+      tags: [at-sample, at-sample-admin]
+      summary: List items.
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, default: 10}
+        - name: status
+          in: query
+          schema:
+            type: array
+            items: {type: string, enum: [open, done]}
+      responses:
+        '200':
+          description: The items.
+          content:
+            application/json:
+              schema: {type: array}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: purge
+      tags: [at-sample-admin]
+      summary: Delete all items.
+      responses:
+        '200':
+          description: Purged.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /runs:
+    post:
+      operationId: run
+      tags: [at-sample]
+      summary: Run until stopped.
+      x-cli-stream: ndjson
+      parameters:
+        - name: until
+          in: query
+          required: true
+          schema: {type: string, enum: [waiting-for-human, done, iteration-limit, budget-limit, conflict, crash]}
+      responses:
+        '200':
+          description: Events.
+          content:
+            application/x-ndjson:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    NewItem:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, description: The item title.}
+        tags:
+          type: array
+          items: {type: string}
+        weight: {type: number}
+        meta:
+          type: object
+          properties:
+            owner:
+              type: object
+              properties:
+                name: {type: string}
+        children:
+          type: array
+          items: {type: object, properties: {title: {type: string}}}
+    Problem:
+      type: object
+      properties:
+        type: {type: string}
+  responses:
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

@@ -1,0 +1,32 @@
+package com.gft.tsbo.agenttools.common.adapter.cli;
+
+import com.gft.tsbo.agenttools.common.domain.Config;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.port.Environment;
+
+import java.util.Optional;
+import java.util.logging.Logger;
+
+/** What a handler may use besides its request. */
+public interface InvocationContext {
+
+    Config config();
+
+    /** The Workspace, if one was found. Tools that need none never ask. */
+    Optional<Workspace> workspace();
+
+    /** @throws ToolException (usage, exit 2) when no Workspace was found */
+    Workspace requireWorkspace();
+
+    Environment environment();
+
+    Logger logger();
+
+    /**
+     * Writes one event of a streaming operation ({@code x-cli-stream: ndjson}) to stdout.
+     *
+     * @throws IllegalStateException for an operation that does not stream
+     */
+    void emit(String event, Object data);
+}

@@ -1,0 +1,5 @@
+* text=auto
+*.sh text eol=lf
+bin/launcher.sh text eol=lf
+*.cmd text eol=crlf
+

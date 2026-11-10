@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: Demo Tool
+  version: 1.0.0
+  x-tool: hello
+  description: |
+    A demo Tool that proves the generic CLI dispatcher end to end.
+    It greets people and counts down.
+tags:
+  - name: at-hello
+    description: The demo executable.
+paths:
+  /greetings/{name}:
+    get:
+      operationId: greet
+      tags: [at-hello]
+      summary: Greet someone.
+      description: The language defaults to the configuration key hello.default-language.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: Who to greet.
+          schema: {type: string}
+        - name: language
+          in: query
+          description: The greeting's language.
+          schema: {type: string, enum: [en, de]}
+        - name: shout
+          in: query
+          description: Greet in capitals.
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: The greeting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Greeting'}
+        default: {$ref: '#/components/responses/Problem'}
+  /countdowns:
+    post:
+      operationId: countdown
+      tags: [at-hello]
+      summary: Count down to zero, one event per number.
+      x-cli-stream: ndjson
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from]
+              properties:
+                from:
+                  type: integer
+                  description: The number to start from, 0 to 100.
+                label:
+                  type: object
+                  properties:
+                    text:
+                      type: string
+                      description: Said when the countdown reaches zero.
+      responses:
+        '200':
+          description: tick events, then stopped with reason done.
+          content:
+            application/x-ndjson:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    Greeting:
+      type: object
+      required: [text, language]
+      properties:
+        text: {type: string}
+        language: {type: string, enum: [en, de]}
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus the exit code.
+      required: [type, title, status, exit]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

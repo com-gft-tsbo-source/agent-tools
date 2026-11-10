@@ -1,0 +1,7 @@
+target/
+dist/
+workspaces/
+runs/
+.agent-tools/index/
+.agent-tools/logs/
+

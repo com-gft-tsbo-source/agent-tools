@@ -1,0 +1,332 @@
+package com.gft.tsbo.agenttools.common.adapter.cli;
+
+import com.gft.tsbo.agenttools.common.testing.CliHarness;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class CliTest {
+
+    @TempDir
+    Path dir;
+
+    CliHarness cli;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        cli = new CliHarness(new SampleModule(), Files.createDirectories(dir.resolve("cwd")), dir.resolve("home"));
+    }
+
+    private static Object at(Object tree, String... path) {
+        for (var key : path) {
+            tree = ((Map<?, ?>) tree).get(key);
+        }
+        return tree;
+    }
+
+    @Nested
+    class Mapping {
+
+        @Test
+        void pathParametersArePositionalsAndQueryAndHeaderParametersAreFlags() {
+            var run = cli.run("at-sample", "item", "add", "inbox", "--title", "Buy milk", "--revision", "7", "--dry-run");
+
+            assertEquals(0, run.exit(), run.stderr());
+            var echo = run.jsonObject();
+            assertEquals("item.add", echo.get("operation"));
+            assertEquals(Map.of("group", "inbox", "If-Match", 7L, "dryRun", true), echo.get("parameters"));
+            assertEquals(Map.of("title", "Buy milk"), echo.get("body"));
+        }
+
+        @Test
+        void nestedBodyFieldsAreDottedFlagsAndArraysRepeat() {
+            var run = cli.run("at-sample", "item", "add", "inbox", "--title=T", "--tags", "a", "--tags", "b",
+                    "--meta.owner.name", "Ada", "--weight", "1.5");
+
+            assertEquals(0, run.exit(), run.stderr());
+            var body = at(run.json(), "body");
+            assertEquals(List.of("a", "b"), at(body, "tags"));
+            assertEquals("Ada", at(body, "meta", "owner", "name"));
+            assertEquals(1.5, at(body, "weight"));
+        }
+
+        @Test
+        void bodyFlagTakesJsonAndFlagsOverrideItsFields() {
+            var run = cli.run("at-sample", "item", "add", "inbox",
+                    "--body", "{\"title\":\"From JSON\",\"children\":[{\"title\":\"c\"}],\"meta\":{\"owner\":{\"name\":\"X\"}}}",
+                    "--meta.owner.name", "Ada");
+
+            assertEquals(0, run.exit(), run.stderr());
+            var body = at(run.json(), "body");
+            assertEquals("From JSON", at(body, "title"));
+            assertEquals(List.of(Map.of("title", "c")), at(body, "children"));
+            assertEquals("Ada", at(body, "meta", "owner", "name"));
+        }
+
+        @Test
+        void bodyFromFileAndFromStdin() throws IOException {
+            Files.writeString(cli.environment().workingDirectory().resolve("item.json"), "{\"title\":\"From file\"}");
+
+            var fromFile = cli.run("at-sample", "item", "add", "inbox", "--body", "@item.json");
+            var fromStdin = cli.stdin("{\"title\":\"From stdin\"}").run("at-sample", "item", "add", "inbox", "--body", "-");
+
+            assertEquals("From file", at(fromFile.json(), "body", "title"), fromFile.stderr());
+            assertEquals("From stdin", at(fromStdin.json(), "body", "title"), fromStdin.stderr());
+        }
+
+        @Test
+        void negatedBooleanAndSchemaDefault() {
+            var run = cli.run("at-sample", "item", "add", "inbox", "--title", "T", "--no-dry-run");
+            var list = cli.run("at-sample", "item", "list", "--status", "open", "--status", "done");
+
+            assertEquals(false, at(run.json(), "parameters", "dryRun"));
+            assertEquals(Map.of("limit", 10L, "status", List.of("open", "done")), at(list.json(), "parameters"));
+        }
+
+        @Test
+        void globalFlagsMayStandAnywhere() {
+            var run = cli.run("at-sample", "--format", "text", "item", "list", "-q", "--limit", "3");
+
+            assertEquals(0, run.exit(), run.stderr());
+            assertTrue(run.stdout().contains("limit: 3"), run.stdout());
+        }
+    }
+
+    @Nested
+    class UsageErrors {
+
+        private void assertUsage(CliHarness.Run run, String detailPart) {
+            assertAll(
+                    () -> assertEquals(2, run.exit()),
+                    () -> assertEquals("", run.stdout()),
+                    () -> assertEquals("urn:agent-tools:problem:usage", run.problem().get("type")),
+                    () -> assertEquals(400L, run.problem().get("status")),
+                    () -> assertEquals(2L, run.problem().get("exit")),
+                    () -> assertTrue(String.valueOf(run.problem().get("detail")).contains(detailPart),
+                            () -> run.problem().get("detail").toString()));
+        }
+
+        @Test
+        void unknownFlag() {
+            assertUsage(cli.run("at-sample", "item", "list", "--colour", "red"), "unknown flag '--colour'");
+        }
+
+        @Test
+        void missingRequiredBodyField() {
+            assertUsage(cli.run("at-sample", "item", "add", "inbox"), "missing required flag '--title'");
+        }
+
+        @Test
+        void missingAndExtraPositionals() {
+            assertUsage(cli.run("at-sample", "item", "add", "--title", "T"), "missing argument <group>");
+            assertUsage(cli.run("at-sample", "item", "add", "a", "b", "--title", "T"), "unexpected argument 'b'");
+        }
+
+        @Test
+        void wrongTypesAndEnumValues() {
+            assertUsage(cli.run("at-sample", "item", "list", "--limit", "ten"), "expects an integer");
+            assertUsage(cli.run("at-sample", "item", "list", "--status", "lost"), "must be one of [open, done]");
+            assertUsage(cli.run("at-sample", "item", "add", "g", "--body", "{oops"), "--body is not valid JSON");
+        }
+
+        @Test
+        void flagGivenTwice() {
+            assertUsage(cli.run("at-sample", "item", "list", "--limit", "1", "--limit", "2"), "more than once");
+        }
+
+        @Test
+        void commandErrors() {
+            assertUsage(cli.run("at-sample"), "Missing command");
+            assertUsage(cli.run("at-sample", "itme"), "Unknown command 'itme'");
+            assertUsage(cli.run("at-sample", "item"), "is a command group: item add, item list");
+            assertUsage(cli.run("at-sample", "purge"), "Unknown command 'purge'");
+        }
+
+        @Test
+        void badFormat() {
+            assertUsage(cli.run("at-sample", "item", "list", "--format", "xml"), "--format must be json, text or md");
+        }
+    }
+
+    @Nested
+    class Executables {
+
+        @Test
+        void eachExecutableExposesOnlyItsTaggedOperations() {
+            var admin = cli.run("at-sample-admin", "--help");
+
+            assertEquals(0, admin.exit());
+            assertTrue(admin.stdout().contains("item list"));
+            assertTrue(admin.stdout().contains("purge"));
+            assertTrue(!admin.stdout().contains("item add"), admin.stdout());
+        }
+
+        @Test
+        void unknownExecutableIsAnInternalError() {
+            var run = cli.run("at-nothing", "--help");
+
+            assertEquals(1, run.exit());
+            assertTrue(run.problem().get("detail").toString().contains("at-nothing"));
+        }
+    }
+
+    @Nested
+    class HelpAndVersion {
+
+        @Test
+        void operationHelpListsArgumentsFlagsAndBody() {
+            var run = cli.run("at-sample", "item", "add", "--help");
+
+            assertEquals(0, run.exit());
+            assertAll(
+                    () -> assertTrue(run.stdout().startsWith("Usage: at-sample item add <group> [flags]")),
+                    () -> assertTrue(run.stdout().contains("--revision <integer>")),
+                    () -> assertTrue(run.stdout().contains("--dry-run, --no-dry-run")),
+                    () -> assertTrue(run.stdout().contains("--meta.owner.name <string>")),
+                    () -> assertTrue(run.stdout().contains("--tags <string> ...")),
+                    () -> assertTrue(run.stdout().matches("(?s).*--title <string> +The item title\\. Required\\..*"), run.stdout()),
+                    () -> assertTrue(run.stdout().contains("--body <json>|@<file>|-")),
+                    () -> assertTrue(!run.stdout().contains("--children"), "arrays of objects only via --body"));
+        }
+
+        @Test
+        void groupHelp() {
+            var run = cli.run("at-sample", "item", "--help");
+
+            assertEquals(0, run.exit());
+            assertTrue(run.stdout().contains("Usage: at-sample item <command>"));
+            assertTrue(run.stdout().contains("item add"));
+        }
+
+        @Test
+        void versionInEachFormat() {
+            var json = cli.run("at-sample", "--version");
+            var text = cli.run("at-sample", "--version", "--format", "text");
+            var md = cli.run("at-sample", "--version", "--format", "md");
+
+            assertEquals(Map.of("executable", "at-sample", "tool", "sample", "version", "dev", "contract", "2.3.4"), json.json());
+            assertTrue(text.stdout().contains("contract: 2.3.4"), text.stdout());
+            assertTrue(md.stdout().contains("- **contract**: 2.3.4"), md.stdout());
+        }
+    }
+
+    @Nested
+    class Formats {
+
+        @Test
+        void markdownRendersListsOfFlatObjectsAsTables() {
+            var renderer = new Renderer(new com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec());
+
+            var table = renderer.render(List.of(Map.of("id", "T-1"), Map.of("id", "T-2")), OutputFormat.MD);
+
+            assertEquals("| id |\n|---|\n| T-1 |\n| T-2 |\n", table);
+        }
+
+        @Test
+        void textRendersNestedTrees() {
+            var run = cli.run("at-sample", "item", "add", "g", "--title", "T", "--meta.owner.name", "Ada", "--format", "text");
+
+            assertTrue(run.stdout().contains("body:\n  title: T\n  meta:\n    owner:\n      name: Ada\n"), run.stdout());
+        }
+    }
+
+    @Nested
+    class Streaming {
+
+        @Test
+        void eventsThenStoppedWithTheReasonsExitCode() {
+            var expected = Map.of("waiting-for-human", 10, "done", 11, "iteration-limit", 12, "budget-limit", 13);
+            expected.forEach((reason, exit) -> {
+                var run = cli.run("at-sample", "run", "--until", reason);
+
+                assertEquals(exit, run.exit(), reason);
+                var events = run.events();
+                assertEquals(2, events.size());
+                assertEquals(Map.of("ts", "2026-11-10T09:00:00Z", "event", "started", "data", Map.of("step", 1L)), events.get(0));
+                assertEquals("stopped", events.get(1).get("event"));
+                assertEquals(reason, events.get(1).get("reason"));
+            });
+        }
+
+        @Test
+        void aFailureStillEndsWithAStoppedEvent() {
+            var conflict = cli.run("at-sample", "run", "--until", "conflict");
+            var crash = cli.run("at-sample", "run", "--until", "crash");
+
+            assertEquals(4, conflict.exit());
+            assertEquals("conflict", conflict.events().get(1).get("reason"));
+            assertEquals("urn:agent-tools:problem:conflict", conflict.problem().get("type"));
+            assertEquals(1, crash.exit());
+            assertEquals("internal", crash.events().get(1).get("reason"));
+            assertTrue(crash.problem().get("detail").toString().contains("boom"));
+        }
+
+        @Test
+        void textFormatWritesOneLinePerEvent() {
+            var run = cli.run("at-sample", "run", "--until", "done", "--format", "text");
+
+            assertEquals("2026-11-10T09:00:00Z started step=1\n2026-11-10T09:00:00Z stopped done\n", run.stdout());
+        }
+    }
+
+    @Nested
+    class WorkspaceAndConfig {
+
+        @Test
+        void operationNeedingAWorkspaceFailsWithUsageWithoutOne() {
+            var run = cli.run("at-sample-admin", "purge");
+
+            assertEquals(2, run.exit());
+            assertTrue(run.problem().get("detail").toString().startsWith("No Workspace found"));
+        }
+
+        @Test
+        void workspaceConfigAndLogFile() throws IOException {
+            var ws = Files.createDirectories(dir.resolve("ws"));
+            Files.createDirectories(ws.resolve(".agent-tools"));
+            Files.writeString(ws.resolve(".agent-tools/config.yaml"), "sample:\n  colour: green\n");
+            cli.environment().cd(Files.createDirectories(ws.resolve("deep/down")));
+
+            var run = cli.run("at-sample-admin", "purge", "-v");
+
+            assertEquals(0, run.exit(), run.stderr());
+            assertEquals(Map.of("colour", "green", "workspace", ws.toAbsolutePath().normalize().toString()), run.json());
+            var log = Files.readString(ws.resolve(".agent-tools/logs/sample.log"));
+            assertTrue(log.contains("Running purge"), log);
+            assertTrue(run.stderr().contains("Running purge"), "-v echoes the log to stderr");
+        }
+
+        @Test
+        void quietLeavesOnlyTheErrorObject() throws IOException {
+            var ws = Files.createDirectories(dir.resolve("ws/.agent-tools")).getParent();
+            cli.environment().cd(ws);
+
+            var run = cli.run("at-sample", "item", "list", "--limit", "x", "-q");
+
+            assertEquals(1, run.stderr().strip().lines().count(), run.stderr());
+        }
+
+        @Test
+        void userConfigSetsThePersonalDefaultFormat() throws IOException {
+            Files.createDirectories(dir.resolve("home/.agent-tools"));
+            Files.writeString(dir.resolve("home/.agent-tools/config.yaml"), "common:\n  format: text\n");
+
+            var run = cli.run("at-sample", "item", "list");
+            var json = cli.run("at-sample", "item", "list", "--format", "json");
+
+            assertTrue(run.stdout().startsWith("operation: item.list"), run.stdout());
+            assertEquals("item.list", json.jsonObject().get("operation"));
+        }
+    }
+}

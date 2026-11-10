@@ -1,0 +1,268 @@
+package com.gft.tsbo.agenttools.common.adapter.cli;
+
+import com.gft.tsbo.agenttools.common.domain.Config;
+import com.gft.tsbo.agenttools.common.domain.ExitCode;
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.contract.Contract;
+import com.gft.tsbo.agenttools.common.domain.contract.Operation;
+import com.gft.tsbo.agenttools.common.port.Environment;
+import com.gft.tsbo.agenttools.common.port.JsonCodec;
+import com.gft.tsbo.agenttools.common.port.TextFiles;
+import com.gft.tsbo.agenttools.common.port.YamlCodec;
+import com.gft.tsbo.agenttools.common.usecase.DiscoverWorkspace;
+import com.gft.tsbo.agenttools.common.usecase.LoadConfig;
+
+import java.io.InputStream;
+import java.io.PrintStream;
+import java.time.Clock;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * The generic CLI dispatcher: derives one executable's commands, arguments, flags and help from the
+ * Tool's contract and calls the Tool's handlers. No Tool has CLI code of its own (ADR 0002).
+ */
+public final class Cli {
+
+    /** Everything the dispatcher touches outside the process; replaced in tests. */
+    public record Services(Environment environment, TextFiles files, YamlCodec yaml, JsonCodec json,
+                           InputStream stdin, PrintStream stdout, PrintStream stderr, Clock clock) {
+    }
+
+    private final ToolModule module;
+    private final Contract contract;
+    private final Services services;
+    private final Renderer renderer;
+
+    public Cli(ToolModule module, Contract contract, Services services) {
+        this.module = module;
+        this.contract = contract;
+        this.services = services;
+        this.renderer = new Renderer(services.json());
+    }
+
+    /** Runs one invocation of {@code executable} and returns the exit code. */
+    public int run(String executable, List<String> args) {
+        Logging logging = null;
+        Logger logger = null;
+        try {
+            var handlers = checkedHandlers(executable);
+            var operations = contract.operationsOf(executable);
+            var line = CommandLine.parse(args, operations);
+
+            var workspace = new DiscoverWorkspace(services.environment(), services.files()).discover(line.workspace());
+            var flagLayer = line.format()
+                    .<Map<String, Object>>map(f -> Map.of(Config.COMMON, Map.of("format", f.name().toLowerCase(Locale.ROOT))))
+                    .orElse(Map.of());
+            var config = new LoadConfig(services.yaml(), services.files(), services.environment())
+                    .load(module.name(), module.configDefaults(), workspace, line.config(), flagLayer);
+            var format = OutputFormat.parse(config.getString(Config.COMMON, "format").orElse("json"));
+            logging = new Logging(module.name(), workspace, line.verbosity(), services.stderr());
+            logger = logging.logger(module.name());
+
+            if (line.version()) {
+                var version = new LinkedHashMap<String, Object>();
+                version.put("executable", executable);
+                version.put("tool", module.name());
+                version.put("version", module.version());
+                version.put("contract", contract.version());
+                services.stdout().print(renderer.render(version, format));
+                return 0;
+            }
+            if (line.operation().isEmpty()) {
+                return noOperation(executable, operations, line);
+            }
+            var op = line.operation().get();
+            if (line.help()) {
+                services.stdout().print(HelpWriter.operation(executable, op));
+                return 0;
+            }
+            var command = executable + " " + String.join(" ", op.words());
+            var request = new OperationArguments(services.json(), services.files(), services.environment(),
+                    services::stdin).parse(command, op, line.rest());
+            logger.fine(() -> "Running " + op.id() + " with " + request.parameters());
+
+            var context = new Context(config, workspace, logger, op, format);
+            var handler = handlers.get(op.id());
+            if (op.isStreaming()) {
+                return stream(handler, request, context);
+            }
+            if (!(handler.handle(request, context) instanceof Result.Ok ok)) {
+                throw new IllegalStateException("Handler of '" + op.id() + "' returned a stop reason, but the operation does not stream.");
+            }
+            services.stdout().print(renderer.render(ok.body(), format));
+            return 0;
+        } catch (ToolException e) {
+            if (logger != null) {
+                logger.log(Level.FINE, "Failed: " + e.problem().detail(), e);
+            }
+            return fail(e.problem());
+        } catch (RuntimeException e) {
+            if (logger != null) {
+                logger.log(Level.SEVERE, "Internal error", e);
+            }
+            return fail(Problem.internal(e.getClass().getSimpleName() + ": " + e.getMessage()));
+        } finally {
+            services.stdout().flush();
+            if (logging != null) {
+                logging.close();
+            }
+        }
+    }
+
+    private Map<String, OperationHandler> checkedHandlers(String executable) {
+        if (!contract.executables().contains(executable)) {
+            throw new IllegalStateException("Tool '" + module.name() + "' declares no executable '" + executable + "'.");
+        }
+        var handlers = module.handlers();
+        var ids = new HashSet<String>();
+        contract.operations().forEach(op -> ids.add(op.id()));
+        if (!ids.equals(handlers.keySet())) {
+            var missing = new HashSet<>(ids);
+            missing.removeAll(handlers.keySet());
+            var extra = new HashSet<>(handlers.keySet());
+            extra.removeAll(ids);
+            throw new IllegalStateException("Tool '" + module.name() + "' handlers do not match its contract; "
+                    + "operations without a handler: " + missing + ", handlers without an operation: " + extra + ".");
+        }
+        return handlers;
+    }
+
+    private int noOperation(String executable, List<Operation> operations, CommandLine line) {
+        var words = line.words();
+        var group = operations.stream()
+                .filter(op -> op.words().size() > words.size() && op.words().subList(0, words.size()).equals(words))
+                .map(op -> String.join(" ", op.words()))
+                .toList();
+        if (line.help() && (words.isEmpty() || !group.isEmpty())) {
+            services.stdout().print(HelpWriter.group(contract, executable, operations, words));
+            return 0;
+        }
+        if (words.isEmpty()) {
+            throw ToolException.usage("Missing command. Run '" + executable + " --help' for the commands.");
+        }
+        if (!group.isEmpty()) {
+            throw ToolException.usage("'" + executable + " " + String.join(" ", words) + "' is a command group: "
+                    + String.join(", ", group) + ".");
+        }
+        throw ToolException.usage("Unknown command '" + String.join(" ", words) + "'. Run '" + executable
+                + " --help' for the commands.");
+    }
+
+    private int stream(OperationHandler handler, OperationRequest request, Context context) {
+        var finished = new AtomicBoolean();
+        var interrupted = new Thread(() -> {
+            if (finished.compareAndSet(false, true)) {
+                context.stopped(ExitCode.INTERRUPTED.slug(), null);
+            }
+        });
+        Runtime.getRuntime().addShutdownHook(interrupted);
+        try {
+            var result = handler.handle(request, context);
+            if (!(result instanceof Result.Stopped stopped)) {
+                throw new IllegalStateException("Handler of streaming operation '" + request.operation().id()
+                        + "' must return a stop reason.");
+            }
+            if (finished.compareAndSet(false, true)) {
+                context.stopped(stopped.reason().slug(), stopped.data());
+            }
+            return stopped.reason().exit().code();
+        } catch (ToolException e) {
+            if (finished.compareAndSet(false, true)) {
+                context.stopped(e.problem().exit().slug(), e.problem().toTree());
+            }
+            throw e;
+        } catch (RuntimeException e) {
+            if (finished.compareAndSet(false, true)) {
+                context.stopped(ExitCode.INTERNAL.slug(), null);
+            }
+            throw e;
+        } finally {
+            try {
+                Runtime.getRuntime().removeShutdownHook(interrupted);
+            } catch (IllegalStateException shuttingDown) {
+                // the hook is running or has run
+            }
+        }
+    }
+
+    private int fail(Problem problem) {
+        services.stderr().println(services.json().write(problem.toTree()));
+        services.stderr().flush();
+        return problem.exit().code();
+    }
+
+    private final class Context implements InvocationContext {
+        private final Config config;
+        private final Optional<Workspace> workspace;
+        private final Logger logger;
+        private final Operation operation;
+        private final OutputFormat format;
+
+        Context(Config config, Optional<Workspace> workspace, Logger logger, Operation operation, OutputFormat format) {
+            this.config = config;
+            this.workspace = workspace;
+            this.logger = logger;
+            this.operation = operation;
+            this.format = format;
+        }
+
+        @Override
+        public Config config() {
+            return config;
+        }
+
+        @Override
+        public Optional<Workspace> workspace() {
+            return workspace;
+        }
+
+        @Override
+        public Workspace requireWorkspace() {
+            return workspace.orElseThrow(() -> DiscoverWorkspace.notFound(services.environment().workingDirectory()));
+        }
+
+        @Override
+        public Environment environment() {
+            return services.environment();
+        }
+
+        @Override
+        public Logger logger() {
+            return logger;
+        }
+
+        @Override
+        public void emit(String event, Object data) {
+            if (!operation.isStreaming()) {
+                throw new IllegalStateException("Operation '" + operation.id() + "' does not stream.");
+            }
+            write(event, null, data);
+        }
+
+        void stopped(String reason, Object data) {
+            write("stopped", reason, data);
+        }
+
+        private synchronized void write(String event, String reason, Object data) {
+            var line = new LinkedHashMap<String, Object>();
+            line.put("ts", services.clock().instant().toString());
+            line.put("event", event);
+            if (reason != null) {
+                line.put("reason", reason);
+            }
+            line.put("data", data);
+            services.stdout().print(renderer.event(line, format));
+            services.stdout().flush();
+        }
+    }
+}

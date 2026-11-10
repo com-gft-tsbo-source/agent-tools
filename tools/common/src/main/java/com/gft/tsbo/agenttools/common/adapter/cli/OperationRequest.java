@@ -1,0 +1,41 @@
+package com.gft.tsbo.agenttools.common.adapter.cli;
+
+import com.gft.tsbo.agenttools.common.domain.contract.Operation;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * A validated call of one operation, independent of how it arrived (CLI today, HTTP and MCP later).
+ *
+ * @param parameters path, query and header values by their contract name, already converted to
+ *                   their schema type ({@code Long}, {@code Double}, {@code Boolean}, {@code String},
+ *                   or a {@code List} of those); schema defaults are filled in
+ * @param body       the request body as a JSON tree, or {@code null} when none was given
+ */
+public record OperationRequest(Operation operation, Map<String, Object> parameters, Object body) {
+
+    public OperationRequest {
+        parameters = Collections.unmodifiableMap(new LinkedHashMap<>(parameters));
+    }
+
+    public Optional<Object> parameter(String name) {
+        return Optional.ofNullable(parameters.get(name));
+    }
+
+    public Optional<String> string(String name) {
+        return parameter(name).map(String::valueOf);
+    }
+
+    public boolean flag(String name) {
+        return Boolean.TRUE.equals(parameters.get(name));
+    }
+
+    /** The body as an object; empty when none was given. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> bodyObject() {
+        return body instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
+    }
+}
