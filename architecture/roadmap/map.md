@@ -3,7 +3,7 @@ labels: [wayfinder:map]
 status: open
 ---
 
-> **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). The first and last touch P1's Document handling and type schemas, so P1 waits for them. P0 stays ready to build.
+> **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). The first and last touch P1's Document handling and type schemas, so P1 waits for them (the first is now resolved). P0 stays ready to build.
 
 # Map: Build Roadmap for agent-tools
 
@@ -30,6 +30,8 @@ Done when all three hold:
 ## Decisions so far
 
 <!-- one line per closed ticket -->
+
+- [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md): closed type schemas plus additive Type Extensions; `rel` registry via `x-rels` per type; generic optional `evidence` anchors (path, lines, Tool-computed hash) with stale checks; shared `$defs/confidence`, no generic field.
 
 - [Repository layout](tickets/001-repository-layout.md): Tool modules under `tools/`, top-level `prompts/`, `dist/` with shared `lib/`, sh + cmd launchers, `WHITELIST.md` enforced by the parent POM, ADRs in `architecture/adr/`.
 - [Sets and iteration](tickets/012-sets-and-iteration.md): Sets (generators `command`/`task`/`template`/`list`/`outputs-of`; modes `static`/`positional`/`dynamic`) and Loops with inline, nestable steps expanded inside `next`; Command, Update and callable Tasks; `finding` Document Type; all commands allowed (accepted risk); Go templates everywhere ([ADR 0004](../adr/0004-go-templates.md)).

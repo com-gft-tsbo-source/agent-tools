@@ -13,6 +13,8 @@ How is a document identified and typed inside a Workspace: id scheme, path conve
 
 ## Resolution
 
+> Amended by [Extensible frontmatter and references](016-extensible-frontmatter-and-references.md): type schemas are closed but built-ins may be extended (never altered) by Type Extensions; `rel` becomes a registry (built-ins plus `x-rels` declared per type); a generic optional `evidence` field anchors Documents to source locations.
+
 Terms added to `CONTEXT.md`: Document, Legacy Source, Target Source, Document Type, Document ID, Handle, Reference. ADR: [0001 Two identities per Document](../../adr/0001-document-id-and-handle.md).
 
 1. **Scope**: Documents are Markdown + frontmatter files in a Workspace, managed by Tools. Legacy Source (read-only) and Target Source are not Documents. Task inputs/outputs are Documents (by Handle/ID) or source paths (by glob).

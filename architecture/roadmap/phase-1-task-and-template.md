@@ -2,7 +2,7 @@
 
 **Goal**: the two Tools needed to build everything after them (self-hosting). From the end of P1 on, Build Roadmap work is tracked as Tasks and Prompts are rendered from templates.
 
-**Status**: ready to build (after P0 review) once [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md) and [Structured Findings](tickets/019-structured-findings.md) are closed; they touch deliverables 2 and 5 only. P1 is now the largest phase; it may be split into P1a (template engine + Document handling + `at-task` core) and P1b (Sets, Loops, recovery) at P0 review.
+**Status**: ready to build (after P0 review) once [Structured Findings](tickets/019-structured-findings.md) is closed; it touches deliverable 5 only ([Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), which touched deliverables 2 and 5, is resolved). P1 is now the largest phase; it may be split into P1a (template engine + Document handling + `at-task` core) and P1b (Sets, Loops, recovery) at P0 review.
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@
 ## Deliverables
 
 1. **Template engine `common/template`**: a complete Go `text/template` implementation (actions, pipelines, variables, `if`/`else`/`range`/`with`/`define`/`template`/`block`, comments, trim markers `{{-`/`-}}`, custom `delims`) with `missingkey=error`, no escaping, a registered-functions-only library (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `and`, `or`, `not`, `index`, `len`, `slice`, `printf`, `hasPrefix`, `hasSuffix`, `contains`, `lower`, `upper`, `trim`, `join`, `split`, `default`, …), rendering over plain `Map`/`List` data, and a loader hook for the Template Search Path. Covered by a conformance suite derived from Go's documented `text/template` behaviour.
-2. **Document handling in `common`**: Document ID (`<TYPE>-<ULID>`) generation, Handle allocation and Handle ↔ ID translation at the adapter boundary, mandatory frontmatter, typed named `refs` with generated link definitions, `revision` checks, per-type frontmatter schemas (`dist/types/`), rebuildable per-Tool index.
+2. **Document handling in `common`**: Document ID (`<TYPE>-<ULID>`) generation, Handle allocation and Handle ↔ ID translation at the adapter boundary, mandatory frontmatter, typed named `refs` with generated link definitions, `revision` checks, per-type frontmatter schemas (`dist/types/`), rebuildable per-Tool index. Extension points from [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md): closed schemas merged with Type Extensions (`*.ext-<name>.schema.json` in `dist/types/` and `<ws>/.agent-tools/types/`, load error on conflicts); `rel` registry (built-ins plus `x-rels` per type, optional `targets`); optional `evidence` entries (`name?`, `path`, `lines?`, Tool-computed `hash`) with generated link definitions and stale-anchor checks.
 3. **`at-task`** (`tools/task`, contract `openapi.yaml`):
    - **Task List** = all entries in `<ws>/tasks/`: Groups (`G-`, incl. Default Group `G-0000`), Tasks (`T-`), Sets (`S-`), Loops (`L-`).
    - Stored states `open | in-progress | in-review | done | cancelled`; derived `ready` / `blocked`; Loop state derived from its instances.
@@ -41,7 +41,7 @@
    - Template Search Path with `{group}` / `{role}` placeholders, `--template-path`, `path:` direct templates, partials (`{{ template "_partials/…" . }}`) along the same path.
    - Template frontmatter (`role`, `kinds`, `requires`, `outputs`, `agent-commands`) checked by `lint` and by `at-task create`.
    - Operations: Agent Command `render`; `which`, `lint`.
-5. **Built-in types and a first Prompt Template**: frontmatter schemas for the twelve Document Types (`brief`, `analysis`, `spec`, `adr`, `transformation-plan`, `group`, `task`, `set`, `loop`, `finding`, `review-report`, `run`); one minimal template + partial listing the `at-task` Agent Commands, to exercise `render` end to end.
+5. **Built-in types and a first Prompt Template**: frontmatter schemas for the twelve Document Types (`brief`, `analysis`, `spec`, `adr`, `transformation-plan`, `group`, `task`, `set`, `loop`, `finding`, `review-report`, `run`), plus the shared `$defs/confidence` (`observed | inferred | hypothesis`); one minimal template + partial listing the `at-task` Agent Commands, to exercise `render` end to end.
 
 ## Done when
 

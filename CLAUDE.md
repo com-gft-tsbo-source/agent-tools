@@ -29,11 +29,12 @@ Reopen the Wayfinder map (`/mattpocock-skills:wayfinder architecture/roadmap/map
 
 ## Git workflow
 
-Work branch off `main` → commits → PR to `main`. The `gh` CLI is not installed: push the branch and give the user `https://github.com/com-gft-tsbo-source/agent-tools/compare/main...<branch>`.
+Work branch off `main` → commits → PR to `main`. Create the PR with the `gh` CLI at `C:\Users\tsbo\Apps\gh\bin\gh.exe` (not on `PATH`): push the branch, write the body to a file in the scratchpad, then `& "C:\Users\tsbo\Apps\gh\bin\gh.exe" pr create --base main --title '…' --body-file <file>`. Check first with `gh pr list --head <branch>`, since the user may already have opened one.
 
 ## Environment gotchas (Windows)
 
 - Run git through the PowerShell tool. The Bash tool's working-directory handling is unreliable on this machine.
 - Multi-line commit messages: write the message to a file in the scratchpad, then `git commit -F <file>`. PowerShell 5.1 splits multi-line `-m` arguments.
+- Double quotes inside arguments to native programs (e.g. a `gh` title) must be escaped as `\"` in PowerShell 5.1, or the argument is split at the spaces.
 - If `git add <dir>` fails with "unable to create temporary file", stage the files one by one.
 - SSH pushes fail when the user's key isn't loaded ("Permission denied (publickey)"). Report it to the user, who will push.

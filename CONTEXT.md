@@ -71,9 +71,21 @@ _Avoid_: UUID, key
 The short, human- and Agent-facing name of a Document (type prefix plus a sequence number), unique within a Workspace, never changed or reused, translated to the Document ID at the Tool boundary.
 _Avoid_: short id, alias, number
 
+**Type Extension**:
+An additive addition to a built-in Document Type, contributed by the framework or a Workspace: it adds optional fields or relation kinds, never changes the built-in ones.
+_Avoid_: custom field, plugin, override
+
 **Reference**:
-A typed relation from one Document to another (derives-from, implements, supersedes, reviews, depends-on).
+A typed relation from one Document to another; the five built-in relation kinds (derives-from, implements, supersedes, reviews, depends-on) can be supplemented per Document Type.
 _Avoid_: link, dependency
+
+**Evidence Anchor**:
+A pointer from a Document to a location in source code that is not a Document (a file, optionally a line range), fixed by a content hash so it can be detected as stale.
+_Avoid_: source link, citation
+
+**Confidence**:
+How well a claim is backed: observed (seen in the sources), inferred (derived from observations) or hypothesis (assumed, unconfirmed).
+_Avoid_: certainty, probability
 
 ## Work
 
