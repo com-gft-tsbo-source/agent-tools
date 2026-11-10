@@ -6,4 +6,4 @@
 
 **Prompt Templates** (per [Prompt inventory](tickets/009-prompt-inventory.md)): `analyst/system-overview`, `analyst/module-analysis`, `analyst/behaviour-inventory`, `author/target-adr` (given architecture or options + Blocker), `author/component-spec`, `reviewer/review-document`; partials `agent-commands`, `document-conventions`, `blocker-protocol`, `finish-checklist`, `checklists/<document-type>`; schema for the `brief` Document Type.
 
-**To add detail**: resolve the map's fog on prompt-runner, source-inventory and Test Project setup; use findings of [Headless AI CLI invocation](tickets/003-headless-ai-cli.md) and [Prompt inventory](tickets/009-prompt-inventory.md).
+**To add detail**: resolve [Source inventory facts](tickets/018-source-inventory-facts.md) and the map's fog on prompt-runner, the rest of source-inventory and Test Project setup; apply [Structured Findings](tickets/019-structured-findings.md) to the analyst templates; use findings of [Headless AI CLI invocation](tickets/003-headless-ai-cli.md) and [Prompt inventory](tickets/009-prompt-inventory.md).

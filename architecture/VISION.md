@@ -1,6 +1,6 @@
 # Vision
 
-> Status: complete for the Build Roadmap's planning stage (all decisions in [roadmap/map.md](roadmap/map.md) resolved, last on 2026-11-06). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings); see [roadmap/map.md](roadmap/map.md). All earlier decisions stand. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
 
 ## Goal
 
@@ -70,14 +70,15 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | Phase | Content | Status |
 |---|---|---|
 | [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | ready to build |
-| [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting | ready to build |
+| [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting | ready to build once two open tickets are closed |
 | [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | outline |
 | [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
 | [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Meta-Agent prompts, Parallel Mode | outline |
 | [P6](roadmap/phase-6-api-and-mcp.md) | HTTP API and MCP adapters from the same contracts | outline |
+| [P7](roadmap/phase-7-analysis-at-scale.md) | Analysis at scale: fact base, reflexion models, evidence-backed technical and business models for large legacy codebases | outline |
 
-Phases P2–P6 are detailed as their turn comes, from the open areas listed in the map's "Not yet specified" section.
+Phases P2–P7 are detailed as their turn comes, from the open areas listed in the map's "Not yet specified" section.
 
 ## Test Project
 
