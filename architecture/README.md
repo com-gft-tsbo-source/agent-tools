@@ -55,6 +55,9 @@ agent-tools/
 | doc | `at-doc` | Document storage and retrieval, including queries (`find`) by any frontmatter field, link and evidence; `lint`/`validate` of document types and links | P2 |
 | prompt-runner | `at-prompt-runner` | Runs one Agent (or the Orchestrator loop) via a pluggable AI-CLI adapter; records each Run | P3 |
 | workspace | `at-workspace` | `init` / `status` of a Transformation Workspace | P3 |
-| source-inventory | `at-source-inventory` | Deterministic scan of a legacy codebase (files, languages, sizes, module graph) | P3 |
+| facts | `at-source-inventory` | Scans of source trees into Facts (files, languages, sizes, build units, module graph); drift, summary, `find` | P3 |
+| | `at-facts` | Questions about the Fact Base: `find`, `show`, relation traversal, diff between Scans | P7 |
 
-Every Tool: separate executable, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](roadmap/tickets/004-openapi-cli-mapping.md)), shared behaviour per [CLI conventions](roadmap/tickets/005-cli-conventions.md).
+The `facts` Tool owns the Fact Base (`<ws>/facts/`, format per [Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)) and is exposed through two executables, each a tag-selected subset of one contract ([ADR 0005](adr/0005-tool-with-several-executables.md)).
+
+Every Tool: one or more executables, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](roadmap/tickets/004-openapi-cli-mapping.md)), shared behaviour per [CLI conventions](roadmap/tickets/005-cli-conventions.md).
