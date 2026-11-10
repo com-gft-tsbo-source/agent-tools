@@ -2,7 +2,7 @@
 
 **Goal**: the two Tools needed to build everything after them (self-hosting). From the end of P1 on, Build Roadmap work is tracked as Tasks and Prompts are rendered from templates.
 
-**Status**: ready to build (after P0 review). P1 is now the largest phase; it may be split into P1a (template engine + Document handling + `at-task` core) and P1b (Sets, Loops, recovery) at P0 review.
+**Status**: ready to build (after P0 review) once [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md) and [Structured Findings](tickets/019-structured-findings.md) are closed; they touch deliverables 2 and 5 only. P1 is now the largest phase; it may be split into P1a (template engine + Document handling + `at-task` core) and P1b (Sets, Loops, recovery) at P0 review.
 
 ## Prerequisites
 

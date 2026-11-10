@@ -1,9 +1,9 @@
 ---
 labels: [wayfinder:map]
-status: closed
+status: open
 ---
 
-> **Closed again 2026-11-06: destination reached.** Reopened on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs; all of these are resolved, and the template language switched to Go `text/template` ([ADR 0004](../adr/0004-go-templates.md)). P0 and P1 are ready to build; P2–P6 carry outlines plus instructions for adding detail. Read-only planning history from here on; "Not yet specified" is the starting point for detailing P2–P6.
+> **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). The first and last touch P1's Document handling and type schemas, so P1 waits for them. P0 stays ready to build.
 
 # Map: Build Roadmap for agent-tools
 
@@ -12,7 +12,7 @@ status: closed
 Done when all three hold:
 
 1. `architecture/VISION.md` summarises the big-picture design decisions.
-2. `architecture/roadmap/` holds one file per phase (P0–P6) describing the road ahead; P0 and P1 are ready to build, later phases may carry instructions for adding detail.
+2. `architecture/roadmap/` holds one file per phase (P0–P7) describing the road ahead; P0 and P1 are ready to build, later phases may carry instructions for adding detail.
 3. `architecture/README.md` contains the repository layout and the list of Tools.
 
 ## Notes
@@ -51,15 +51,16 @@ Settled while charting (recorded in [VISION.md](../VISION.md)): Build Roadmap vs
 
 ## Not yet specified
 
-- **Spec/ADR tool and document store (P2)**: commands, templates for specs/ADRs, retrieval beyond id/type/link, how lint/validate checks document types.
+- **Spec/ADR tool and document store (P2)**: commands, templates for specs/ADRs, how lint/validate checks document types. Retrieval beyond id/type/link: [Document queries](tickets/017-document-queries.md).
 - **prompt-runner (P3)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
-- **source-inventory (P3)**: which deterministic facts are worth extracting from a legacy codebase in any language; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
+- **source-inventory (P3)**: which deterministic facts are worth extracting from a legacy codebase in any language, and their format: [Source inventory facts](tickets/018-source-inventory-facts.md); deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
 - **Orchestrator (P5)**: selection, stop conditions and retries are settled ([Task model](tickets/007-task-model.md), [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md)), as are its judgement calls and the Stop Summary ([Prompt inventory](tickets/009-prompt-inventory.md)). Still open: the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
 - **Review gates**: the mechanism is settled (per-Task `review` field, checklist partials per Document Type). Still open: the default `review` setting per role/Document Type, and the content of the built-in checklists.
 - **Parallel Mode**: how the human grants it and how it is scoped.
 - **Test Project setup**: how the Test Project is provisioned as Workspaces (Migration; Documentation Transformation feeding a separate Creation) and what end-to-end checks each phase runs against them.
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).
 - **API/MCP (P6)**: order of adapters, hosting, auth for a local HTTP API.
+- **Analysis at scale (P7)**: Fact Base and reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project. Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
 
 ## Out of scope
 

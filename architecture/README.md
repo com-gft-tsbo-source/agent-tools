@@ -16,6 +16,7 @@ agent-tools/
 │   ├── README.md           this file
 │   ├── adr/                framework ADRs, NNNN-slug.md
 │   └── roadmap/            Build Roadmap: map, tickets, phase files
+├── research/               research notes behind tickets and phases, <slug>.md (planning input, not decisions)
 ├── tools/
 │   ├── common/             shared module
 │   └── <tool>/             one Maven module per Tool
