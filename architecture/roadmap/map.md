@@ -1,9 +1,9 @@
 ---
 labels: [wayfinder:map]
-status: open
+status: closed
 ---
 
-> **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). The first and last touch P1's Document handling and type schemas, so P1 waits for them (the first is now resolved; Document queries and Source inventory facts too). P0 stays ready to build.
+> **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). All four are resolved; the map was **closed again on 2026-11-10**. P0 and P1 are ready to build.
 
 # Map: Build Roadmap for agent-tools
 
@@ -31,6 +31,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Structured Findings](tickets/019-structured-findings.md): required Finding Kind (`finding.kind-<name>.schema.json` registry, built-in `note`) with frontmatter `items` (`key` = Fact id or `x-key` pattern, `confidence`, evidence names, flat fields); violation at `finish` = Failed Run; grouping by (kind, key) and reserved `x-merge` fixed now, the merge operation in P7.
 - [Source inventory facts](tickets/018-source-inventory-facts.md): one `facts` Tool exposed as `at-source-inventory` (P3) and `at-facts` (P7) via tag-selected operations ([ADR 0005](../adr/0005-tool-with-several-executables.md)); entity/relation JSONL with `<kind>:<key>` ids, registered kinds, Evidence Anchor locations; immutable hashed Scans in `<ws>/facts/`; P3 extracts files, directories, build units; lexical and external Extractors; chunks later.
 - [Document queries](tickets/017-document-queries.md): Agent Commands `at-doc find`/`show`; AND-ed `--where` dot-path filters (`=`, `!=`, `~`), one-step links both ways, `--covers` for evidence ranges, `--grep` bodies; superseded hidden by default; `json`/`jsonl` summaries; index holds full frontmatter; Sets use `command: at-doc find`.
 - [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md): closed type schemas plus additive Type Extensions; `rel` registry via `x-rels` per type; generic optional `evidence` anchors (path, lines, Tool-computed hash) with stale checks; shared `$defs/confidence`, no generic field.

@@ -1,6 +1,6 @@
 # Vision
 
-> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings); see [roadmap/map.md](roadmap/map.md). All earlier decisions stand. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; see [roadmap/map.md](roadmap/map.md). P0 and P1 are ready to build. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
 
 ## Goal
 
@@ -60,7 +60,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 - **Plain files as storage**: Documents (incl. Tasks) are Markdown with frontmatter carrying a `revision` for optimistic concurrency. Each Tool owns a JSON index that is only a rebuildable cache.
 - **Strict but extensible Documents**: type schemas reject unknown fields, yet built-in types can be extended (never altered) by Type Extensions, relation kinds can be declared per type, and any Document can anchor its claims in source code through hashed Evidence Anchors that `lint` reports when stale ([Extensible frontmatter and references](roadmap/tickets/016-extensible-frontmatter-and-references.md)).
 - **Cheap to interrupt**: a Run that ends abnormally releases its Task. Aborted Runs (credits, machine) cost no attempt, failed Runs count towards a limit that raises a Blocker, and expired Leases clean up stale Tasks without a daemon. Tasks with overlapping outputs never run at the same time ([Recovering from aborted Runs](roadmap/tickets/013-recovering-from-aborted-runs.md)).
-- **Large inputs in small Tasks**: Sets (static, positional or dynamic lists from a command, a Task, a template or inline values) and nestable Loops expand into many small Instance Tasks, whose Findings are combined by reduce Tasks. Every shell command is allowed — an accepted risk, made traceable through Run records ([Sets and iteration](roadmap/tickets/012-sets-and-iteration.md)).
+- **Large inputs in small Tasks**: Sets (static, positional or dynamic lists from a command, a Task, a template or inline values) and nestable Loops expand into many small Instance Tasks, whose Findings are combined by reduce Tasks. Findings carry keyed, schema-checked claims of a declared Finding Kind, so a Tool can merge them without an Agent ([Structured Findings](roadmap/tickets/019-structured-findings.md)). Every shell command is allowed — an accepted risk, made traceable through Run records ([Sets and iteration](roadmap/tickets/012-sets-and-iteration.md)).
 - **Two identities**: an internal Document ID (`SPEC-<ULID>`) that never changes, and a short Handle (`SPEC-0007`) that humans and Agents use ([ADR 0001](adr/0001-document-id-and-handle.md)).
 - **Approved means frozen**: approved Documents are never edited, only superseded, so every piece of code can be traced to exactly the spec it was built from.
 - **No git in the product**: the framework never uses git for its operation (development of the framework uses git normally).
