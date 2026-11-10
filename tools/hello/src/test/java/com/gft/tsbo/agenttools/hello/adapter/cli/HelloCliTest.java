@@ -1,6 +1,6 @@
 package com.gft.tsbo.agenttools.hello.adapter.cli;
 
-import com.gft.tsbo.agenttools.common.adapter.cli.ToolModule;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,6 +72,14 @@ class HelloCliTest {
 
         assertEquals(5, run.exit());
         assertEquals("urn:agent-tools:problem:rejected", run.problem().get("type"));
+    }
+
+    @Test
+    void aWronglyTypedBodyIsAUsageErrorNotACrash() {
+        var run = cli.run("at-hello", "countdown", "--body", "{\"from\": \"x\"}");
+
+        assertEquals(2, run.exit(), run.stderr());
+        assertTrue(run.problem().get("detail").toString().contains("body.from must be an integer"), run.stderr());
     }
 
     @Test

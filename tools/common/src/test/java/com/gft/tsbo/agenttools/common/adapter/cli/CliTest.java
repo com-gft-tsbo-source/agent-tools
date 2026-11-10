@@ -141,6 +141,17 @@ class CliTest {
         }
 
         @Test
+        void theBodyIsValidatedAgainstItsSchemaAtAnyDepth() {
+            assertUsage(cli.run("at-sample", "item", "add", "g", "--body", "{\"title\":5}"),
+                    "body.title must be a string, not 5.");
+            assertUsage(cli.run("at-sample", "item", "add", "g", "--body", "{\"title\":\"t\",\"children\":[{\"title\":true}]}"),
+                    "body.children[0].title must be a string");
+            assertUsage(cli.run("at-sample", "item", "add", "g", "--body", "[1]"), "body must be an object, not an array.");
+            assertUsage(cli.run("at-sample", "item", "add", "g", "--body", "[1]", "--title", "t"),
+                    "body flags need --body to be a JSON object");
+        }
+
+        @Test
         void flagGivenTwice() {
             assertUsage(cli.run("at-sample", "item", "list", "--limit", "1", "--limit", "2"), "more than once");
         }

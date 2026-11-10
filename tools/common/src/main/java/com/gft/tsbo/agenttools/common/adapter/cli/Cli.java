@@ -1,5 +1,11 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
+import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
+import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+
 import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.Problem;
@@ -23,7 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -159,12 +164,7 @@ public final class Cli {
     }
 
     private int stream(OperationHandler handler, OperationRequest request, Context context) {
-        var finished = new AtomicBoolean();
-        var interrupted = new Thread(() -> {
-            if (finished.compareAndSet(false, true)) {
-                context.stopped(ExitCode.INTERRUPTED.slug(), null);
-            }
-        });
+        var interrupted = new Thread(() -> context.stop(ExitCode.INTERRUPTED.slug(), null));
         Runtime.getRuntime().addShutdownHook(interrupted);
         try {
             var result = handler.handle(request, context);
@@ -172,19 +172,13 @@ public final class Cli {
                 throw new IllegalStateException("Handler of streaming operation '" + request.operation().id()
                         + "' must return a stop reason.");
             }
-            if (finished.compareAndSet(false, true)) {
-                context.stopped(stopped.reason().slug(), stopped.data());
-            }
+            context.stop(stopped.reason().slug(), stopped.data());
             return stopped.reason().exit().code();
         } catch (ToolException e) {
-            if (finished.compareAndSet(false, true)) {
-                context.stopped(e.problem().exit().slug(), e.problem().toTree());
-            }
+            context.stop(e.problem().exit().slug(), e.problem().toTree());
             throw e;
         } catch (RuntimeException e) {
-            if (finished.compareAndSet(false, true)) {
-                context.stopped(ExitCode.INTERNAL.slug(), null);
-            }
+            context.stop(ExitCode.INTERNAL.slug(), null);
             throw e;
         } finally {
             try {
@@ -207,6 +201,7 @@ public final class Cli {
         private final Logger logger;
         private final Operation operation;
         private final OutputFormat format;
+        private boolean stopped;
 
         Context(Config config, Optional<Workspace> workspace, Logger logger, Operation operation, OutputFormat format) {
             this.config = config;
@@ -242,18 +237,24 @@ public final class Cli {
         }
 
         @Override
-        public void emit(String event, Object data) {
+        public synchronized void emit(String event, Object data) {
             if (!operation.isStreaming()) {
                 throw new IllegalStateException("Operation '" + operation.id() + "' does not stream.");
             }
-            write(event, null, data);
+            if (!stopped) {
+                write(event, null, data);
+            }
         }
 
-        void stopped(String reason, Object data) {
-            write("stopped", reason, data);
+        /** Writes the final {@code stopped} event once; later events, and later stops, are dropped. */
+        synchronized void stop(String reason, Object data) {
+            if (!stopped) {
+                stopped = true;
+                write("stopped", reason, data);
+            }
         }
 
-        private synchronized void write(String event, String reason, Object data) {
+        private void write(String event, String reason, Object data) {
             var line = new LinkedHashMap<String, Object>();
             line.put("ts", services.clock().instant().toString());
             line.put("event", event);

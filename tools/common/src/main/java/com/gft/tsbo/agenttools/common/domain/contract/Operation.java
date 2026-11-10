@@ -1,6 +1,8 @@
 package com.gft.tsbo.agenttools.common.domain.contract;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,7 +24,7 @@ public record Operation(String id, String method, String path, String summary, S
     public Operation {
         tags = List.copyOf(tags);
         parameters = List.copyOf(parameters);
-        responses = Map.copyOf(responses);
+        responses = Collections.unmodifiableMap(new LinkedHashMap<>(responses));
     }
 
     /** The subcommand words: {@code blocker.add} → {@code [blocker, add]}. */

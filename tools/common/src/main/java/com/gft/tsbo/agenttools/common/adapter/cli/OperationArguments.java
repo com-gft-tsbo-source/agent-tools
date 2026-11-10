@@ -1,10 +1,13 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
+
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.contract.Flag;
 import com.gft.tsbo.agenttools.common.domain.contract.Operation;
 import com.gft.tsbo.agenttools.common.domain.contract.Parameter;
 import com.gft.tsbo.agenttools.common.domain.contract.Schema;
+import com.gft.tsbo.agenttools.common.domain.contract.SchemaValidation;
 import com.gft.tsbo.agenttools.common.port.Environment;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
@@ -150,6 +153,12 @@ public final class OperationArguments {
         }
         if (body == null && operation.bodyRequired()) {
             throw usage(command, "missing the request body; pass it with --body.");
+        }
+        if (body != null) {
+            var violations = SchemaValidation.validate(schema, body, "body");
+            if (!violations.isEmpty()) {
+                throw usage(command, String.join(" ", violations));
+            }
         }
         return body;
     }

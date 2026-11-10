@@ -1,5 +1,11 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
+import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
+import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;

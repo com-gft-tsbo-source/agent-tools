@@ -2,7 +2,7 @@ package com.gft.tsbo.agenttools.common.testing;
 
 import com.gft.tsbo.agenttools.common.adapter.cli.Cli;
 import com.gft.tsbo.agenttools.common.adapter.cli.Launcher;
-import com.gft.tsbo.agenttools.common.adapter.cli.ToolModule;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;

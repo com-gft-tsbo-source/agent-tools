@@ -1,6 +1,6 @@
 package com.gft.tsbo.agenttools.assembly;
 
-import com.gft.tsbo.agenttools.common.adapter.cli.ToolModule;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.usecase.LoadContract;
 
@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.ServiceLoader;
 
 /**
@@ -31,9 +32,15 @@ public final class WriteLaunchers {
         var cmd = lf(Files.readString(templates.resolve("launcher.cmd"), StandardCharsets.UTF_8)).replace("\n", "\r\n");
         var loader = new LoadContract(new SnakeYamlCodec());
 
+        var owners = new HashMap<String, String>();
         for (var module : ServiceLoader.load(ToolModule.class)) {
             var contract = loader.load(module.contract(), module.contractLocation().toString());
             for (var executable : contract.executables()) {
+                var owner = owners.putIfAbsent(executable, contract.tool());
+                if (owner != null) {
+                    throw new IllegalStateException("Executable '" + executable + "' is declared by both Tool '"
+                            + owner + "' and Tool '" + contract.tool() + "'.");
+                }
                 var script = out.resolve(executable);
                 Files.writeString(script, sh.replace(PLACEHOLDER, executable), StandardCharsets.UTF_8);
                 script.toFile().setExecutable(true, false);

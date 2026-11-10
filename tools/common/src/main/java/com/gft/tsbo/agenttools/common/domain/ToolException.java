@@ -3,6 +3,8 @@ package com.gft.tsbo.agenttools.common.domain;
 /** An expected failure of a Tool operation. Adapters turn it into their error response. */
 public class ToolException extends RuntimeException {
 
+    private static final long serialVersionUID = 1L;
+
     private final transient Problem problem;
 
     public ToolException(Problem problem) {

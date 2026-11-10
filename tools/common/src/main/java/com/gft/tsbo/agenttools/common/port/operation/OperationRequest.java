@@ -1,4 +1,4 @@
-package com.gft.tsbo.agenttools.common.adapter.cli;
+package com.gft.tsbo.agenttools.common.port.operation;
 
 import com.gft.tsbo.agenttools.common.domain.contract.Operation;
 
@@ -12,8 +12,9 @@ import java.util.Optional;
  *
  * @param parameters path, query and header values by their contract name, already converted to
  *                   their schema type ({@code Long}, {@code Double}, {@code Boolean}, {@code String},
- *                   or a {@code List} of those); schema defaults are filled in
- * @param body       the request body as a JSON tree, or {@code null} when none was given
+ *                   or a {@code List} of those); their schema defaults are filled in
+ * @param body       the request body as a JSON tree, validated against the body schema (types, enums,
+ *                   required properties at any depth), or {@code null} when none was given
  */
 public record OperationRequest(Operation operation, Map<String, Object> parameters, Object body) {
 

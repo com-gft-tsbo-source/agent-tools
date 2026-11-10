@@ -126,7 +126,15 @@ public final class LoadContract {
             var info = map(root.get("info"));
             var executables = new ArrayList<String>();
             for (var tag : list(root.get("tags"))) {
-                executables.add(string(map(tag).get("name")));
+                var name = string(map(tag).get("name"));
+                if (name == null) {
+                    violations.add("Every top-level tag must be a mapping with a 'name', found '" + tag + "'.");
+                } else {
+                    executables.add(name);
+                }
+            }
+            if (!(root.get("paths") instanceof Map)) {
+                violations.add("'paths' must be a mapping of paths to operations.");
             }
             var operations = new ArrayList<Operation>();
             map(root.get("paths")).forEach((path, item) -> operations.addAll(pathItem(path, map(item))));

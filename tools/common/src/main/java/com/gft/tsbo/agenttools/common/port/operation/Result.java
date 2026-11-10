@@ -1,4 +1,4 @@
-package com.gft.tsbo.agenttools.common.adapter.cli;
+package com.gft.tsbo.agenttools.common.port.operation;
 
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 

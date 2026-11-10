@@ -72,6 +72,14 @@ class DiscoverWorkspaceTest {
     }
 
     @Test
+    void theUserHomeWithItsConfigDirectoryIsNoWorkspace() throws IOException {
+        var home = workspace(dir.resolve("home"));
+        environment = new FakeEnvironment(Files.createDirectories(home.resolve("projects/x")), home);
+
+        assertEquals(Optional.empty(), discover(null));
+    }
+
+    @Test
     void anExplicitDirectoryWithoutMarkerIsAUsageError() {
         var e = assertThrows(ToolException.class, () -> discover(dir.toString()));
         environment.set(DiscoverWorkspace.ENV, dir.resolve("missing").toString());

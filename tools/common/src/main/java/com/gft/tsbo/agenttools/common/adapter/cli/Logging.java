@@ -20,9 +20,8 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 /**
- * java.util.logging for one run: {@code <ws>/.agent-tools/logs/<tool>.log} when there is a Workspace;
- * on stderr everything with {@code -v}, warnings by default, nothing with {@code -q}. Without a
- * Workspace, stderr gets the log only with {@code -v}.
+ * java.util.logging for one run: {@code <ws>/.agent-tools/logs/<tool>.log} when there is a Workspace,
+ * echoed to stderr only with {@code -v}. Otherwise stderr carries nothing but the error object.
  */
 final class Logging implements AutoCloseable {
 
@@ -51,14 +50,9 @@ final class Logging implements AutoCloseable {
                 throw new UncheckedIOException("Cannot open the log in " + workspace.get().logs(), e);
             }
         }
-        Level stderrLevel = switch (verbosity) {
-            case VERBOSE -> Level.FINE;
-            case NORMAL -> workspace.isPresent() ? Level.WARNING : Level.OFF;
-            case QUIET -> Level.OFF;
-        };
-        if (stderrLevel != Level.OFF) {
+        if (verbose) {
             var console = new StderrHandler(stderr);
-            console.setLevel(stderrLevel);
+            console.setLevel(Level.FINE);
             add(console);
         }
     }

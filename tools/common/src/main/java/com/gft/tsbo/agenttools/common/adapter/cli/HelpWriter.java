@@ -79,7 +79,7 @@ public final class HelpWriter {
             out.append("\nArguments:\n");
             var rows = new ArrayList<String[]>();
             for (Parameter p : op.pathParameters()) {
-                rows.add(new String[]{"<" + p.name() + ">", describe(p.schema(), p.description(), true)});
+                rows.add(new String[]{"<" + p.name() + ">", describe(p.schema(), p.description(), true, null)});
             }
             table(out, rows);
         }
@@ -89,7 +89,8 @@ public final class HelpWriter {
             out.append("\nFlags:\n");
             var rows = new ArrayList<String[]>();
             for (var flag : flags) {
-                rows.add(new String[]{usage(flag), describe(flag.schema(), flag.description(), flag.required())});
+                var defaultValue = flag.parameter() != null ? flag.schema().defaultValue() : null;
+                rows.add(new String[]{usage(flag), describe(flag.schema(), flag.description(), flag.required(), defaultValue)});
             }
             if (op.body() != null) {
                 rows.add(new String[]{"--body <json>|@<file>|-",
@@ -120,7 +121,7 @@ public final class HelpWriter {
         return "--" + flag.name() + " <" + placeholder + ">" + (flag.isRepeatable() ? " ..." : "");
     }
 
-    private static String describe(Schema schema, String description, boolean required) {
+    private static String describe(Schema schema, String description, boolean required, Object defaultValue) {
         var parts = new ArrayList<String>();
         if (description != null) {
             parts.add(description.strip());
@@ -131,8 +132,8 @@ public final class HelpWriter {
         if (schema != null && schema.isArray()) {
             parts.add("Repeatable.");
         }
-        if (schema != null && schema.defaultValue() != null) {
-            parts.add("Default: " + schema.defaultValue() + ".");
+        if (defaultValue != null) {
+            parts.add("Default: " + defaultValue + ".");
         }
         return String.join(" ", parts);
     }

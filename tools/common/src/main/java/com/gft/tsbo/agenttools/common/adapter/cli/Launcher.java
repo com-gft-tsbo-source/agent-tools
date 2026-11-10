@@ -1,5 +1,7 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.adapter.system.SystemEnvironment;
@@ -56,6 +58,8 @@ public final class Launcher {
             } catch (InvalidContractException e) {
                 broken.add(e.getMessage());
                 violations.addAll(e.violations());
+            } catch (RuntimeException e) {
+                broken.add("Contract of Tool '" + module.name() + "' cannot be loaded: " + e);
             }
         }
         var detail = broken.isEmpty()

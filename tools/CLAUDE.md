@@ -15,7 +15,7 @@
    - Each executable is a top-level `tags` entry named `at-<name>`. Every operation lists the executables that expose it in its `tags` (ADR 0005). Launchers are generated from these tags, so no list exists anywhere else.
    - Every operation has a `default` response with the Problem schema.
    - The contract checks run at startup. A violation makes every command of the executable exit 1 and list the violations.
-3. `adapter/cli/<Tool>Module implements ToolModule` is the composition root: one `OperationHandler` per operationId (a missing or extra handler is an internal error). Register it in `src/main/resources/META-INF/services/com.gft.tsbo.agenttools.common.adapter.cli.ToolModule`.
+3. `adapter/cli/<Tool>Module implements ToolModule` is the composition root: one `OperationHandler` per operationId (a missing or extra handler is an internal error). Register it in `src/main/resources/META-INF/services/com.gft.tsbo.agenttools.common.port.operation.ToolModule`.
 4. Handlers stay thin. They convert the `OperationRequest` into a use-case call and return `Result.ok(record)` or, when the operation streams, `Result.stopped(reason, data)`. Expected failures are thrown as `ToolException(Problem.…)`. Formatting and exit codes belong to the dispatcher. If a command seems to need CLI-specific code, the contract is wrong.
 
 ## Package layout
@@ -30,7 +30,9 @@ In `common`:
 
 - `domain.contract`: the contract model, the flag derivation (`Flag.of`) and `ContractChecks`.
 - `usecase`: `LoadContract`, `DocumentCodec`, `DiscoverWorkspace`, `LoadConfig`.
-- `adapter.cli`: the dispatcher (`Cli`), the entry point (`Launcher`) and the SPI types a Tool implements.
+- `port.operation`: the adapter-neutral types a Tool implements and gets (`ToolModule`, `OperationHandler`, `OperationRequest`, `Result`, `InvocationContext`). CLI today, and later HTTP and MCP adapters, drive Tools only through these.
+- `domain.contract.SchemaValidation`: request-body validation shared by all adapters.
+- `adapter.cli`: the dispatcher (`Cli`) and the entry point (`Launcher`).
 
 ## Tests
 

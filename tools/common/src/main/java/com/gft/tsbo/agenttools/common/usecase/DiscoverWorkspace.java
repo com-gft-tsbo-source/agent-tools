@@ -11,6 +11,8 @@ import java.util.Optional;
 /**
  * Finds the Workspace: {@code --workspace} → env {@code AGENT_TOOLS_WORKSPACE} → upward search from
  * the working directory for {@code .agent-tools/}. An explicitly named directory must be a Workspace.
+ * The upward search skips the user's home directory, whose {@code ~/.agent-tools/} holds the user
+ * configuration, not a Workspace.
  */
 public final class DiscoverWorkspace {
 
@@ -37,8 +39,9 @@ public final class DiscoverWorkspace {
         if (env.isPresent()) {
             return Optional.of(explicit(env.get(), ENV));
         }
+        var home = environment.userHome().toAbsolutePath().normalize();
         for (Path dir = environment.workingDirectory(); dir != null; dir = dir.getParent()) {
-            if (files.isDirectory(dir.resolve(Workspace.MARKER))) {
+            if (!dir.equals(home) && files.isDirectory(dir.resolve(Workspace.MARKER))) {
                 return Optional.of(new Workspace(dir));
             }
         }

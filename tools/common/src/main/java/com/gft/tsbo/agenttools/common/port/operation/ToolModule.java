@@ -1,4 +1,4 @@
-package com.gft.tsbo.agenttools.common.adapter.cli;
+package com.gft.tsbo.agenttools.common.port.operation;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * What a Tool contributes to the generic dispatcher: one handler per contract operation. Each Tool
- * registers its implementation in {@code META-INF/services/com.gft.tsbo.agenttools.common.adapter.cli.ToolModule};
+ * registers its implementation in {@code META-INF/services/com.gft.tsbo.agenttools.common.port.operation.ToolModule};
  * the class is the Tool's composition root, wiring its use cases to their adapters.
  */
 public interface ToolModule {

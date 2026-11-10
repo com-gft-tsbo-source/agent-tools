@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.common.domain;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -19,7 +20,7 @@ public record Problem(String type, String title, int status, String detail, Exit
         Objects.requireNonNull(type);
         Objects.requireNonNull(title);
         Objects.requireNonNull(exit);
-        extensions = Map.copyOf(extensions);
+        extensions = Collections.unmodifiableMap(new LinkedHashMap<>(extensions));
     }
 
     public static Problem of(ExitCode exit, String detail) {

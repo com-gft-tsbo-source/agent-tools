@@ -104,6 +104,16 @@ class LoadContractTest {
     }
 
     @Test
+    void malformedStructureIsReportedNotThrown() {
+        var yaml = "openapi: 3.1.0\ninfo: {title: M, version: '1', x-tool: m}\ntags: [at-m]\npaths: [oops]\n";
+
+        var e = assertThrows(InvalidContractException.class, () -> loader.load(yaml, "m.yaml"));
+
+        assertTrue(e.getMessage().contains("must be a mapping with a 'name', found 'at-m'"), e.getMessage());
+        assertTrue(e.getMessage().contains("'paths' must be a mapping"), e.getMessage());
+    }
+
+    @Test
     void kebabCase() {
         assertEquals("page-size", Flag.kebab("pageSize"));
         assertEquals("page-size", Flag.kebab("page_size"));
