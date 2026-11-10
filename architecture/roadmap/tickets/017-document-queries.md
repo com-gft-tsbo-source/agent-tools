@@ -2,8 +2,8 @@
 id: 17
 title: Document queries
 labels: [wayfinder:grilling]
-status: open
-assignee:
+status: closed
+assignee: Thomas Brunko
 blocked_by: [16]
 ---
 
@@ -19,3 +19,20 @@ blocked_by: [16]
 - **Set generators**: can a query be used directly as a Set generator (JSON Lines items), or only through `command: at-doc …`?
 
 Part of the map's "Spec/ADR tool and document store (P2)" area; the rest of that area (commands, spec/ADR templates, lint/validate) stays open there.
+
+## Resolution
+
+No new terms, no ADR. Builds on [Document identity and types](006-document-identity-and-types.md) and [Extensible frontmatter and references](016-extensible-frontmatter-and-references.md).
+
+1. **Operations**: `at-doc find` (filtered query) and `at-doc show` (one Document with body) are **Agent Commands** (`x-agent: true`); "which Documents match?" counts as one question. `list` (paged browsing) stays a general command for humans and takes the same filters.
+2. **Filters** (query parameters, so plain flags under [OpenAPI to CLI mapping](004-openapi-cli-mapping.md)), all combined with AND, no OR (run two queries):
+   - `--type <type>`; `--status <status>` (repeatable).
+   - `--where <field><op><value>` (repeatable), operators `=`, `!=`, `~` (glob). Fields are dot paths into frontmatter (`refs.rel`, `evidence.path`, Type Extension fields). On a list, a condition matches if any element matches.
+   - Fields are checked against the effective schema of `--type`; without `--type`, a field no type declares is a usage error (exit 2).
+3. **Links**: `--ref-to <Handle> [--rel <rel>]` (Documents referencing it) and `--ref-from <Handle>` (Documents it references), one step only. Multi-step traversal is left to P7.
+4. **Evidence**: `--covers <path|glob>[:<lines>]` matches Documents with an Evidence Anchor on a matching path whose line range overlaps; an anchor without `lines` covers the whole file. `find` matches stored anchors only and does not hash; staleness stays a `lint` check.
+5. **Full text**: `--grep <regex>` scans the bodies of the Documents that passed all other filters; no full-text index. Ranked or semantic search is left to P7.
+6. **Default status**: without `--status`, all statuses except `superseded`; an explicit `--status` replaces the default. Same for `list`.
+7. **Result**: per match a summary `id`, `handle`, `type`, `title`, `status`, `path`; `--fields a,b` adds named frontmatter fields; no bodies (use `show`). Sorted by Handle; `--limit n` caps the result, `total` always reports the full count. `--format json` (default) gives `{total, documents: [...]}`, `--format jsonl` one summary per line.
+8. **Index**: `.agent-tools/index/documents.json` holds the complete frontmatter of every Document plus path, size and mtime, so every filter except `--grep` runs on the index. It stays a cache: each `at-doc` call re-reads only files whose path, size or mtime changed; `reindex` rebuilds it fully.
+9. **Set generators**: no new generator. A query becomes Set items through `command: at-doc find … --format jsonl`, since cross-Tool lookups go through the owning Tool; `at-task` never reads `at-doc`'s index.

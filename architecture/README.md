@@ -52,7 +52,7 @@ agent-tools/
 | task | `at-task` | Tasks, dependencies, input/output document checks, Blockers, Reviews, progress | P1 |
 | template | `at-template` | Renders Prompt Templates into Prompts | P1 |
 | spec | `at-spec` | Spec and ADR management | P2 |
-| doc | `at-doc` | Document storage and retrieval; `lint`/`validate` of document types and links | P2 |
+| doc | `at-doc` | Document storage and retrieval, including queries (`find`) by any frontmatter field, link and evidence; `lint`/`validate` of document types and links | P2 |
 | prompt-runner | `at-prompt-runner` | Runs one Agent (or the Orchestrator loop) via a pluggable AI-CLI adapter; records each Run | P3 |
 | workspace | `at-workspace` | `init` / `status` of a Transformation Workspace | P3 |
 | source-inventory | `at-source-inventory` | Deterministic scan of a legacy codebase (files, languages, sizes, module graph) | P3 |
