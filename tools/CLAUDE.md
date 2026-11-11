@@ -32,6 +32,7 @@ In `common`:
 - `usecase`: `LoadContract`, `DocumentCodec`, `DiscoverWorkspace`, `LoadConfig`.
 - `port.operation`: the adapter-neutral types a Tool implements and gets (`ToolModule`, `OperationHandler`, `OperationRequest`, `Result`, `InvocationContext`). CLI today, and later HTTP and MCP adapters, drive Tools only through these.
 - `domain.contract.SchemaValidation`: request-body validation shared by all adapters.
+- `domain.template`: the Go `text/template` engine (ADR 0004). `Templates` is the entry point; `TemplatesConformanceTest` holds one case per documented Go behaviour, so add a case there with every engine change.
 - `adapter.cli`: the dispatcher (`Cli`) and the entry point (`Launcher`).
 
 ## Tests
