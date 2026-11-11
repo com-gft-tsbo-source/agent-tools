@@ -40,17 +40,26 @@ final class Readiness {
         }
         for (var dep : task.dependsOn()) {
             var entry = byId.get(dep);
-            if (entry == null || entry.state() != TaskState.DONE) {
+            if (entry == null || !order.isDone(entry)) {
                 reasons.add("depends on " + (entry == null ? dep : entry.handle()) + ", which is not done.");
+            }
+        }
+        if (task.isLoop() && Entry.map(task.fm().get("for-each")).get("set") instanceof String setRef) {
+            var set = byId.get(setRef);
+            if (set == null || !set.isSet()) {
+                reasons.add("for-each names " + setRef + ", which is not a Set.");
+            } else if (!"dynamic".equals(set.fm().get("mode")) && set.state() != TaskState.DONE) {
+                reasons.add("its Set " + set.handle() + " is not produced yet.");
             }
         }
         var rendered = context.render(task.fm(), "", order);
         for (var input : rendered.maps("inputs")) {
-            unsatisfied(input).ifPresent(reasons::add);
+            unsatisfied(input, byId, order).ifPresent(reasons::add);
         }
         var outputs = rendered.maps("outputs");
         for (var running : order.tasks()) {
-            if (running.state() == TaskState.IN_PROGRESS && Overlap.overlaps(outputs, outputs(running, order))) {
+            if (running.isTask() && running.state() == TaskState.IN_PROGRESS
+                    && Overlap.overlaps(outputs, outputs(running, order))) {
                 reasons.add("its outputs overlap with those of the running " + running.handle() + ".");
             }
         }
@@ -75,9 +84,17 @@ final class Readiness {
         }
     }
 
-    private Optional<String> unsatisfied(Map<String, Object> input) {
+    private Optional<String> unsatisfied(Map<String, Object> input, Map<String, Entry> byId, PlannedOrder order) {
         var files = context.files();
         var root = context.workspace().root();
+        if (input.get("from") instanceof String from) {
+            var loop = byId.get(from);
+            if (loop == null || !loop.isLoop()) {
+                return Optional.of("input from " + from + " is not a Loop.");
+            }
+            return order.isDone(loop) ? Optional.empty()
+                    : Optional.of("input from " + loop.handle() + " waits for all its instances.");
+        }
         if (input.get("glob") instanceof String glob) {
             return files.glob(root, glob).isEmpty()
                     ? Optional.of("input " + glob + " matches no file.") : Optional.empty();
@@ -94,6 +111,6 @@ final class Readiness {
             }
             return Optional.empty();
         }
-        return Optional.of("input " + input + " is neither a Document nor a glob (Loop inputs arrive in P1b).");
+        return Optional.of("input " + input + " names neither a Document (id), a glob nor a Loop (from).");
     }
 }

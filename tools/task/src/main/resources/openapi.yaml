@@ -396,6 +396,24 @@ components:
         render: {type: boolean, description: false switches rendering off.}
         delims: {type: array, items: {type: string}, description: '[left, right] instead of {{ }}.'}
         command: {type: string, description: Makes a Command Task (no role, no template).}
+        callable: {type: boolean, description: A Command Task only a Set's task generator runs.}
+        update: {type: string, description: Makes an Update Task that recalculates this Set when next reaches it.}
+        type: {type: string, enum: [task, set, loop], description: The entry to create; task by default.}
+        generator:
+          type: object
+          description: 'Set: exactly one of command, task, template, list, outputs-of (all templates).'
+        # A Set's 'format' (lines | jsonl) is accepted in --body only: as a flag it would clash with --format.
+        separator: {type: string, enum: [newline, 'null'], description: 'Set, lines: newline or \0.'}
+        key: {type: string, description: 'Set: the item field that identifies an item.'}
+        mode: {type: string, enum: [static, positional, dynamic], description: 'Set: when it is calculated.'}
+        timeout: {type: string, description: 'Set: time limit such as 30s, 10m, 1h.'}
+        for-each:
+          type: object
+          description: 'Loop: {set, as?, batch?, batch-as?, index-as?, filter?}.'
+        do:
+          type: array
+          items: {type: object}
+          description: 'Loop: the steps of one round (a Task by default, or type set / loop).'
     TaskChanges:
       type: object
       properties:

@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /** The views of the Task List: summaries with the derived state, details, progress, lint and the Prompt data. */
 final class ReadModel {
@@ -37,7 +38,7 @@ final class ReadModel {
         if (e.isGroup()) {
             view.put("key", e.group());
         } else {
-            e.string("display").ifPresent(d -> view.put("display", d));
+            displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
             view.put("state", derived(e, byId, order));
             view.put("group", e.group());
@@ -50,12 +51,24 @@ final class ReadModel {
         return view;
     }
 
+    /** The rendered {@code display}; the raw one when the entry does not render. */
+    private Optional<String> displayOf(Entry e, PlannedOrder order) {
+        if (e.string("display").isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable((String) context.render(e.fm(), "", order).fields().get("display"));
+        } catch (RenderException ex) {
+            return e.string("display");
+        }
+    }
+
     private String derived(Entry e, Map<String, Entry> byId, PlannedOrder order) {
         if (!e.openBlockers().isEmpty()) {
             return "blocked";
         }
         if (e.state() != TaskState.OPEN) {
-            return e.status();
+            return order.derivedStatus(e);
         }
         try {
             return readiness.notReady(e, byId, order).isEmpty() ? "ready" : "waiting";
@@ -181,7 +194,7 @@ final class ReadModel {
                 continue;
             }
             issues.addAll(tasks.lint(stored));
-            if (!e.isTask()) {
+            if (!e.isWork()) {
                 continue;
             }
             String h = e.handle().toString();
@@ -191,7 +204,7 @@ final class ReadModel {
             for (var dep : e.dependsOn()) {
                 var d = byId.get(dep);
                 if (d == null) {
-                    issues.add(DocumentIssue.error(h, "depends-on " + dep + " is not a Task."));
+                    issues.add(DocumentIssue.error(h, "depends-on " + dep + " is not a Task, Set or Loop."));
                 } else if (order.rank(d.group()) > order.rank(e.group())) {
                     issues.add(DocumentIssue.error(h, "depends-on " + d.handle() + " is in a later Group."));
                 }

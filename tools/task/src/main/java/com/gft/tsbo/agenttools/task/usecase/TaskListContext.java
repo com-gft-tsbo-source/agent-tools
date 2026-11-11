@@ -5,6 +5,7 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
+import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
@@ -12,6 +13,7 @@ import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.port.Shell;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
 import java.time.Clock;
@@ -28,7 +30,8 @@ import java.util.function.UnaryOperator;
  * edit-with-History step.
  */
 record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore documents, TextFiles files,
-                       Clock clock, TaskList.Settings settings, TemplateSearchPath searchPath, DocumentCodec codec) {
+                       Clock clock, TaskList.Settings settings, TemplateSearchPath searchPath, DocumentCodec codec,
+                       JsonCodec json, Shell shell) {
 
     List<Entry> entries() {
         return tasks.index().entries().stream().map(Entry::new).toList();
@@ -76,7 +79,7 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
         return clock.instant().toString();
     }
 
-    private RenderTask renderer() {
+    RenderTask renderer() {
         Map<String, Object> briefVars = documents.index().entries().stream()
                 .filter(e -> "brief".equals(e.type()) && "approved".equals(e.frontmatter().get("status")))
                 .reduce((a, b) -> b)
@@ -106,7 +109,11 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
             var input = inputs.get(i);
             String name = input.get("name") instanceof String n ? n : "input" + (i + 1);
             var item = new LinkedHashMap<String, Object>();
-            if (input.get("glob") instanceof String glob) {
+            if (input.get("from") instanceof String from) {
+                var loop = tasks.index().find(from).map(Entry::new);
+                item.put("from", from);
+                item.put("documents", loop.map(l -> outputsOf(l, order())).orElse(List.of()));
+            } else if (input.get("glob") instanceof String glob) {
                 item.put("glob", glob);
                 item.put("files", files.glob(workspace.root(), glob).stream().map(workspace::relativize).toList());
             } else if (input.get("id") instanceof String id) {
@@ -134,6 +141,33 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
             boolean testRender) {
         var stored = tasks.update(e.id(), revision, edited(e, history, edit, description, testRender));
         return stored.entry().id().toString();
+    }
+
+    /**
+     * The Documents the instances of a Loop produced (deriving from an instance), nested Loops included, as
+     * {@code {id, handle, type, title, status, path}}; in Planned Order of the instances.
+     */
+    List<Map<String, Object>> outputsOf(Entry loop, PlannedOrder order) {
+        var out = new ArrayList<Map<String, Object>>();
+        for (var instance : order.instancesOf(loop)) {
+            if (instance.isLoop()) {
+                out.addAll(outputsOf(instance, order));
+                continue;
+            }
+            for (var doc : documents.index().entries()) {
+                if (new Entry(doc).derivesFrom(instance)) {
+                    var item = new LinkedHashMap<String, Object>();
+                    item.put("id", doc.id().toString());
+                    item.put("handle", doc.handle().toString());
+                    item.put("type", doc.type());
+                    item.put("title", doc.frontmatter().get("title"));
+                    item.put("status", doc.frontmatter().get("status"));
+                    item.put("path", doc.path());
+                    out.add(item);
+                }
+            }
+        }
+        return out;
     }
 
     /** {@code blockers} plus a new one with the next local id ({@code B1}, {@code B2}, …). */

@@ -1,12 +1,14 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.port.Shell;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
@@ -28,7 +30,7 @@ public final class TaskList {
      *
      * @param leaseMinutes how long a started Task stays claimed: the Run time limit plus a margin
      */
-    public record Settings(String author, long attemptsLimit, long reworkLimit, long leaseMinutes,
+    public record Settings(String author, long attemptsLimit, long reworkLimit, long leaseMinutes, String shell,
                            Map<String, Object> configVars) {
     }
 
@@ -38,13 +40,15 @@ public final class TaskList {
     private final Recovery recovery;
 
     public TaskList(Workspace workspace, DocumentStore tasks, DocumentStore documents, TextFiles files, Clock clock,
-            Settings settings, TemplateSearchPath searchPath, DocumentCodec codec) {
-        var context = new TaskListContext(workspace, tasks, documents, files, clock, settings, searchPath, codec);
+            Settings settings, TemplateSearchPath searchPath, DocumentCodec codec, JsonCodec json, Shell shell) {
+        var context = new TaskListContext(workspace, tasks, documents, files, clock, settings, searchPath, codec,
+                json, shell);
         var readiness = new Readiness(context);
         this.read = new ReadModel(context, readiness);
         this.planning = new Planning(context, read);
         this.recovery = new Recovery(context, read);
-        this.transitions = new Transitions(context, readiness, read, recovery);
+        var iteration = new Iteration(context, readiness);
+        this.transitions = new Transitions(context, readiness, read, recovery, iteration);
     }
 
     public static Path directory(Workspace workspace) {

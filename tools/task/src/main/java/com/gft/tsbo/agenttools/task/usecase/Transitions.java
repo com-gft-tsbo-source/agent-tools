@@ -29,18 +29,31 @@ final class Transitions {
     private final Readiness readiness;
     private final ReadModel read;
     private final Recovery recovery;
+    private final Iteration iteration;
 
-    Transitions(TaskListContext context, Readiness readiness, ReadModel read, Recovery recovery) {
+    Transitions(TaskListContext context, Readiness readiness, ReadModel read, Recovery recovery,
+            Iteration iteration) {
         this.context = context;
         this.readiness = readiness;
         this.read = read;
         this.recovery = recovery;
+        this.iteration = iteration;
+    }
+
+    /** Lease cleanup, render check, stop the line, then Sets and Loops; empty when Tasks may be handed out. */
+    private Optional<Result> prepare(boolean busy) {
+        recovery.releaseExpired();
+        blockUnrenderable();
+        var stop = stopped(busy);
+        if (stop.isPresent()) {
+            return stop;
+        }
+        var failed = iteration.advance();
+        return failed.isPresent() ? failed : stopped(busy);
     }
 
     Result next(boolean claim, String run) {
-        recovery.releaseExpired();
-        blockUnrenderable();
-        var stop = stopped(true);
+        var stop = prepare(true);
         if (stop.isPresent()) {
             return stop.get();
         }
@@ -48,7 +61,7 @@ final class Transitions {
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         for (var t : order.tasks()) {
-            if (t.state() == TaskState.OPEN && readiness.ready(t, byId, order)) {
+            if (selectable(t) && readiness.ready(t, byId, order)) {
                 return Result.ok(claim ? start(t.id(), t.revision(), run) : read.detail(t.id()));
             }
         }
@@ -56,9 +69,7 @@ final class Transitions {
     }
 
     Result ready() {
-        recovery.releaseExpired();
-        blockUnrenderable();
-        var stop = stopped(false);
+        var stop = prepare(false);
         if (stop.isPresent()) {
             return stop.get();
         }
@@ -69,7 +80,7 @@ final class Transitions {
         var ready = new ArrayList<Object>();
         var claimedOutputs = new ArrayList<Map<String, Object>>();
         for (var t : order.tasks()) {
-            if (t.state() == TaskState.OPEN && readiness.ready(t, byId, order)) {
+            if (selectable(t) && readiness.ready(t, byId, order)) {
                 var outputs = readiness.outputs(t, order);
                 if (Overlap.overlaps(outputs, claimedOutputs)) {
                     continue;
@@ -81,7 +92,7 @@ final class Transitions {
         if (!ready.isEmpty()) {
             return Result.ok(ready);
         }
-        var running = order.tasks().stream().filter(t -> t.state() == TaskState.IN_PROGRESS).toList();
+        var running = order.tasks().stream().filter(t -> t.isTask() && t.state() == TaskState.IN_PROGRESS).toList();
         if (!running.isEmpty()) {
             return Result.stopped(StopReason.BUSY, Map.of("running", handles(running)));
         }
@@ -120,7 +131,7 @@ final class Transitions {
         if (!blockers.isEmpty()) {
             return Optional.of(Result.stopped(StopReason.WAITING_FOR_HUMAN, Map.of("blockers", blockers)));
         }
-        var running = all.stream().filter(t -> t.state() == TaskState.IN_PROGRESS).toList();
+        var running = all.stream().filter(t -> t.isTask() && t.state() == TaskState.IN_PROGRESS).toList();
         if (busy && !running.isEmpty()) {
             return Optional.of(Result.stopped(StopReason.BUSY, Map.of("running", handles(running))));
         }
@@ -130,11 +141,17 @@ final class Transitions {
     private static Result nothingReady(PlannedOrder order) {
         var inReview = order.tasks().stream().filter(t -> t.state() == TaskState.IN_REVIEW).toList();
         var waiting = order.tasks().stream().filter(t -> t.state() == TaskState.OPEN && !t.callable()).toList();
+        // A Loop in progress waits for its instances, which are listed themselves.
         if (inReview.isEmpty() && waiting.isEmpty()) {
             return Result.stopped(StopReason.DONE, Map.of());
         }
         return Result.stopped(StopReason.WAITING_FOR_HUMAN, Map.of("in-review", handles(inReview),
                 "waiting", handles(waiting)));
+    }
+
+    /** What next and ready hand out: open Tasks; Sets, Loops and Update Tasks are handled by advance. */
+    private static boolean selectable(Entry t) {
+        return t.isTask() && t.state() == TaskState.OPEN && t.string("update").isEmpty();
     }
 
     private static List<String> handles(List<Entry> entries) {

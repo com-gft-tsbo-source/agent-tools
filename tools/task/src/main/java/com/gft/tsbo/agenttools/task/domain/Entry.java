@@ -15,6 +15,8 @@ public record Entry(DocumentIndex.Entry index) {
 
     public static final String GROUP = "group";
     public static final String TASK = "task";
+    public static final String SET = "set";
+    public static final String LOOP = "loop";
     public static final String DEFAULT_GROUP = "default";
 
     public Map<String, Object> fm() {
@@ -35,6 +37,19 @@ public record Entry(DocumentIndex.Entry index) {
 
     public boolean isTask() {
         return TASK.equals(index.type());
+    }
+
+    public boolean isSet() {
+        return SET.equals(index.type());
+    }
+
+    public boolean isLoop() {
+        return LOOP.equals(index.type());
+    }
+
+    /** A Task, Set or Loop: an entry with a place in Planned Order (Groups have none). */
+    public boolean isWork() {
+        return isTask() || isSet() || isLoop();
     }
 
     public String status() {
@@ -83,6 +98,12 @@ public record Entry(DocumentIndex.Entry index) {
             }
         }
         return ids;
+    }
+
+    /** Whether this entry has a {@code derives-from} reference to {@code other} (an Instance of a Loop). */
+    public boolean derivesFrom(Entry other) {
+        return maps(fm().get("refs")).stream().anyMatch(r -> "derives-from".equals(r.get("rel"))
+                && (other.id().equals(r.get("id")) || other.handle().toString().equals(r.get("id"))));
     }
 
     public List<Map<String, Object>> blockers() {

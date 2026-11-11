@@ -17,6 +17,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.adapter.system.ProcessShell;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.usecase.TaskList;
 import java.security.SecureRandom;
@@ -102,7 +103,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         var searchPath = new TemplateSearchPath(files, workspace.root(), context.environment().installation(),
                 TemplateSearchPath.configured(context.config()), List.of());
         return new TaskList(workspace, taskStore, documentStore, files, context.clock(), settings(context),
-                searchPath, codec);
+                searchPath, codec, json, new ProcessShell());
     }
 
     private TypeRegistry loadTypes(InvocationContext context) {
@@ -117,7 +118,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                         .or(() -> context.environment().variable("USER")).orElse("unknown"));
         Map<String, Object> vars = config.get(Config.COMMON, "vars").map(Entry::map).orElse(Map.of());
         return new TaskList.Settings(author, number(config, "attempts-limit", 2), number(config, "rework-limit", 2),
-                number(config, "lease-minutes", 120), vars);
+                number(config, "lease-minutes", 120), config.getString("task", "shell").orElse("bash"), vars);
     }
 
     /** A {@code task.<key>} number; environment variables arrive as text. */

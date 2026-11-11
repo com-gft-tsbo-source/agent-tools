@@ -5,6 +5,7 @@ import com.gft.tsbo.agenttools.common.port.TextFiles;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.time.Instant;
@@ -45,6 +46,29 @@ public final class NioTextFiles implements TextFiles {
                     .toList();
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot list " + dir, e);
+        }
+    }
+
+    /**
+     * Replaces {@code target} atomically. On Windows a virus scanner or indexer may hold the target for a moment,
+     * which refuses the replace; a few short retries ride that out.
+     */
+    private static void move(Path source, Path target) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                return;
+            } catch (AccessDeniedException e) {
+                if (attempt == 10) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(20L * attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
         }
     }
 
@@ -90,7 +114,7 @@ public final class NioTextFiles implements TextFiles {
             Path temporary = Files.createTempFile(parent, "." + path.getFileName(), ".tmp");
             try {
                 Files.writeString(temporary, text, StandardCharsets.UTF_8);
-                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                move(temporary, path);
             } finally {
                 Files.deleteIfExists(temporary);
             }

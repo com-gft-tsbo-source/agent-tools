@@ -34,7 +34,25 @@
       "description": "Two strings [left, right] replacing {{ and }} for this Loop.",
       "items": {"type": "string"}
     },
-    "iteration": {"type": "object", "description": "Nested Loop instance: the enclosing round's frozen data."}
+    "iteration": {"type": "object", "description": "Nested Loop instance: the enclosing round's frozen data."},
+    "attempts": {"type": "integer", "default": 0, "description": "Failed expansions (filter or Set failures) so far; above the limit a Blocker is raised."},
+    "blockers": {
+      "type": "array",
+      "description": "Blockers of this Loop, same shape as a Task's.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "question": {"type": "string"},
+          "raised-by": {"type": "string"},
+          "raised": {"type": "string"},
+          "answer": {"type": "string"},
+          "resolved-by": {"type": "string"},
+          "resolved": {"type": "string"}
+        },
+        "required": ["id", "question", "raised-by", "raised"]
+      }
+    }
   },
   "required": ["group", "for-each", "do"]
 }
