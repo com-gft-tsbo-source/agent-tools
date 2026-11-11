@@ -1,0 +1,187 @@
+package com.gft.tsbo.agenttools.task.usecase;
+
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.TaskState;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * {@code redo} (Templated Task definitions, Sets and iteration): reopens done or in-review Tasks (running ones are
+ * released as aborted first) and, transitively, everything that depends on them. Redoing a Set or Loop cancels the
+ * Loops' instances and opens them again, so they are produced and expanded anew. Approved outputs stay frozen; the
+ * next {@code finish} produces superseding Documents.
+ */
+final class Redo {
+
+    private static final List<String> DEFAULT_STATUSES = List.of("done", "in-review");
+
+    private final TaskListContext context;
+    private final Recovery recovery;
+
+    Redo(TaskListContext context, Recovery recovery) {
+        this.context = context;
+        this.recovery = recovery;
+    }
+
+    /** What a redo changes, in the order it changes it. */
+    private record Plan(Set<Entry> reopen, Set<Entry> release, Set<Entry> cancel, Set<Entry> reset) {
+    }
+
+    Map<String, Object> redo(String ref, String groupKey, List<String> statuses, boolean dryRun) {
+        if ((ref == null) == (groupKey == null)) {
+            throw ToolException.usage("Give a Task, Set or Loop, or --group, but not both.");
+        }
+        var wanted = statuses.isEmpty() ? DEFAULT_STATUSES : statuses;
+        var order = context.order();
+        var starts = new ArrayList<Entry>();
+        String reason;
+        if (ref != null) {
+            var entry = context.entry(ref);
+            if (!entry.isWork()) {
+                throw ToolException.usage(ref + " is a Group; redo it with --group " + entry.group() + ".");
+            }
+            starts.add(entry);
+            reason = "redo " + entry.handle();
+        } else {
+            var group = context.group(groupKey);
+            order.tasks().stream().filter(t -> t.isTask() && t.group().equals(group.group()))
+                    .filter(t -> wanted.contains(t.status()) || t.state() == TaskState.IN_PROGRESS)
+                    .forEach(starts::add);
+            reason = "group vars changed (redo --group " + group.group() + ")";
+        }
+        var plan = plan(starts, order);
+        if (!dryRun) {
+            apply(plan, reason);
+        }
+        var result = new LinkedHashMap<String, Object>();
+        result.put("dry-run", dryRun);
+        result.put("reopened", handles(plan.reopen()));
+        result.put("released", handles(plan.release()));
+        result.put("cancelled", handles(plan.cancel()));
+        result.put("reset", handles(plan.reset()));
+        return result;
+    }
+
+    private Plan plan(List<Entry> starts, PlannedOrder order) {
+        var plan = new Plan(new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>());
+        var queue = new ArrayList<>(starts);
+        var seen = new LinkedHashSet<String>();
+        while (!queue.isEmpty()) {
+            var e = queue.remove(0);
+            if (!seen.add(e.id())) {
+                continue;
+            }
+            if ((e.isSet() || e.isLoop()) && e.state() == TaskState.CANCELLED) {
+                continue;
+            }
+            if (e.isSet()) {
+                if (e.state() != TaskState.OPEN) {
+                    plan.reset().add(e);
+                }
+                order.tasks().stream().filter(Entry::isLoop).filter(l -> refersToSet(l, e)).forEach(queue::add);
+            } else if (e.isLoop()) {
+                if (e.state() != TaskState.OPEN) {
+                    plan.reset().add(e);
+                    cancelInstances(e, order, plan);
+                }
+            } else if (e.state() == TaskState.IN_PROGRESS) {
+                plan.release().add(e);
+                plan.reopen().add(e);
+            } else if (e.state() == TaskState.DONE || e.state() == TaskState.IN_REVIEW) {
+                plan.reopen().add(e);
+            } else if (!starts.contains(e)) {
+                continue; // an open or cancelled dependant needs nothing, nor do its dependants
+            }
+            // What depends on e, and, for an instance, what depends on its Loop and any outer Loop.
+            var targets = new ArrayList<Entry>(List.of(e));
+            targets.addAll(loopsAbove(e, order));
+            for (var target : targets) {
+                for (var t : order.tasks()) {
+                    if (dependsOn(t, target) && !plan.cancel().contains(t)) {
+                        queue.add(t);
+                    }
+                }
+            }
+        }
+        return plan;
+    }
+
+    /** The Loops an instance was expanded from, innermost first. */
+    private static List<Entry> loopsAbove(Entry e, PlannedOrder order) {
+        var loops = new ArrayList<Entry>();
+        var current = e;
+        while (true) {
+            var from = current;
+            var parent = order.tasks().stream().filter(Entry::isLoop).filter(from::derivesFrom).findFirst();
+            if (parent.isEmpty() || loops.contains(parent.get())) {
+                return loops;
+            }
+            loops.add(parent.get());
+            current = parent.get();
+        }
+    }
+
+    private static boolean refersToSet(Entry loop, Entry set) {
+        Object ref = Entry.map(loop.fm().get("for-each")).get("set");
+        return set.id().equals(ref) || set.handle().toString().equals(ref);
+    }
+
+    private static boolean dependsOn(Entry t, Entry e) {
+        if (t.dependsOn().contains(e.id()) || t.dependsOn().contains(e.handle().toString())) {
+            return true;
+        }
+        return Entry.maps(t.fm().get("inputs")).stream()
+                .anyMatch(i -> e.id().equals(i.get("from")) || e.handle().toString().equals(i.get("from")));
+    }
+
+    private static void cancelInstances(Entry loop, PlannedOrder order, Plan plan) {
+        for (var instance : order.instancesOf(loop)) {
+            if (instance.isTask() && instance.state() == TaskState.IN_PROGRESS) {
+                plan.release().add(instance);
+            }
+            if (instance.state() != TaskState.CANCELLED) {
+                plan.cancel().add(instance);
+            }
+            if (instance.isLoop()) {
+                cancelInstances(instance, order, plan);
+            }
+        }
+    }
+
+    private void apply(Plan plan, String reason) {
+        for (var e : plan.release()) {
+            recovery.release(e.id(), null, "aborted", reason);
+        }
+        for (var e : plan.cancel()) {
+            var current = context.entry(e.id());
+            context.change(current, current.revision(), "cancelled: " + reason,
+                    fm -> fm.put("status", TaskState.CANCELLED.text()), null, false);
+        }
+        for (var e : plan.reset()) {
+            var current = context.entry(e.id());
+            context.change(current, current.revision(), "reopened: " + reason, fm -> {
+                fm.put("status", TaskState.OPEN.text());
+                fm.put("attempts", 0L);
+            }, null, false);
+        }
+        for (var e : plan.reopen()) {
+            var current = context.entry(e.id());
+            context.change(current, current.revision(), "reopened: " + reason, fm -> {
+                fm.put("status", TaskState.OPEN.text());
+                fm.put("attempts", 0L);
+                fm.put("rework", 0L);
+                fm.remove("agent-approval");
+            }, null, false);
+        }
+    }
+
+    private static List<String> handles(Set<Entry> entries) {
+        return entries.stream().map(e -> e.handle().toString()).toList();
+    }
+}

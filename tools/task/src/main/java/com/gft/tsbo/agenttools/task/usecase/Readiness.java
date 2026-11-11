@@ -1,0 +1,123 @@
+package com.gft.tsbo.agenttools.task.usecase;
+
+import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Overlap;
+import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Whether an open Task is ready: not callable, unblocked, its dependencies done and its inputs satisfied. */
+final class Readiness {
+
+    private static final List<String> STATUS_RANK = List.of("draft", "review", "approved");
+
+    private final TaskListContext context;
+
+    Readiness(TaskListContext context) {
+        this.context = context;
+    }
+
+    /**
+     * Why an open Task is not ready; empty means ready.
+     *
+     * @throws RenderException when the Task does not render
+     */
+    List<String> notReady(Entry task, Map<String, Entry> byId, PlannedOrder order) {
+        var reasons = new ArrayList<String>();
+        if (task.state() != TaskState.OPEN) {
+            reasons.add(task.handle() + " is " + task.status() + ".");
+            return reasons;
+        }
+        if (task.callable()) {
+            reasons.add(task.handle() + " is callable and runs only from a Set.");
+        }
+        if (!task.openBlockers().isEmpty()) {
+            reasons.add(task.handle() + " has an open Blocker.");
+        }
+        for (var dep : task.dependsOn()) {
+            var entry = byId.get(dep);
+            if (entry == null || !order.isDone(entry)) {
+                reasons.add("depends on " + (entry == null ? dep : entry.handle()) + ", which is not done.");
+            }
+        }
+        if (task.isLoop() && Entry.map(task.fm().get("for-each")).get("set") instanceof String setRef) {
+            var set = byId.get(setRef);
+            if (set == null || !set.isSet()) {
+                reasons.add("for-each names " + setRef + ", which is not a Set.");
+            } else if (!"dynamic".equals(set.fm().get("mode")) && set.state() != TaskState.DONE) {
+                reasons.add("its Set " + set.handle() + " is not produced yet.");
+            }
+        }
+        if (task.isSet() && Entry.map(task.fm().get("generator")).get("outputs-of") instanceof String loopRef) {
+            var loop = byId.get(loopRef);
+            if (loop == null || !loop.isLoop() || !order.isDone(loop)) {
+                reasons.add("its generator reads the outputs of " + (loop == null ? loopRef : loop.handle())
+                        + ", which is not done.");
+            }
+        }
+        var rendered = context.render(task.fm(), "", order);
+        for (var input : rendered.maps("inputs")) {
+            unsatisfied(input, byId, order).ifPresent(reasons::add);
+        }
+        var outputs = rendered.maps("outputs");
+        for (var running : order.tasks()) {
+            if (running.isTask() && running.state() == TaskState.IN_PROGRESS
+                    && Overlap.overlaps(outputs, outputs(running, order))) {
+                reasons.add("its outputs overlap with those of the running " + running.handle() + ".");
+            }
+        }
+        return reasons;
+    }
+
+    /** A Task's rendered outputs; none when it does not render. */
+    List<Map<String, Object>> outputs(Entry task, PlannedOrder order) {
+        try {
+            return context.render(task.fm(), "", order).maps("outputs");
+        } catch (RenderException e) {
+            return List.of();
+        }
+    }
+
+    /** Ready to start; a Task that does not render is not. */
+    boolean ready(Entry t, Map<String, Entry> byId, PlannedOrder order) {
+        try {
+            return notReady(t, byId, order).isEmpty();
+        } catch (RenderException e) {
+            return false;
+        }
+    }
+
+    private Optional<String> unsatisfied(Map<String, Object> input, Map<String, Entry> byId, PlannedOrder order) {
+        var files = context.files();
+        var root = context.workspace().root();
+        if (input.get("from") instanceof String from) {
+            var loop = byId.get(from);
+            if (loop == null || !loop.isLoop()) {
+                return Optional.of("input from " + from + " is not a Loop.");
+            }
+            return order.isDone(loop) ? Optional.empty()
+                    : Optional.of("input from " + loop.handle() + " waits for all its instances.");
+        }
+        if (input.get("glob") instanceof String glob) {
+            return files.glob(root, glob).isEmpty()
+                    ? Optional.of("input " + glob + " matches no file.") : Optional.empty();
+        }
+        if (input.get("id") instanceof String id) {
+            var doc = context.documents().index().find(id);
+            if (doc.isEmpty()) {
+                return Optional.of("input " + id + " does not exist.");
+            }
+            String minimum = input.get("min-status") instanceof String m ? m : "approved";
+            String status = String.valueOf(doc.get().frontmatter().get("status"));
+            if (STATUS_RANK.indexOf(status) < STATUS_RANK.indexOf(minimum)) {
+                return Optional.of("input " + doc.get().handle() + " is " + status + ", not yet " + minimum + ".");
+            }
+            return Optional.empty();
+        }
+        return Optional.of("input " + input + " names neither a Document (id), a glob nor a Loop (from).");
+    }
+}

@@ -5,7 +5,9 @@
 **Status**: split by the human on 2026-11-11 into two sub-phases, each with its own review:
 
 - [P1a — template engine, Document handling, `at-task` core, `at-template`](phase-1a-task-core-and-template.md): done, reviewed 2026-11-11.
-- [P1b — Sets, Loops, recovery](phase-1b-sets-loops-recovery.md): in progress.
+- [P1b — Sets, Loops, recovery](phase-1b-sets-loops-recovery.md): done, reviewed 2026-11-11.
+
+The handover to self-hosting below was done on 2026-11-11: the repo root is the framework's Workspace, and P2 is tracked as Tasks in `tasks/` (Group `p2`).
 
 [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md) and [Structured Findings](tickets/019-structured-findings.md) are folded into P1a deliverables 2, 3 and 5.
 

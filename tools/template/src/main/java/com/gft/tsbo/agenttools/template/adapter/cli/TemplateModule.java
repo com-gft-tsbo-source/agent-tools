@@ -12,12 +12,12 @@ import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
 import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.LoadContract;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
-import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import com.gft.tsbo.agenttools.template.usecase.PromptTemplates;
 import com.gft.tsbo.agenttools.template.usecase.PromptTemplates.Input;
 import java.nio.file.Path;
@@ -59,7 +59,7 @@ public final class TemplateModule implements ToolModule {
         Map<String, Object> data = new LinkedHashMap<>();
         Map<String, String> sources = new LinkedHashMap<>();
         if (request.string("task").isPresent()) {
-            var prompt = new TaskModule().taskList(context).promptData(request.string("task").get());
+            var prompt = taskPrompts().promptData(context, request.string("task").get());
             data.putAll(prompt.data());
             sources.putAll(prompt.sources());
             fields.put("group", prompt.group());
@@ -78,7 +78,7 @@ public final class TemplateModule implements ToolModule {
         if (name == null) {
             throw ToolException.usage("Name a template with --template, or a Task that has one with --task.");
         }
-        var vars = new LinkedHashMap<String, Object>(data.get("vars") instanceof Map<?, ?> m ? cast(m) : Map.of());
+        var vars = new LinkedHashMap<String, Object>(map(data.get("vars")));
         request.string("vars").ifPresent(file -> {
             var path = context.environment().workingDirectory().resolve(file);
             var text = context.files().read(path).orElseThrow(() -> ToolException.usage("No vars file " + file + "."));
@@ -163,14 +163,18 @@ public final class TemplateModule implements ToolModule {
         return commands;
     }
 
-    @SuppressWarnings("unchecked")
+    /** The Tool owning the Task List, found on the class path (it is {@code at-task}). */
+    private static TaskPrompts taskPrompts() {
+        return ServiceLoader.load(TaskPrompts.class).findFirst()
+                .orElseThrow(() -> ToolException.usage("Rendering for a Task needs at-task on the class path."));
+    }
+
     private static Map<String, Object> configVars(Config config) {
-        return config.get(Config.COMMON, "vars").filter(Map.class::isInstance).map(v -> (Map<String, Object>) v)
-                .orElse(Map.of());
+        return config.get(Config.COMMON, "vars").map(TemplateModule::map).orElse(Map.of());
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> cast(Map<?, ?> map) {
-        return (Map<String, Object>) map;
+    private static Map<String, Object> map(Object raw) {
+        return raw instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
     }
 }
