@@ -158,6 +158,39 @@ class SetsAndLoopsCliTest {
     }
 
     @Test
+    void redoReopensTransitivelyAndDryRunChangesNothing() {
+        ok("create", "--title", "One");
+        ok("create", "--title", "Two", "--depends-on", "T-0001");
+        ok("create", "--title", "Unrelated");
+        assertEquals(3, workOff(3).size());
+        var preview = json("redo", "--entry", "T-0001", "--dry-run");
+        assertEquals(List.of("T-0001", "T-0002"), preview.get("reopened"));
+        assertEquals("done", json("show", "T-0002").get("status"));
+        json("redo", "--entry", "T-0001");
+        assertEquals("open", json("show", "T-0002").get("status"));
+        assertEquals("done", json("show", "T-0003").get("status"));
+        assertTrue(json("show", "T-0001").get("history").toString().contains("reopened: redo T-0001"));
+    }
+
+    @Test
+    void redoingASetCancelsTheInstancesAndExpandsTheLoopAgain() throws IOException {
+        create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\", \"y\"]}}");
+        create("{\"type\": \"loop\", \"title\": \"Each\", \"for-each\": {\"set\": \"S-0001\"}, "
+                + "\"do\": [{\"title\": \"Item\"}]}");
+        assertEquals(List.of("T-0001", "T-0002"), workOff(5));
+        var redo = json("redo", "--entry", "S-0001");
+        assertEquals(List.of("T-0001", "T-0002"), redo.get("cancelled"));
+        assertEquals(List.of("S-0001", "L-0001"), redo.get("reset"));
+        assertEquals(List.of("T-0003", "T-0004"), workOff(5));
+        assertTrue(Files.exists(ws.resolve("tasks/S-0001-items.items.2.jsonl")));
+        assertEquals("done", json("show", "L-0001").get("state"));
+
+        String incremental = Files.readString(ws.resolve(".agent-tools/index/tasks.json"));
+        ok("reindex");
+        assertEquals(incremental, Files.readString(ws.resolve(".agent-tools/index/tasks.json")));
+    }
+
+    @Test
     void aLoopStepCannotBeAStaticSet() {
         create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\"]}}");
         var run = cli.run("at-task", "create", "--body", "{\"type\": \"loop\", \"title\": \"L\", "

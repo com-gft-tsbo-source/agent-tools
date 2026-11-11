@@ -167,6 +167,41 @@ paths:
             application/json:
               schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
+  /redo:
+    post:
+      operationId: redo
+      tags: [at-task]
+      summary: Reopen done or in-review Tasks and, transitively, what depends on them.
+      description: |
+        Running Tasks are released (aborted) first. Redoing a Set or Loop cancels the Loops' instances and
+        opens them again for a new production and expansion. Approved outputs stay frozen; the next finish
+        produces superseding Documents. --dry-run lists the whole chain without changing anything.
+      parameters:
+        - name: entry
+          in: query
+          description: The Task, Set or Loop to redo.
+          schema: {type: string}
+        - name: group
+          in: query
+          description: Redo the Tasks of this Group (e.g. after its vars changed).
+          schema: {type: string}
+        - name: status
+          in: query
+          description: With --group, which Tasks to reopen; done and in-review by default.
+          schema:
+            type: array
+            items: {type: string, enum: [done, in-review]}
+        - name: dry-run
+          in: query
+          description: Only list what would change.
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: What was (or would be) reopened, released, cancelled and reset.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}/log:
     post:
       operationId: log

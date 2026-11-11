@@ -75,6 +75,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("release", ok((list, r) -> list.release(task(r), r.string("run").orElse(null),
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
         h.put("recover", ok((list, r) -> list.recover()));
+        h.put("redo", ok((list, r) -> list.redo(r.string("entry").orElse(null), r.string("group").orElse(null),
+                strings(r.parameter("status").orElse(List.of())), r.flag("dry-run"))));
         return h;
     }
 

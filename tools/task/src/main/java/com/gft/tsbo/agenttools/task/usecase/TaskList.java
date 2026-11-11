@@ -38,6 +38,7 @@ public final class TaskList {
     private final Planning planning;
     private final Transitions transitions;
     private final Recovery recovery;
+    private final Redo redo;
 
     public TaskList(Workspace workspace, DocumentStore tasks, DocumentStore documents, TextFiles files, Clock clock,
             Settings settings, TemplateSearchPath searchPath, DocumentCodec codec, JsonCodec json, Shell shell) {
@@ -47,6 +48,7 @@ public final class TaskList {
         this.read = new ReadModel(context, readiness);
         this.planning = new Planning(context, read);
         this.recovery = new Recovery(context, read);
+        this.redo = new Redo(context, recovery);
         var iteration = new Iteration(context, readiness);
         this.transitions = new Transitions(context, readiness, read, recovery, iteration);
     }
@@ -123,6 +125,10 @@ public final class TaskList {
 
     public Map<String, Object> recover() {
         return recovery.recover();
+    }
+
+    public Map<String, Object> redo(String ref, String group, List<String> statuses, boolean dryRun) {
+        return redo.redo(ref, group, statuses, dryRun);
     }
 
     // --- views
