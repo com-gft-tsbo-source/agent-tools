@@ -2,7 +2,7 @@
 
 **Goal**: a buildable, reviewable skeleton every Tool will stand on. Kept separate from P1 so the human can review the foundation before any Tool is built.
 
-**Status**: ready to build.
+**Status**: done. Approved by the human at the P0 review on 2026-11-11, Whitelist included. The demo Tool `at-hello` (`tools/hello`) is kept as the dispatcher's end-to-end test fixture.
 
 ## Prerequisites
 

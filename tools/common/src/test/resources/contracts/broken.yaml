@@ -1,0 +1,62 @@
+openapi: 3.1.0
+info:
+  title: Broken Tool
+  version: 0.0.1
+  x-tool: broken
+tags:
+  - name: at-broken
+paths:
+  /things/{id}:
+    get:
+      operationId: Thing_Get
+      tags: [at-broken]
+      parameters:
+        - name: help
+          in: query
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: The thing.
+          content:
+            application/json:
+              schema: {type: object}
+        default:
+          description: Problem.
+          content:
+            application/problem+json:
+              schema: {type: object}
+  /things:
+    post:
+      operationId: thing
+      tags: [at-elsewhere]
+      parameters:
+        - name: name
+          in: query
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+      responses:
+        '200':
+          description: Created.
+          content:
+            application/json:
+              schema: {type: object}
+    put:
+      operationId: thing.export
+      tags: [at-broken]
+      responses:
+        '200':
+          description: A CSV export.
+          content:
+            text/csv:
+              schema: {type: string}
+        default:
+          description: Problem.
+          content:
+            application/problem+json:
+              schema: {type: object}

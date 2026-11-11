@@ -1,0 +1,41 @@
+# Working on the Tools
+
+## Build and run
+
+- `mvn verify` from the repo root: compiles, runs all tests, enforces the Whitelist and assembles `dist/`.
+- One module: `mvn -pl tools/<tool> -am test`.
+- Run an executable after a build: `dist/bin/at-<name>` (sh) or `dist\bin\at-<name>.cmd`. In PowerShell 5.1 inline JSON loses its quotes; pass bodies as `--body @file.json`.
+- A new library first goes into `WHITELIST.md` and the parent POM's enforcer `includes`, after the human agrees. The enforcer fails the build on anything else, transitive dependencies too.
+
+## Adding a Tool
+
+1. Module `tools/<tool>/` with a `pom.xml` like `tools/hello/pom.xml`. Add it to the root `<modules>`, to `dependencyManagement`, and as a dependency of `assembly/pom.xml` (that is what puts it into `dist/`).
+2. Contract `src/main/resources/openapi.yaml`:
+   - `info.x-tool` is the Tool name (= artifactId).
+   - Each executable is a top-level `tags` entry named `at-<name>`. Every operation lists the executables that expose it in its `tags` (ADR 0005). Launchers are generated from these tags, so no list exists anywhere else.
+   - Every operation has a `default` response with the Problem schema.
+   - The contract checks run at startup. A violation makes every command of the executable exit 1 and list the violations.
+3. `adapter/cli/<Tool>Module implements ToolModule` is the composition root: one `OperationHandler` per operationId (a missing or extra handler is an internal error). Register it in `src/main/resources/META-INF/services/com.gft.tsbo.agenttools.common.port.operation.ToolModule`.
+4. Handlers stay thin. They convert the `OperationRequest` into a use-case call and return `Result.ok(record)` or, when the operation streams, `Result.stopped(reason, data)`. Expected failures are thrown as `ToolException(Problem.…)`. Formatting and exit codes belong to the dispatcher. If a command seems to need CLI-specific code, the contract is wrong.
+
+## Package layout
+
+`com.gft.tsbo.agenttools.<tool>.{domain, usecase, port, adapter.<kind>}`. The dependency rule points inward:
+
+- `domain` imports only the JDK.
+- `usecase` imports `domain` and `port`.
+- Only adapters import Whitelist libraries.
+
+In `common`:
+
+- `domain.contract`: the contract model, the flag derivation (`Flag.of`) and `ContractChecks`.
+- `usecase`: `LoadContract`, `DocumentCodec`, `DiscoverWorkspace`, `LoadConfig`.
+- `port.operation`: the adapter-neutral types a Tool implements and gets (`ToolModule`, `OperationHandler`, `OperationRequest`, `Result`, `InvocationContext`). CLI today, and later HTTP and MCP adapters, drive Tools only through these.
+- `domain.contract.SchemaValidation`: request-body validation shared by all adapters.
+- `adapter.cli`: the dispatcher (`Cli`) and the entry point (`Launcher`).
+
+## Tests
+
+- JUnit 5. One test class per use case or adapter. Group behaviour with `@Nested`, and use `@TempDir` for anything touching files.
+- CLI behaviour is tested in-process with `common`'s test-jar: `CliHarness` runs an executable through the real `Launcher`, with a fixed clock and a `FakeEnvironment` (variables, working directory, home), and captures stdout, stderr and the exit code. Depend on `common` with `<type>test-jar</type>` like `tools/hello` does.
+- Each Tool tests its contract end to end through `CliHarness` with its real `ToolModule`, plus plain unit tests of its domain and use cases.

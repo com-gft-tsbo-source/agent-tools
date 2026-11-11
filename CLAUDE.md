@@ -1,6 +1,6 @@
 # agent-tools
 
-A small agentic framework for source-code **Transformations** (legacy migration, creation, documentation): deterministic Java 21 CLI **Tools** plus LLM **Agents**, with a human in the loop. State: planning is complete; the next step is building **P0**. There is no code yet.
+A small agentic framework for source-code **Transformations** (legacy migration, creation, documentation): deterministic Java 21 CLI **Tools** plus LLM **Agents**, with a human in the loop. State: **P0** (foundation) is done and reviewed; **P1** is next. Before working on code, read `tools/CLAUDE.md`: build, module and package layout, adding a Tool, tests.
 
 ## Vocabulary
 
@@ -17,7 +17,7 @@ The ticket or ADR is the single source of truth. Read it before implementing or 
 
 ## Standing constraints
 
-- Java OpenJDK 21, JDK first. External libraries only via the Whitelist (`WHITELIST.md`, created in P0; proposal in the "Initial whitelist" ticket). Build: Maven + JUnit 5.
+- Java OpenJDK 21, JDK first. External libraries only via the Whitelist (`WHITELIST.md`). Build: Maven + JUnit 5.
 - Clean Architecture in every Tool (`domain` / `usecase` / `port` / `adapter.*`). Each Tool has an OpenAPI contract, and its CLI is derived from it (`architecture/adr/0002-cli-derived-from-openapi.md`).
 - Templates: Go `text/template`, implemented in-house (`architecture/adr/0004-go-templates.md`).
 - The product never uses git for its own operation. Developing it uses git normally.

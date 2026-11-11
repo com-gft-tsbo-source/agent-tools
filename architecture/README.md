@@ -18,7 +18,8 @@ agent-tools/
 │   └── roadmap/            Build Roadmap: map, tickets, phase files
 ├── research/               research notes behind tickets and phases, <slug>.md (planning input, not decisions)
 ├── tools/
-│   ├── common/             shared module
+│   ├── CLAUDE.md           working notes for agents: build, adding a Tool, tests
+│   ├── common/             shared module (its test-jar shares the CLI test harness)
 │   └── <tool>/             one Maven module per Tool
 │       ├── pom.xml
 │       ├── src/main/java/com/gft/tsbo/agenttools/<tool>/{domain,usecase,port,adapter/cli}/
@@ -31,6 +32,7 @@ agent-tools/
 ├── docs/<type>/            the framework's Documents (from P2, via at-doc import) — committed
 ├── tasks/                  the framework's Tasks (from end of P1) — committed
 ├── runs/                   Run records — gitignored
+├── assembly/               last Maven module: assembles dist/ (launchers from the contracts' executable tags)
 ├── bin/                    launcher script templates (sh + cmd)
 ├── dist/                   assembled distribution — gitignored
 │   ├── bin/                generated launchers (put on PATH)
