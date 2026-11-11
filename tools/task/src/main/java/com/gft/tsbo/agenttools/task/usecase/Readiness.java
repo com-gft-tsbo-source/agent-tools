@@ -52,6 +52,13 @@ final class Readiness {
                 reasons.add("its Set " + set.handle() + " is not produced yet.");
             }
         }
+        if (task.isSet() && Entry.map(task.fm().get("generator")).get("outputs-of") instanceof String loopRef) {
+            var loop = byId.get(loopRef);
+            if (loop == null || !loop.isLoop() || !order.isDone(loop)) {
+                reasons.add("its generator reads the outputs of " + (loop == null ? loopRef : loop.handle())
+                        + ", which is not done.");
+            }
+        }
         var rendered = context.render(task.fm(), "", order);
         for (var input : rendered.maps("inputs")) {
             unsatisfied(input, byId, order).ifPresent(reasons::add);

@@ -77,12 +77,19 @@ final class Redo {
             if (!seen.add(e.id())) {
                 continue;
             }
+            if ((e.isSet() || e.isLoop()) && e.state() == TaskState.CANCELLED) {
+                continue;
+            }
             if (e.isSet()) {
-                plan.reset().add(e);
+                if (e.state() != TaskState.OPEN) {
+                    plan.reset().add(e);
+                }
                 order.tasks().stream().filter(Entry::isLoop).filter(l -> refersToSet(l, e)).forEach(queue::add);
             } else if (e.isLoop()) {
-                plan.reset().add(e);
-                cancelInstances(e, order, plan);
+                if (e.state() != TaskState.OPEN) {
+                    plan.reset().add(e);
+                    cancelInstances(e, order, plan);
+                }
             } else if (e.state() == TaskState.IN_PROGRESS) {
                 plan.release().add(e);
                 plan.reopen().add(e);
@@ -91,13 +98,33 @@ final class Redo {
             } else if (!starts.contains(e)) {
                 continue; // an open or cancelled dependant needs nothing, nor do its dependants
             }
-            for (var t : order.tasks()) {
-                if (dependsOn(t, e) && !plan.cancel().contains(t)) {
-                    queue.add(t);
+            // What depends on e, and, for an instance, what depends on its Loop and any outer Loop.
+            var targets = new ArrayList<Entry>(List.of(e));
+            targets.addAll(loopsAbove(e, order));
+            for (var target : targets) {
+                for (var t : order.tasks()) {
+                    if (dependsOn(t, target) && !plan.cancel().contains(t)) {
+                        queue.add(t);
+                    }
                 }
             }
         }
         return plan;
+    }
+
+    /** The Loops an instance was expanded from, innermost first. */
+    private static List<Entry> loopsAbove(Entry e, PlannedOrder order) {
+        var loops = new ArrayList<Entry>();
+        var current = e;
+        while (true) {
+            var from = current;
+            var parent = order.tasks().stream().filter(Entry::isLoop).filter(from::derivesFrom).findFirst();
+            if (parent.isEmpty() || loops.contains(parent.get())) {
+                return loops;
+            }
+            loops.add(parent.get());
+            current = parent.get();
+        }
     }
 
     private static boolean refersToSet(Entry loop, Entry set) {
@@ -115,6 +142,9 @@ final class Redo {
 
     private static void cancelInstances(Entry loop, PlannedOrder order, Plan plan) {
         for (var instance : order.instancesOf(loop)) {
+            if (instance.isTask() && instance.state() == TaskState.IN_PROGRESS) {
+                plan.release().add(instance);
+            }
             if (instance.state() != TaskState.CANCELLED) {
                 plan.cancel().add(instance);
             }

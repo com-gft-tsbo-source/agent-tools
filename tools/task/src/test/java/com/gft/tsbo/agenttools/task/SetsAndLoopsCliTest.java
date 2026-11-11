@@ -191,6 +191,43 @@ class SetsAndLoopsCliTest {
     }
 
     @Test
+    void loopStepsAreCheckedRecursivelyOnCreate() {
+        create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\"]}}");
+        for (var step : List.of("{\"type\": \"bogus\"}", "{\"title\": \"T\", \"colour\": \"red\"}",
+                "{\"type\": \"loop\", \"for-each\": {\"set\": \"S-0001\"}, \"do\": [{\"type\": \"set\"}]}")) {
+            var run = cli.run("at-task", "create", "--body", "{\"type\": \"loop\", \"title\": \"L\", "
+                    + "\"for-each\": {\"set\": \"S-0001\"}, \"do\": [{\"title\": \"ok\"}, " + step + "]}");
+            assertEquals(5, run.exit(), step + "\n" + run.stderr());
+        }
+        assertEquals(1L, ((Map<?, ?>) json("progress").get("states")).values().stream()
+                .mapToLong(v -> (Long) v).sum());
+    }
+
+    @Test
+    void redoOfAnInstanceReopensWhatDependsOnItsLoop() {
+        create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\"]}}");
+        create("{\"type\": \"loop\", \"title\": \"Each\", \"for-each\": {\"set\": \"S-0001\"}, "
+                + "\"do\": [{\"title\": \"Item\"}]}");
+        create("{\"title\": \"Reduce\", \"inputs\": [{\"from\": \"L-0001\", \"outputs\": \"all\"}]}");
+        assertEquals(List.of("T-0002", "T-0001"), workOff(5));
+        var redo = json("redo", "--entry", "T-0002");
+        assertEquals(List.of("T-0002", "T-0001"), redo.get("reopened"));
+    }
+
+    @Test
+    void anOutputsOfSetWaitsForItsLoop() {
+        create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\", \"y\"]}}");
+        create("{\"type\": \"loop\", \"title\": \"Each\", \"for-each\": {\"set\": \"S-0001\"}, "
+                + "\"do\": [{\"title\": \"Item\"}]}");
+        create("{\"type\": \"set\", \"title\": \"Results\", \"generator\": {\"outputs-of\": \"L-0001\"}}");
+        ok("next", "--claim");
+        assertEquals("open", json("show", "S-0002").get("status"));
+        ok("finish", "T-0001");
+        workOff(5);
+        assertEquals("done", json("show", "S-0002").get("status"));
+    }
+
+    @Test
     void aLoopStepCannotBeAStaticSet() {
         create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\"]}}");
         var run = cli.run("at-task", "create", "--body", "{\"type\": \"loop\", \"title\": \"L\", "

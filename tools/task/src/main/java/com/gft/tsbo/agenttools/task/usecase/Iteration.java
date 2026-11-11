@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.Items;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
@@ -30,11 +31,6 @@ import java.util.regex.Pattern;
  */
 final class Iteration {
 
-    private static final List<String> TASK_FIELDS = List.of("role", "template", "review", "display", "labels",
-            "inputs", "outputs", "vars", "render", "delims", "command");
-    private static final List<String> SET_FIELDS = List.of("generator", "format", "separator", "key", "mode",
-            "timeout", "vars", "render", "delims");
-    private static final List<String> LOOP_FIELDS = List.of("for-each", "do", "vars", "render", "delims");
     private static final Pattern DURATION = Pattern.compile("(\\d+)\\s*(s|m|h)?");
 
     /** A production or expansion that failed; {@code next} stops with it. */
@@ -115,7 +111,8 @@ final class Iteration {
         try {
             step.run();
             return Optional.empty();
-        } catch (Failure | RenderException f) {
+        } catch (RuntimeException f) {
+            // Any failure of a production or expansion is a Failed Run of the entry, never exit 1.
             String reason = f.getMessage();
             long attempts = e.counter("attempts") + 1;
             boolean blocked = attempts > context.settings().attemptsLimit();
@@ -303,29 +300,47 @@ final class Iteration {
         }
         var rounds = Items.rounds(kept, batch);
         var steps = Entry.maps(fm.get("do"));
+        // All steps are checked, recursively, before the first instance exists: a failure creates nothing.
+        var problems = EntryFields.checkSteps(steps, loop.handle().toString());
+        if (!problems.isEmpty()) {
+            throw new Failure(String.join(" ", problems));
+        }
         int total = rounds.size() * steps.size();
         double gap = gapAfter(loop, order);
         int position = 0;
-        for (int r = 0; r < rounds.size(); r++) {
-            var round = new LinkedHashMap<String, Object>(outer);
-            var items0 = rounds.get(r);
-            if (batch > 0) {
-                round.put(batchAs, items0);
-            } else {
-                round.put(as, items0.get(0));
+        var created = new ArrayList<String>();
+        try {
+            for (int r = 0; r < rounds.size(); r++) {
+                var round = new LinkedHashMap<String, Object>(outer);
+                var items0 = rounds.get(r);
+                if (batch > 0) {
+                    round.put(batchAs, items0);
+                } else {
+                    round.put(as, items0.get(0));
+                }
+                round.put(indexAs, (long) r);
+                round.put("loop", Map.of("count", (long) rounds.size(), "index", (long) r));
+                String previous = null;
+                for (var step : steps) {
+                    position++;
+                    double instanceOrder = loop.order() + gap * position / (total + 1.0);
+                    previous = instance(loop, step, round, r, previous, instanceOrder);
+                    created.add(previous);
+                }
             }
-            round.put(indexAs, (long) r);
-            round.put("loop", Map.of("count", (long) rounds.size(), "index", (long) r));
-            String previous = null;
-            for (var step : steps) {
-                position++;
-                double instanceOrder = loop.order() + gap * position / (total + 1.0);
-                previous = instance(loop, step, round, r, previous, instanceOrder);
+        } catch (RuntimeException e) {
+            for (var id : created) {
+                var instance = context.entry(id);
+                context.change(instance, instance.revision(), "cancelled: the expansion of " + loop.handle()
+                        + " failed", f -> f.put("status", TaskState.CANCELLED.text()), null, false);
             }
+            throw new Failure("expanding " + loop.handle() + " failed after " + created.size() + " instances: "
+                    + e.getMessage());
         }
         var current = context.entry(loop.id());
         context.change(current, current.revision(), "expanded " + rounds.size() + " rounds of " + set.handle()
-                + " (" + items.size() + " items, " + kept.size() + " kept) into " + total + " instances",
+                + " snapshot " + snapshots(set).size() + " (" + items.size() + " items, " + kept.size()
+                + " kept) into " + total + " instances",
                 f -> f.put("status", TaskState.IN_PROGRESS.text()), null, false);
     }
 
@@ -354,26 +369,31 @@ final class Iteration {
         return out;
     }
 
-    /** The room in Planned Order between the Loop and the next entry of its Group. */
+    /**
+     * The room in Planned Order between the Loop and the next live entry of its Group; earlier instances of the
+     * Loop, and their own instances, do not count.
+     */
     private static double gapAfter(Entry loop, PlannedOrder order) {
         return order.tasks().stream()
-                .filter(e -> e.group().equals(loop.group()) && e.order() > loop.order() && !e.derivesFrom(loop))
+                .filter(e -> e.group().equals(loop.group()) && e.order() > loop.order())
+                .filter(e -> e.state() != TaskState.CANCELLED && !descendsFrom(e, loop, order))
                 .mapToDouble(e -> e.order() - loop.order()).min().orElse(1.0);
+    }
+
+    private static boolean descendsFrom(Entry e, Entry loop, PlannedOrder order) {
+        for (var candidate : order.tasks()) {
+            if (e.derivesFrom(candidate) && (candidate.id().equals(loop.id()) || descendsFrom(candidate, loop, order))) {
+                return true;
+            }
+        }
+        return e.derivesFrom(loop);
     }
 
     /** Creates one instance of a step; returns its ID, on which the round's next step depends. */
     private String instance(Entry loop, Map<String, Object> step, Map<String, Object> round, int roundIndex,
             String previous, double order) {
         String type = step.get("type") instanceof String t ? t : Entry.TASK;
-        var allowed = switch (type) {
-            case Entry.TASK -> TASK_FIELDS;
-            case Entry.SET -> SET_FIELDS;
-            case Entry.LOOP -> LOOP_FIELDS;
-            default -> throw new Failure("a step's type must be task, set or loop, not '" + type + "'.");
-        };
-        if (Entry.SET.equals(type) && "static".equals(step.get("mode"))) {
-            throw new Failure("a static Set cannot be a step of a Loop.");
-        }
+        var allowed = EntryFields.of(type);
         var fields = new LinkedHashMap<String, Object>();
         fields.put("group", loop.group());
         fields.put("order", order);

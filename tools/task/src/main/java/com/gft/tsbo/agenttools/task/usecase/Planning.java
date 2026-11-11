@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.template.PromptTemplate;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
@@ -57,12 +58,12 @@ final class Planning {
         var group = order.group(groupKey).orElseThrow(() -> new ToolException(Problem.rejected(
                 "Group '" + groupKey + "' does not exist; add it with group.add first.")));
         String type = body.get("type") instanceof String t ? t : Entry.TASK;
-        var allowed = switch (type) {
-            case Entry.TASK -> TASK_FIELDS;
-            case Entry.SET -> SET_FIELDS;
-            case Entry.LOOP -> LOOP_FIELDS;
-            default -> throw ToolException.usage("type must be task, set or loop, not '" + type + "'.");
-        };
+        List<String> allowed;
+        try {
+            allowed = EntryFields.of(type);
+        } catch (IllegalArgumentException e) {
+            throw ToolException.usage(e.getMessage());
+        }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("group", groupKey);
         var defaults = Entry.TASK.equals(type) ? Entry.map(group.fm().get("defaults")) : Map.<String, Object>of();
@@ -72,16 +73,17 @@ final class Planning {
                 fields.put(key, value);
             }
         }
-        var foreign = body.keySet().stream().filter(k -> !allowed.contains(k) && !COMMON_FIELDS.contains(k)).toList();
+        var foreign = body.keySet().stream().filter(k -> !allowed.contains(k) && !EntryFields.COMMON.contains(k))
+                .toList();
         if (!foreign.isEmpty()) {
             throw ToolException.usage("A " + type + " has no " + foreign + ".");
         }
+        checkIteration(type, fields);
         if (Entry.TASK.equals(type)) {
             fields.put("rework", 0L);
         }
         fields.put("attempts", 0L);
         fields.put("blockers", List.of());
-        checkIteration(type, fields);
         var refs = dependencyRefs(body.get("depends-on"), groupKey, order, null);
         String description = body.get("description") instanceof String s ? s : "";
         var probe = new LinkedHashMap<String, Object>(fields);
@@ -98,42 +100,16 @@ final class Planning {
         return read.detail(stored.entry().id().toString());
     }
 
-    private static final List<String> COMMON_FIELDS = List.of("type", "title", "description", "group", "depends-on");
-    private static final List<String> TASK_FIELDS = List.of("role", "template", "review", "display", "labels",
-            "inputs", "outputs", "vars", "render", "delims", "command", "callable", "update");
-    private static final List<String> SET_FIELDS = List.of("generator", "format", "separator", "key", "mode",
-            "timeout", "vars", "render", "delims");
-    private static final List<String> LOOP_FIELDS = List.of("for-each", "do", "vars", "render", "delims");
-    private static final List<String> GENERATORS = List.of("command", "task", "template", "list", "outputs-of");
-
-    /** The shape rules of Sets and iteration that a schema cannot express (exit 5). */
+    /** The shape rules of Sets and iteration (exit 5), Loop steps recursively, plus the references they make. */
     private void checkIteration(String type, Map<String, Object> fields) {
-        if (Entry.SET.equals(type)) {
-            var generator = Entry.map(fields.get("generator"));
-            var kinds = generator.keySet().stream().filter(GENERATORS::contains).toList();
-            if (kinds.size() != 1 || generator.size() != 1) {
-                throw new ToolException(Problem.rejected("A Set's generator has exactly one of " + GENERATORS
-                        + ", not " + generator.keySet() + "."));
-            }
+        var problems = EntryFields.check(type, fields, "the new " + type);
+        if (!problems.isEmpty()) {
+            throw new ToolException(Problem.rejected(problems.get(0)).with("violations", problems));
         }
-        if (Entry.LOOP.equals(type)) {
-            var forEach = Entry.map(fields.get("for-each"));
-            if (!(forEach.get("set") instanceof String set)) {
-                throw new ToolException(Problem.rejected("A Loop needs for-each.set."));
-            }
-            if (!set.contains("{{") && context.tasks().index().find(set).map(Entry::new).filter(Entry::isSet)
-                    .isEmpty()) {
-                throw new ToolException(Problem.rejected("for-each.set " + set + " is not a Set."));
-            }
-            var steps = Entry.maps(fields.get("do"));
-            if (steps.isEmpty()) {
-                throw new ToolException(Problem.rejected("A Loop needs at least one step under do."));
-            }
-            for (var step : steps) {
-                if (Entry.SET.equals(step.get("type")) && "static".equals(step.get("mode"))) {
-                    throw new ToolException(Problem.rejected("A static Set cannot be a step of a Loop."));
-                }
-            }
+        if (Entry.LOOP.equals(type) && Entry.map(fields.get("for-each")).get("set") instanceof String set
+                && !set.contains("{{")
+                && context.tasks().index().find(set).map(Entry::new).filter(Entry::isSet).isEmpty()) {
+            throw new ToolException(Problem.rejected("for-each.set " + set + " is not a Set."));
         }
         if (fields.get("update") instanceof String ref) {
             var set = context.tasks().index().find(ref).map(Entry::new).filter(Entry::isSet).orElseThrow(() ->
@@ -142,9 +118,6 @@ final class Planning {
                 throw new ToolException(Problem.rejected("update names the static Set " + set.handle()
                         + ", which is calculated only once."));
             }
-        }
-        if (Boolean.TRUE.equals(fields.get("callable")) && !(fields.get("command") instanceof String)) {
-            throw new ToolException(Problem.rejected("Only Command Tasks can be callable."));
         }
     }
 

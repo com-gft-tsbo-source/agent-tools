@@ -13,6 +13,7 @@ import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.port.Shell;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
@@ -150,6 +151,9 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
     List<Map<String, Object>> outputsOf(Entry loop, PlannedOrder order) {
         var out = new ArrayList<Map<String, Object>>();
         for (var instance : order.instancesOf(loop)) {
+            if (instance.state() == TaskState.CANCELLED) {
+                continue; // a redo replaced it
+            }
             if (instance.isLoop()) {
                 out.addAll(outputsOf(instance, order));
                 continue;
