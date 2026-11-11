@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Built-in Finding Kind 'note': prose only. A note Finding carries no items; its result is the body.",
+  "x-items": false,
   "type": "object",
   "properties": {},
   "required": []

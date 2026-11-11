@@ -1,0 +1,412 @@
+openapi: 3.1.0
+info:
+  title: Task Tool
+  version: 0.1.0
+  x-tool: task
+  description: |
+    The Task List of a Workspace: Groups and Tasks in <ws>/tasks/, their Planned Order, readiness,
+    Runs, Reviews and Blockers (Task model). Operations marked x-agent are Agent Commands.
+    Tasks and Groups are named by Handle (T-0007, G-0001) or Document ID.
+tags:
+  - name: at-task
+    description: Plan and track the Tasks of a Transformation.
+paths:
+  /tasks:
+    post:
+      operationId: create
+      tags: [at-task]
+      summary: Create a Task.
+      description: |
+        group defaults to the Default Group; fields the Task leaves out are taken from its Group's defaults.
+        Templated fields are test-rendered; a missing variable is a usage error (exit 2). A dependency on a
+        later Group, an unknown Task or a cycle is rejected (exit 5).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewTask'}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: list
+      tags: [at-task]
+      summary: List Tasks in Planned Order.
+      parameters:
+        - name: status
+          in: query
+          description: Stored (open, in-progress, in-review, done, cancelled) or derived (ready, blocked) states.
+          schema:
+            type: array
+            items: {type: string, enum: [open, in-progress, in-review, done, cancelled, ready, blocked]}
+        - name: group
+          in: query
+          description: Only Tasks of this Group key.
+          schema: {type: string}
+        - name: label
+          in: query
+          description: Only Tasks with this label.
+          schema: {type: string}
+      responses:
+        '200':
+          description: Task summaries.
+          content:
+            application/json:
+              schema: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}:
+    parameters:
+      - $ref: '#/components/parameters/Task'
+    get:
+      operationId: show
+      tags: [at-task]
+      summary: Show a Task with its fields rendered.
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      operationId: update
+      tags: [at-task]
+      summary: Change descriptive fields (inputs and outputs only while open).
+      description: State changes happen only through transitions; a status field is a usage error.
+      parameters:
+        - $ref: '#/components/parameters/Revision'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskChanges'}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/cancellation:
+    post:
+      operationId: cancel
+      tags: [at-task]
+      summary: Cancel a Task that is not done.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+        - name: reason
+          in: query
+          description: Recorded in the History.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/order:
+    post:
+      operationId: reorder
+      tags: [at-task]
+      summary: Move a Task or Group before or after another of its kind in Planned Order.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - name: before
+          in: query
+          description: The Task or Group to move in front of.
+          schema: {type: string}
+        - name: after
+          in: query
+          description: The Task or Group to move behind.
+          schema: {type: string}
+      responses:
+        '200':
+          description: The new order.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/start:
+    post:
+      operationId: start
+      tags: [at-task]
+      x-agent: true
+      summary: Claim a ready Task; it becomes in-progress.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/log:
+    post:
+      operationId: log
+      tags: [at-task]
+      x-agent: true
+      summary: Append a progress entry to the History; no state change, no revision bump.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - name: message
+          in: query
+          required: true
+          description: The progress entry.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/finish:
+    post:
+      operationId: finish
+      tags: [at-task]
+      x-agent: true
+      summary: End the Run; the outputs are checked.
+      description: |
+        Passing checks move the Task to in-review (review is not none) or done; conforming Findings are approved.
+        A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
+        in its History, and above the attempts limit a Blocker is raised.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - name: summary
+          in: query
+          description: Recorded in the History.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/blockers:
+    post:
+      operationId: blocker.add
+      tags: [at-task]
+      x-agent: true
+      summary: Raise a Blocker; it ends a running Run and stops the line.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - name: question
+          in: query
+          required: true
+          description: What the human must answer.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/blockers/{blocker}/answer:
+    post:
+      operationId: blocker.resolve
+      tags: [at-task]
+      summary: Answer a Blocker; the answer is part of the next Prompt.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - name: blocker
+          in: path
+          required: true
+          description: The Blocker id within the Task, e.g. B1.
+          schema: {type: string}
+        - name: answer
+          in: query
+          required: true
+          description: The answer.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/reviews:
+    post:
+      operationId: review.submit
+      tags: [at-task]
+      x-agent: true
+      summary: Link a Review Report; its verdict decides done or rework.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - name: report
+          in: query
+          required: true
+          description: The Review Report (a review-report Document with a 'reviews' reference to the Task).
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /next:
+    get:
+      operationId: next
+      tags: [at-task]
+      x-agent: true
+      summary: The first Ready Task in Planned Order.
+      description: |
+        Stops instead (one 'stopped' line): exit 10 when a Blocker is open or only human work remains,
+        exit 11 when nothing is left, exit 14 while a Task is in progress.
+      parameters:
+        - name: claim
+          in: query
+          description: Start the Task in the same step.
+          schema: {type: boolean}
+        - $ref: '#/components/parameters/Run'
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /ready:
+    get:
+      operationId: ready
+      tags: [at-task]
+      x-agent: true
+      summary: All Ready Tasks in Planned Order (Parallel Mode).
+      description: Stops like next when none is ready.
+      responses:
+        '200':
+          description: The Ready Tasks.
+          content:
+            application/json:
+              schema: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Problem'}
+  /groups:
+    post:
+      operationId: group.add
+      tags: [at-task]
+      x-agent: true
+      summary: Define a Group; Tasks may refer to it from then on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewGroup'}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /groups/{group}:
+    patch:
+      operationId: group.update
+      tags: [at-task]
+      x-agent: true
+      summary: Change a Group's title, description, vars or defaults.
+      parameters:
+        - name: group
+          in: path
+          required: true
+          description: Group key, Handle or Document ID.
+          schema: {type: string}
+        - $ref: '#/components/parameters/Revision'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GroupChanges'}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /progress:
+    get:
+      operationId: progress
+      tags: [at-task]
+      summary: Counts per state, Group and label; open Blockers; Tasks in Review; latest log entries.
+      responses:
+        '200':
+          description: The progress report.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /index:
+    post:
+      operationId: reindex
+      tags: [at-task]
+      summary: Rebuild .agent-tools/index/tasks.json from the files.
+      responses:
+        '200':
+          description: The rebuilt index summary.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /lint:
+    get:
+      operationId: lint
+      tags: [at-task]
+      summary: Check every entry of the Task List; exit 5 when there are errors.
+      responses:
+        '200':
+          description: The issues found (warnings only).
+          content:
+            application/json:
+              schema: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  parameters:
+    Task:
+      name: task
+      in: path
+      required: true
+      description: Handle or Document ID.
+      schema: {type: string}
+    Revision:
+      name: revision
+      in: query
+      required: true
+      description: The revision you last read; a newer one is a conflict (exit 4).
+      schema: {type: integer}
+    Run:
+      name: run
+      in: query
+      description: The Run executing the Task, recorded in the Task and its History.
+      schema: {type: string}
+  schemas:
+    NewTask:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, description: Fixed title; never rendered.}
+        description: {type: string, description: The body; rendered on read.}
+        group: {type: string, description: Group key; the Default Group when absent.}
+        role: {type: string, enum: [analyst, author, coder, reviewer, meta]}
+        template: {type: string, description: Prompt Template name or path:<file>.}
+        review: {type: string, description: none, agent, human or agent+human (may be a template).}
+        display: {type: string, description: Rendered name shown instead of the title.}
+        labels: {type: array, items: {type: string}}
+        depends-on: {type: array, items: {type: string}, description: Tasks that must be done first.}
+        inputs: {type: array, items: {type: object}, description: '{id, min-status?, name?} or {glob, name?}.'}
+        outputs: {type: array, items: {type: object}, description: '{type, kind?} or {glob}.'}
+        vars: {type: object, description: Task layer of vars.*.}
+        render: {type: boolean, description: false switches rendering off.}
+        delims: {type: array, items: {type: string}, description: '[left, right] instead of {{ }}.'}
+        command: {type: string, description: Makes a Command Task (no role, no template).}
+    TaskChanges:
+      type: object
+      properties:
+        title: {type: string}
+        description: {type: string}
+        display: {type: string}
+        labels: {type: array, items: {type: string}}
+        depends-on: {type: array, items: {type: string}}
+        inputs: {type: array, items: {type: object}}
+        outputs: {type: array, items: {type: object}}
+        vars: {type: object}
+        group: {type: string}
+        role: {type: string, enum: [analyst, author, coder, reviewer, meta]}
+        template: {type: string}
+        review: {type: string}
+    NewGroup:
+      type: object
+      required: [key, title]
+      properties:
+        key: {type: string, description: What Tasks put in group.}
+        title: {type: string}
+        description: {type: string}
+        vars: {type: object}
+        defaults: {type: object, description: Task fields filled in when create does not set them.}
+    GroupChanges:
+      type: object
+      properties:
+        title: {type: string}
+        description: {type: string}
+        vars: {type: object}
+        defaults: {type: object}
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus the exit code.
+      required: [type, title, status, exit]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Task:
+      description: The Task or Group, its fields rendered.
+      content:
+        application/json:
+          schema: {type: object}
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

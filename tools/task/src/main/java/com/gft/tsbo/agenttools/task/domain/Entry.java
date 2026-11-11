@@ -1,0 +1,119 @@
+package com.gft.tsbo.agenttools.task.domain;
+
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
+import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * A Task List entry (Group or Task) as the index holds it: identity plus raw, unrendered frontmatter.
+ * Structural fields are never rendered, so readiness and Planned Order can be computed from the index alone.
+ */
+public record Entry(DocumentIndex.Entry index) {
+
+    public static final String GROUP = "group";
+    public static final String TASK = "task";
+    public static final String DEFAULT_GROUP = "default";
+
+    public Map<String, Object> fm() {
+        return index.frontmatter();
+    }
+
+    public Handle handle() {
+        return index.handle();
+    }
+
+    public String id() {
+        return index.id().toString();
+    }
+
+    public boolean isGroup() {
+        return GROUP.equals(index.type());
+    }
+
+    public boolean isTask() {
+        return TASK.equals(index.type());
+    }
+
+    public String status() {
+        return String.valueOf(fm().get("status"));
+    }
+
+    public TaskState state() {
+        return TaskState.of(status());
+    }
+
+    public String title() {
+        return String.valueOf(fm().get("title"));
+    }
+
+    /** {@code display} if set (unrendered), else the title. */
+    public String label() {
+        return fm().get("display") instanceof String d ? d : title();
+    }
+
+    /** A Task's Group key; a Group's own key. */
+    public String group() {
+        Object key = isGroup() ? fm().get("key") : fm().get("group");
+        return key == null ? DEFAULT_GROUP : String.valueOf(key);
+    }
+
+    /** The position in its kind's order: {@code order} if set, else the Handle number. */
+    public double order() {
+        return fm().get("order") instanceof Number n ? n.doubleValue() : handle().number();
+    }
+
+    public long revision() {
+        return ((Number) fm().get("revision")).longValue();
+    }
+
+    public boolean callable() {
+        return Boolean.TRUE.equals(fm().get("callable"));
+    }
+
+    /** Document IDs (or hand-written Handles) of the Tasks this one depends on. */
+    public List<String> dependsOn() {
+        var ids = new ArrayList<String>();
+        for (var ref : maps(fm().get("refs"))) {
+            if ("depends-on".equals(ref.get("rel")) && ref.get("id") != null) {
+                ids.add(String.valueOf(ref.get("id")));
+            }
+        }
+        return ids;
+    }
+
+    public List<Map<String, Object>> blockers() {
+        return maps(fm().get("blockers"));
+    }
+
+    public List<Map<String, Object>> openBlockers() {
+        return blockers().stream().filter(b -> b.get("resolved") == null).toList();
+    }
+
+    public long counter(String field) {
+        return fm().get(field) instanceof Number n ? n.longValue() : 0;
+    }
+
+    public List<String> labels() {
+        return fm().get("labels") instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.of();
+    }
+
+    public Optional<String> string(String field) {
+        return fm().get(field) instanceof String s ? Optional.of(s) : Optional.empty();
+    }
+
+    @SuppressWarnings("unchecked")
+    public static List<Map<String, Object>> maps(Object raw) {
+        var out = new ArrayList<Map<String, Object>>();
+        if (raw instanceof List<?> list) {
+            list.forEach(item -> {
+                if (item instanceof Map<?, ?> m) {
+                    out.add((Map<String, Object>) m);
+                }
+            });
+        }
+        return out;
+    }
+}

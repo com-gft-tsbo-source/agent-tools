@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  *   <li>{@code defs.schema.json}: shared {@code $defs}, e.g. {@code confidence} (built-in only);</li>
  *   <li>{@code <type>.schema.json}: a type, with its Handle prefix in {@code x-prefix};</li>
  *   <li>{@code <type>.ext-<name>.schema.json}: a Type Extension adding optional fields and {@code x-rels};</li>
- *   <li>{@code <type>.kind-<name>.schema.json}: Finding Kinds, read elsewhere and skipped here.</li>
+ *   <li>{@code finding.kind-<name>.schema.json}: a Finding Kind ({@link FindingKinds}).</li>
  * </ul>
  * Workspaces may add types and extensions, never alter built-ins. Any conflict is a load error.
  */
@@ -39,9 +39,11 @@ public final class TypeRegistry {
 
     private final Map<String, DocumentType> types;
     private final Map<String, DocumentType> byPrefix = new HashMap<>();
+    private final FindingKinds findingKinds;
 
-    private TypeRegistry(Map<String, DocumentType> types) {
+    private TypeRegistry(Map<String, DocumentType> types, FindingKinds findingKinds) {
         this.types = types;
+        this.findingKinds = findingKinds;
         types.values().forEach(t -> byPrefix.put(t.prefix(), t));
     }
 
@@ -64,6 +66,7 @@ public final class TypeRegistry {
         Map<String, Object> common = null;
         var typeFiles = new LinkedHashMap<String, SchemaFile>();
         var extFiles = new ArrayList<SchemaFile>();
+        var kindFiles = new ArrayList<SchemaFile>();
         for (var file : files) {
             String name = file.fileName();
             if (name.equals(DEFS_FILE) || name.equals(COMMON_FILE)) {
@@ -75,7 +78,11 @@ public final class TypeRegistry {
                     common = file.tree();
                 }
             } else if (KIND_FILE.matcher(name).matches()) {
-                continue;
+                if (FindingKinds.FILE.matcher(name).matches()) {
+                    kindFiles.add(file);
+                } else {
+                    violations.add(name + ": only the type 'finding' has kinds.");
+                }
             } else if (EXT_FILE.matcher(name).matches()) {
                 extFiles.add(file);
             } else if (TYPE_FILE.matcher(name).matches()) {
@@ -126,12 +133,29 @@ public final class TypeRegistry {
                     extensionFields);
         }
         builders.values().forEach(b -> b.checkTargets(builders.keySet()));
+        var finding = builders.get("finding");
+        var commonItem = finding == null ? Map.<String, Object>of()
+                : map(map(finding.properties.get("items")).get("items"));
+        var resolvedKinds = new ArrayList<SchemaFile>();
+        for (var file : kindFiles) {
+            if (finding == null) {
+                violations.add(file.fileName() + ": declares a Finding Kind, but there is no type 'finding'.");
+                continue;
+            }
+            resolvedKinds.add(new SchemaFile(file.fileName(), file.builtIn(),
+                    resolve(file.tree(), defs, file.fileName(), violations)));
+        }
+        var findingKinds = FindingKinds.build(resolvedKinds, commonItem, violations);
         if (!violations.isEmpty()) {
             throw new TypeLoadException(violations);
         }
         var types = new LinkedHashMap<String, DocumentType>();
         builders.forEach((name, b) -> types.put(name, b.build()));
-        return new TypeRegistry(types);
+        return new TypeRegistry(types, findingKinds);
+    }
+
+    public FindingKinds findingKinds() {
+        return findingKinds;
     }
 
     @SuppressWarnings("unchecked")

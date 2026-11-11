@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.common.port;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,4 +18,13 @@ public interface TextFiles {
 
     /** Writes the file atomically (temporary file, then move), creating parent directories. */
     void write(Path path, String text);
+
+    /**
+     * Regular files under {@code root} whose path relative to it (with {@code /}) matches the glob
+     * ({@code **}, {@code *}, {@code ?}, {@code {a,b}}), sorted; {@code .agent-tools/} is never searched.
+     */
+    List<Path> glob(Path root, String glob);
+
+    /** The last modification time, or empty when the file does not exist. */
+    Optional<Instant> modified(Path path);
 }

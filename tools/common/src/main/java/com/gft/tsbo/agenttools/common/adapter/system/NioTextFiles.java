@@ -5,7 +5,9 @@ import com.gft.tsbo.agenttools.common.port.TextFiles;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.time.Instant;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -43,6 +45,34 @@ public final class NioTextFiles implements TextFiles {
                     .toList();
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot list " + dir, e);
+        }
+    }
+
+    @Override
+    public List<Path> glob(Path root, String glob) {
+        if (!Files.isDirectory(root)) {
+            return List.of();
+        }
+        var matcher = FileSystems.getDefault().getPathMatcher("glob:" + glob);
+        try (Stream<Path> walk = Files.walk(root)) {
+            return walk.filter(Files::isRegularFile)
+                    .filter(p -> !root.relativize(p).startsWith(".agent-tools"))
+                    .filter(p -> matcher.matches(Path.of(root.relativize(p).toString().replace('\\', '/'))))
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot search " + root, e);
+        }
+    }
+
+    @Override
+    public Optional<Instant> modified(Path path) {
+        try {
+            return Optional.of(Files.getLastModifiedTime(path).toInstant());
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the time of " + path, e);
         }
     }
 

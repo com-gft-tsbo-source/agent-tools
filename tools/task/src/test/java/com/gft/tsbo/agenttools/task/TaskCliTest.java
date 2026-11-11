@@ -1,0 +1,258 @@
+package com.gft.tsbo.agenttools.task;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.gft.tsbo.agenttools.common.testing.CliHarness;
+import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** {@code at-task} end to end through the real dispatcher, in a scratch Workspace. */
+class TaskCliTest {
+
+    @TempDir
+    Path dir;
+
+    private Path ws;
+    private CliHarness cli;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        ws = Files.createDirectories(dir.resolve("ws"));
+        Files.createDirectories(ws.resolve(".agent-tools"));
+        cli = new CliHarness(new TaskModule(), ws, dir.resolve("home"));
+        cli.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
+    }
+
+    private CliHarness.Run ok(String... args) {
+        var run = cli.run("at-task", args);
+        assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
+        return run;
+    }
+
+    private Map<String, Object> json(String... args) {
+        return ok(args).jsonObject();
+    }
+
+    private long revision(String handle) {
+        return (Long) json("show", handle).get("revision");
+    }
+
+    /** The single {@code stopped} line of a stop, after asserting the exit code. */
+    private Map<String, Object> stop(int exit, String... args) {
+        var run = cli.run("at-task", args);
+        assertEquals(exit, run.exit(), () -> run.stderr() + run.stdout());
+        var events = run.events();
+        assertEquals(1, events.size());
+        assertEquals("stopped", events.get(0).get("event"));
+        return events.get(0);
+    }
+
+    private void document(String type, String handle, String ulidTail, String status, String extra)
+            throws IOException {
+        String prefix = handle.substring(0, handle.lastIndexOf('-'));
+        String text = """
+                ---
+                id: %s-01JDXK3R5Q8MZ7T2V9W4C6B0%s
+                handle: %s
+                type: %s
+                title: %s
+                status: %s
+                revision: 1
+                created: '2026-11-10T09:00:00Z'
+                updated: '2026-11-10T09:00:00Z'
+                %s
+                ---
+                Body.
+                """.formatted(prefix, ulidTail, handle, type, handle, status, extra);
+        var path = ws.resolve("docs").resolve(type).resolve(handle + ".md");
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, text);
+    }
+
+    private void review(String handle, String tail, String task, String verdict, String author) throws IOException {
+        document("review-report", handle, tail, "approved", "author: " + author + "\nrefs:\n- {id: " + task
+                + ", rel: reviews}\nverdict: " + verdict);
+    }
+
+    @Nested
+    class Lifecycle {
+
+        @Test
+        void groupsTasksReviewsBlockersAndTheStopReasons() throws IOException {
+            assertEquals("G-0001", json("group", "add", "--key", "wave-1", "--title", "Wave 1").get("handle"));
+            assertEquals("T-0001", json("create", "--title", "Analyse", "--group", "wave-1", "--review", "agent")
+                    .get("handle"));
+            assertEquals("T-0002", json("create", "--title", "Build", "--group", "wave-1",
+                    "--depends-on", "T-0001").get("handle"));
+            assertEquals("T-0003", json("create", "--title", "Prepare").get("handle"));
+            assertTrue(Files.exists(ws.resolve("tasks/G-0000-default.md")));
+
+            // The Default Group comes first in Group order.
+            assertEquals("T-0003", json("next").get("handle"));
+            ok("start", "T-0003", "--revision", "1", "--run", "RUN-0001");
+            assertEquals(Map.of("running", List.of("T-0003")), stop(14, "next").get("data"));
+            long before = revision("T-0003");
+            ok("log", "T-0003", "--message", "halfway");
+            assertEquals(before, revision("T-0003"));
+            assertEquals("done", json("finish", "T-0003").get("status"));
+
+            var first = json("next", "--claim");
+            assertEquals("T-0001", first.get("handle"));
+            assertEquals("in-progress", first.get("status"));
+            assertEquals("in-review", json("finish", "T-0001").get("status"));
+            var waiting = stop(10, "next").get("data");
+            assertEquals(Map.of("in-review", List.of("T-0001"), "waiting", List.of("T-0002")), waiting);
+
+            review("REVIEW-0001", "N1", "T-0001", "changes-requested", "agent:reviewer");
+            var reworked = json("review", "submit", "T-0001", "--report", "REVIEW-0001");
+            assertEquals("open", reworked.get("status"));
+            assertEquals(1L, reworked.get("rework"));
+            assertEquals("T-0001", json("next", "--claim").get("handle"));
+            ok("finish", "T-0001");
+            review("REVIEW-0002", "N2", "T-0001", "approved", "agent:reviewer");
+            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0002").get("status"));
+
+            assertEquals("T-0002", json("next", "--claim").get("handle"));
+            assertEquals("open", json("blocker", "add", "T-0002", "--question", "Which database?").get("status"));
+            var blockers = stop(10, "next").get("data");
+            assertEquals(List.of(Map.of("task", "T-0002", "blocker", "B1", "question", "Which database?")),
+                    ((Map<?, ?>) blockers).get("blockers"));
+            stop(10, "ready");
+            ok("blocker", "resolve", "T-0002", "B1", "--answer", "PostgreSQL");
+
+            var stale = cli.run("at-task", "start", "T-0002", "--revision", "1");
+            assertEquals(4, stale.exit(), stale.stderr());
+            ok("start", "T-0002", "--revision", String.valueOf(revision("T-0002")));
+            ok("finish", "T-0002");
+            assertEquals("done", stop(11, "next").get("reason"));
+        }
+
+        @Test
+        void aDependencyOnALaterGroupIsRejected() {
+            ok("group", "add", "--key", "later", "--title", "Later");
+            ok("create", "--title", "Late", "--group", "later");
+            var run = cli.run("at-task", "create", "--title", "Early", "--depends-on", "T-0001");
+            assertEquals(5, run.exit(), run.stderr());
+        }
+
+        @Test
+        void reorderMovesATaskInPlannedOrder() {
+            ok("create", "--title", "One");
+            ok("create", "--title", "Two");
+            var order = json("reorder", "T-0002", "--before", "T-0001");
+            assertEquals(List.of("T-0002", "T-0001"), order.get("order"));
+            assertEquals("T-0002", json("next").get("handle"));
+        }
+
+        @Test
+        void statusChangesOnlyThroughTransitions() {
+            ok("create", "--title", "One");
+            var run = cli.run("at-task", "update", "T-0001", "--revision", "1", "--body", "{\"status\": \"done\"}");
+            assertEquals(2, run.exit(), run.stderr());
+        }
+    }
+
+    @Nested
+    class Findings {
+
+        private static final String OUTPUTS = "{\"title\": \"Summarise\", \"outputs\": [{\"type\": \"finding\", "
+                + "\"kind\": \"note\"}]}";
+
+        private void finding(String tail, String items) throws IOException {
+            document("finding", "FINDING-0001", tail, "draft", "author: agent:analyst\nrefs:\n- {id: T-0001, "
+                    + "rel: derives-from}\nkind: note" + items);
+        }
+
+        @Test
+        void aFindingBreakingItsKindIsAFailedRunAndAConformingOneIsApproved() throws IOException {
+            ok("create", "--body", OUTPUTS);
+            ok("next", "--claim");
+            finding("N1", "\nitems:\n- {key: k, confidence: observed}");
+            var failed = cli.run("at-task", "finish", "T-0001");
+            assertEquals(5, failed.exit(), failed.stderr());
+            assertEquals(1L, failed.problem().get("attempts"));
+            var task = json("show", "T-0001");
+            assertEquals("open", task.get("status"));
+            assertTrue(((List<?>) task.get("history")).toString().contains("failed run"), task.toString());
+
+            ok("next", "--claim");
+            finding("N1", "");
+            assertEquals("done", json("finish", "T-0001").get("status"));
+            assertTrue(Files.readString(ws.resolve("docs/finding/FINDING-0001.md")).contains("status: approved"));
+        }
+
+        @Test
+        void threeFailedRunsRaiseABlocker() {
+            ok("create", "--body", OUTPUTS);
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                ok("next", "--claim");
+                var failed = cli.run("at-task", "finish", "T-0001");
+                assertEquals(5, failed.exit(), failed.stderr());
+            }
+            assertEquals("blocked", json("show", "T-0001").get("state"));
+            stop(10, "next");
+        }
+    }
+
+    @Nested
+    class Rendering {
+
+        @Test
+        void templatedFieldsRenderOnReadWithGroupAndTaskVars() {
+            ok("group", "add", "--body", "{\"key\": \"orders\", \"title\": \"Orders\", \"vars\": "
+                    + "{\"table\": \"orders\"}}");
+            var task = json("create", "--body", "{\"title\": \"Analyse\", \"group\": \"orders\", \"vars\": "
+                    + "{\"subject\": \"the {{ .vars.table }} table\"}, \"display\": \"Analyse {{ .vars.subject }}\", "
+                    + "\"description\": \"Look at {{ .task.display }} in {{ .group.title }}.\"}");
+            assertEquals("Analyse the orders table", task.get("display"));
+            assertEquals("Look at Analyse the orders table in Orders.\n", task.get("description"));
+        }
+
+        @Test
+        void aMissingVariableIsAUsageError() {
+            var run = cli.run("at-task", "create", "--title", "Broken", "--display", "{{ .vars.nope }}");
+            assertEquals(2, run.exit(), run.stderr());
+            assertTrue(run.problem().get("detail").toString().contains("map has no entry for key \"nope\""),
+                    run.stderr());
+        }
+
+        @Test
+        void renderFalseKeepsLiteralBraces() {
+            var task = json("create", "--body", "{\"title\": \"Literal\", \"render\": false, "
+                    + "\"display\": \"{{ not a template }}\"}");
+            assertEquals("{{ not a template }}", task.get("display"));
+        }
+    }
+
+    @Nested
+    class Index {
+
+        @Test
+        void reindexRebuildsTheSameIndex() throws IOException {
+            ok("create", "--title", "One");
+            ok("create", "--title", "Two", "--depends-on", "T-0001");
+            ok("next", "--claim");
+            String incremental = Files.readString(ws.resolve(".agent-tools/index/tasks.json"));
+            assertEquals(3L, json("reindex").get("entries"));
+            assertEquals(incremental, Files.readString(ws.resolve(".agent-tools/index/tasks.json")));
+        }
+
+        @Test
+        void lintAndProgressReportTheTaskList() {
+            ok("create", "--title", "One", "--labels", "analysis");
+            assertEquals(List.of(), ok("lint").json());
+            var progress = json("progress");
+            assertEquals(Map.of("ready", 1L), progress.get("states"));
+            assertEquals(Map.of("ready", 1L), ((Map<?, ?>) progress.get("labels")).get("analysis"));
+        }
+    }
+}

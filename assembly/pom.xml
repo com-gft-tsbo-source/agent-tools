@@ -25,6 +25,10 @@
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>hello</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>task</artifactId>
+    </dependency>
   </dependencies>
 
   <build>

@@ -65,7 +65,7 @@ public final class DocumentStore {
     private DocumentIndex index;
 
     /**
-     * @param indexName   e.g. {@code tasks} for {@code .agent-tools/index/tasks.json}
+     * @param indexName   e.g. {@code tasks} for {@code .agent-tools/index/tasks.json}; {@code null} for none
      * @param directories where the Tool keeps its Documents; {@link #reindex()} scans them
      */
     public DocumentStore(Workspace workspace, String indexName, List<Path> directories, TextFiles files,
@@ -85,9 +85,15 @@ public final class DocumentStore {
         return types;
     }
 
-    /** The index, read from its file or rebuilt when the file is missing or unreadable. */
+    /**
+     * The index, read from its file or rebuilt when the file is missing or unreadable. A store without an index
+     * name (Documents another Tool owns) scans its directories once per instance and writes no index file.
+     */
     @SuppressWarnings("unchecked")
     public DocumentIndex index() {
+        if (index == null && indexName == null) {
+            index = scan(directories).index();
+        }
         if (index == null) {
             var text = files.read(workspace.index(indexName));
             if (text.isPresent()) {
@@ -106,9 +112,20 @@ public final class DocumentStore {
 
     /** Rebuilds the index from the files; files without a valid identity are skipped and named. */
     public Reindexed reindex() {
+        var scanned = scan(directories);
+        index = scanned.index();
+        saveIndex();
+        return scanned;
+    }
+
+    /**
+     * Reads the Documents in {@code dirs} into a fresh index without saving it, e.g. to look up Documents another
+     * Tool owns.
+     */
+    public Reindexed scan(List<Path> dirs) {
         var rebuilt = DocumentIndex.empty();
         var skipped = new ArrayList<String>();
-        for (var dir : directories) {
+        for (var dir : dirs) {
             for (var path : files.list(dir)) {
                 if (!path.getFileName().toString().endsWith(".md")) {
                     continue;
@@ -128,9 +145,22 @@ public final class DocumentStore {
                 }
             }
         }
-        index = rebuilt;
-        saveIndex();
         return new Reindexed(rebuilt, skipped);
+    }
+
+    /**
+     * Changes a Document without a revision check or bump, for appends that must not invalidate a reader's
+     * revision ({@code at-task log}). The rules are still checked.
+     */
+    public Stored amend(String idOrHandle, UnaryOperator<Document> change) {
+        var stored = read(idOrHandle);
+        var changed = change.apply(stored.document());
+        var fm = new LinkedHashMap<>(changed.frontmatter());
+        fm.put("id", stored.entry().id().toString());
+        fm.put("handle", stored.entry().handle().toString());
+        fm.put("revision", stored.revision());
+        var path = workspace.root().resolve(stored.entry().path());
+        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, changed.body()));
     }
 
     /** @throws ToolException not found (exit 3) */
@@ -145,9 +175,23 @@ public final class DocumentStore {
 
     /** @throws ToolException rejected (exit 5) when the result breaks its type's rules */
     public Stored create(NewDocument spec) {
+        return create(spec, null);
+    }
+
+    /**
+     * Creates a Document under a chosen Handle, e.g. the Default Group {@code G-0000}.
+     *
+     * @param handle {@code null} allocates the next one
+     * @throws IllegalArgumentException when the Handle is taken or has another type's prefix
+     */
+    public Stored create(NewDocument spec, Handle handle) {
         var type = types.type(spec.type()).orElseThrow(() -> new ToolException(
                 Problem.usage("Unknown Document Type '" + spec.type() + "'.")));
-        var handle = index().allocate(type.prefix());
+        if (handle == null) {
+            handle = index().allocate(type.prefix());
+        } else if (!handle.prefix().equals(type.prefix()) || index().get(handle).isPresent()) {
+            throw new IllegalArgumentException("Handle " + handle + " is taken or not of type " + spec.type());
+        }
         var id = new DocumentId(type.prefix(), Ulid.next(clock.millis(), random));
         String now = clock.instant().toString();
         var fm = new LinkedHashMap<String, Object>();
@@ -220,6 +264,9 @@ public final class DocumentStore {
     }
 
     private void saveIndex() {
+        if (indexName == null) {
+            return;
+        }
         files.write(workspace.index(indexName), json.writePretty(index.toTree()) + "\n");
     }
 
