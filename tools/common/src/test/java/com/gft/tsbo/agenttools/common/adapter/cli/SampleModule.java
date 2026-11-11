@@ -63,7 +63,10 @@ class SampleModule implements ToolModule {
                 "purge", (request, context) -> Result.ok(Map.of(
                         "colour", context.config().getString("sample", "colour").orElse(""),
                         "workspace", context.requireWorkspace().root().toString())),
-                "run", SampleModule::run);
+                "run", SampleModule::run,
+                "note", (request, context) -> request.flag("busy")
+                        ? Result.stopped(StopReason.BUSY, Map.of("running", "T-0001"))
+                        : Result.ok(Map.of("text", "Line one.\nLine two.", "words", 4L)));
     }
 
     private static Result echo(OperationRequest request, InvocationContext context) {

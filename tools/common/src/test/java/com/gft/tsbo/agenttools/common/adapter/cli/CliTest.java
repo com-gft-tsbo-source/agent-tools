@@ -236,6 +236,22 @@ class CliTest {
     class Formats {
 
         @Test
+        void xCliTextPrintsOneFieldRawInTextAndMarkdown() {
+            assertEquals("Line one.\nLine two.\n", cli.run("at-sample", "note", "--format", "text").stdout());
+            assertEquals("Line one.\nLine two.\n", cli.run("at-sample", "note", "--format", "md").stdout());
+            assertEquals(4L, cli.run("at-sample", "note").jsonObject().get("words"));
+        }
+
+        @Test
+        void anOperationThatDoesNotStreamMayStopInsteadOfAnswering() {
+            var run = cli.run("at-sample", "note", "--busy");
+
+            assertEquals(14, run.exit(), run.stderr());
+            assertEquals(List.of(Map.of("ts", "2026-11-10T09:00:00Z", "event", "stopped", "reason", "busy",
+                    "data", Map.of("running", "T-0001"))), run.events());
+        }
+
+        @Test
         void markdownRendersListsOfFlatObjectsAsTables() {
             var renderer = new Renderer(new com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec());
 

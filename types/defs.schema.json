@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Shared definitions; type schemas use them as {\"$ref\": \"#/$defs/<name>\"}.",
+  "$defs": {
+    "confidence": {
+      "type": "string",
+      "enum": ["observed", "inferred", "hypothesis"],
+      "description": "observed: seen in the source; inferred: concluded from what was seen; hypothesis: not yet backed."
+    },
+    "lifecycle-status": {
+      "type": "string",
+      "enum": ["draft", "review", "approved", "superseded"]
+    }
+  }
+}

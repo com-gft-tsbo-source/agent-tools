@@ -4,7 +4,9 @@ import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.port.Environment;
+import com.gft.tsbo.agenttools.common.port.TextFiles;
 
+import java.time.Clock;
 import java.util.Optional;
 import java.util.logging.Logger;
 
@@ -22,6 +24,11 @@ public interface InvocationContext {
     Environment environment();
 
     Logger logger();
+
+    /** The time source; fixed in tests. */
+    Clock clock();
+
+    TextFiles files();
 
     /**
      * Writes one event of a streaming operation ({@code x-cli-stream: ndjson}) to stdout.

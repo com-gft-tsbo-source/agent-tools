@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Transformation Plan: how one Transformation is carried out, organised into Groups; approved by a human Review.",
+  "x-prefix": "PLAN",
+  "properties": {
+    "status": {"$ref": "#/$defs/lifecycle-status"}
+  },
+  "required": []
+}

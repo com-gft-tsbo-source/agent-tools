@@ -28,4 +28,13 @@ public final class SystemEnvironment implements Environment {
     public Path userHome() {
         return Path.of(System.getProperty("user.home"));
     }
+
+    /** From the system property {@value #INSTALLATION_PROPERTY}, set by the launchers. */
+    @Override
+    public Optional<Path> installation() {
+        return Optional.ofNullable(System.getProperty(INSTALLATION_PROPERTY))
+                .map(p -> Path.of(p).toAbsolutePath().normalize());
+    }
+
+    public static final String INSTALLATION_PROPERTY = "agent-tools.home";
 }

@@ -1,0 +1,118 @@
+package com.gft.tsbo.agenttools.common.domain.document;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+
+/**
+ * A Tool's index of its Documents: a cache, rebuildable from the files, which stay the source of truth.
+ * Entries are kept in Handle order, so a rebuilt index equals the incrementally maintained one.
+ */
+public final class DocumentIndex {
+
+    /**
+     * @param path        relative to the Workspace root, with {@code /} separators
+     * @param frontmatter the full frontmatter, for queries without reading files
+     */
+    public record Entry(DocumentId id, Handle handle, String type, String path, Map<String, Object> frontmatter) {
+        public Entry {
+            frontmatter = Collections.unmodifiableMap(new LinkedHashMap<>(frontmatter));
+        }
+    }
+
+    public static final int VERSION = 1;
+
+    private final TreeMap<Handle, Entry> byHandle = new TreeMap<>();
+    private final Map<DocumentId, Entry> byId = new HashMap<>();
+
+    public static DocumentIndex empty() {
+        return new DocumentIndex();
+    }
+
+    /** The next free Handle for {@code prefix}: one above the highest in use, so Handles are never reused. */
+    public Handle allocate(String prefix) {
+        int highest = byHandle.keySet().stream().filter(h -> h.prefix().equals(prefix))
+                .mapToInt(Handle::number).max().orElse(0);
+        return new Handle(prefix, highest + 1);
+    }
+
+    /**
+     * Adds or replaces the entry for its Document ID.
+     *
+     * @throws IllegalArgumentException when the Handle belongs to another Document
+     */
+    public void put(Entry entry) {
+        var holder = byHandle.get(entry.handle());
+        if (holder != null && !holder.id().equals(entry.id())) {
+            throw new IllegalArgumentException("Handle " + entry.handle() + " belongs to " + holder.id()
+                    + ", not " + entry.id() + ".");
+        }
+        var previous = byId.put(entry.id(), entry);
+        if (previous != null) {
+            byHandle.remove(previous.handle());
+        }
+        byHandle.put(entry.handle(), entry);
+    }
+
+    public Optional<Entry> get(DocumentId id) {
+        return Optional.ofNullable(byId.get(id));
+    }
+
+    public Optional<Entry> get(Handle handle) {
+        return Optional.ofNullable(byHandle.get(handle));
+    }
+
+    /** By Document ID or Handle, as humans, Agents and frontmatter write them. */
+    public Optional<Entry> find(String idOrHandle) {
+        return DocumentId.parse(idOrHandle).flatMap(this::get)
+                .or(() -> Handle.parse(idOrHandle).flatMap(this::get));
+    }
+
+    /** All entries in Handle order. */
+    public Collection<Entry> entries() {
+        return Collections.unmodifiableCollection(byHandle.values());
+    }
+
+    public Map<String, Object> toTree() {
+        var documents = new ArrayList<Object>();
+        for (var e : byHandle.values()) {
+            var tree = new LinkedHashMap<String, Object>();
+            tree.put("id", e.id().toString());
+            tree.put("handle", e.handle().toString());
+            tree.put("type", e.type());
+            tree.put("path", e.path());
+            tree.put("frontmatter", e.frontmatter());
+            documents.add(tree);
+        }
+        var root = new LinkedHashMap<String, Object>();
+        root.put("version", (long) VERSION);
+        root.put("documents", documents);
+        return root;
+    }
+
+    /** @throws IllegalArgumentException when the tree is not an index of this version */
+    @SuppressWarnings("unchecked")
+    public static DocumentIndex fromTree(Map<String, Object> root) {
+        if (!(root.get("version") instanceof Number version) || version.intValue() != VERSION
+                || !(root.get("documents") instanceof List<?> documents)) {
+            throw new IllegalArgumentException("not an index of version " + VERSION);
+        }
+        var index = new DocumentIndex();
+        for (var raw : documents) {
+            var tree = (Map<String, Object>) raw;
+            var id = DocumentId.parse(String.valueOf(tree.get("id")))
+                    .orElseThrow(() -> new IllegalArgumentException("bad id " + tree.get("id")));
+            var handle = Handle.parse(String.valueOf(tree.get("handle")))
+                    .orElseThrow(() -> new IllegalArgumentException("bad handle " + tree.get("handle")));
+            index.put(new Entry(id, handle, String.valueOf(tree.get("type")), String.valueOf(tree.get("path")),
+                    (Map<String, Object>) tree.get("frontmatter")));
+        }
+        return index;
+    }
+}

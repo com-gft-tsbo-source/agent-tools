@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Architecture Decision Record; replaced only by a new ADR with a supersedes reference.",
+  "x-prefix": "ADR",
+  "properties": {
+    "status": {"$ref": "#/$defs/lifecycle-status"}
+  },
+  "required": []
+}

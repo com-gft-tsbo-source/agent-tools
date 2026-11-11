@@ -2,7 +2,11 @@ package com.gft.tsbo.agenttools.common.port.operation;
 
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 
-/** The outcome of an operation: a response body, or for a streaming operation its stop reason. */
+/**
+ * The outcome of an operation: a response body, or a stop reason (exit 10–19). A streaming operation always
+ * ends with a stop reason; another operation may return one instead of a body, which the CLI writes as a
+ * single {@code stopped} event line.
+ */
 public sealed interface Result {
 
     /** @param body a JSON tree, record, or anything else the {@code JsonCodec} writes */

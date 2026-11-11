@@ -1,0 +1,122 @@
+package com.gft.tsbo.agenttools.task.adapter.cli;
+
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
+import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.Config;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
+import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
+import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
+import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
+import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
+import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
+import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.usecase.TaskList;
+import java.security.SecureRandom;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
+
+/** Composition root of {@code at-task}: wires the Task List to the Workspace's files, one handler per operation. */
+public final class TaskModule implements ToolModule {
+
+    private final GsonJsonCodec json = new GsonJsonCodec();
+    private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
+
+    @Override
+    public String name() {
+        return "task";
+    }
+
+    @Override
+    public Map<String, Object> configDefaults() {
+        return Map.of("task", Map.of("attempts-limit", 2L, "rework-limit", 2L));
+    }
+
+    @Override
+    public Map<String, OperationHandler> handlers() {
+        var h = new LinkedHashMap<String, OperationHandler>();
+        h.put("create", ok((list, r) -> list.create(r.bodyObject())));
+        h.put("list", ok((list, r) -> list.list(strings(r.parameter("status").orElse(List.of())),
+                r.string("group").orElse(null), r.string("label").orElse(null))));
+        h.put("show", ok((list, r) -> list.show(task(r))));
+        h.put("update", ok((list, r) -> list.update(task(r), revision(r), r.bodyObject())));
+        h.put("cancel", ok((list, r) -> list.cancel(task(r), revision(r), r.string("reason").orElse(null))));
+        h.put("reorder", ok((list, r) -> list.reorder(task(r), r.string("before").orElse(null),
+                r.string("after").orElse(null))));
+        h.put("start", ok((list, r) -> list.start(task(r), revision(r), r.string("run").orElse(null))));
+        h.put("log", ok((list, r) -> list.log(task(r), r.string("message").orElseThrow())));
+        h.put("finish", ok((list, r) -> list.finish(task(r), r.string("summary").orElse(null))));
+        h.put("blocker.add", ok((list, r) -> list.addBlocker(task(r), r.string("question").orElseThrow())));
+        h.put("blocker.resolve", ok((list, r) -> list.resolveBlocker(task(r), r.string("blocker").orElseThrow(),
+                r.string("answer").orElseThrow())));
+        h.put("review.submit", ok((list, r) -> list.submitReview(task(r), r.string("report").orElseThrow())));
+        h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null)));
+        h.put("ready", (r, c) -> taskList(c).ready());
+        h.put("group.add", ok((list, r) -> list.addGroup(r.bodyObject())));
+        h.put("group.update", ok((list, r) -> list.updateGroup(r.string("group").orElseThrow(), revision(r),
+                r.bodyObject())));
+        h.put("progress", ok((list, r) -> list.progress()));
+        h.put("reindex", ok((list, r) -> list.reindex()));
+        h.put("lint", ok((list, r) -> list.lint()));
+        return h;
+    }
+
+    private OperationHandler ok(BiFunction<TaskList, OperationRequest, Object> call) {
+        return (request, context) -> Result.ok(call.apply(taskList(context), request));
+    }
+
+    /** The Task List of the context's Workspace; also used by {@code at-template render --task}. */
+    public TaskList taskList(InvocationContext context) {
+        var workspace = context.requireWorkspace();
+        var files = context.files();
+        var random = new SecureRandom();
+        var types = loadTypes(context);
+        var taskStore = new DocumentStore(workspace, "tasks", List.of(TaskList.directory(workspace)), files, codec,
+                json, types, context.clock(), random);
+        var docDirs = types.types().stream().map(DocumentType::name)
+                .map(name -> workspace.root().resolve("docs").resolve(name)).toList();
+        // Other Documents belong to at-doc (P2); until then they are scanned and never indexed here.
+        var documentStore = new DocumentStore(workspace, null, docDirs, files, codec, json, types,
+                context.clock(), random);
+        var searchPath = new TemplateSearchPath(files, workspace.root(), context.environment().installation(),
+                TemplateSearchPath.configured(context.config()), List.of());
+        return new TaskList(workspace, taskStore, documentStore, files, context.clock(), settings(context),
+                searchPath, codec);
+    }
+
+    private TypeRegistry loadTypes(InvocationContext context) {
+        return new LoadTypes(context.files(), json).require(context.environment().installation(),
+                context.workspace());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static TaskList.Settings settings(InvocationContext context) {
+        Config config = context.config();
+        String author = config.getString(Config.COMMON, "author").orElseGet(() -> "human:"
+                + context.environment().variable("USERNAME")
+                        .or(() -> context.environment().variable("USER")).orElse("unknown"));
+        long attempts = config.get("task", "attempts-limit").map(v -> ((Number) v).longValue()).orElse(2L);
+        long rework = config.get("task", "rework-limit").map(v -> ((Number) v).longValue()).orElse(2L);
+        Map<String, Object> vars = config.get(Config.COMMON, "vars")
+                .filter(Map.class::isInstance).map(v -> (Map<String, Object>) v).orElse(Map.of());
+        return new TaskList.Settings(author, attempts, rework, vars);
+    }
+
+    private static String task(OperationRequest request) {
+        return request.string("task").orElseThrow();
+    }
+
+    private static long revision(OperationRequest request) {
+        return ((Number) request.parameter("revision").orElseThrow()).longValue();
+    }
+
+    private static List<String> strings(Object raw) {
+        return raw instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.of(String.valueOf(raw));
+    }
+}

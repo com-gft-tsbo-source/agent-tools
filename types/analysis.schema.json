@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Analysis: an Analyst-Agent's description of Legacy Source (overview, module, behaviour inventory).",
+  "x-prefix": "ANALYSIS",
+  "properties": {
+    "status": {"$ref": "#/$defs/lifecycle-status"}
+  },
+  "required": []
+}

@@ -1,6 +1,6 @@
 # agent-tools
 
-A small agentic framework for source-code **Transformations** (legacy migration, creation, documentation): deterministic Java 21 CLI **Tools** plus LLM **Agents**, with a human in the loop. State: **P0** (foundation) is done and reviewed; **P1** is next. Before working on code, read `tools/CLAUDE.md`: build, module and package layout, adding a Tool, tests.
+A small agentic framework for source-code **Transformations** (legacy migration, creation, documentation): deterministic Java 21 CLI **Tools** plus LLM **Agents**, with a human in the loop. State: **P0** (foundation) is done and reviewed; **P1a** (`architecture/roadmap/phase-1a-task-core-and-template.md`) is done and reviewed; **P1b** (`architecture/roadmap/phase-1b-sets-loops-recovery.md`) is in progress. Before working on code, read `tools/CLAUDE.md`: build, module and package layout, adding a Tool, tests.
 
 ## Vocabulary
 

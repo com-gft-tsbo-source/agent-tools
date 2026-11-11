@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Document and Task List details settled while building P1a](022-document-details-from-p1a.md): `order` stores `reorder`; input/output field names; `group` defaults to `default`; `role` values.
+>
 > Amended by [Structured Findings](019-structured-findings.md): `finish` validates each `finding` output against its Finding Kind; a violation is a Failed Run (attempt counted, Blocker only above the limit), not an automatic Blocker.
 >
 > Amended by [Sets and iteration](012-sets-and-iteration.md): the Task List also holds Sets (`S-`) and Loops (`L-`); Command Tasks (`command:`, run by prompt-runner's exec adapter), callable Tasks (`callable: true`, never returned by `next`/`ready`), Update Tasks (`update: S-…`), Loop expansion into Instance Tasks and Set production both happen inside `next`.

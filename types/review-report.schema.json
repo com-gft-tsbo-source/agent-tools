@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Review Report: a Review-Agent's or human's verdict on a Task's output; carries a reviews reference to the Task.",
+  "x-prefix": "REVIEW",
+  "properties": {
+    "status": {"$ref": "#/$defs/lifecycle-status"},
+    "verdict": {
+      "type": "string",
+      "enum": ["approved", "changes-requested"],
+      "description": "approved moves the Task to done; changes-requested reopens it with rework+1."
+    }
+  },
+  "required": ["verdict"]
+}

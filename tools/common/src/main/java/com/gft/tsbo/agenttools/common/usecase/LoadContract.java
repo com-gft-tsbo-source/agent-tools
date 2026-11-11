@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.contract.InvalidContractException;
 import com.gft.tsbo.agenttools.common.domain.contract.Operation;
 import com.gft.tsbo.agenttools.common.domain.contract.Parameter;
 import com.gft.tsbo.agenttools.common.domain.contract.Schema;
+import com.gft.tsbo.agenttools.common.domain.contract.SchemaTrees;
 import com.gft.tsbo.agenttools.common.port.YamlCodec;
 
 import java.util.ArrayList;
@@ -43,7 +44,7 @@ public final class LoadContract {
             throw new InvalidContractException(source, List.of("the document is not a mapping."));
         }
         var violations = new ArrayList<String>();
-        var resolved = new RefResolver(root, violations).resolve(root, "#");
+        var resolved = SchemaTrees.resolveRefs(root, violations);
         if (!violations.isEmpty()) {
             throw new InvalidContractException(source, violations);
         }
@@ -53,67 +54,6 @@ public final class LoadContract {
             throw new InvalidContractException(source, violations);
         }
         return contract;
-    }
-
-    /** Replaces every {@code {$ref: '#/...'}} by its target; sibling keys override the target's. */
-    private record RefResolver(Map<?, ?> root, List<String> violations) {
-
-        Object resolve(Object node, String at) {
-            return resolve(node, at, new ArrayList<>());
-        }
-
-        private Object resolve(Object node, String at, List<String> stack) {
-            if (node instanceof Map<?, ?> map) {
-                if (map.get("$ref") instanceof String ref) {
-                    return resolveRef(map, ref, at, stack);
-                }
-                var out = new LinkedHashMap<String, Object>();
-                map.forEach((k, v) -> out.put(String.valueOf(k), resolve(v, at + "/" + k, stack)));
-                return out;
-            }
-            if (node instanceof List<?> list) {
-                var out = new ArrayList<>();
-                for (int i = 0; i < list.size(); i++) {
-                    out.add(resolve(list.get(i), at + "/" + i, stack));
-                }
-                return out;
-            }
-            return node;
-        }
-
-        private Object resolveRef(Map<?, ?> map, String ref, String at, List<String> stack) {
-            if (!ref.startsWith("#/")) {
-                violations.add(at + ": $ref '" + ref + "' is not local; contracts must be self-contained.");
-                return Map.of();
-            }
-            if (stack.contains(ref)) {
-                violations.add(at + ": $ref '" + ref + "' is recursive, which the dispatcher does not support.");
-                return Map.of();
-            }
-            Object target = root;
-            for (var token : ref.substring(2).split("/")) {
-                var key = token.replace("~1", "/").replace("~0", "~");
-                target = target instanceof Map<?, ?> m ? m.get(key) : null;
-            }
-            if (target == null) {
-                violations.add(at + ": $ref '" + ref + "' points to nothing.");
-                return Map.of();
-            }
-            stack.add(ref);
-            var resolved = resolve(target, ref, stack);
-            stack.remove(stack.size() - 1);
-            if (map.size() == 1 || !(resolved instanceof Map<?, ?> resolvedMap)) {
-                return resolved;
-            }
-            var merged = new LinkedHashMap<String, Object>();
-            resolvedMap.forEach((k, v) -> merged.put(String.valueOf(k), v));
-            map.forEach((k, v) -> {
-                if (!"$ref".equals(k)) {
-                    merged.put(String.valueOf(k), resolve(v, at + "/" + k, stack));
-                }
-            });
-            return merged;
-        }
     }
 
     /** Reads the resolved tree into the contract model, collecting structural violations. */
@@ -186,9 +126,13 @@ public final class LoadContract {
             map(op.get("responses")).forEach((status, response) ->
                     responses.put(status, List.copyOf(map(map(response).get("content")).keySet())));
 
+            var okContent = map(map(map(op.get("responses")).get("200")).get("content"));
+            var result = okContent.get("application/json") instanceof Map<?, ?> json
+                    ? schema(map(json).get("schema")) : null;
             var tags = list(op.get("tags")).stream().map(String::valueOf).toList();
             return new Operation(id, method, path, string(op.get("summary")), string(op.get("description")), tags,
-                    List.copyOf(parameters.values()), body, bodyRequired, responses, string(op.get("x-cli-stream")));
+                    List.copyOf(parameters.values()), body, bodyRequired, responses, string(op.get("x-cli-stream")),
+                    result, string(op.get("x-cli-text")), Boolean.TRUE.equals(op.get("x-agent")));
         }
 
         private Parameter parameter(Map<String, Object> p, String where) {
@@ -211,22 +155,7 @@ public final class LoadContract {
         }
 
         private Schema schema(Object raw) {
-            var s = map(raw);
-            var properties = new LinkedHashMap<String, Schema>();
-            map(s.get("properties")).forEach((name, property) -> properties.put(name, schema(property)));
-            var required = list(s.get("required")).stream().map(String::valueOf).toList();
-            var items = s.get("items") instanceof Map<?, ?> ? schema(s.get("items")) : null;
-            var enumValues = list(s.get("enum"));
-            return new Schema(type(s.get("type")), string(s.get("description")), properties, required, items,
-                    enumValues, s.get("default"));
-        }
-
-        /** OpenAPI 3.1 allows {@code type: [string, 'null']}; the first non-null type counts. */
-        private static String type(Object type) {
-            if (type instanceof List<?> types) {
-                return types.stream().map(String::valueOf).filter(t -> !"null".equals(t)).findFirst().orElse(null);
-            }
-            return string(type);
+            return SchemaTrees.toSchema(raw);
         }
     }
 

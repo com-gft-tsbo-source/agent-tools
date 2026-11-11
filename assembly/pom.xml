@@ -13,7 +13,7 @@
 
   <artifactId>assembly</artifactId>
   <name>assembly</name>
-  <description>Assembles dist/: launchers in bin/, Tool and Whitelist jars in lib/, Prompt Templates in prompts/.</description>
+  <description>Assembles dist/: launchers in bin/, Tool and Whitelist jars in lib/, Prompt Templates in prompts/, Document Type schemas in types/.</description>
 
   <properties>
     <dist.dir>${project.basedir}/../dist</dist.dir>
@@ -24,6 +24,14 @@
     <dependency>
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>hello</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>task</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>template</artifactId>
     </dependency>
   </dependencies>
 
@@ -89,6 +97,21 @@
               <resources>
                 <resource>
                   <directory>${project.basedir}/../prompts</directory>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+          <execution>
+            <id>dist-types</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${dist.dir}/types</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/../types</directory>
                 </resource>
               </resources>
             </configuration>

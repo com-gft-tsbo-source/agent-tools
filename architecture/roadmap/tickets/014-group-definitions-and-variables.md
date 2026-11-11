@@ -21,6 +21,8 @@ To decide:
 
 ## Resolution
 
+> Amended by [Document and Task List details settled while building P1a](022-document-details-from-p1a.md): a Group's `status` is always `defined`; `order` stores Group order changed by `reorder`.
+
 Terms added/changed in `CONTEXT.md`: Task List (new), Group (redefined), Default Group (new).
 
 1. **Task List** = the collection of all entries in the Workspace's Task directory (`<ws>/tasks/`, name configurable as `task.dir`; Workspace found via `--workspace` per [CLI conventions](005-cli-conventions.md) — there is no `--root`). Exactly **one** Task List per Workspace; Planned Order, stop the line, Leases and output overlaps apply to the whole Workspace. Independent work belongs in a separate Workspace.

@@ -13,6 +13,8 @@ Should a Tool's CLI be derived at runtime from its OpenAPI contract by a generic
 
 ## Resolution
 
+> Amended by [Raw text output of one response field](021-raw-text-output.md): a third generic extension `x-cli-text: <property>` prints only that response property, raw, with `--format text|md`.
+
 > Amended by [Source inventory facts](018-source-inventory-facts.md): a Tool may expose several executables ([ADR 0005](../../adr/0005-tool-with-several-executables.md)). The launcher passes its executable name, and the dispatcher exposes only operations whose standard OpenAPI `tags` include it. Every operation carries at least one executable tag (startup contract check).
 
 > Amended by [Declaring executables in the contract](020-declaring-executables.md): `info.x-tool` is the Tool name. Executables are declared as top-level `tags` named `at-<name>`, which replaces the table row "`info.x-tool` → executable name".

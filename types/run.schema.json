@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Run record: one recorded execution, written once in <ws>/runs/ and never edited; the body keeps the rendered Task the Agent saw.",
+  "x-prefix": "RUN",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["finished", "blocked", "aborted", "failed"],
+      "description": "Run outcome. aborted: cause outside the Task, attempt not counted; failed: cause in the Task or Agent, attempt counted."
+    },
+    "task": {"type": "string", "description": "Document ID of the Task List entry (Task or Set) the Run executed."},
+    "reason": {"type": "string", "description": "Why the Run was released, as given to release --reason."},
+    "template": {"type": "string", "description": "The Prompt Template file render resolved."},
+    "command": {"type": "string", "description": "The full command run (Command Task, Set generator), recorded verbatim."},
+    "generator": {"type": "string", "description": "For a Set production: the generator kind (command, task, template, list, outputs-of)."},
+    "exit-code": {"type": "integer", "description": "Exit code of the command or AI CLI."},
+    "output-hash": {"type": "string", "description": "sha256:<hex> of a Set generator's output."},
+    "changed-files": {
+      "type": "array",
+      "description": "Files changed during the Run (partial outputs stay after aborted or failed Runs).",
+      "items": {"type": "string"}
+    },
+    "warnings": {
+      "type": "array",
+      "description": "Warnings about the Run, e.g. undeclared writes outside the Task's output globs.",
+      "items": {"type": "string"}
+    }
+  },
+  "required": ["task"]
+}

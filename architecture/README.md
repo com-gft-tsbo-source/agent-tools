@@ -26,6 +26,7 @@ agent-tools/
 │       ├── src/main/resources/openapi.yaml
 │       └── src/test/java/
 ├── prompts/<role>/<name>.md   Prompt Templates (content, not code)
+├── types/                  Document Type schemas: document, defs, <type>, <type>.ext-<name>, finding.kind-<name>
 ├── .agent-tools/           marks the repo root as the framework's own Workspace (from end of P1)
 │   ├── config.yaml         committed
 │   ├── index/ · logs/      gitignored
@@ -37,7 +38,8 @@ agent-tools/
 ├── dist/                   assembled distribution — gitignored
 │   ├── bin/                generated launchers (put on PATH)
 │   ├── lib/                Tool jars + Whitelist jars, shared
-│   └── prompts/
+│   ├── prompts/
+│   └── types/
 └── workspaces/             development Workspaces — gitignored
 ```
 

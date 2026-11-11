@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Transformation Brief: the human-authored first input of every Transformation Plan (kind, goals, constraints, target stack, target architecture).",
+  "x-prefix": "BRIEF",
+  "properties": {
+    "status": {"$ref": "#/$defs/lifecycle-status"},
+    "kind": {
+      "type": "string",
+      "enum": ["migration", "creation", "documentation"],
+      "description": "Transformation kind; templates whose 'kinds' exclude it are rejected by at-task create."
+    },
+    "target-architecture": {
+      "type": "string",
+      "enum": ["given", "to-be-proposed"],
+      "description": "given: author/target-adr documents it; to-be-proposed: it proposes 2-3 options plus a Blocker."
+    },
+    "goals": {
+      "type": "array",
+      "description": "What the Transformation must achieve.",
+      "items": {"type": "string"}
+    },
+    "constraints": {
+      "type": "array",
+      "description": "Constraints every Task must respect.",
+      "items": {"type": "string"}
+    },
+    "target-stack": {
+      "type": "array",
+      "description": "Languages, frameworks and tools of the Target Source.",
+      "items": {"type": "string"}
+    },
+    "language": {
+      "type": "string",
+      "description": "Language of generated Documents; templates and Documents default to English."
+    },
+    "vars": {
+      "type": "object",
+      "description": "Brief layer of the merged vars.* namespace (above Workspace config, below Group vars)."
+    }
+  },
+  "required": ["kind", "target-architecture"]
+}

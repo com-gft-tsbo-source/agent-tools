@@ -18,4 +18,19 @@ public record Workspace(Path root) {
     public Path logs() {
         return marker().resolve("logs");
     }
+
+    /** A Tool's rebuildable index, e.g. {@code index/tasks.json}. */
+    public Path index(String name) {
+        return marker().resolve("index").resolve(name + ".json");
+    }
+
+    /** Workspace types and Type Extensions. */
+    public Path types() {
+        return marker().resolve("types");
+    }
+
+    /** {@code path} relative to the root, with {@code /} separators. */
+    public String relativize(Path path) {
+        return root.relativize(path.toAbsolutePath().normalize()).toString().replace('\\', '/');
+    }
 }

@@ -13,6 +13,8 @@ What does the template Tool render and how: placeholder syntax, variable sources
 
 ## Resolution
 
+> Amended by [Raw text output of one response field](021-raw-text-output.md): `render` marks `prompt` with `x-cli-text`, which is how `--format text` emits the raw Prompt.
+
 > **Amended by [Sets and iteration](012-sets-and-iteration.md) / [ADR 0004](../../adr/0004-go-templates.md):** the engine is **Go `text/template`, implemented in-house** in `common/template`, not JMustache (JMustache leaves the Whitelist). Syntax: `{{ .task.title }}`, `{{ if }}`, `{{ range }}`, partials via `{{ template "_partials/…" . }}` (looked up along the same Template Search Path); strict on missing keys; no escaping. Lookup, search path, frontmatter, `render`/`which`/`lint` below stay valid.
 
 Test Project isolation noted: the Test Project is itself a template engine; it did not inform this design, and Jinja-style engines were deliberately not considered.

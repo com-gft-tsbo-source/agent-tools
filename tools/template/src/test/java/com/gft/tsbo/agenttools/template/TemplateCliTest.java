@@ -1,0 +1,124 @@
+package com.gft.tsbo.agenttools.template;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.gft.tsbo.agenttools.common.testing.CliHarness;
+import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
+import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
+import com.gft.tsbo.agenttools.template.adapter.cli.TemplateModule;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** {@code at-template} end to end, with Tasks made by {@code at-task}, in a scratch Workspace. */
+class TemplateCliTest {
+
+    @TempDir
+    Path dir;
+
+    private Path ws;
+    private CliHarness task;
+    private CliHarness template;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        ws = Files.createDirectories(dir.resolve("ws"));
+        Files.createDirectories(ws.resolve(".agent-tools"));
+        Files.writeString(ws.resolve(".agent-tools/config.yaml"), """
+                common:
+                  author: human:tester
+                  vars: {project: demo}
+                template:
+                  search-path: ["prompts/{group}/", "prompts/", "builtin:"]
+                """);
+        task = new CliHarness(new TaskModule(), ws, dir.resolve("home"));
+        template = new CliHarness(new TemplateModule(), ws, dir.resolve("home"));
+    }
+
+    private CliHarness.Run ok(CliHarness cli, String executable, String... args) {
+        var run = cli.run(executable, args);
+        assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
+        return run;
+    }
+
+    @Test
+    void rendersATasksPromptFromAGroupSpecificTemplateAsRawText() throws IOException {
+        Files.createDirectories(ws.resolve("prompts/wave-1"));
+        Files.writeString(ws.resolve("prompts/wave-1/work-on-task.md"), """
+                ---
+                requires: [task.handle]
+                ---
+                Wave 1 Prompt for {{ .task.handle }} on {{ .vars.table }} in {{ .vars.project }}.
+                {{ template "_partials/at-task-commands" . }}""");
+        ok(task, "at-task", "group", "add", "--body", "{\"key\": \"wave-1\", \"title\": \"Wave 1\", "
+                + "\"vars\": {\"table\": \"orders\"}}");
+        ok(task, "at-task", "create", "--title", "Analyse", "--group", "wave-1", "--template", "work-on-task");
+
+        var text = ok(template, "at-template", "render", "--task", "T-0001", "--format", "text").stdout();
+        assertTrue(text.startsWith("Wave 1 Prompt for T-0001 on orders in demo.\nReport only through"), text);
+        assertTrue(text.contains("at-task finish T-0001"), text);
+
+        var json = ok(template, "at-template", "render", "--task", "T-0001", "--var", "table=items").jsonObject();
+        assertTrue(json.get("prompt").toString().contains("on items"), json.toString());
+        assertTrue(json.get("template").toString().replace('\\', '/').endsWith("prompts/wave-1/work-on-task.md"));
+        var used = (List<?>) json.get("variables-used");
+        assertTrue(used.contains(Map.of("name", "vars.table", "source", "--var")), used.toString());
+        assertTrue(used.contains(Map.of("name", "vars.project", "source", "workspace config")), used.toString());
+
+        var which = ok(template, "at-template", "which", "--task", "T-0001").jsonObject();
+        assertEquals(3, ((List<?>) which.get("search-path")).size());
+        assertEquals(1, ((List<?>) which.get("tried")).size(), which.toString());
+        assertEquals(Map.of("group", "wave-1"), which.get("placeholders"));
+    }
+
+    @Test
+    void theBuiltInTemplateRendersForATaskOfTheDefaultGroup() {
+        ok(task, "at-task", "create", "--title", "Summarise", "--template", "work-on-task", "--body",
+                "{\"description\": \"Summarise the module.\", \"outputs\": [{\"type\": \"finding\", "
+                        + "\"kind\": \"note\"}]}");
+        var text = ok(template, "at-template", "render", "--task", "T-0001", "--format", "text").stdout();
+        assertTrue(text.startsWith("# T-0001: Summarise\n"), text);
+        assertTrue(text.contains("Summarise the module."), text);
+        assertTrue(text.contains("- a finding Document with a derives-from reference to the Task"), text);
+    }
+
+    @Test
+    void aMissingVariableIsAUsageError() throws IOException {
+        Files.writeString(ws.resolve("broken.md"), "{{ .vars.nope }}");
+        var run = template.run("at-template", "render", "--template", "path:broken.md");
+        assertEquals(2, run.exit(), run.stderr());
+        assertTrue(run.problem().get("detail").toString().contains("map has no entry for key \"nope\""));
+    }
+
+    @Test
+    void anUnknownTemplateOnATaskIsRejectedByCreate() {
+        var run = task.run("at-task", "create", "--title", "X", "--template", "nowhere");
+        assertEquals(5, run.exit(), run.stderr());
+    }
+
+    @Test
+    void lintAcceptsTheShippedTemplatesAndRejectsHumanCommands() throws IOException {
+        var shipped = FakeEnvironment.repositoryRoot().resolve("prompts").toString();
+        assertEquals(List.of(), ok(template, "at-template", "lint", "--dir", shipped).json());
+
+        Files.createDirectories(ws.resolve("prompts"));
+        Files.writeString(ws.resolve("prompts/bad.md"), """
+                ---
+                role: wizard
+                outputs: [{type: finding, kind: essay}]
+                ---
+                Run `at-task create --title X` and `at-task next`.
+                {{ template "_partials/missing" . }}""");
+        var run = template.run("at-template", "lint", "--dir", "prompts");
+        assertEquals(5, run.exit(), run.stderr());
+        var issues = (List<?>) run.problem().get("issues");
+        // role, kind, missing partial, human command; plus a warning for the unlisted Agent Command
+        assertEquals(5, issues.size(), run.stderr());
+    }
+}

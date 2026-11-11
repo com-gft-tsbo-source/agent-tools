@@ -28,6 +28,13 @@ public final class Renderer {
         };
     }
 
+    /** One top-level property of the body, unformatted ({@code x-cli-text}), ending in a newline. */
+    public String raw(Object body, String property) {
+        var value = tree(body) instanceof Map<?, ?> map ? map.get(property) : null;
+        var text = value == null ? "" : value instanceof String s ? s : json.writePretty(value);
+        return text.endsWith("\n") ? text : text + "\n";
+    }
+
     /** One NDJSON event line, or a single readable line for text and Markdown. */
     public String event(Map<String, Object> event, OutputFormat format) {
         if (format == OutputFormat.JSON) {
