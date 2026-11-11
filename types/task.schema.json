@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Task: a unit of work for one Agent (or a shell command), with inputs, outputs and depends-on references; fields marked rendered are templates rendered on read.",
+  "x-prefix": "T",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["open", "in-progress", "in-review", "done", "cancelled"],
+      "description": "Stored state, changed only by transition commands; ready and blocked are derived, never stored."
+    },
+    "group": {"type": "string", "description": "Key of exactly one Group; never rendered. Absent at create means the Default Group."},
+    "order": {"type": "number", "description": "Position in Planned Order set by reorder; absent means Handle order."},
+    "role": {
+      "type": "string",
+      "enum": ["analyst", "author", "coder", "reviewer", "meta"],
+      "description": "Agent role; never rendered. Absent on Command Tasks."
+    },
+    "template": {"type": "string", "description": "Rendered. Prompt Template name looked up along the Template Search Path, or path:<file>."},
+    "review": {"type": "string", "description": "Rendered; afterwards must be none | agent | human | agent+human."},
+    "rework": {"type": "integer", "default": 0, "description": "Changes-requested Reviews so far; above the limit (default 2) a Blocker is raised."},
+    "attempts": {"type": "integer", "default": 0, "description": "Failed Runs so far; above the limit (default 2) a Blocker is raised."},
+    "run": {"type": "string", "description": "The current Run, set by start and cleared by release."},
+    "lease-until": {"type": "string", "description": "ISO-8601 instant recorded by start; once expired the Task is released as aborted."},
+    "display": {"type": "string", "description": "Rendered. Shown instead of title in logs, progress and Stop Summaries."},
+    "labels": {
+      "type": "array",
+      "description": "Rendered. Free grouping labels, counted by progress.",
+      "items": {"type": "string"}
+    },
+    "vars": {"type": "object", "description": "Rendered first. Task layer of vars.*, evaluated top to bottom."},
+    "render": {"type": "boolean", "default": true, "description": "false switches rendering of this Task off."},
+    "delims": {
+      "type": "array",
+      "description": "Two strings [left, right] replacing {{ and }} for this Task.",
+      "items": {"type": "string"}
+    },
+    "inputs": {
+      "type": "array",
+      "description": "Rendered. Documents or source globs the Task reads; all must be satisfied for the Task to be ready.",
+      "items": {
+        "type": "object",
+        "description": "One input: a Document (id), a source glob (glob) or the outputs of a Loop (from).",
+        "properties": {
+          "name": {"type": "string", "description": "Role name under which templates see it as inputs.<name>."},
+          "id": {"type": "string", "description": "Document ID (or Handle) of an input Document."},
+          "min-status": {"type": "string", "description": "Lowest acceptable status of the Document; default approved."},
+          "glob": {"type": "string", "description": "Source glob relative to the Workspace root; must match at least one file."},
+          "from": {"type": "string", "description": "A Loop whose instances' outputs are the input."},
+          "outputs": {"type": "string", "description": "Which outputs of 'from' to take; 'all'."}
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "description": "Rendered. What the Task must produce; checked by finish.",
+      "items": {
+        "type": "object",
+        "description": "One output: a new Document (type), an enriched draft Document (id + mode) or a source glob (glob).",
+        "properties": {
+          "type": {"type": "string", "description": "Document Type of a Document to create, with a derives-from reference to this Task."},
+          "kind": {"type": "string", "description": "Finding Kind, when type is finding."},
+          "id": {"type": "string", "description": "Document ID (or Handle) of an existing draft Document to extend."},
+          "mode": {"type": "string", "description": "enrich, together with id."},
+          "glob": {"type": "string", "description": "Source glob that must match at least one file changed after start."}
+        }
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "description": "Blockers of this Task; an open one stops the line.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "Local to the Task: B1, B2, ..."},
+          "question": {"type": "string", "description": "What the human must supply."},
+          "raised-by": {"type": "string", "description": "human:<name> or agent:<role>."},
+          "raised": {"type": "string", "description": "ISO-8601 instant."},
+          "answer": {"type": "string", "description": "The human's answer; part of the next Prompt."},
+          "resolved-by": {"type": "string", "description": "human:<name>."},
+          "resolved": {"type": "string", "description": "ISO-8601 instant; present means the Blocker is resolved."}
+        },
+        "required": ["id", "question", "raised-by", "raised"]
+      }
+    },
+    "command": {"type": "string", "description": "Command Task: a shell script run instead of an Agent (no role/template)."},
+    "callable": {"type": "boolean", "default": false, "description": "A Command Task callable by a Set's task generator; never returned by next/ready."},
+    "update": {"type": "string", "description": "Update Task: the Set to recalculate when next reaches this Task."},
+    "iteration": {"type": "object", "description": "Instance Task: the frozen data of its Loop round."}
+  },
+  "required": ["group"]
+}

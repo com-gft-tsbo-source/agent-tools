@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Loop: a Task List entry that repeats its inline steps for each item (or batch) of a Set; never runs itself, expanded by next into Instance Tasks.",
+  "x-prefix": "L",
+  "properties": {
+    "status": {
+      "type": "string",
+      "description": "Derived from its instances: open until expanded, in-progress while any instance is unfinished, done when all are done or cancelled."
+    },
+    "group": {"type": "string", "description": "Key of exactly one Group; never rendered."},
+    "order": {"type": "number", "description": "Position in Planned Order set by reorder; absent means Handle order."},
+    "for-each": {
+      "type": "object",
+      "description": "What the Loop iterates over; .loop.count is always available.",
+      "properties": {
+        "set": {"type": "string", "description": "The Set whose items are iterated."},
+        "as": {"type": "string", "description": "Name of the item variable; visible in nested Loops."},
+        "batch": {"type": "integer", "description": "Items per round; absent means single items."},
+        "batch-as": {"type": "string", "description": "Name of the list of a batch's items."},
+        "index-as": {"type": "string", "description": "Name of the round counter, starting at 0."},
+        "filter": {"description": "Keeps an item if the template string renders true, or if {command: ...} exits 0."}
+      },
+      "required": ["set"]
+    },
+    "do": {
+      "type": "array",
+      "description": "Inline steps of one round, in order: a Task (default), a Set or a nested Loop (by 'type').",
+      "items": {"type": "object", "description": "One step, written with the fields of its type minus the Tool-maintained ones."}
+    },
+    "vars": {"type": "object", "description": "Loop layer of vars.*, visible to its steps."},
+    "render": {"type": "boolean", "default": true, "description": "false switches rendering of this Loop off."},
+    "delims": {
+      "type": "array",
+      "description": "Two strings [left, right] replacing {{ and }} for this Loop.",
+      "items": {"type": "string"}
+    },
+    "iteration": {"type": "object", "description": "Nested Loop instance: the enclosing round's frozen data."}
+  },
+  "required": ["group", "for-each", "do"]
+}

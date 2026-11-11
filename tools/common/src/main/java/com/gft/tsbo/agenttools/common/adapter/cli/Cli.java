@@ -101,10 +101,12 @@ public final class Cli {
             if (op.isStreaming()) {
                 return stream(handler, request, context);
             }
-            if (!(handler.handle(request, context) instanceof Result.Ok ok)) {
-                throw new IllegalStateException("Handler of '" + op.id() + "' returned a stop reason, but the operation does not stream.");
+            var result = handler.handle(request, context);
+            if (result instanceof Result.Stopped stopped) {
+                context.stop(stopped.reason().slug(), stopped.data());
+                return stopped.reason().exit().code();
             }
-            services.stdout().print(renderer.render(ok.body(), format));
+            services.stdout().print(renderer.render(((Result.Ok) result).body(), format));
             return 0;
         } catch (ToolException e) {
             if (logger != null) {
@@ -234,6 +236,16 @@ public final class Cli {
         @Override
         public Logger logger() {
             return logger;
+        }
+
+        @Override
+        public Clock clock() {
+            return services.clock();
+        }
+
+        @Override
+        public TextFiles files() {
+            return services.files();
         }
 
         @Override

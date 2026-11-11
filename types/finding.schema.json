@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Finding: one Instance Task's result, approved automatically on finish without Review, used only as input for reduce Tasks.",
+  "x-prefix": "FINDING",
+  "properties": {
+    "status": {"$ref": "#/$defs/lifecycle-status"},
+    "kind": {
+      "type": "string",
+      "description": "Finding Kind, declared in finding.kind-<name>.schema.json; narrows the shape of items."
+    },
+    "items": {
+      "type": "array",
+      "description": "Machine-readable claims; key unique within the Finding; kind fields sit flat in each item.",
+      "items": {
+        "type": "object",
+        "description": "One claim; further flat fields are declared by the Finding Kind.",
+        "properties": {
+          "key": {"type": "string", "description": "A Fact id, or a string matching the kind's x-key pattern; groups items when merging."},
+          "confidence": {"$ref": "#/$defs/confidence"},
+          "evidence": {
+            "type": "array",
+            "description": "Names of the Document's top-level evidence entries backing this claim; required or not per kind.",
+            "items": {"type": "string"}
+          }
+        },
+        "required": ["key", "confidence"]
+      }
+    }
+  },
+  "required": ["kind"]
+}
