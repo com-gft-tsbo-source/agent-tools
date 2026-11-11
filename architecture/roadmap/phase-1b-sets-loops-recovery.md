@@ -2,7 +2,7 @@
 
 **Goal**: large inputs in small Tasks, and Tasks that survive aborted Runs. Extends the `at-task` core from [P1a](phase-1a-task-core-and-template.md); ends with the handover to self-hosting. Part of [P1](phase-1-task-and-template.md).
 
-**Status**: ready to build after the P1a review.
+**Status**: in progress (P1a reviewed on 2026-11-11). Deferred from the P1a review and done first: split `TaskList` (read model, readiness, planning, transitions); replace the `at-template` → `at-task` coupling with a port in `common`; remove duplicated helpers.
 
 ## Prerequisites
 
