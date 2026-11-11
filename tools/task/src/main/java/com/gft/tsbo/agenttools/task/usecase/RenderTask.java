@@ -1,5 +1,7 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.task.domain.Entry;
@@ -8,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Renders a Task definition on read (Templated Task definitions), in fixed order:
@@ -25,12 +28,12 @@ public final class RenderTask {
             "outputs");
     public static final List<String> REVIEWS = List.of("none", "agent", "human", "agent+human");
 
-    /** A field failed to render, or rendered to an invalid value. */
-    public static final class RenderException extends RuntimeException {
+    /** A field failed to render, or rendered to an invalid value; a usage error (exit 2) wherever it escapes. */
+    public static final class RenderException extends ToolException {
         private static final long serialVersionUID = 1L;
 
         RenderException(String message) {
-            super(message);
+            super(Problem.usage(message));
         }
     }
 
@@ -55,10 +58,12 @@ public final class RenderTask {
     }
 
     /**
-     * @param inputs {@code inputs.<name>} data for the body, e.g. resolved input Documents
+     * @param inputs turns the rendered {@code inputs} into {@code inputs.<name>} data for the body (resolved
+     *               input Documents); called only when there is a body to render
      * @throws RenderException naming the field
      */
-    public Rendered render(Map<String, Object> task, String body, Entry group, Map<String, Object> inputs) {
+    public Rendered render(Map<String, Object> task, String body, Entry group,
+            Function<List<Map<String, Object>>, Map<String, Object>> inputs) {
         boolean render = !Boolean.FALSE.equals(task.get("render"));
         var delims = task.get("delims") instanceof List<?> d && d.size() == 2
                 ? List.of(String.valueOf(d.get(0)), String.valueOf(d.get(1))) : List.of("{{", "}}");
@@ -104,8 +109,11 @@ public final class RenderTask {
         if (fields.get("display") instanceof String display) {
             structural.put("display", display);
         }
-        data.put("inputs", inputs);
         String description = History.description(body);
+        if (!description.isBlank()) {
+            var rendered = fields.get("inputs") instanceof List<?> l ? Entry.maps(l) : List.<Map<String, Object>>of();
+            data.put("inputs", inputs.apply(rendered));
+        }
         if (render) {
             description = renderString(description, data, delims, where + " body");
         }

@@ -1,5 +1,7 @@
 package com.gft.tsbo.agenttools.common.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.TypeLoadException;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
@@ -37,6 +39,18 @@ public final class LoadTypes {
             throw new TypeLoadException(violations);
         }
         return TypeRegistry.build(schemaFiles);
+    }
+
+    /**
+     * {@link #load}, with conflicting or missing schemas as an internal error (exit 1) listing the violations:
+     * every Document command fails until they are fixed.
+     */
+    public TypeRegistry require(Optional<Path> installation, Optional<Workspace> workspace) {
+        try {
+            return load(installation, workspace);
+        } catch (TypeLoadException e) {
+            throw new ToolException(Problem.internal(e.getMessage()).with("violations", e.violations()));
+        }
     }
 
     @SuppressWarnings("unchecked")

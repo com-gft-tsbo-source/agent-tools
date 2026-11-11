@@ -4,10 +4,7 @@ import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Config;
-import com.gft.tsbo.agenttools.common.domain.Problem;
-import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
-import com.gft.tsbo.agenttools.common.domain.document.TypeLoadException;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
@@ -94,12 +91,8 @@ public final class TaskModule implements ToolModule {
     }
 
     private TypeRegistry loadTypes(InvocationContext context) {
-        try {
-            return new LoadTypes(context.files(), json).load(context.environment().installation(),
-                    context.workspace());
-        } catch (TypeLoadException e) {
-            throw new ToolException(Problem.internal(e.getMessage()).with("violations", e.violations()));
-        }
+        return new LoadTypes(context.files(), json).require(context.environment().installation(),
+                context.workspace());
     }
 
     @SuppressWarnings("unchecked")

@@ -159,6 +159,55 @@ class TaskCliTest {
             var run = cli.run("at-task", "update", "T-0001", "--revision", "1", "--body", "{\"status\": \"done\"}");
             assertEquals(2, run.exit(), run.stderr());
         }
+
+        @Test
+        void updateCannotTouchFieldsTheTransitionsKeep() {
+            ok("create", "--title", "One");
+            ok("blocker", "add", "T-0001", "--question", "Why?");
+            var run = cli.run("at-task", "update", "T-0001", "--revision", String.valueOf(revision("T-0001")),
+                    "--body", "{\"blockers\": [], \"attempts\": 0}");
+            assertEquals(2, run.exit(), run.stderr());
+            assertEquals("blocked", json("show", "T-0001").get("state"));
+        }
+
+        @Test
+        void aNewDescriptionKeepsTheHistory() {
+            ok("create", "--title", "One", "--description", "Old.");
+            ok("log", "T-0001", "--message", "noted — with a dash");
+            var task = json("update", "T-0001", "--revision", "1", "--description", "New.");
+            assertEquals("New.\n", task.get("description"));
+            assertEquals(3, ((List<?>) task.get("history")).size(), task.toString());
+        }
+
+        @Test
+        void tasksAreReorderedOnlyWithinTheirGroup() {
+            ok("group", "add", "--key", "other", "--title", "Other");
+            ok("create", "--title", "One");
+            ok("create", "--title", "Two", "--group", "other");
+            assertEquals(2, cli.run("at-task", "reorder", "T-0002", "--before", "T-0001").exit());
+        }
+
+        @Test
+        void agentPlusHumanNeedsTheAgentFirstAndTheHumanLast() throws IOException {
+            ok("create", "--title", "Spec", "--review", "agent+human");
+            ok("next", "--claim");
+            ok("finish", "T-0001");
+            review("REVIEW-0001", "N1", "T-0001", "approved", "human:boss");
+            assertEquals(5, cli.run("at-task", "review", "submit", "T-0001", "--report", "REVIEW-0001").exit());
+            review("REVIEW-0002", "N2", "T-0001", "approved", "agent:reviewer");
+            assertEquals("in-review", json("review", "submit", "T-0001", "--report", "REVIEW-0002").get("status"));
+            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0001").get("status"));
+        }
+
+        @Test
+        void aTaskThatNoLongerRendersStopsTheLine() {
+            ok("group", "add", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"table\": \"t\"}}");
+            ok("create", "--title", "Uses var", "--group", "g", "--display", "{{ .vars.table }}");
+            ok("create", "--title", "Later", "--group", "g");
+            ok("group", "update", "g", "--revision", "1", "--body", "{\"vars\": {}}");
+            var data = (Map<?, ?>) stop(10, "next").get("data");
+            assertTrue(data.get("blockers").toString().contains("no longer renders"), data.toString());
+        }
     }
 
     @Nested
@@ -168,8 +217,26 @@ class TaskCliTest {
                 + "\"kind\": \"note\"}]}";
 
         private void finding(String tail, String items) throws IOException {
-            document("finding", "FINDING-0001", tail, "draft", "author: agent:analyst\nrefs:\n- {id: T-0001, "
+            finding("FINDING-0001", tail, items);
+        }
+
+        private void finding(String handle, String tail, String items) throws IOException {
+            document("finding", handle, tail, "draft", "author: agent:analyst\nrefs:\n- {id: T-0001, "
                     + "rel: derives-from}\nkind: note" + items);
+        }
+
+        @Test
+        void aBrokenFindingOfAnEarlierRunDoesNotFailTheNextOne() throws IOException {
+            ok("create", "--body", OUTPUTS);
+            ok("next", "--claim");
+            finding("FINDING-0001", "N1", "\nitems:\n- {key: k, confidence: observed}");
+            assertEquals(5, cli.run("at-task", "finish", "T-0001").exit());
+            // The harness clock is fixed, so date the old file before the second Run's start.
+            Files.setLastModifiedTime(ws.resolve("docs/finding/FINDING-0001.md"),
+                    java.nio.file.attribute.FileTime.from(CliHarness.NOW.minusSeconds(3600)));
+            ok("next", "--claim");
+            finding("FINDING-0002", "N2", "");
+            assertEquals("done", json("finish", "T-0001").get("status"));
         }
 
         @Test

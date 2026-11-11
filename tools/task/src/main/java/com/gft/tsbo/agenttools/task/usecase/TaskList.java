@@ -49,6 +49,11 @@ public final class TaskList {
     }
 
     private static final List<String> STATUS_RANK = List.of("draft", "review", "approved");
+    /** The fields {@code update} may change; everything else is kept by transitions. */
+    private static final List<String> UPDATABLE = List.of("title", "description", "display", "labels", "vars",
+            "depends-on", "inputs", "outputs", "group", "role", "template", "review");
+    private static final List<String> OPEN_ONLY = List.of("depends-on", "inputs", "outputs", "group", "role",
+            "template", "review");
 
     private final Workspace workspace;
     private final DocumentStore tasks;
@@ -134,8 +139,7 @@ public final class TaskList {
 
     private Rendered render(Map<String, Object> fm, String body, PlannedOrder order) {
         var group = order.group(fm.get("group") == null ? Entry.DEFAULT_GROUP : String.valueOf(fm.get("group")));
-        var inputs = fm.get("inputs") instanceof List<?> raw ? raw : List.of();
-        return renderer().render(fm, body, group.orElse(null), inputData(Entry.maps(inputs)));
+        return renderer().render(fm, body, group.orElse(null), this::inputData);
     }
 
     /** {@code inputs.<name>} for the body: the input Document (title, status, path, body) or the matched files. */
@@ -335,10 +339,16 @@ public final class TaskList {
             throw ToolException.usage("A Task's status changes only through transitions (start, finish, "
                     + "review submit, blocker add, cancel), not through update.");
         }
+        var unknown = body.keySet().stream().filter(k -> !UPDATABLE.contains(k)).toList();
+        if (!unknown.isEmpty()) {
+            throw ToolException.usage("update changes only " + UPDATABLE + "; " + unknown
+                    + " are kept by at-task itself.");
+        }
         var e = task(ref);
-        if ((body.containsKey("inputs") || body.containsKey("outputs")) && e.state() != TaskState.OPEN) {
-            throw new ToolException(Problem.rejected(e.handle() + " is " + e.status()
-                    + "; inputs and outputs change only while it is open."));
+        var whileOpen = body.keySet().stream().filter(OPEN_ONLY::contains).toList();
+        if (!whileOpen.isEmpty() && e.state() != TaskState.OPEN) {
+            throw new ToolException(Problem.rejected(e.handle() + " is " + e.status() + "; " + whileOpen
+                    + " change only while it is open."));
         }
         var order = order();
         String groupKey = body.get("group") instanceof String g ? g : e.group();
@@ -415,8 +425,14 @@ public final class TaskList {
         if (moving.isGroup() != target.isGroup()) {
             throw ToolException.usage("Reorder moves a Task among Tasks or a Group among Groups.");
         }
+        if (moving.isTask() && !moving.group().equals(target.group())) {
+            throw ToolException.usage("Tasks are ordered within their Group; " + moving.handle() + " is in '"
+                    + moving.group() + "', " + target.handle() + " in '" + target.group()
+                    + "'. Move the Task with update --group, or reorder the Groups.");
+        }
         var order = order();
-        var siblings = new ArrayList<>(moving.isGroup() ? order.groups() : order.tasks());
+        var siblings = new ArrayList<>(moving.isGroup() ? order.groups() : order.tasks().stream()
+                .filter(t -> t.group().equals(moving.group())).toList());
         siblings.removeIf(s -> s.id().equals(moving.id()));
         siblings.sort(Comparator.comparingDouble(Entry::order).thenComparing(Entry::handle));
         int at = indexOf(siblings, target);
@@ -557,13 +573,7 @@ public final class TaskList {
             edit.accept(fm);
             String body = doc.body();
             if (description != null) {
-                var lines = History.entries(body);
-                body = description;
-                for (var line : lines) {
-                    body = History.append(body, line.substring(0, line.indexOf(' ')),
-                            line.substring(line.indexOf(' ') + 1, line.indexOf(" — ")), null,
-                            line.substring(line.indexOf(" — ") + 3));
-                }
+                body = History.withDescription(body, description);
             }
             if (testRender && e.isTask()) {
                 testRender(fm, body, order());
@@ -576,6 +586,7 @@ public final class TaskList {
     // --- Agent Commands
 
     public Result next(boolean claim, String run) {
+        blockUnrenderable();
         var stop = stopped(true);
         if (stop.isPresent()) {
             return stop.get();
@@ -592,6 +603,7 @@ public final class TaskList {
     }
 
     public Result ready() {
+        blockUnrenderable();
         var stop = stopped(false);
         if (stop.isPresent()) {
             return stop.get();
@@ -615,12 +627,29 @@ public final class TaskList {
         return stopped(false).orElseGet(() -> nothingReady(order));
     }
 
-    /** Whether an open Task is ready; a Task that does not render gets a Blocker instead. */
+    /**
+     * Raises a Blocker on every open Task that no longer renders (Templated Task definitions), before the stop
+     * check, so the line stops on it.
+     */
+    private void blockUnrenderable() {
+        var order = order();
+        for (var t : order.tasks()) {
+            if (t.state() != TaskState.OPEN || !t.openBlockers().isEmpty()) {
+                continue;
+            }
+            try {
+                var stored = tasks.read(t.id());
+                render(stored.document().frontmatter(), stored.document().body(), order);
+            } catch (RenderException e) {
+                raiseBlocker(t, "at-task", "The Task no longer renders: " + e.getMessage());
+            }
+        }
+    }
+
     private boolean ready(Entry t, Map<String, Entry> byId, PlannedOrder order) {
         try {
             return notReady(t, byId, order).isEmpty();
         } catch (RenderException e) {
-            raiseBlocker(t, "at-task", "The Task no longer renders: " + e.getMessage());
             return false;
         }
     }
@@ -715,21 +744,20 @@ public final class TaskList {
         if (!violations.isEmpty()) {
             failedRun(t, violations);
         }
-        for (var finding : findings) {
-            if ("draft".equals(finding.document().frontmatter().get("status"))) {
-                documents.update(finding.entry().id().toString(), finding.revision(), doc -> {
-                    var fm = new LinkedHashMap<>(doc.frontmatter());
-                    fm.put("status", "approved");
-                    return new Document(fm, doc.body());
-                });
-            }
-        }
         boolean review = !"none".equals(rendered.review());
         String history = "finished" + (summary == null ? "" : ": " + summary) + (review ? "; waiting for review" : "");
-        return change(t, t.revision(), history, fm -> {
+        var result = change(t, t.revision(), history, fm -> {
             fm.put("status", (review ? TaskState.IN_REVIEW : TaskState.DONE).text());
             fm.remove("started");
         }, null, false);
+        for (var finding : findings) {
+            documents.update(finding.entry().id().toString(), finding.revision(), doc -> {
+                var fm = new LinkedHashMap<>(doc.frontmatter());
+                fm.put("status", "approved");
+                return new Document(fm, doc.body());
+            });
+        }
+        return result;
     }
 
     private void checkOutput(Entry t, Map<String, Object> output, Instant started, List<String> violations,
@@ -745,17 +773,28 @@ public final class TaskList {
         } else if (output.get("type") instanceof String type) {
             var produced = documents.index().entries().stream()
                     .filter(d -> type.equals(d.type()) && derivesFrom(d.frontmatter(), t)).toList();
-            if (produced.isEmpty()) {
-                violations.add("No " + type + " Document has a derives-from reference to " + t.handle() + ".");
-            }
-            if ("finding".equals(type)) {
-                String kind = output.get("kind") instanceof String k ? k : null;
-                for (var d : produced) {
-                    var stored = documents.read(d.id().toString());
-                    documents.types().findingKinds().check(stored.document().frontmatter(), kind)
-                            .forEach(v -> violations.add(d.handle() + ": " + v));
-                    findings.add(stored);
+            if (!"finding".equals(type)) {
+                if (produced.isEmpty()) {
+                    violations.add("No " + type + " Document has a derives-from reference to " + t.handle() + ".");
                 }
+                return;
+            }
+            // Findings are approved on finish: check the drafts written in this Run; earlier approved ones count.
+            String kind = output.get("kind") instanceof String k ? k : null;
+            var fresh = produced.stream().filter(d -> "draft".equals(d.frontmatter().get("status")))
+                    .filter(d -> files.modified(workspace.root().resolve(d.path())).map(m -> m.isAfter(started))
+                            .orElse(false))
+                    .toList();
+            boolean approved = produced.stream().anyMatch(d -> "approved".equals(d.frontmatter().get("status")));
+            if (fresh.isEmpty() && !approved) {
+                violations.add("No finding Document written in this Run has a derives-from reference to "
+                        + t.handle() + ".");
+            }
+            for (var d : fresh) {
+                var stored = documents.read(d.id().toString());
+                documents.types().findingKinds().check(stored.document().frontmatter(), kind)
+                        .forEach(v -> violations.add(d.handle() + ": " + v));
+                findings.add(stored);
             }
         } else {
             violations.add("Output " + output + " names neither a type nor a glob.");
@@ -861,10 +900,18 @@ public final class TaskList {
         String review = render(tasks.read(t.id()).document().frontmatter(), "", order()).review();
         String reportId = report.id().toString();
         if ("approved".equals(verdict)) {
-            boolean humanNeeded = review.equals("human") || review.equals("agent+human");
-            if (humanNeeded && !byHuman) {
+            boolean bothNeeded = review.equals("agent+human");
+            if (!byHuman && (bothNeeded || review.equals("human"))) {
+                if (!bothNeeded) {
+                    throw new ToolException(Problem.rejected(t.handle() + " needs a human's review; "
+                            + report.handle() + " is by " + fm.get("author") + "."));
+                }
                 return change(t, t.revision(), "approved by an Agent in " + report.handle()
-                        + "; waiting for the human", fm2 -> { }, null, false);
+                        + "; waiting for the human", f -> f.put("agent-approval", reportId), null, false);
+            }
+            if (bothNeeded && t.string("agent-approval").isEmpty()) {
+                throw new ToolException(Problem.rejected(t.handle() + " is reviewed by an Agent, then by the human; "
+                        + "no Agent has approved it yet."));
             }
             return change(t, t.revision(), "approved in " + report.handle(),
                     f -> f.put("status", TaskState.DONE.text()), null, false);
@@ -877,6 +924,7 @@ public final class TaskList {
         return change(t, t.revision(), "changes requested in " + report.handle(), f -> {
             f.put("status", TaskState.OPEN.text());
             f.put("rework", rework);
+            f.remove("agent-approval");
             var inputs = new ArrayList<Object>(Entry.maps(f.get("inputs")).stream()
                     .filter(i -> !"review".equals(i.get("name"))).toList());
             inputs.add(Map.of("id", reportId, "name", "review", "min-status", "draft"));

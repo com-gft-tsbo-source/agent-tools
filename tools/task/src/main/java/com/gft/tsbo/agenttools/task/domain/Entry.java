@@ -65,8 +65,9 @@ public record Entry(DocumentIndex.Entry index) {
         return fm().get("order") instanceof Number n ? n.doubleValue() : handle().number();
     }
 
+    /** 0 for a hand-written entry without one; lint reports it. */
     public long revision() {
-        return ((Number) fm().get("revision")).longValue();
+        return fm().get("revision") instanceof Number n ? n.longValue() : 0;
     }
 
     public boolean callable() {

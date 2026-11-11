@@ -122,6 +122,9 @@ paths:
       tags: [at-task]
       x-agent: true
       summary: Claim a ready Task; it becomes in-progress.
+      description: |
+        Stop the line and busy apply to next and ready, which pick the Task; start claims the Task it is
+        given (Parallel Mode starts the Tasks that ready returns).
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'

@@ -69,6 +69,11 @@ public final class TemplateSearchPath {
             tried.add(new Attempt(name, file.toString(), found, null));
             return new Lookup(name, tried, found ? Optional.of(file) : Optional.empty());
         }
+        if (name.startsWith("/") || name.startsWith("\\") || name.contains(":")
+                || List.of(name.split("[/\\\\]")).contains("..")) {
+            tried.add(new Attempt(name, null, false, "a template name stays inside the search path; use path:"));
+            return new Lookup(name, tried, Optional.empty());
+        }
         String fileName = name.endsWith(".md") ? name : name + ".md";
         for (var entry : entries) {
             var expanded = expand(entry, fields);

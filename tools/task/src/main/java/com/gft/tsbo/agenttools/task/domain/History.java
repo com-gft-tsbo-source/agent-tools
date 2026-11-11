@@ -17,8 +17,7 @@ public final class History {
 
     public static String append(String body, String instant, String author, String run, String text) {
         String base = LinkDefinitions.strip(body).stripTrailing();
-        boolean hasHeading = base.equals(HEADING) || base.startsWith(HEADING + "\n")
-                || base.contains("\n" + HEADING + "\n") || base.endsWith("\n" + HEADING);
+        boolean hasHeading = headingAt(base) >= 0;
         var sb = new StringBuilder(base);
         if (!hasHeading) {
             sb.append(base.isEmpty() ? "" : "\n\n").append(HEADING).append("\n\n");
@@ -39,11 +38,11 @@ public final class History {
     public static List<String> entries(String body) {
         var lines = new ArrayList<String>();
         String text = LinkDefinitions.strip(body);
-        int at = text.indexOf(HEADING + "\n");
+        int at = headingAt(text);
         if (at < 0) {
             return lines;
         }
-        for (var line : text.substring(at + HEADING.length() + 1).split("\n")) {
+        for (var line : text.substring(at + HEADING.length()).split("\n")) {
             if (line.startsWith("- ")) {
                 lines.add(line.substring(2));
             }
@@ -54,7 +53,28 @@ public final class History {
     /** The body without its History, for rendering. */
     public static String description(String body) {
         String text = LinkDefinitions.strip(body);
-        int at = text.startsWith(HEADING + "\n") ? 0 : text.indexOf("\n" + HEADING + "\n");
-        return at < 0 ? text : text.substring(0, at).stripTrailing() + "\n";
+        int at = headingAt(text);
+        return at < 0 ? text : text.substring(0, at).stripTrailing() + (at == 0 ? "" : "\n");
+    }
+
+    /** A new description above the History, which is kept verbatim. */
+    public static String withDescription(String body, String description) {
+        String text = LinkDefinitions.strip(body);
+        int at = headingAt(text);
+        String history = at < 0 ? "" : text.substring(at);
+        String top = description.stripTrailing();
+        return history.isEmpty() ? top + "\n" : (top.isEmpty() ? "" : top + "\n\n") + history;
+    }
+
+    /** Where the {@code ## History} heading line starts, or -1. */
+    private static int headingAt(String text) {
+        if (text.startsWith(HEADING + "\n") || text.equals(HEADING)) {
+            return 0;
+        }
+        int at = text.indexOf("\n" + HEADING + "\n");
+        if (at < 0 && text.endsWith("\n" + HEADING)) {
+            at = text.length() - HEADING.length() - 1;
+        }
+        return at < 0 ? -1 : at + 1;
     }
 }

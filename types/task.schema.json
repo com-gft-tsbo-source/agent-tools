@@ -18,6 +18,7 @@
     "template": {"type": "string", "description": "Rendered. Prompt Template name looked up along the Template Search Path, or path:<file>."},
     "review": {"type": "string", "description": "Rendered; afterwards must be none | agent | human | agent+human."},
     "rework": {"type": "integer", "default": 0, "description": "Changes-requested Reviews so far; above the limit (default 2) a Blocker is raised."},
+    "agent-approval": {"type": "string", "description": "With review agent+human: the Agent's approving Review Report; the human approves after it."},
     "attempts": {"type": "integer", "default": 0, "description": "Failed Runs so far; above the limit (default 2) a Blocker is raised."},
     "run": {"type": "string", "description": "The current Run, set by start and cleared by release."},
     "started": {"type": "string", "description": "ISO-8601 instant of the current Run's start; source-glob outputs must change after it."},

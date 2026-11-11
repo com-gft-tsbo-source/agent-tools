@@ -7,7 +7,6 @@ import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
-import com.gft.tsbo.agenttools.common.domain.document.TypeLoadException;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
@@ -145,12 +144,8 @@ public final class TemplateModule implements ToolModule {
     }
 
     private TypeRegistry types(InvocationContext context) {
-        try {
-            return new LoadTypes(context.files(), json).load(context.environment().installation(),
-                    context.workspace());
-        } catch (TypeLoadException e) {
-            throw new ToolException(Problem.internal(e.getMessage()).with("violations", e.violations()));
-        }
+        return new LoadTypes(context.files(), json).require(context.environment().installation(),
+                context.workspace());
     }
 
     /** Every command of every Tool on the class path: executable → operation words → is an Agent Command. */

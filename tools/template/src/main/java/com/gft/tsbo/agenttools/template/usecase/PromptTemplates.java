@@ -95,7 +95,8 @@ public final class PromptTemplates {
         String prompt;
         try {
             prompt = templates.parse(name, template.text()).execute(name, Tracking.wrap(input.data(), "", used));
-        } catch (TemplateException e) {
+        } catch (TemplateException | IllegalArgumentException e) {
+            // IllegalArgumentException: a partial's frontmatter is broken
             throw ToolException.usage("Template " + name + " does not render: " + e.getMessage());
         }
         var variables = new ArrayList<Object>();
@@ -195,11 +196,20 @@ public final class PromptTemplates {
             if (!isAgentCommand(command)) {
                 issues.add(DocumentIssue.error(where, "uses '" + command + "', which is a command for humans; "
                         + "Prompt Templates may use only Agent Commands."));
-            } else if (!template.agentCommands().contains(command) && !file.toString().contains("_partials")) {
+            } else if (!template.agentCommands().contains(command) && !isPartial(file)) {
                 issues.add(DocumentIssue.warning(where, "uses '" + command + "' without listing it in "
                         + "agent-commands."));
             }
         }
+    }
+
+    private static boolean isPartial(Path file) {
+        for (var segment : file) {
+            if (segment.toString().equals("_partials")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The longest known command at the start of {@code words}, as {@code at-x words}. */
