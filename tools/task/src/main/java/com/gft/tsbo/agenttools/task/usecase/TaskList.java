@@ -23,13 +23,19 @@ import java.util.Map;
  */
 public final class TaskList {
 
-    /** Limits and identity of the caller, from the configuration. */
-    public record Settings(String author, long attemptsLimit, long reworkLimit, Map<String, Object> configVars) {
+    /**
+     * Limits and identity of the caller, from the configuration.
+     *
+     * @param leaseMinutes how long a started Task stays claimed: the Run time limit plus a margin
+     */
+    public record Settings(String author, long attemptsLimit, long reworkLimit, long leaseMinutes,
+                           Map<String, Object> configVars) {
     }
 
     private final ReadModel read;
     private final Planning planning;
     private final Transitions transitions;
+    private final Recovery recovery;
 
     public TaskList(Workspace workspace, DocumentStore tasks, DocumentStore documents, TextFiles files, Clock clock,
             Settings settings, TemplateSearchPath searchPath, DocumentCodec codec) {
@@ -37,7 +43,8 @@ public final class TaskList {
         var readiness = new Readiness(context);
         this.read = new ReadModel(context, readiness);
         this.planning = new Planning(context, read);
-        this.transitions = new Transitions(context, readiness, read);
+        this.recovery = new Recovery(context, read);
+        this.transitions = new Transitions(context, readiness, read, recovery);
     }
 
     public static Path directory(Workspace workspace) {
@@ -102,6 +109,16 @@ public final class TaskList {
 
     public Map<String, Object> submitReview(String ref, String reportRef) {
         return transitions.submitReview(ref, reportRef);
+    }
+
+    // --- recovery
+
+    public Map<String, Object> release(String ref, String run, String outcome, String reason) {
+        return recovery.release(ref, run, outcome, reason);
+    }
+
+    public Map<String, Object> recover() {
+        return recovery.recover();
     }
 
     // --- views

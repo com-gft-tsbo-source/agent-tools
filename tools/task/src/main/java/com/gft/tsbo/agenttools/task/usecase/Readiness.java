@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
@@ -43,10 +44,26 @@ final class Readiness {
                 reasons.add("depends on " + (entry == null ? dep : entry.handle()) + ", which is not done.");
             }
         }
-        for (var input : context.render(task.fm(), "", order).maps("inputs")) {
+        var rendered = context.render(task.fm(), "", order);
+        for (var input : rendered.maps("inputs")) {
             unsatisfied(input).ifPresent(reasons::add);
         }
+        var outputs = rendered.maps("outputs");
+        for (var running : order.tasks()) {
+            if (running.state() == TaskState.IN_PROGRESS && Overlap.overlaps(outputs, outputs(running, order))) {
+                reasons.add("its outputs overlap with those of the running " + running.handle() + ".");
+            }
+        }
         return reasons;
+    }
+
+    /** A Task's rendered outputs; none when it does not render. */
+    List<Map<String, Object>> outputs(Entry task, PlannedOrder order) {
+        try {
+            return context.render(task.fm(), "", order).maps("outputs");
+        } catch (RenderException e) {
+            return List.of();
+        }
     }
 
     /** Ready to start; a Task that does not render is not. */

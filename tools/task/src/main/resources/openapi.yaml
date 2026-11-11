@@ -132,6 +132,41 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/release:
+    post:
+      operationId: release
+      tags: [at-task]
+      summary: Return a running Task to open after its Run ended without finish or blocker add.
+      description: |
+        Called by prompt-runner (or a human). aborted (cause outside the Task) costs no attempt; failed
+        counts one, and above the attempts limit raises a Blocker. Not an Agent Command.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Run'
+        - name: outcome
+          in: query
+          required: true
+          description: Why the Run ended.
+          schema: {type: string, enum: [aborted, failed]}
+        - name: reason
+          in: query
+          description: Recorded in the History.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /recovery:
+    post:
+      operationId: recover
+      tags: [at-task]
+      summary: Release every running Task whose Lease has expired, as aborted.
+      responses:
+        '200':
+          description: The released Tasks.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}/log:
     post:
       operationId: log

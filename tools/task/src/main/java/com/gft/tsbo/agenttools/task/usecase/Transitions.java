@@ -8,9 +8,12 @@ import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
+import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -25,14 +28,17 @@ final class Transitions {
     private final TaskListContext context;
     private final Readiness readiness;
     private final ReadModel read;
+    private final Recovery recovery;
 
-    Transitions(TaskListContext context, Readiness readiness, ReadModel read) {
+    Transitions(TaskListContext context, Readiness readiness, ReadModel read, Recovery recovery) {
         this.context = context;
         this.readiness = readiness;
         this.read = read;
+        this.recovery = recovery;
     }
 
     Result next(boolean claim, String run) {
+        recovery.releaseExpired();
         blockUnrenderable();
         var stop = stopped(true);
         if (stop.isPresent()) {
@@ -50,6 +56,7 @@ final class Transitions {
     }
 
     Result ready() {
+        recovery.releaseExpired();
         blockUnrenderable();
         var stop = stopped(false);
         if (stop.isPresent()) {
@@ -58,9 +65,16 @@ final class Transitions {
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
+        // In Planned Order, a set that is conflict-free among itself; skipped Tasks stay ready.
         var ready = new ArrayList<Object>();
+        var claimedOutputs = new ArrayList<Map<String, Object>>();
         for (var t : order.tasks()) {
             if (t.state() == TaskState.OPEN && readiness.ready(t, byId, order)) {
+                var outputs = readiness.outputs(t, order);
+                if (Overlap.overlaps(outputs, claimedOutputs)) {
+                    continue;
+                }
+                claimedOutputs.addAll(outputs);
                 ready.add(read.summary(t, byId, order));
             }
         }
@@ -128,6 +142,7 @@ final class Transitions {
     }
 
     Map<String, Object> start(String ref, long revision, String run) {
+        recovery.releaseExpired();
         var t = context.task(ref);
         if (t.revision() != revision) {
             throw new ToolException(Problem.conflict(t.handle() + " is at revision " + t.revision() + ", not "
@@ -145,9 +160,12 @@ final class Transitions {
         if (!reasons.isEmpty()) {
             throw new ToolException(Problem.rejected(t.handle() + " is not ready.").with("reasons", reasons));
         }
+        snapshotEnriched(t, run, order);
         return change(t, revision, "started", fm -> {
             fm.put("status", TaskState.IN_PROGRESS.text());
             fm.put("started", context.now());
+            fm.put("lease-until", context.clock().instant()
+                    .plus(Duration.ofMinutes(context.settings().leaseMinutes())).toString());
             if (run != null) {
                 fm.put("run", run);
             } else {
@@ -188,6 +206,7 @@ final class Transitions {
         var result = change(t, t.revision(), history, fm -> {
             fm.put("status", (review ? TaskState.IN_REVIEW : TaskState.DONE).text());
             fm.remove("started");
+            fm.remove("lease-until");
         });
         for (var finding : findings) {
             context.documents().update(finding.entry().id().toString(), finding.revision(), doc -> {
@@ -199,13 +218,31 @@ final class Transitions {
         return result;
     }
 
+    /** Where {@code start} keeps the state of each enriched Document before the Run. */
+    private Path before(Entry t, String run, String targetHandle) {
+        String key = run != null ? run : t.string("run").orElse(t.handle().toString());
+        return context.workspace().root().resolve("runs").resolve(key).resolve("before").resolve(targetHandle + ".md");
+    }
+
+    /** Snapshots every {@code enrich} target, so a retry can be shown what changed. */
+    private void snapshotEnriched(Entry t, String run, PlannedOrder order) {
+        for (var output : readiness.outputs(t, order)) {
+            if (output.get("mode") != null && output.get("id") instanceof String id) {
+                var target = context.documents().index().find(id).orElseThrow(() -> new ToolException(
+                        Problem.rejected("The enrich target " + id + " of " + t.handle() + " does not exist.")));
+                var text = context.files().read(context.workspace().root().resolve(target.path())).orElse("");
+                context.files().write(before(t, run, target.handle().toString()), text);
+            }
+        }
+    }
+
     private void checkOutput(Entry t, Map<String, Object> output, Instant started, List<String> violations,
             List<DocumentStore.Stored> findings) {
         var files = context.files();
         var root = context.workspace().root();
         var documents = context.documents();
         if (output.get("mode") != null) {
-            violations.add("Output " + output + ": enrich outputs arrive in P1b.");
+            checkEnriched(t, output, violations);
         } else if (output.get("glob") instanceof String glob) {
             boolean changed = files.glob(root, glob).stream()
                     .anyMatch(p -> files.modified(p).map(m -> m.isAfter(started)).orElse(false));
@@ -242,6 +279,26 @@ final class Transitions {
         }
     }
 
+    /** An enriched Document's revision rose since {@code start}, and it derives from the Task. */
+    private void checkEnriched(Entry t, Map<String, Object> output, List<String> violations) {
+        var target = context.documents().index().find(String.valueOf(output.get("id")));
+        if (target.isEmpty()) {
+            violations.add("The enrich target " + output.get("id") + " does not exist.");
+            return;
+        }
+        var fm = target.get().frontmatter();
+        var snapshot = context.files().read(before(t, null, target.get().handle().toString()));
+        long before = snapshot.map(text -> context.codec().parse(text).frontmatter().get("revision"))
+                .filter(Number.class::isInstance).map(n -> ((Number) n).longValue()).orElse(Long.MAX_VALUE);
+        long now = fm.get("revision") instanceof Number n ? n.longValue() : 0;
+        if (now <= before) {
+            violations.add(target.get().handle() + " was not extended in this Run (revision " + now + ").");
+        }
+        if (!refersTo(fm, "derives-from", t)) {
+            violations.add(target.get().handle() + " has no derives-from reference to " + t.handle() + ".");
+        }
+    }
+
     /** A Document's frontmatter has a reference with {@code rel} to {@code t}, by Document ID or Handle. */
     private static boolean refersTo(Map<String, Object> fm, String rel, Entry t) {
         return Entry.maps(fm.get("refs")).stream().anyMatch(r -> rel.equals(r.get("rel"))
@@ -257,6 +314,7 @@ final class Transitions {
                     fm.put("status", TaskState.OPEN.text());
                     fm.put("attempts", attempts);
                     fm.remove("started");
+                    fm.remove("lease-until");
                     if (attempts > limit) {
                         fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), "at-task",
                                 "Failed " + attempts + " times; last: " + String.join(" ", violations)));
@@ -269,14 +327,7 @@ final class Transitions {
 
     private List<Map<String, Object>> withBlocker(List<Map<String, Object>> blockers, String raisedBy,
             String question) {
-        var list = new ArrayList<>(blockers);
-        var blocker = new LinkedHashMap<String, Object>();
-        blocker.put("id", "B" + (list.size() + 1));
-        blocker.put("question", question);
-        blocker.put("raised-by", raisedBy);
-        blocker.put("raised", context.now());
-        list.add(blocker);
-        return list;
+        return context.withBlocker(blockers, raisedBy, question);
     }
 
     private void raiseBlocker(Entry t, String raisedBy, String question) {
@@ -285,6 +336,7 @@ final class Transitions {
             if (TaskState.IN_PROGRESS.text().equals(fm.get("status"))) {
                 fm.put("status", TaskState.OPEN.text());
                 fm.remove("started");
+                fm.remove("lease-until");
             }
         }, null, false));
     }

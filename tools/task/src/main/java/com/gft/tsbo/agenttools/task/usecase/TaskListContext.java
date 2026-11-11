@@ -15,6 +15,7 @@ import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -133,6 +134,18 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
             boolean testRender) {
         var stored = tasks.update(e.id(), revision, edited(e, history, edit, description, testRender));
         return stored.entry().id().toString();
+    }
+
+    /** {@code blockers} plus a new one with the next local id ({@code B1}, {@code B2}, …). */
+    List<Map<String, Object>> withBlocker(List<Map<String, Object>> blockers, String raisedBy, String question) {
+        var list = new ArrayList<>(blockers);
+        var blocker = new LinkedHashMap<String, Object>();
+        blocker.put("id", "B" + (list.size() + 1));
+        blocker.put("question", question);
+        blocker.put("raised-by", raisedBy);
+        blocker.put("raised", now());
+        list.add(blocker);
+        return list;
     }
 
     UnaryOperator<Document> edited(Entry e, String history, Consumer<Map<String, Object>> edit, String description,
