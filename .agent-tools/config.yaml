@@ -1,0 +1,9 @@
+# The framework repository is its own Workspace (Self-hosting Workspace), kind: creation.
+# Committed. index/ and logs/ next to this file, and runs/ at the root, are gitignored.
+common:
+  vars:
+    project: agent-tools
+    kind: creation
+template:
+  # Workspace prompts first (per Group, then per role), then the shipped ones in dist/prompts/.
+  search-path: ["prompts/{group}/{role}/", "prompts/{group}/", "prompts/{role}/", "prompts/", "builtin:"]

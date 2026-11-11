@@ -2,7 +2,7 @@
 
 **Goal**: large inputs in small Tasks, and Tasks that survive aborted Runs. Extends the `at-task` core from [P1a](phase-1a-task-core-and-template.md); ends with the handover to self-hosting. Part of [P1](phase-1-task-and-template.md).
 
-**Status**: built, awaiting human review (branch `p1b/sets-loops-recovery`). Deferred from the P1a review and done first: `TaskList` split into parts; the `at-template` → `at-task` coupling replaced by the port `TaskPrompts`. Choices made while building, for the review: each step of a Loop round depends on the previous step of that round; a Loop's default names are `item`, `items` (batches) and `index`, and inner Loops shadow outer names; a Loop has `attempts` and `blockers` like a Set; a Set's `format` is given in `--body` only (a flag would clash with `--format`); enrich snapshots live in `runs/<Run or Task>/before/`.
+**Status**: done. Approved by the human on 2026-11-11, including the choices below. Deferred from the P1a review and done first: `TaskList` split into parts; the `at-template` → `at-task` coupling replaced by the port `TaskPrompts`. Choices made while building, for the review: each step of a Loop round depends on the previous step of that round; a Loop's default names are `item`, `items` (batches) and `index`, and inner Loops shadow outer names; a Loop has `attempts` and `blockers` like a Set; a Set's `format` is given in `--body` only (a flag would clash with `--format`); enrich snapshots live in `runs/<Run or Task>/before/`.
 
 ## Prerequisites
 
