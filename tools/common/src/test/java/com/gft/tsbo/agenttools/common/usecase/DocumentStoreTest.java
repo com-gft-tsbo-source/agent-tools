@@ -1,0 +1,220 @@
+package com.gft.tsbo.agenttools.common.usecase;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
+import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
+import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.Document;
+import com.gft.tsbo.agenttools.common.domain.ExitCode;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue.Severity;
+import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
+import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class DocumentStoreTest {
+
+    private static final String NOTE_TYPE = """
+            {"x-prefix": "NOTE", "properties": {"status": {"$ref": "#/$defs/lifecycle-status"},
+             "summary": {"type": "string"}}}
+            """;
+
+    @TempDir
+    Path dir;
+
+    private Workspace workspace;
+    private Path installation;
+    private final NioTextFiles files = new NioTextFiles();
+    private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
+    private final GsonJsonCodec json = new GsonJsonCodec();
+    private final Clock clock = Clock.fixed(Instant.parse("2026-11-11T09:00:00Z"), ZoneOffset.UTC);
+
+    @BeforeEach
+    void setUp() throws IOException {
+        workspace = new Workspace(Files.createDirectories(dir.resolve("ws")));
+        Files.createDirectories(workspace.marker());
+        installation = Files.createDirectories(dir.resolve("dist/types")).getParent();
+        var repoTypes = FakeEnvironment.repositoryRoot().resolve("types");
+        for (var name : List.of("document.schema.json", "defs.schema.json")) {
+            Files.copy(repoTypes.resolve(name), installation.resolve("types").resolve(name));
+        }
+        Files.writeString(installation.resolve("types/note.schema.json"), NOTE_TYPE);
+        Files.writeString(workspace.root().resolve("legacy.c"), "int a;\nint b;\nint c;\n");
+    }
+
+    private DocumentStore store() {
+        var types = new LoadTypes(files, json).load(Optional.of(installation), Optional.of(workspace));
+        return new DocumentStore(workspace, "notes", List.of(workspace.root().resolve("notes")), files, codec, json,
+                types, clock, new Random(3));
+    }
+
+    private static NewDocument note(String title, List<Map<String, Object>> refs, Map<String, Object> fields,
+            String body, Path directory) {
+        return new NewDocument("note", title, "draft", "human:tester", null, refs, fields, body, directory);
+    }
+
+    private DocumentStore.Stored createNote(DocumentStore store, String title) {
+        return store.create(note(title, List.of(), Map.of(), "Body.\n", workspace.root().resolve("notes")));
+    }
+
+    @Nested
+    class Creating {
+
+        @Test
+        void assignsIdentityRevisionTimestampsAndAFileName() throws IOException {
+            var stored = createNote(store(), "First Note!");
+            var fm = stored.document().frontmatter();
+            assertEquals("NOTE-0001", fm.get("handle"));
+            assertTrue(String.valueOf(fm.get("id")).matches("NOTE-[0-9A-Z]{26}"));
+            assertEquals(1L, fm.get("revision"));
+            assertEquals("2026-11-11T09:00:00Z", fm.get("created"));
+            assertEquals("notes/NOTE-0001-first-note.md", stored.entry().path());
+            var onDisk = codec.parse(Files.readString(workspace.root().resolve(stored.entry().path())));
+            assertEquals(List.of("id", "handle", "type", "title", "status", "revision", "created", "updated",
+                    "author", "refs"), List.copyOf(onDisk.frontmatter().keySet()));
+        }
+
+        @Test
+        void normalisesHandlesInRefsAndGeneratesLinkDefinitions() {
+            var store = store();
+            var first = createNote(store, "First");
+            var second = store.create(note("Second",
+                    List.of(Map.of("id", "NOTE-0001", "rel", "derives-from", "name", "first")),
+                    Map.of(), "Builds on [the first note][first].\n", workspace.root().resolve("notes")));
+            var ref = ((List<?>) second.document().frontmatter().get("refs")).get(0);
+            assertEquals(first.entry().id().toString(), ((Map<?, ?>) ref).get("id"));
+            assertTrue(second.document().body().endsWith(LinkDefinitions.MARKER
+                    + "\n[first]: <NOTE-0001-first.md> \"NOTE-0001\"\n"), second.document().body());
+        }
+
+        @Test
+        void fillsEvidenceHashesAndLinksToTheLines() {
+            var stored = store().create(note("Anchored", List.of(),
+                    Map.of("evidence", List.of(Map.of("name", "b", "path", "legacy.c", "lines", 2))),
+                    "See [b][b].\n", workspace.root().resolve("notes")));
+            var anchor = (Map<?, ?>) ((List<?>) stored.document().frontmatter().get("evidence")).get(0);
+            assertEquals("2", anchor.get("lines"));
+            assertTrue(String.valueOf(anchor.get("hash")).startsWith("sha256:"));
+            assertTrue(stored.document().body().contains("[b]: <../legacy.c#L2> \"legacy.c lines 2\""));
+        }
+
+        @Test
+        void rejectsWhatBreaksTheTypeRules() {
+            var e = assertThrows(ToolException.class, () -> store().create(note("Bad", List.of(),
+                    Map.of("colour", "blue", "evidence", List.of(Map.of("path", "missing.c"))),
+                    "Cites [nothing][nowhere].\n", workspace.root().resolve("notes"))));
+            assertEquals(ExitCode.REJECTED, e.problem().exit());
+            assertEquals(3, ((List<?>) e.problem().extensions().get("violations")).size(),
+                    e.problem().extensions().toString());
+        }
+    }
+
+    @Nested
+    class Updating {
+
+        @Test
+        void raisesTheRevisionAndKeepsIdentity() {
+            var store = store();
+            var created = createNote(store, "Note");
+            var updated = store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "short"));
+            assertEquals(2L, updated.document().frontmatter().get("revision"));
+            assertEquals(created.entry().id(), updated.entry().id());
+            assertEquals("short", store.read(created.entry().id().toString()).document().frontmatter()
+                    .get("summary"));
+        }
+
+        @Test
+        void aStaleRevisionIsAConflict() {
+            var store = store();
+            createNote(store, "Note");
+            var e = assertThrows(ToolException.class, () -> store.update("NOTE-0001", 7, doc -> doc));
+            assertEquals(ExitCode.CONFLICT, e.problem().exit());
+            assertEquals(1L, e.problem().extensions().get("revision"));
+        }
+
+        @Test
+        void anUnknownDocumentIsNotFound() {
+            var e = assertThrows(ToolException.class, () -> store().read("NOTE-0009"));
+            assertEquals(ExitCode.NOT_FOUND, e.problem().exit());
+        }
+    }
+
+    @Nested
+    class Indexing {
+
+        @Test
+        void reindexRebuildsTheIncrementallyMaintainedIndex() throws IOException {
+            var store = store();
+            createNote(store, "One");
+            createNote(store, "Two");
+            store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "s"));
+            String incremental = Files.readString(workspace.index("notes"));
+            Files.delete(workspace.index("notes"));
+            var rebuilt = store().reindex();
+            assertEquals(List.of(), rebuilt.skipped());
+            assertEquals(incremental, Files.readString(workspace.index("notes")));
+        }
+
+        @Test
+        void filesWithoutIdentityAreSkippedByName() throws IOException {
+            Files.createDirectories(workspace.root().resolve("notes"));
+            Files.writeString(workspace.root().resolve("notes/stray.md"), "# no frontmatter\n");
+            var rebuilt = store().reindex();
+            assertEquals(1, rebuilt.skipped().size());
+            assertTrue(rebuilt.skipped().get(0).startsWith("notes/stray.md"));
+        }
+    }
+
+    @Nested
+    class Linting {
+
+        @Test
+        void aChangedAnchorIsAnErrorInADraft() throws IOException {
+            var store = store();
+            store.create(note("Anchored", List.of(), Map.of("evidence", List.of(Map.of("path", "legacy.c"))),
+                    "Body.\n", workspace.root().resolve("notes")));
+            Files.writeString(workspace.root().resolve("legacy.c"), "changed\n");
+            var issues = store.lint(store.read("NOTE-0001"));
+            assertEquals(1, issues.size(), issues.toString());
+            assertEquals(Severity.ERROR, issues.get(0).severity());
+            assertTrue(issues.get(0).message().startsWith("stale-evidence: legacy.c has changed"));
+        }
+
+        @Test
+        void aHandEditedHandleRefIsAWarning() throws IOException {
+            var store = store();
+            var stored = createNote(store, "Note");
+            var path = workspace.root().resolve(stored.entry().path());
+            Files.writeString(path, Files.readString(path).replace("refs: []",
+                    "refs:\n- {id: NOTE-0001, rel: depends-on}"));
+            var issues = store.lint(store.read("NOTE-0001"));
+            assertEquals(Severity.WARNING, issues.get(0).severity());
+        }
+    }
+
+    private static Document withField(Document doc, String key, Object value) {
+        var fm = new LinkedHashMap<>(doc.frontmatter());
+        fm.put(key, value);
+        return new Document(fm, doc.body());
+    }
+}

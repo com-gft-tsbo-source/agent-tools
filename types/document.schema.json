@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fields every Document has (Document identity and types). Each type schema adds its own; a type may narrow 'status'.",
+  "type": "object",
+  "properties": {
+    "id": {"type": "string", "description": "Document ID <PREFIX>-<ULID>; permanent, assigned by the Tool."},
+    "handle": {"type": "string", "description": "Handle <PREFIX>-<NNNN>; what humans and Agents type. Never changed or reused."},
+    "type": {"type": "string", "description": "The Document Type."},
+    "title": {"type": "string"},
+    "status": {"type": "string"},
+    "revision": {"type": "integer", "description": "Raised by every write; writes name the revision they expect."},
+    "created": {"type": "string", "description": "ISO-8601 instant."},
+    "updated": {"type": "string", "description": "ISO-8601 instant."},
+    "author": {"type": "string", "description": "human:<name> or agent:<role>."},
+    "run": {"type": "string", "description": "The Run that wrote the Document, when an Agent did."},
+    "refs": {
+      "type": "array",
+      "description": "References to other Documents. A named one is cited in the body as [text][name].",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "Document ID (a Handle is normalised on the next write)."},
+          "rel": {"type": "string", "description": "derives-from, implements, supersedes, reviews, depends-on, or one the type declares in x-rels."},
+          "name": {"type": "string"}
+        },
+        "required": ["id", "rel"]
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "description": "Evidence Anchors: source locations the Document's claims rest on.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "path": {"type": "string", "description": "Relative to the Workspace root."},
+          "lines": {"type": "string", "description": "\"42\" or \"10-42\", 1-based, inclusive; absent means the whole file."},
+          "hash": {"type": "string", "description": "sha256:<hex> of the anchored lines, LF-normalised; filled in by the Tool."}
+        },
+        "required": ["path"]
+      }
+    }
+  },
+  "required": ["id", "handle", "type", "title", "status", "revision", "created", "updated", "author", "refs"]
+}

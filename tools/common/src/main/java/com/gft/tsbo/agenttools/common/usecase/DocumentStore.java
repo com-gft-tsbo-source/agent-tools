@@ -1,0 +1,388 @@
+package com.gft.tsbo.agenttools.common.usecase;
+
+import com.gft.tsbo.agenttools.common.domain.Document;
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
+import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
+import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions.Link;
+import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
+import com.gft.tsbo.agenttools.common.domain.document.Ulid;
+import com.gft.tsbo.agenttools.common.port.JsonCodec;
+import com.gft.tsbo.agenttools.common.port.TextFiles;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+import java.util.random.RandomGenerator;
+
+/**
+ * One Tool's Documents in a Workspace (Document identity and types): files under the Tool's directories, plus
+ * the Tool's rebuildable index. Every write assigns identity, raises {@code revision}, normalises Handles in
+ * {@code refs} to Document IDs, fills Evidence Anchor hashes, regenerates the body's link definitions and
+ * validates the frontmatter against its type; a violation rejects the write (exit 5).
+ */
+public final class DocumentStore {
+
+    /** What a caller gives to create a Document; identity, revision and timestamps are added. */
+    public record NewDocument(String type, String title, String status, String author, String run,
+                              List<Map<String, Object>> refs, Map<String, Object> fields, String body,
+                              Path directory) {
+    }
+
+    /** A Document with its index entry. */
+    public record Stored(Entry entry, Document document) {
+
+        public long revision() {
+            return ((Number) document.frontmatter().get("revision")).longValue();
+        }
+    }
+
+    public record Reindexed(DocumentIndex index, List<String> skipped) {
+    }
+
+    private final Workspace workspace;
+    private final String indexName;
+    private final List<Path> directories;
+    private final TextFiles files;
+    private final DocumentCodec codec;
+    private final JsonCodec json;
+    private final TypeRegistry types;
+    private final Clock clock;
+    private final RandomGenerator random;
+    private DocumentIndex index;
+
+    /**
+     * @param indexName   e.g. {@code tasks} for {@code .agent-tools/index/tasks.json}
+     * @param directories where the Tool keeps its Documents; {@link #reindex()} scans them
+     */
+    public DocumentStore(Workspace workspace, String indexName, List<Path> directories, TextFiles files,
+            DocumentCodec codec, JsonCodec json, TypeRegistry types, Clock clock, RandomGenerator random) {
+        this.workspace = workspace;
+        this.indexName = indexName;
+        this.directories = List.copyOf(directories);
+        this.files = files;
+        this.codec = codec;
+        this.json = json;
+        this.types = types;
+        this.clock = clock;
+        this.random = random;
+    }
+
+    public TypeRegistry types() {
+        return types;
+    }
+
+    /** The index, read from its file or rebuilt when the file is missing or unreadable. */
+    @SuppressWarnings("unchecked")
+    public DocumentIndex index() {
+        if (index == null) {
+            var text = files.read(workspace.index(indexName));
+            if (text.isPresent()) {
+                try {
+                    index = DocumentIndex.fromTree((Map<String, Object>) json.parse(text.get()));
+                } catch (RuntimeException e) {
+                    index = null;
+                }
+            }
+            if (index == null) {
+                index = reindex().index();
+            }
+        }
+        return index;
+    }
+
+    /** Rebuilds the index from the files; files without a valid identity are skipped and named. */
+    public Reindexed reindex() {
+        var rebuilt = DocumentIndex.empty();
+        var skipped = new ArrayList<String>();
+        for (var dir : directories) {
+            for (var path : files.list(dir)) {
+                if (!path.getFileName().toString().endsWith(".md")) {
+                    continue;
+                }
+                String relative = workspace.relativize(path);
+                try {
+                    var fm = codec.parse(files.read(path).orElse("")).frontmatter();
+                    var id = DocumentId.parse(String.valueOf(fm.get("id")));
+                    var handle = Handle.parse(String.valueOf(fm.get("handle")));
+                    if (id.isEmpty() || handle.isEmpty() || !(fm.get("type") instanceof String type)) {
+                        skipped.add(relative + ": no valid id, handle and type in the frontmatter.");
+                        continue;
+                    }
+                    rebuilt.put(new Entry(id.get(), handle.get(), type, relative, fm));
+                } catch (IllegalArgumentException e) {
+                    skipped.add(relative + ": " + e.getMessage());
+                }
+            }
+        }
+        index = rebuilt;
+        saveIndex();
+        return new Reindexed(rebuilt, skipped);
+    }
+
+    /** @throws ToolException not found (exit 3) */
+    public Stored read(String idOrHandle) {
+        var entry = index().find(idOrHandle)
+                .orElseThrow(() -> new ToolException(Problem.notFound("No Document " + idOrHandle + ".")));
+        var path = workspace.root().resolve(entry.path());
+        var text = files.read(path).orElseThrow(() -> new ToolException(Problem.notFound(
+                "The file " + entry.path() + " of " + entry.handle() + " is gone; run reindex.")));
+        return new Stored(entry, codec.parse(text));
+    }
+
+    /** @throws ToolException rejected (exit 5) when the result breaks its type's rules */
+    public Stored create(NewDocument spec) {
+        var type = types.type(spec.type()).orElseThrow(() -> new ToolException(
+                Problem.usage("Unknown Document Type '" + spec.type() + "'.")));
+        var handle = index().allocate(type.prefix());
+        var id = new DocumentId(type.prefix(), Ulid.next(clock.millis(), random));
+        String now = clock.instant().toString();
+        var fm = new LinkedHashMap<String, Object>();
+        fm.put("id", id.toString());
+        fm.put("handle", handle.toString());
+        fm.put("type", spec.type());
+        fm.put("title", spec.title());
+        fm.put("status", spec.status());
+        fm.put("revision", 1L);
+        fm.put("created", now);
+        fm.put("updated", now);
+        fm.put("author", spec.author());
+        if (spec.run() != null) {
+            fm.put("run", spec.run());
+        }
+        fm.put("refs", spec.refs());
+        spec.fields().forEach(fm::putIfAbsent);
+        var path = spec.directory().resolve(handle + "-" + slug(spec.title()) + ".md");
+        return write(id, handle, path, new Document(fm, spec.body()));
+    }
+
+    /**
+     * Changes a Document in place; {@code revision} must match the stored one.
+     *
+     * @throws ToolException conflict (exit 4) on a stale revision, rejected (exit 5) on broken rules
+     */
+    public Stored update(String idOrHandle, long expectedRevision, UnaryOperator<Document> change) {
+        var stored = read(idOrHandle);
+        if (stored.revision() != expectedRevision) {
+            throw new ToolException(Problem.conflict(stored.entry().handle() + " is at revision "
+                    + stored.revision() + ", not " + expectedRevision + "; read it again.")
+                    .with("revision", stored.revision()));
+        }
+        var changed = change.apply(stored.document());
+        var fm = new LinkedHashMap<>(changed.frontmatter());
+        fm.put("id", stored.entry().id().toString());
+        fm.put("handle", stored.entry().handle().toString());
+        fm.put("revision", stored.revision() + 1);
+        fm.put("updated", clock.instant().toString());
+        var path = workspace.root().resolve(stored.entry().path());
+        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, changed.body()));
+    }
+
+    private Stored write(DocumentId id, Handle handle, Path path, Document document) {
+        var fm = new LinkedHashMap<>(document.frontmatter());
+        String relative = workspace.relativize(path);
+        fm.put("refs", normalisedRefs(fm.get("refs")));
+        var violations = new ArrayList<String>();
+        if (fm.get("evidence") instanceof List<?> evidence) {
+            fm.put("evidence", hashedEvidence(evidence, violations));
+        }
+        String body = LinkDefinitions.apply(document.body(), links(fm, relative));
+        violations.addAll(types.check(fm));
+        var declared = names(fm);
+        for (var used : LinkDefinitions.usedNames(body)) {
+            if (!declared.contains(used)) {
+                violations.add("The body cites [" + used + "], which no refs or evidence entry names.");
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new ToolException(Problem.rejected(handle + " breaks the rules of its Document Type.")
+                    .with("violations", violations));
+        }
+        var result = new Document(fm, body);
+        files.write(path, codec.format(result));
+        var entry = new Entry(id, handle, String.valueOf(fm.get("type")), relative, fm);
+        index().put(entry);
+        saveIndex();
+        return new Stored(entry, result);
+    }
+
+    private void saveIndex() {
+        files.write(workspace.index(indexName), json.writePretty(index.toTree()) + "\n");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> normalisedRefs(Object raw) {
+        var out = new ArrayList<Object>();
+        if (!(raw instanceof List<?> refs)) {
+            return out;
+        }
+        for (var item : refs) {
+            if (item instanceof Map<?, ?> ref && ref.get("id") instanceof String id && Handle.parse(id).isPresent()) {
+                var copy = new LinkedHashMap<>((Map<String, Object>) ref);
+                index().find(id).ifPresent(e -> copy.put("id", e.id().toString()));
+                out.add(copy);
+            } else {
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> hashedEvidence(List<?> evidence, List<String> violations) {
+        var out = new ArrayList<Object>();
+        for (int i = 0; i < evidence.size(); i++) {
+            if (!(evidence.get(i) instanceof Map<?, ?> raw) || !(raw.get("path") instanceof String path)) {
+                out.add(evidence.get(i));
+                continue;
+            }
+            var anchor = new LinkedHashMap<>((Map<String, Object>) raw);
+            if (anchor.get("lines") instanceof Number single) {
+                anchor.put("lines", single.toString());
+            }
+            String at = "frontmatter.evidence[" + i + "]";
+            var actual = anchorHash(path, (String) anchor.get("lines"));
+            if (actual.isEmpty()) {
+                violations.add(at + ": " + path + (anchor.get("lines") == null ? "" : " lines " + anchor.get("lines"))
+                        + " does not exist in the Workspace.");
+            } else if (anchor.get("hash") == null) {
+                anchor.put("hash", actual.get());
+            } else if (!actual.get().equals(anchor.get("hash"))) {
+                violations.add(at + ": the hash does not match " + path + "; drop it to re-anchor.");
+            }
+            out.add(anchor);
+        }
+        return out;
+    }
+
+    private Optional<String> anchorHash(String path, String lines) {
+        if (lines != null && EvidenceAnchor.range(lines).isEmpty()) {
+            return Optional.empty();
+        }
+        return files.read(workspace.root().resolve(path)).flatMap(text -> EvidenceAnchor.hash(text, lines));
+    }
+
+    private List<Link> links(Map<String, Object> fm, String relativePath) {
+        var links = new ArrayList<Link>();
+        Path from = Path.of(relativePath).getParent();
+        for (var ref : maps(fm.get("refs"))) {
+            if (ref.get("name") instanceof String name && ref.get("id") instanceof String id) {
+                var target = index().find(id);
+                String href = target.map(e -> relative(from, e.path())).orElse(id);
+                String title = target.map(e -> e.handle().toString()).orElse(id);
+                links.add(new Link(name, href, title));
+            }
+        }
+        for (var anchor : maps(fm.get("evidence"))) {
+            if (anchor.get("name") instanceof String name && anchor.get("path") instanceof String path) {
+                String lines = anchor.get("lines") instanceof String l ? l : null;
+                String href = relative(from, path) + (lines == null ? "" : "#L" + lines.replace("-", "-L"));
+                links.add(new Link(name, href, lines == null ? path : path + " lines " + lines));
+            }
+        }
+        return links;
+    }
+
+    private static String relative(Path from, String target) {
+        Path base = from == null ? Path.of("") : from;
+        return base.relativize(Path.of(target)).toString().replace('\\', '/');
+    }
+
+    private static HashSet<String> names(Map<String, Object> fm) {
+        var names = new HashSet<String>();
+        for (var key : List.of("refs", "evidence")) {
+            maps(fm.get(key)).forEach(m -> {
+                if (m.get("name") instanceof String n) {
+                    names.add(n);
+                }
+            });
+        }
+        return names;
+    }
+
+    // --- lint
+
+    /** Problems a write does not catch, or that arose since: stale anchors, unresolved refs, hand edits. */
+    public List<DocumentIssue> lint(Stored stored) {
+        var issues = new ArrayList<DocumentIssue>();
+        String handle = stored.entry().handle().toString();
+        var fm = stored.document().frontmatter();
+        types.check(fm).forEach(v -> issues.add(DocumentIssue.error(handle, v)));
+        boolean draft = "draft".equals(fm.get("status"));
+        for (var ref : maps(fm.get("refs"))) {
+            if (!(ref.get("id") instanceof String id)) {
+                continue;
+            }
+            if (Handle.parse(id).isPresent()) {
+                issues.add(DocumentIssue.warning(handle, "refs names " + id + " by Handle; the next write "
+                        + "replaces it by its Document ID."));
+            } else if (DocumentId.parse(id).isEmpty()) {
+                issues.add(DocumentIssue.error(handle, "refs names '" + id + "', which is neither a Document ID "
+                        + "nor a Handle."));
+            }
+        }
+        var documentPaths = new HashSet<String>();
+        index().entries().forEach(e -> documentPaths.add(e.path()));
+        for (var anchor : maps(fm.get("evidence"))) {
+            if (!(anchor.get("path") instanceof String path)) {
+                continue;
+            }
+            if (documentPaths.contains(path)) {
+                issues.add(DocumentIssue.error(handle, "evidence points at the Document " + path
+                        + "; reference Documents with refs."));
+                continue;
+            }
+            var actual = anchorHash(path, anchor.get("lines") instanceof String l ? l : null);
+            if (actual.isEmpty() || !actual.get().equals(anchor.get("hash"))) {
+                String message = "stale-evidence: " + path + (anchor.get("lines") == null ? "" : " lines "
+                        + anchor.get("lines")) + (actual.isEmpty() ? " no longer exists." : " has changed.");
+                issues.add(draft ? DocumentIssue.error(handle, message) : DocumentIssue.warning(handle, message));
+            }
+        }
+        var declared = names(fm);
+        for (var used : LinkDefinitions.usedNames(stored.document().body())) {
+            if (!declared.contains(used)) {
+                issues.add(DocumentIssue.error(handle, "The body cites [" + used
+                        + "], which no refs or evidence entry names."));
+            }
+        }
+        return issues;
+    }
+
+    // --- helpers
+
+    /** A file-name slug: lower case, words joined by {@code -}, at most 40 characters. */
+    public static String slug(String title) {
+        String slug = title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        if (slug.length() > 40) {
+            slug = slug.substring(0, 40).replaceAll("-+$", "");
+        }
+        return slug.isEmpty() ? "untitled" : slug;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> maps(Object raw) {
+        var out = new ArrayList<Map<String, Object>>();
+        if (raw instanceof List<?> list) {
+            list.forEach(item -> {
+                if (item instanceof Map<?, ?> m) {
+                    out.add((Map<String, Object>) m);
+                }
+            });
+        }
+        return out;
+    }
+}

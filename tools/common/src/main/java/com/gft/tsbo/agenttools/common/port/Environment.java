@@ -15,4 +15,10 @@ public interface Environment {
     Path workingDirectory();
 
     Path userHome();
+
+    /**
+     * The installation the Tool runs from ({@code dist/}, holding {@code types/} and {@code prompts/}), as
+     * passed by the launcher; empty when unknown.
+     */
+    Optional<Path> installation();
 }

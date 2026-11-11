@@ -29,7 +29,9 @@
 In `common`:
 
 - `domain.contract`: the contract model, the flag derivation (`Flag.of`) and `ContractChecks`.
-- `usecase`: `LoadContract`, `DocumentCodec`, `DiscoverWorkspace`, `LoadConfig`.
+- `usecase`: `LoadContract`, `DocumentCodec`, `DiscoverWorkspace`, `LoadConfig`, `LoadTypes`, `DocumentStore`.
+- `domain.document`: Document IDs, Handles, the Type Registry (closed schemas, Type Extensions, `rel` registry), Evidence Anchors, generated link definitions, the rebuildable index. A Tool keeps its Documents through one `DocumentStore` (create, read, update with revision check, reindex, lint); never write Document files directly.
+- Built-in type schemas live in `types/` at the repo root and are assembled into `dist/types/`. The launchers pass `dist/` as `-Dagent-tools.home` (`Environment.installation()`); in tests `FakeEnvironment` uses the repo root, which has the same `types/` and `prompts/`.
 - `port.operation`: the adapter-neutral types a Tool implements and gets (`ToolModule`, `OperationHandler`, `OperationRequest`, `Result`, `InvocationContext`). CLI today, and later HTTP and MCP adapters, drive Tools only through these.
 - `domain.contract.SchemaValidation`: request-body validation shared by all adapters.
 - `domain.template`: the Go `text/template` engine (ADR 0004). `Templates` is the entry point; `TemplatesConformanceTest` holds one case per documented Go behaviour, so add a case there with every engine change.
