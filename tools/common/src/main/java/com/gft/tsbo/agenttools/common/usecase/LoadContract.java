@@ -126,9 +126,13 @@ public final class LoadContract {
             map(op.get("responses")).forEach((status, response) ->
                     responses.put(status, List.copyOf(map(map(response).get("content")).keySet())));
 
+            var okContent = map(map(map(op.get("responses")).get("200")).get("content"));
+            var result = okContent.get("application/json") instanceof Map<?, ?> json
+                    ? schema(map(json).get("schema")) : null;
             var tags = list(op.get("tags")).stream().map(String::valueOf).toList();
             return new Operation(id, method, path, string(op.get("summary")), string(op.get("description")), tags,
-                    List.copyOf(parameters.values()), body, bodyRequired, responses, string(op.get("x-cli-stream")));
+                    List.copyOf(parameters.values()), body, bodyRequired, responses, string(op.get("x-cli-stream")),
+                    result, string(op.get("x-cli-text")));
         }
 
         private Parameter parameter(Map<String, Object> p, String where) {

@@ -14,10 +14,12 @@ import java.util.Map;
  * @param body        the JSON request body schema, or {@code null} when the operation takes none
  * @param responses   media types per response status key ({@code 200}, {@code default}, …)
  * @param stream      the {@code x-cli-stream} value, or {@code null}
+ * @param result      the JSON schema of the {@code 200} response, or {@code null}
+ * @param text        the {@code x-cli-text} property printed raw with {@code --format text|md}, or {@code null}
  */
 public record Operation(String id, String method, String path, String summary, String description,
                         List<String> tags, List<Parameter> parameters, Schema body, boolean bodyRequired,
-                        Map<String, List<String>> responses, String stream) {
+                        Map<String, List<String>> responses, String stream, Schema result, String text) {
 
     public static final String STREAM_NDJSON = "ndjson";
 

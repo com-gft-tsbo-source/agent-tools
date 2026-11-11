@@ -128,6 +128,11 @@ public final class ContractChecks {
         if (op.stream() != null && !Operation.STREAM_NDJSON.equals(op.stream())) {
             violations.add(where + ": x-cli-stream must be 'ndjson', found '" + op.stream() + "'.");
         }
+        if (op.text() != null && (op.stream() != null || op.result() == null
+                || !op.result().properties().containsKey(op.text()))) {
+            violations.add(where + ": x-cli-text '" + op.text() + "' must name a property of the 200 JSON "
+                    + "response of an operation that does not stream.");
+        }
         if (!op.responses().containsKey("default")) {
             violations.add(where + ": has no 'default' (problem details) error response.");
         }

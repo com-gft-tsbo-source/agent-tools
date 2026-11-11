@@ -49,6 +49,7 @@ paths:
     put:
       operationId: thing.export
       tags: [at-broken]
+      x-cli-text: csv
       responses:
         '200':
           description: A CSV export.

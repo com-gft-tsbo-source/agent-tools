@@ -106,7 +106,12 @@ public final class Cli {
                 context.stop(stopped.reason().slug(), stopped.data());
                 return stopped.reason().exit().code();
             }
-            services.stdout().print(renderer.render(((Result.Ok) result).body(), format));
+            var body = ((Result.Ok) result).body();
+            if (op.text() != null && format != OutputFormat.JSON) {
+                services.stdout().print(renderer.raw(body, op.text()));
+            } else {
+                services.stdout().print(renderer.render(body, format));
+            }
             return 0;
         } catch (ToolException e) {
             if (logger != null) {

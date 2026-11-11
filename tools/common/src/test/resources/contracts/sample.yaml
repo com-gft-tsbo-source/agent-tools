@@ -69,6 +69,27 @@ paths:
             application/json:
               schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
+  /note:
+    get:
+      operationId: note
+      tags: [at-sample]
+      summary: A note, printed raw with --format text; or a stop instead of a body.
+      x-cli-text: text
+      parameters:
+        - name: busy
+          in: query
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: The note.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text: {type: string}
+                  words: {type: integer}
+        default: {$ref: '#/components/responses/Problem'}
   /runs:
     post:
       operationId: run

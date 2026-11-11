@@ -3,7 +3,7 @@
   "description": "Group: a Task List entry defined before its Tasks, carrying variables and default Task fields; never returned by next/ready, no Run.",
   "x-prefix": "G",
   "properties": {
-    "status": {"type": "string", "description": "A Group has no state; the value is not interpreted by at-task."},
+    "status": {"type": "string", "enum": ["defined"], "description": "A Group has no state; always 'defined'."},
     "key": {"type": "string", "description": "What Tasks put in 'group:'; 'default' for the Default Group G-0000."},
     "vars": {"type": "object", "description": "Group layer of vars.*, rendered top to bottom against Brief and Workspace config."},
     "defaults": {"type": "object", "description": "Task fields filled in when create does not set them; the Task's own value wins."},

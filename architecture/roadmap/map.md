@@ -31,6 +31,8 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Document and Task List details settled while building P1a](tickets/022-document-details-from-p1a.md): Handle prefixes per type, mandatory `handle` field, `order` for `reorder`, input/output field names, `group` defaults to `default`, `role` values, Group status `defined`.
+- [Raw text output of one response field](tickets/021-raw-text-output.md): `x-cli-text: <property>` prints one response property raw with `--format text|md`; used by `at-template render`.
 - [Declaring executables in the contract](tickets/020-declaring-executables.md): `info.x-tool` = Tool name (artifactId, config section); executables = top-level `tags` named `at-<name>`; operation tags only name declared executables; launchers generated from them.
 - [Structured Findings](tickets/019-structured-findings.md): required Finding Kind (`finding.kind-<name>.schema.json` registry, built-in `note`) with frontmatter `items` (`key` = Fact id or `x-key` pattern, `confidence`, evidence names, flat fields); violation at `finish` = Failed Run; grouping by (kind, key) and reserved `x-merge` fixed now, the merge operation in P7.
 - [Source inventory facts](tickets/018-source-inventory-facts.md): one `facts` Tool exposed as `at-source-inventory` (P3) and `at-facts` (P7) via tag-selected operations ([ADR 0005](../adr/0005-tool-with-several-executables.md)); entity/relation JSONL with `<kind>:<key>` ids, registered kinds, Evidence Anchor locations; immutable hashed Scans in `<ws>/facts/`; P3 extracts files, directories, build units; lexical and external Extractors; chunks later.
