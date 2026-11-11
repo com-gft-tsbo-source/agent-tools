@@ -1,6 +1,6 @@
 # Vision
 
-> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; see [roadmap/map.md](roadmap/map.md). P0 and P1 are ready to build. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; see [roadmap/map.md](roadmap/map.md). P0 is done and reviewed; P1 is ready to build. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
 
 ## Goal
 
@@ -47,7 +47,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 ## Design principles
 
 - **Local and self-built** over third-party applications.
-- **Java OpenJDK 21**, JDK out of the box. External modules only via the **Whitelist** (proposed: snakeyaml-engine, commonmark, gson). Build: Maven + JUnit 5, with the enforcer guarding the Whitelist.
+- **Java OpenJDK 21**, JDK out of the box. External modules only via the **Whitelist** (snakeyaml-engine, commonmark, gson). Build: Maven + JUnit 5, with the enforcer guarding the Whitelist.
 - **GNU motto**: each Tool does one thing, well and comprehensively. Tools are separate programs sharing a `common` module; a Tool may expose several executables, each a tag-selected subset of its contract ([ADR 0005](adr/0005-tool-with-several-executables.md)).
 - **Facts are not Documents**: Tools extract Facts (entities and relations) from source code into immutable, hashed Scans in `<ws>/facts/`, with deterministic ids and the Evidence Anchor location syntax, so Documents can cite them and drift shows without git ([Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)).
 - **Clean Architecture** in every Tool: core (domain + use cases) → ports → adapters.
@@ -71,8 +71,8 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 
 | Phase | Content | Status |
 |---|---|---|
-| [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | ready to build |
-| [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting | ready to build once two open tickets are closed |
+| [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | done (reviewed 2026-11-11) |
+| [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting | ready to build |
 | [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | outline |
 | [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
