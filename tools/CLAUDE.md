@@ -39,8 +39,8 @@ In `common`:
 
 ## The Tools so far
 
-- `tools/task` (`at-task`): `usecase.TaskList` holds every transition and the stop rules; `usecase.RenderTask` renders Task definitions on read; `domain.PlannedOrder` and `domain.History` are pure. `TaskModule.taskList(context)` is public because `at-template render --task` reuses it.
-- `tools/template` (`at-template`): `usecase.PromptTemplates` (render, which, lint). The Template Search Path itself is `common.usecase.TemplateSearchPath`, shared with `at-task create`.
+- `tools/task` (`at-task`): `usecase.TaskList` is the facade over its package-private parts, which share a `TaskListContext` (stores, settings, lookup, rendering, the edit-with-History step): `ReadModel` (views, progress, lint, Prompt data), `Readiness`, `Planning` (create, update, Groups, reorder and their checks) and `Transitions` (Agent Commands, stop rules, Runs, Blockers, Reviews). `usecase.RenderTask` renders Task definitions on read; `domain.PlannedOrder` and `domain.History` are pure. `TaskModule` also implements the port `common.port.operation.TaskPrompts`, registered in `META-INF/services`.
+- `tools/template` (`at-template`): `usecase.PromptTemplates` (render, which, lint). `render/which --task` gets the Task's data through `TaskPrompts`, found with the `ServiceLoader`; `task` is only a test dependency, so neither Tool depends on the other at compile time. The Template Search Path itself is `common.usecase.TemplateSearchPath`, shared with `at-task create`.
 - Prompt Templates live in `prompts/` (assembled into `dist/prompts/`, reached as `builtin:`); partials in `prompts/_partials/`. Run `at-template lint --dir prompts` after changing them.
 
 ## Tests

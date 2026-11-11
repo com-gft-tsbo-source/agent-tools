@@ -20,16 +20,18 @@
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>common</artifactId>
     </dependency>
-    <!-- Rendering for a Task takes the Task already rendered by at-task (Templated Task definitions). -->
-    <dependency>
-      <groupId>com.gft.tsbo.agenttools</groupId>
-      <artifactId>task</artifactId>
-    </dependency>
 
     <dependency>
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>common</artifactId>
       <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <!-- Rendering for a Task goes through the TaskPrompts port, found with the ServiceLoader; at-task provides it
+         (in dist/lib at run time). The tests prepare Tasks with at-task. -->
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>task</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

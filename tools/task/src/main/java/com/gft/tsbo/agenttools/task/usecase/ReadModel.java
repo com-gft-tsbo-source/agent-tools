@@ -1,0 +1,244 @@
+package com.gft.tsbo.agenttools.task.usecase;
+
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
+import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.History;
+import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** The views of the Task List: summaries with the derived state, details, progress, lint and the Prompt data. */
+final class ReadModel {
+
+    private final TaskListContext context;
+    private final Readiness readiness;
+
+    ReadModel(TaskListContext context, Readiness readiness) {
+        this.context = context;
+        this.readiness = readiness;
+    }
+
+    Map<String, Object> summary(Entry e, Map<String, Entry> byId, PlannedOrder order) {
+        var view = new LinkedHashMap<String, Object>();
+        view.put("handle", e.handle().toString());
+        view.put("id", e.id());
+        view.put("type", e.index().type());
+        view.put("title", e.title());
+        if (e.isGroup()) {
+            view.put("key", e.group());
+        } else {
+            e.string("display").ifPresent(d -> view.put("display", d));
+            view.put("status", e.status());
+            view.put("state", derived(e, byId, order));
+            view.put("group", e.group());
+            e.string("role").ifPresent(r -> view.put("role", r));
+            if (!e.labels().isEmpty()) {
+                view.put("labels", e.labels());
+            }
+        }
+        view.put("revision", e.revision());
+        return view;
+    }
+
+    private String derived(Entry e, Map<String, Entry> byId, PlannedOrder order) {
+        if (!e.openBlockers().isEmpty()) {
+            return "blocked";
+        }
+        if (e.state() != TaskState.OPEN) {
+            return e.status();
+        }
+        try {
+            return readiness.notReady(e, byId, order).isEmpty() ? "ready" : "waiting";
+        } catch (RenderException ex) {
+            return "waiting";
+        }
+    }
+
+    Map<String, Object> detail(String ref) {
+        var stored = context.tasks().read(ref);
+        var e = new Entry(stored.entry());
+        var entries = context.entries();
+        var order = new PlannedOrder(entries);
+        var byId = context.byIdOrHandle(entries);
+        var view = summary(e, byId, order);
+        var fm = stored.document().frontmatter();
+        if (e.isGroup()) {
+            view.put("vars", fm.getOrDefault("vars", Map.of()));
+            view.put("defaults", fm.getOrDefault("defaults", Map.of()));
+            view.put("description", History.description(stored.document().body()));
+        } else {
+            try {
+                var rendered = context.render(fm, stored.document().body(), order);
+                view.putAll(rendered.fields());
+                view.put("vars", rendered.vars());
+                view.put("description", rendered.description());
+            } catch (RenderException ex) {
+                view.put("render-error", ex.getMessage());
+            }
+            view.put("depends-on", e.dependsOn().stream()
+                    .map(d -> byId.containsKey(d) ? byId.get(d).handle().toString() : d).toList());
+            view.put("blockers", e.blockers());
+            for (var field : List.of("rework", "attempts")) {
+                view.put(field, e.counter(field));
+            }
+            e.string("run").ifPresent(r -> view.put("run", r));
+            e.string("started").ifPresent(s -> view.put("started", s));
+            view.put("history", History.entries(stored.document().body()));
+        }
+        view.put("path", stored.entry().path());
+        return view;
+    }
+
+    Map<String, Object> show(String ref) {
+        return detail(context.entry(ref).id());
+    }
+
+    List<Object> list(List<String> states, String group, String label) {
+        var entries = context.entries();
+        var order = new PlannedOrder(entries);
+        var byId = context.byIdOrHandle(entries);
+        var out = new ArrayList<Object>();
+        for (var t : order.tasks()) {
+            var view = summary(t, byId, order);
+            boolean matches = (states.isEmpty() || states.contains(t.status()) || states.contains(view.get("state")))
+                    && (group == null || group.equals(t.group()))
+                    && (label == null || t.labels().contains(label));
+            if (matches) {
+                out.add(view);
+            }
+        }
+        return out;
+    }
+
+    Map<String, Object> progress() {
+        var entries = context.entries();
+        var order = new PlannedOrder(entries);
+        var byId = context.byIdOrHandle(entries);
+        var states = new LinkedHashMap<String, Long>();
+        var groups = new LinkedHashMap<String, Map<String, Long>>();
+        var labels = new LinkedHashMap<String, Map<String, Long>>();
+        var blockers = new ArrayList<Map<String, Object>>();
+        var inReview = new ArrayList<Object>();
+        var log = new ArrayList<String>();
+        order.groups().forEach(g -> groups.put(g.group(), new LinkedHashMap<>()));
+        for (var t : order.tasks()) {
+            String state = derived(t, byId, order);
+            states.merge(state, 1L, Long::sum);
+            groups.computeIfAbsent(t.group(), k -> new LinkedHashMap<>()).merge(state, 1L, Long::sum);
+            t.labels().forEach(l -> labels.computeIfAbsent(l, k -> new LinkedHashMap<>()).merge(state, 1L, Long::sum));
+            for (var b : t.openBlockers()) {
+                var view = new LinkedHashMap<String, Object>();
+                view.put("task", t.handle().toString());
+                view.putAll(b);
+                blockers.add(view);
+            }
+            if (t.state() == TaskState.IN_REVIEW) {
+                inReview.add(Map.of("task", t.handle().toString(), "title", t.label()));
+            }
+            History.entries(context.tasks().read(t.id()).document().body())
+                    .forEach(line -> log.add(t.handle() + " " + line));
+        }
+        blockers.sort(Comparator.comparing(b -> String.valueOf(b.get("raised"))));
+        log.sort(Comparator.comparing((String line) -> line.substring(line.indexOf(' ') + 1)).reversed());
+        var report = new LinkedHashMap<String, Object>();
+        report.put("states", states);
+        report.put("groups", groups);
+        report.put("labels", labels);
+        report.put("open-blockers", blockers);
+        report.put("in-review", inReview);
+        report.put("latest", log.subList(0, Math.min(10, log.size())));
+        return report;
+    }
+
+    Map<String, Object> reindex() {
+        var result = context.tasks().reindex();
+        return Map.of("entries", (long) result.index().entries().size(), "skipped", result.skipped());
+    }
+
+    /** All issues; errors make the operation fail with exit 5. */
+    List<Object> lint() {
+        var tasks = context.tasks();
+        var issues = new ArrayList<DocumentIssue>();
+        var entries = context.entries();
+        var order = new PlannedOrder(entries);
+        var byId = context.byIdOrHandle(entries);
+        for (var e : entries) {
+            Stored stored;
+            try {
+                stored = tasks.read(e.id());
+            } catch (ToolException ex) {
+                issues.add(DocumentIssue.error(e.handle().toString(), ex.problem().detail()));
+                continue;
+            }
+            issues.addAll(tasks.lint(stored));
+            if (!e.isTask()) {
+                continue;
+            }
+            String h = e.handle().toString();
+            if (order.group(e.group()).isEmpty()) {
+                issues.add(DocumentIssue.error(h, "group '" + e.group() + "' does not exist."));
+            }
+            for (var dep : e.dependsOn()) {
+                var d = byId.get(dep);
+                if (d == null) {
+                    issues.add(DocumentIssue.error(h, "depends-on " + dep + " is not a Task."));
+                } else if (order.rank(d.group()) > order.rank(e.group())) {
+                    issues.add(DocumentIssue.error(h, "depends-on " + d.handle() + " is in a later Group."));
+                }
+            }
+            if (e.state() == TaskState.OPEN) {
+                try {
+                    context.render(stored.document().frontmatter(), stored.document().body(), order);
+                } catch (RenderException ex) {
+                    issues.add(DocumentIssue.error(h, ex.getMessage()));
+                }
+            }
+        }
+        var views = new ArrayList<Object>();
+        issues.forEach(i -> views.add(Map.of("severity", i.severity().name().toLowerCase(Locale.ROOT),
+                "handle", i.handle(), "message", i.message())));
+        if (issues.stream().anyMatch(i -> i.severity() == DocumentIssue.Severity.ERROR)) {
+            throw new ToolException(Problem.rejected("The Task List has errors.").with("issues", views));
+        }
+        return views;
+    }
+
+    /** What {@code at-template render --task} needs (see {@link PromptData}). */
+    PromptData promptData(String ref) {
+        var t = context.task(ref);
+        var stored = context.tasks().read(t.id());
+        var order = context.order();
+        var rendered = context.testRender(stored.document().frontmatter(), stored.document().body(), order);
+        var task = new LinkedHashMap<String, Object>();
+        var fm = stored.document().frontmatter();
+        for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command")) {
+            if (fm.get(key) != null) {
+                task.put(key, fm.get(key));
+            }
+        }
+        task.putAll(rendered.fields());
+        task.put("description", rendered.description());
+        task.put("blockers", t.blockers());
+        task.put("rework", t.counter("rework"));
+        task.put("attempts", t.counter("attempts"));
+        var group = order.group(t.group());
+        var data = new LinkedHashMap<String, Object>();
+        data.put("task", task);
+        data.put("group", group.<Map<String, Object>>map(g -> Map.of("key", g.group(), "title", g.title()))
+                .orElse(Map.of("key", t.group(), "title", t.group())));
+        data.put("vars", rendered.vars());
+        data.put("inputs", context.inputData(rendered.maps("inputs")));
+        String template = rendered.fields().get("template") instanceof String s ? s : null;
+        return new PromptData(data, rendered.sources(), template, t.group(), t.string("role").orElse(null));
+    }
+}

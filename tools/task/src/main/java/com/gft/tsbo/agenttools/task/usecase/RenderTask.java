@@ -47,6 +47,11 @@ public final class RenderTask {
         public String review() {
             return fields.get("review") instanceof String r ? r : "none";
         }
+
+        /** A rendered list field ({@code inputs}, {@code outputs}) as its mappings; empty if it is not set. */
+        public List<Map<String, Object>> maps(String field) {
+            return Entry.maps(fields.get(field));
+        }
     }
 
     private final Map<String, Object> configVars;
@@ -75,11 +80,11 @@ public final class RenderTask {
         vars.putAll(briefVars);
         briefVars.keySet().forEach(k -> sources.put(k, "brief"));
         if (group != null) {
-            var groupVars = map(group.fm().get("vars"));
+            var groupVars = Entry.map(group.fm().get("vars"));
             layer(vars, groupVars, render, delims, where + " (Group " + group.group() + ") vars");
             groupVars.keySet().forEach(k -> sources.put(k, "group " + group.group()));
         }
-        var taskVars = map(task.get("vars"));
+        var taskVars = Entry.map(task.get("vars"));
         layer(vars, taskVars, render, delims, where + " vars");
         taskVars.keySet().forEach(k -> sources.put(k, "task " + where));
 
@@ -111,8 +116,7 @@ public final class RenderTask {
         }
         String description = History.description(body);
         if (!description.isBlank()) {
-            var rendered = fields.get("inputs") instanceof List<?> l ? Entry.maps(l) : List.<Map<String, Object>>of();
-            data.put("inputs", inputs.apply(rendered));
+            data.put("inputs", inputs.apply(Entry.maps(fields.get("inputs"))));
         }
         if (render) {
             description = renderString(description, data, delims, where + " body");
@@ -158,10 +162,5 @@ public final class RenderTask {
         } catch (TemplateException e) {
             throw new RenderException(e.getMessage());
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> map(Object raw) {
-        return raw instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
     }
 }

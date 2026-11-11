@@ -10,11 +10,13 @@ import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
 import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.usecase.TaskList;
 import java.security.SecureRandom;
 import java.util.LinkedHashMap;
@@ -22,8 +24,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 
-/** Composition root of {@code at-task}: wires the Task List to the Workspace's files, one handler per operation. */
-public final class TaskModule implements ToolModule {
+/**
+ * Composition root of {@code at-task}: wires the Task List to the Workspace's files, one handler per operation.
+ * Also provides {@link TaskPrompts} for {@code at-template render --task}.
+ */
+public final class TaskModule implements ToolModule, TaskPrompts {
 
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
@@ -71,8 +76,13 @@ public final class TaskModule implements ToolModule {
         return (request, context) -> Result.ok(call.apply(taskList(context), request));
     }
 
-    /** The Task List of the context's Workspace; also used by {@code at-template render --task}. */
-    public TaskList taskList(InvocationContext context) {
+    @Override
+    public PromptData promptData(InvocationContext context, String task) {
+        return taskList(context).promptData(task);
+    }
+
+    /** The Task List of the context's Workspace. */
+    private TaskList taskList(InvocationContext context) {
         var workspace = context.requireWorkspace();
         var files = context.files();
         var random = new SecureRandom();
@@ -95,7 +105,6 @@ public final class TaskModule implements ToolModule {
                 context.workspace());
     }
 
-    @SuppressWarnings("unchecked")
     private static TaskList.Settings settings(InvocationContext context) {
         Config config = context.config();
         String author = config.getString(Config.COMMON, "author").orElseGet(() -> "human:"
@@ -103,8 +112,7 @@ public final class TaskModule implements ToolModule {
                         .or(() -> context.environment().variable("USER")).orElse("unknown"));
         long attempts = config.get("task", "attempts-limit").map(v -> ((Number) v).longValue()).orElse(2L);
         long rework = config.get("task", "rework-limit").map(v -> ((Number) v).longValue()).orElse(2L);
-        Map<String, Object> vars = config.get(Config.COMMON, "vars")
-                .filter(Map.class::isInstance).map(v -> (Map<String, Object>) v).orElse(Map.of());
+        Map<String, Object> vars = config.get(Config.COMMON, "vars").map(Entry::map).orElse(Map.of());
         return new TaskList.Settings(author, attempts, rework, vars);
     }
 

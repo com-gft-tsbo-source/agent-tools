@@ -105,6 +105,13 @@ public record Entry(DocumentIndex.Entry index) {
         return fm().get(field) instanceof String s ? Optional.of(s) : Optional.empty();
     }
 
+    /** {@code raw} as a mapping; empty if it is none. */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> map(Object raw) {
+        return raw instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+    }
+
+    /** The mappings in {@code raw}; empty if it is no list. */
     @SuppressWarnings("unchecked")
     public static List<Map<String, Object>> maps(Object raw) {
         var out = new ArrayList<Map<String, Object>>();
