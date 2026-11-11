@@ -4,7 +4,7 @@
 
 **Status**: split by the human on 2026-11-11 into two sub-phases, each with its own review:
 
-- [P1a — template engine, Document handling, `at-task` core, `at-template`](phase-1a-task-core-and-template.md): in progress.
+- [P1a — template engine, Document handling, `at-task` core, `at-template`](phase-1a-task-core-and-template.md): built, awaiting review.
 - [P1b — Sets, Loops, recovery](phase-1b-sets-loops-recovery.md): after the P1a review.
 
 [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md) and [Structured Findings](tickets/019-structured-findings.md) are folded into P1a deliverables 2, 3 and 5.

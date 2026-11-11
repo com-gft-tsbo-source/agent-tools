@@ -37,6 +37,12 @@ In `common`:
 - `domain.template`: the Go `text/template` engine (ADR 0004). `Templates` is the entry point; `TemplatesConformanceTest` holds one case per documented Go behaviour, so add a case there with every engine change.
 - `adapter.cli`: the dispatcher (`Cli`) and the entry point (`Launcher`).
 
+## The Tools so far
+
+- `tools/task` (`at-task`): `usecase.TaskList` holds every transition and the stop rules; `usecase.RenderTask` renders Task definitions on read; `domain.PlannedOrder` and `domain.History` are pure. `TaskModule.taskList(context)` is public because `at-template render --task` reuses it.
+- `tools/template` (`at-template`): `usecase.PromptTemplates` (render, which, lint). The Template Search Path itself is `common.usecase.TemplateSearchPath`, shared with `at-task create`.
+- Prompt Templates live in `prompts/` (assembled into `dist/prompts/`, reached as `builtin:`); partials in `prompts/_partials/`. Run `at-template lint --dir prompts` after changing them.
+
 ## Tests
 
 - JUnit 5. One test class per use case or adapter. Group behaviour with `@Nested`, and use `@TempDir` for anything touching files.

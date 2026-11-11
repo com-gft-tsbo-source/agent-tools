@@ -54,10 +54,16 @@ public final class NioTextFiles implements TextFiles {
             return List.of();
         }
         var matcher = FileSystems.getDefault().getPathMatcher("glob:" + glob);
+        // A leading **/ also matches no directory at all, as in most glob dialects.
+        var topLevel = glob.startsWith("**/")
+                ? FileSystems.getDefault().getPathMatcher("glob:" + glob.substring(3)) : matcher;
         try (Stream<Path> walk = Files.walk(root)) {
             return walk.filter(Files::isRegularFile)
                     .filter(p -> !root.relativize(p).startsWith(".agent-tools"))
-                    .filter(p -> matcher.matches(Path.of(root.relativize(p).toString().replace('\\', '/'))))
+                    .filter(p -> {
+                        var relative = Path.of(root.relativize(p).toString().replace('\\', '/'));
+                        return matcher.matches(relative) || topLevel.matches(relative);
+                    })
                     .sorted()
                     .toList();
         } catch (IOException e) {

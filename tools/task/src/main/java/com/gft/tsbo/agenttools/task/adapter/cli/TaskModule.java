@@ -17,6 +17,7 @@ import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
+import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.usecase.TaskList;
 import java.security.SecureRandom;
 import java.util.LinkedHashMap;
@@ -73,7 +74,8 @@ public final class TaskModule implements ToolModule {
         return (request, context) -> Result.ok(call.apply(taskList(context), request));
     }
 
-    private TaskList taskList(InvocationContext context) {
+    /** The Task List of the context's Workspace; also used by {@code at-template render --task}. */
+    public TaskList taskList(InvocationContext context) {
         var workspace = context.requireWorkspace();
         var files = context.files();
         var random = new SecureRandom();
@@ -85,7 +87,10 @@ public final class TaskModule implements ToolModule {
         // Other Documents belong to at-doc (P2); until then they are scanned and never indexed here.
         var documentStore = new DocumentStore(workspace, null, docDirs, files, codec, json, types,
                 context.clock(), random);
-        return new TaskList(workspace, taskStore, documentStore, files, context.clock(), settings(context));
+        var searchPath = new TemplateSearchPath(files, workspace.root(), context.environment().installation(),
+                TemplateSearchPath.configured(context.config()), List.of());
+        return new TaskList(workspace, taskStore, documentStore, files, context.clock(), settings(context),
+                searchPath, codec);
     }
 
     private TypeRegistry loadTypes(InvocationContext context) {

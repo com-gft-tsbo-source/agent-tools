@@ -29,6 +29,10 @@
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>task</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>template</artifactId>
+    </dependency>
   </dependencies>
 
   <build>

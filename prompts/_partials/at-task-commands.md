@@ -1,0 +1,6 @@
+Report only through these Agent Commands:
+
+- `at-task log {{ .task.handle }} --message "<what you did>"` records progress; use it after each step.
+- `at-task blocker add {{ .task.handle }} --question "<question>"` asks the human and ends your Run. Use it when
+  you cannot go on without a decision.
+- `at-task finish {{ .task.handle }} --summary "<one sentence>"` ends your Run once every output is written.

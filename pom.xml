@@ -16,6 +16,7 @@
     <module>tools/common</module>
     <module>tools/hello</module>
     <module>tools/task</module>
+    <module>tools/template</module>
     <module>assembly</module>
   </modules>
 
@@ -48,6 +49,11 @@
       <dependency>
         <groupId>com.gft.tsbo.agenttools</groupId>
         <artifactId>task</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.gft.tsbo.agenttools</groupId>
+        <artifactId>template</artifactId>
         <version>${project.version}</version>
       </dependency>
 

@@ -8,9 +8,12 @@ import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.template.PromptTemplate;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
+import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Entry;
@@ -53,15 +56,19 @@ public final class TaskList {
     private final TextFiles files;
     private final Clock clock;
     private final Settings settings;
+    private final TemplateSearchPath searchPath;
+    private final DocumentCodec codec;
 
     public TaskList(Workspace workspace, DocumentStore tasks, DocumentStore documents, TextFiles files, Clock clock,
-            Settings settings) {
+            Settings settings, TemplateSearchPath searchPath, DocumentCodec codec) {
         this.workspace = workspace;
         this.tasks = tasks;
         this.documents = documents;
         this.files = files;
         this.clock = clock;
         this.settings = settings;
+        this.searchPath = searchPath;
+        this.codec = codec;
     }
 
     public static Path directory(Workspace workspace) {
@@ -315,6 +322,8 @@ public final class TaskList {
         probe.put("handle", "T-NEW");
         probe.put("title", body.get("title"));
         testRender(probe, description, order);
+        checkTemplateAndOutputs(render(probe, description, order), groupKey,
+                fields.get("role") instanceof String r ? r : null);
         String text = History.append(description, now(), settings.author(), null, "created");
         var stored = tasks.create(new NewDocument(Entry.TASK, String.valueOf(body.get("title")), "open",
                 settings.author(), null, refs, fields, text, directory(workspace)));
@@ -482,6 +491,40 @@ public final class TaskList {
                 if (d != null && ranks.getOrDefault(d.group(), 0.0) > ranks.getOrDefault(t.group(), 0.0)) {
                     throw new ToolException(Problem.rejected("The move would put Group '" + d.group() + "' after '"
                             + t.group() + "', but " + t.handle() + " depends on " + d.handle() + "."));
+                }
+            }
+        }
+    }
+
+    /** Finding Kinds exist; the template resolves and agrees with the Task's role and outputs (exit 5). */
+    private void checkTemplateAndOutputs(Rendered rendered, String group, String role) {
+        var outputs = rendered.fields().get("outputs") instanceof List<?> l ? Entry.maps(l) : List.<Map<String, Object>>of();
+        for (var output : outputs) {
+            if (output.get("kind") instanceof String kind && documents.types().findingKinds().kind(kind).isEmpty()) {
+                throw new ToolException(Problem.rejected("Output kind '" + kind + "' is not a Finding Kind "
+                        + documents.types().findingKinds().names() + "."));
+            }
+        }
+        if (!(rendered.fields().get("template") instanceof String name)) {
+            return;
+        }
+        var fields = new HashMap<String, String>();
+        fields.put("group", group);
+        if (role != null) {
+            fields.put("role", role);
+        }
+        var file = searchPath.find(name, fields).found().orElseThrow(() -> new ToolException(Problem.rejected(
+                "Template '" + name + "' is not found along the search path " + searchPath.entries() + ".")));
+        var template = PromptTemplate.of(codec.parse(files.read(file).orElse("")));
+        if (template.role() != null && role != null && !template.role().equals(role)) {
+            throw new ToolException(Problem.rejected("Template '" + name + "' is for the role " + template.role()
+                    + ", not " + role + "."));
+        }
+        if (!template.outputs().isEmpty()) {
+            for (var output : outputs) {
+                if (output.get("type") instanceof String type && !template.outputTypes().contains(type)) {
+                    throw new ToolException(Problem.rejected("Template '" + name + "' produces "
+                            + template.outputTypes() + ", not " + type + "."));
                 }
             }
         }
@@ -843,6 +886,50 @@ public final class TaskList {
                         "Changes were requested " + rework + " times; decide how to go on."));
             }
         }, null, false);
+    }
+
+    /**
+     * What {@code at-template render --task} needs: the rendered Task as {@code task.*}, {@code group.*},
+     * {@code vars.*}, {@code inputs.*}, with the source of each variable.
+     *
+     * @param template the rendered {@code template} field, or {@code null}
+     */
+    public record PromptData(Map<String, Object> data, Map<String, String> sources, String template, String group,
+                             String role) {
+    }
+
+    public PromptData promptData(String ref) {
+        var t = task(ref);
+        var stored = tasks.read(t.id());
+        var order = order();
+        Rendered rendered;
+        try {
+            rendered = render(stored.document().frontmatter(), stored.document().body(), order);
+        } catch (RenderException e) {
+            throw ToolException.usage("The Task does not render: " + e.getMessage());
+        }
+        var task = new LinkedHashMap<String, Object>();
+        var fm = stored.document().frontmatter();
+        for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command")) {
+            if (fm.get(key) != null) {
+                task.put(key, fm.get(key));
+            }
+        }
+        task.putAll(rendered.fields());
+        task.put("description", rendered.description());
+        task.put("blockers", t.blockers());
+        task.put("rework", t.counter("rework"));
+        task.put("attempts", t.counter("attempts"));
+        var group = order.group(t.group());
+        var data = new LinkedHashMap<String, Object>();
+        data.put("task", task);
+        data.put("group", group.<Map<String, Object>>map(g -> Map.of("key", g.group(), "title", g.title()))
+                .orElse(Map.of("key", t.group(), "title", t.group())));
+        data.put("vars", rendered.vars());
+        var inputs = rendered.fields().get("inputs") instanceof List<?> l ? Entry.maps(l) : List.<Map<String, Object>>of();
+        data.put("inputs", inputData(inputs));
+        String template = rendered.fields().get("template") instanceof String s ? s : null;
+        return new PromptData(data, rendered.sources(), template, t.group(), t.string("role").orElse(null));
     }
 
     // --- human views

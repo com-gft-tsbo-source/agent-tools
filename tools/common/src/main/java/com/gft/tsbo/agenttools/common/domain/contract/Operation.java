@@ -16,10 +16,12 @@ import java.util.Map;
  * @param stream      the {@code x-cli-stream} value, or {@code null}
  * @param result      the JSON schema of the {@code 200} response, or {@code null}
  * @param text        the {@code x-cli-text} property printed raw with {@code --format text|md}, or {@code null}
+ * @param agent       {@code x-agent: true}: an Agent Command, the only kind Prompt Templates may use
  */
 public record Operation(String id, String method, String path, String summary, String description,
                         List<String> tags, List<Parameter> parameters, Schema body, boolean bodyRequired,
-                        Map<String, List<String>> responses, String stream, Schema result, String text) {
+                        Map<String, List<String>> responses, String stream, Schema result, String text,
+                        boolean agent) {
 
     public static final String STREAM_NDJSON = "ndjson";
 

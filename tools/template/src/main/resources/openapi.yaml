@@ -1,0 +1,132 @@
+openapi: 3.1.0
+info:
+  title: Template Tool
+  version: 0.1.0
+  x-tool: template
+  description: |
+    Renders Prompt Templates (Go text/template) into Prompts. Templates are found along the Template Search
+    Path (template.search-path in the Workspace config, placeholders {group} and {role}), or given as
+    path:<file>. Variables: task.*, group.*, inputs.* from --task (rendered by at-task), and vars.*
+    merged from Workspace config, Brief, Group, Task, --vars and --var (highest).
+tags:
+  - name: at-template
+    description: Render Prompt Templates into Prompts.
+paths:
+  /prompt:
+    get:
+      operationId: render
+      tags: [at-template]
+      x-agent: true
+      x-cli-text: prompt
+      summary: Render a Prompt; --format text prints only the Prompt.
+      description: A missing variable or an unmet 'requires' is a usage error (exit 2).
+      parameters:
+        - $ref: '#/components/parameters/Template'
+        - $ref: '#/components/parameters/Task'
+        - name: var
+          in: query
+          description: A variable as key=value, put into vars.*; repeatable.
+          schema: {type: array, items: {type: string}}
+        - name: vars
+          in: query
+          description: A JSON or YAML file of variables, put into vars.*.
+          schema: {type: string}
+        - $ref: '#/components/parameters/TemplatePath'
+        - $ref: '#/components/parameters/Group'
+        - $ref: '#/components/parameters/Role'
+      responses:
+        '200':
+          description: The Prompt and where it came from.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prompt: {type: string}
+                  template: {type: string, description: The file rendered.}
+                  variables-used:
+                    type: array
+                    items: {type: object, description: '{name, source}'}
+                  warnings: {type: array, items: {type: string}}
+        default: {$ref: '#/components/responses/Problem'}
+  /lookup:
+    get:
+      operationId: which
+      tags: [at-template]
+      summary: Explain the template lookup - the expanded search path, every location tried, the winner.
+      parameters:
+        - $ref: '#/components/parameters/Template'
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/TemplatePath'
+        - $ref: '#/components/parameters/Group'
+        - $ref: '#/components/parameters/Role'
+      responses:
+        '200':
+          description: The lookup.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /lint:
+    get:
+      operationId: lint
+      tags: [at-template]
+      summary: Check Prompt Templates - frontmatter, syntax, partials, Agent-Command-only usage.
+      description: Without --dir, the templates under prompts/ of the Workspace and of the installation. Errors exit 5.
+      parameters:
+        - name: dir
+          in: query
+          description: Directory to check, searched recursively for *.md.
+          schema: {type: string}
+        - $ref: '#/components/parameters/TemplatePath'
+      responses:
+        '200':
+          description: The issues found (warnings only).
+          content:
+            application/json:
+              schema: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  parameters:
+    Template:
+      name: template
+      in: query
+      description: Template name looked up along the search path, or path:<file>; defaults to the Task's template.
+      schema: {type: string}
+    Task:
+      name: task
+      in: query
+      description: Task Handle; supplies task.*, group.*, inputs.*, vars.* and the search path placeholders.
+      schema: {type: string}
+    TemplatePath:
+      name: template-path
+      in: query
+      description: A directory searched before the configured search path.
+      schema: {type: string}
+    Group:
+      name: group
+      in: query
+      description: Value of {group} in the search path when no Task is given.
+      schema: {type: string}
+    Role:
+      name: role
+      in: query
+      description: Value of {role} in the search path when no Task is given.
+      schema: {type: string}
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus the exit code.
+      required: [type, title, status, exit]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

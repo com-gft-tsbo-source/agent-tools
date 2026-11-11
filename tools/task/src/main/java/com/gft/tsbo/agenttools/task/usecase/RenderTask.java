@@ -34,8 +34,12 @@ public final class RenderTask {
         }
     }
 
-    /** @param fields the rendered {@link #RENDERED} fields that are set */
-    public record Rendered(Map<String, Object> fields, String description, Map<String, Object> vars) {
+    /**
+     * @param fields  the rendered {@link #RENDERED} fields that are set
+     * @param sources where each top-level {@code vars} key came from, e.g. {@code group orders}
+     */
+    public record Rendered(Map<String, Object> fields, String description, Map<String, Object> vars,
+                           Map<String, String> sources) {
 
         public String review() {
             return fields.get("review") instanceof String r ? r : "none";
@@ -61,11 +65,18 @@ public final class RenderTask {
         String where = String.valueOf(task.get("handle"));
 
         var vars = new LinkedHashMap<String, Object>(configVars);
+        var sources = new LinkedHashMap<String, String>();
+        configVars.keySet().forEach(k -> sources.put(k, "workspace config"));
         vars.putAll(briefVars);
+        briefVars.keySet().forEach(k -> sources.put(k, "brief"));
         if (group != null) {
-            layer(vars, map(group.fm().get("vars")), render, delims, where + " (Group " + group.group() + ") vars");
+            var groupVars = map(group.fm().get("vars"));
+            layer(vars, groupVars, render, delims, where + " (Group " + group.group() + ") vars");
+            groupVars.keySet().forEach(k -> sources.put(k, "group " + group.group()));
         }
-        layer(vars, map(task.get("vars")), render, delims, where + " vars");
+        var taskVars = map(task.get("vars"));
+        layer(vars, taskVars, render, delims, where + " vars");
+        taskVars.keySet().forEach(k -> sources.put(k, "task " + where));
 
         var structural = new LinkedHashMap<String, Object>();
         for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command")) {
@@ -98,7 +109,7 @@ public final class RenderTask {
         if (render) {
             description = renderString(description, data, delims, where + " body");
         }
-        return new Rendered(fields, description, vars);
+        return new Rendered(fields, description, vars, sources);
     }
 
     private static void layer(Map<String, Object> vars, Map<String, Object> layer, boolean render, List<String> delims,

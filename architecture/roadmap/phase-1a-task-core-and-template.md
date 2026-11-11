@@ -2,7 +2,7 @@
 
 **Goal**: everything a single, linear Task needs: the template engine, Document handling in `common`, `at-task` with Groups and Tasks, and `at-template`. Sets, Loops and recovery follow in [P1b](phase-1b-sets-loops-recovery.md). Part of [P1](phase-1-task-and-template.md).
 
-**Status**: in progress (P1 split into P1a and P1b by the human on 2026-11-11).
+**Status**: built, awaiting human review (branch `p1a/task-core-and-template`). P1 was split into P1a and P1b by the human on 2026-11-11. Details settled while building: [Document and Task List details settled while building P1a](tickets/022-document-details-from-p1a.md), [Raw text output of one response field](tickets/021-raw-text-output.md). Until `at-doc` exists (P2), `at-task` reads other Documents (inputs, Review Reports, Findings) from `<ws>/docs/<type>/` without indexing them, and approves conforming Findings itself.
 
 ## Prerequisites
 
