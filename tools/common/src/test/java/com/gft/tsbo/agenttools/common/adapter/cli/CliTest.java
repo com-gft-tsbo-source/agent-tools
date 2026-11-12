@@ -107,6 +107,18 @@ class CliTest {
         }
 
         @Test
+        void positionalsAfterThePathParametersFillTheRestParameter() {
+            var some = cli.run("at-sample", "item", "check", "inbox", "a", "b");
+            var none = cli.run("at-sample", "item", "check", "inbox");
+            var flag = cli.run("at-sample", "item", "check", "inbox", "--names", "a");
+
+            assertEquals(Map.of("group", "inbox", "names", List.of("a", "b")), at(some.json(), "parameters"),
+                    some.stderr());
+            assertEquals(Map.of("group", "inbox"), at(none.json(), "parameters"), none.stderr());
+            assertEquals(2, flag.exit(), "the rest parameter is no flag");
+        }
+
+        @Test
         void globalFlagsMayStandAnywhere() {
             var run = cli.run("at-sample", "--format", "text", "item", "list", "-q", "--limit", "3");
 
@@ -145,6 +157,7 @@ class CliTest {
         void missingAndExtraPositionals() {
             assertUsage(cli.run("at-sample", "item", "add", "--title", "T"), "missing argument <group>");
             assertUsage(cli.run("at-sample", "item", "add", "a", "b", "--title", "T"), "unexpected argument 'b'");
+            assertUsage(cli.run("at-sample", "verify"), "missing argument <files>...");
         }
 
         @Test
@@ -223,6 +236,19 @@ class CliTest {
                     () -> assertTrue(run.stdout().matches("(?s).*--title <string> +The item title\\. Required\\..*"), run.stdout()),
                     () -> assertTrue(run.stdout().contains("--body <json>|@<file>|-")),
                     () -> assertTrue(!run.stdout().contains("--children"), "arrays of objects only via --body"));
+        }
+
+        @Test
+        void operationHelpShowsTheRestParameterAsArguments() {
+            var optional = cli.run("at-sample", "item", "check", "--help");
+            var required = cli.run("at-sample", "verify", "--help");
+
+            assertTrue(optional.stdout().startsWith("Usage: at-sample item check <group> [<names>...] [flags]"),
+                    optional.stdout());
+            assertTrue(optional.stdout().matches("(?s).*\\[<names>\\.\\.\\.] +The items to check; all without one\\..*"),
+                    optional.stdout());
+            assertTrue(!optional.stdout().contains("--names"), optional.stdout());
+            assertTrue(required.stdout().startsWith("Usage: at-sample verify <files>... [flags]"), required.stdout());
         }
 
         @Test

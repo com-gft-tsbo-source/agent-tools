@@ -67,6 +67,7 @@ public final class HelpWriter {
         for (var p : op.pathParameters()) {
             out.append(" <").append(p.name()).append('>');
         }
+        op.restParameter().ifPresent(p -> out.append(' ').append(restUsage(p)));
         out.append(" [flags]\n");
         if (op.summary() != null) {
             out.append("\n").append(op.summary().strip()).append("\n");
@@ -75,12 +76,14 @@ public final class HelpWriter {
             out.append("\n").append(op.description().strip()).append("\n");
         }
 
-        if (!op.pathParameters().isEmpty()) {
+        if (!op.pathParameters().isEmpty() || op.restParameter().isPresent()) {
             out.append("\nArguments:\n");
             var rows = new ArrayList<String[]>();
             for (Parameter p : op.pathParameters()) {
                 rows.add(new String[]{"<" + p.name() + ">", describe(p.schema(), p.description(), true, null)});
             }
+            op.restParameter().ifPresent(p -> rows.add(new String[]{restUsage(p),
+                    describe(null, p.description(), p.required(), null)}));
             table(out, rows);
         }
 
@@ -108,6 +111,12 @@ public final class HelpWriter {
             out.append("Exit codes: ").append(EXIT_CODES).append("\n");
         }
         return out.toString();
+    }
+
+    /** {@code <files>...} when at least one is required, else {@code [<files>...]}. */
+    private static String restUsage(Parameter p) {
+        var usage = "<" + p.name() + ">...";
+        return p.required() ? usage : "[" + usage + "]";
     }
 
     private static String usage(Flag flag) {

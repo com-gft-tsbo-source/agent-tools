@@ -14,7 +14,9 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
+import com.gft.tsbo.agenttools.doc.usecase.Checks;
 import com.gft.tsbo.agenttools.doc.usecase.Documents;
+import com.gft.tsbo.agenttools.doc.usecase.Drafts;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -25,7 +27,8 @@ import java.util.function.BiFunction;
 
 /**
  * Composition root of the doc Tool ({@code at-doc}, {@code at-spec}): wires the Workspace's Document store, one
- * handler per operation. {@code spec.*} operations read within {@link Scope#SPEC}, the others the whole store.
+ * handler per operation. {@code spec.*} operations work within {@link Scope#SPEC}, the others within
+ * {@link Scope#DOC}: reading and checking the whole store, writing only at-doc's types.
  */
 public final class DocModule implements ToolModule {
 
@@ -47,24 +50,36 @@ public final class DocModule implements ToolModule {
         h.put("list", ok((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
         h.put("show", ok((docs, r) -> docs.show(Scope.DOC, document(r))));
         h.put("reindex", ok((docs, r) -> docs.reindex()));
+        h.put("lint", checked((checks, r) -> checks.lint(Scope.DOC, strings(r, "documents"))));
+        h.put("validate", checked((checks, r) -> checks.validate(strings(r, "documents"))));
+        h.put("schema", checked((checks, r) -> checks.schema(strings(r, "types"), r.string("kind").orElse(null))));
+        h.put("reanchor", (r, context) -> Result.ok(new Drafts(store(context))
+                .reanchor(Scope.DOC, document(r), revision(r))));
         h.put("spec.list", ok((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page())));
         h.put("spec.show", ok((docs, r) -> docs.show(Scope.SPEC, document(r))));
+        h.put("spec.lint", checked((checks, r) -> checks.lint(Scope.SPEC, strings(r, "documents"))));
+        h.put("spec.reanchor", (r, context) -> Result.ok(new Drafts(store(context))
+                .reanchor(Scope.SPEC, document(r), revision(r))));
         return h;
     }
 
     private OperationHandler ok(BiFunction<Documents, OperationRequest, Object> call) {
-        return (request, context) -> Result.ok(call.apply(documents(context), request));
+        return (request, context) -> Result.ok(call.apply(new Documents(store(context)), request));
+    }
+
+    private OperationHandler checked(BiFunction<Checks, OperationRequest, Object> call) {
+        return (request, context) -> Result.ok(call.apply(new Checks(store(context), context.files(), codec,
+                context.environment().workingDirectory()), request));
     }
 
     /** The Documents of the context's Workspace: every type's directory {@code docs/<type>/}. */
-    private Documents documents(InvocationContext context) {
+    private DocumentStore store(InvocationContext context) {
         var workspace = context.requireWorkspace();
         var types = new LoadTypes(context.files(), json).require(context.environment().installation(),
                 context.workspace());
-        var store = new DocumentStore(workspace, INDEX, directories(workspace, types.types().stream()
+        return new DocumentStore(workspace, INDEX, directories(workspace, types.types().stream()
                 .map(DocumentType::name).toList()), context.files(), codec, json, types, context.clock(),
                 new SecureRandom());
-        return new Documents(store);
     }
 
     private static List<Path> directories(Workspace workspace, List<String> types) {
@@ -81,6 +96,10 @@ public final class DocModule implements ToolModule {
 
     private static String document(OperationRequest r) {
         return r.string("document").orElseThrow();
+    }
+
+    private static long revision(OperationRequest r) {
+        return ((Number) r.parameter("revision").orElseThrow()).longValue();
     }
 
     private static List<String> strings(OperationRequest r, String name) {

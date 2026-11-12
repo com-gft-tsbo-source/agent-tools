@@ -24,7 +24,8 @@ import java.util.function.Supplier;
 
 /**
  * The second parsing pass: maps an operation's positionals and flags to an {@link OperationRequest}
- * by the OpenAPI to CLI mapping. Path parameters are positionals in path order; query, header and
+ * by the OpenAPI to CLI mapping. Path parameters are positionals in path order, any further positionals
+ * fill the {@code x-cli-rest} parameter; query, header and
  * scalar body fields are flags; {@code --body '{json}'|@file|-} gives the whole body, and flags
  * override its fields.
  */
@@ -113,17 +114,33 @@ public final class OperationArguments {
     private void pathParameters(String command, Operation operation, List<String> positionals,
                                 Map<String, Object> parameters) {
         var pathParameters = operation.pathParameters();
-        if (positionals.size() < pathParameters.size()) {
-            var missing = pathParameters.subList(positionals.size(), pathParameters.size()).stream()
-                    .map(p -> "<" + p.name() + ">").toList();
+        var rest = operation.restParameter();
+        boolean restMissing = rest.filter(Parameter::required).isPresent()
+                && positionals.size() <= pathParameters.size();
+        if (positionals.size() < pathParameters.size() || restMissing) {
+            var missing = new ArrayList<String>(pathParameters.subList(Math.min(positionals.size(),
+                    pathParameters.size()), pathParameters.size()).stream().map(p -> "<" + p.name() + ">").toList());
+            if (restMissing) {
+                missing.add("<" + rest.get().name() + ">...");
+            }
             throw usage(command, "missing argument " + String.join(" ", missing) + ".");
         }
-        if (positionals.size() > pathParameters.size()) {
+        if (positionals.size() > pathParameters.size() && rest.isEmpty()) {
             throw usage(command, "unexpected argument '" + positionals.get(pathParameters.size()) + "'.");
         }
         for (int i = 0; i < pathParameters.size(); i++) {
             Parameter p = pathParameters.get(i);
             parameters.put(p.name(), convert(command, "<" + p.name() + ">", p.schema(), positionals.get(i)));
+        }
+        if (rest.isPresent()) {
+            var p = rest.get();
+            var values = new ArrayList<Object>();
+            for (var raw : positionals.subList(pathParameters.size(), positionals.size())) {
+                values.add(convert(command, "<" + p.name() + ">", p.schema().items(), raw));
+            }
+            if (!values.isEmpty()) {
+                parameters.put(p.name(), values);
+            }
         }
     }
 

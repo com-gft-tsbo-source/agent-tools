@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: closed
 ---
 
+> **Reopened 2026-11-12** a sixth time while building T-0003: [Checking Documents](tickets/029-checking-documents.md). Resolved the same day; the map is **closed again**.
+
 > **Reopened 2026-11-12** a fifth time for [Reviewing a done Task](tickets/028-reviewing-a-done-task.md): T-0002 finished as `done` without review and could not reach `in-review` again. Resolved the same day; the map is **closed again**.
 
 > **Reopened 2026-11-12** a fourth time while building and reviewing T-0002: [Commands per Executable and multi-line fields](tickets/026-commands-per-executable-and-multi-line-fields.md) and [Limiting list output](tickets/027-limiting-list-output.md). Both resolved the same day; the map is **closed again**.
@@ -41,6 +43,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Checking Documents](tickets/029-checking-documents.md): `x-cli-rest` gives a command any number of positionals; `lint` checks refs to other Tools' types by form only; `validate` is an Agent Command; `schema` without a type prints all, `--kind` narrows a Finding's items; lint errors stay JSON problem details in every format.
 - [Reviewing a done Task](tickets/028-reviewing-a-done-task.md): human command `at-task review request` puts a done Task (or one whose last Run failed only its output checks) in review without a Run; verdicts as after any review.
 - [Limiting list output](tickets/027-limiting-list-output.md): every list command returns everything unless `--limit n`; `--offset m` only with `--limit` and skips `m`; grouped lists count their leaf elements.
 - [Commands per Executable and multi-line fields](tickets/026-commands-per-executable-and-multi-line-fields.md): an `operationId` led by the Executable's name drops that word there (`spec.list` → `at-spec list`), command words unique per Executable; multi-line fields in `--format md` get their own heading, printed raw.

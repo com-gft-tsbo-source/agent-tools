@@ -60,6 +60,8 @@ class SampleModule implements ToolModule {
         return Map.of(
                 "item.add", SampleModule::echo,
                 "item.list", SampleModule::echo,
+                "item.check", SampleModule::echo,
+                "verify", SampleModule::echo,
                 "purge", (request, context) -> Result.ok(Map.of(
                         "colour", context.config().getString("sample", "colour").orElse(""),
                         "workspace", context.requireWorkspace().root().toString())),

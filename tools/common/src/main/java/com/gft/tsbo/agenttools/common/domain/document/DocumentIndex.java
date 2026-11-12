@@ -66,8 +66,8 @@ public final class DocumentIndex {
     public void put(Entry entry) {
         var holder = byHandle.get(entry.handle());
         if (holder != null && !holder.id().equals(entry.id())) {
-            throw new IllegalArgumentException("Handle " + entry.handle() + " belongs to " + holder.id()
-                    + ", not " + entry.id() + ".");
+            throw new IllegalArgumentException("duplicate Handle " + entry.handle() + ", also used by "
+                    + holder.path() + ".");
         }
         var previous = byId.put(entry.id(), entry);
         if (previous != null) {

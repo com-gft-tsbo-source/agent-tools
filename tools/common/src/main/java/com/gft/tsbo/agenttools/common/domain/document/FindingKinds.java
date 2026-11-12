@@ -25,8 +25,14 @@ public final class FindingKinds {
     private static final Set<String> MERGE_RULES = Set.of("union", "same", "max", "min", "first");
     private static final List<String> COMMON_FIELDS = List.of("key", "confidence", "evidence");
 
-    /** One kind; {@code item} already includes the common item fields. */
-    public record Kind(String name, Schema item, boolean itemsAllowed, Pattern keyPattern, String source) {
+    /**
+     * One kind; {@code item} already includes the common item fields.
+     *
+     * @param description the kind file's {@code description}, or {@code null}
+     * @param itemTree    the closed item schema as a JSON tree, with {@code x-key} and {@code x-merge}, for printing
+     */
+    public record Kind(String name, String description, Schema item, Map<String, Object> itemTree,
+                       boolean itemsAllowed, Pattern keyPattern, String source) {
     }
 
     private final Map<String, Kind> kinds;
@@ -95,7 +101,20 @@ public final class FindingKinds {
                 }
             }
             boolean itemsAllowed = !Boolean.FALSE.equals(tree.get("x-items"));
-            kinds.put(name, new Kind(name, SchemaTrees.toSchema(item), itemsAllowed, keyPattern, file.fileName()));
+            String description = tree.get("description") instanceof String d ? d : null;
+            var itemTree = new LinkedHashMap<String, Object>();
+            itemTree.put("type", "object");
+            if (description != null) {
+                itemTree.put("description", description);
+            }
+            itemTree.put("properties", properties);
+            itemTree.put("required", List.copyOf(required));
+            itemTree.put("additionalProperties", false);
+            if (tree.get("x-key") != null) {
+                itemTree.put("x-key", tree.get("x-key"));
+            }
+            kinds.put(name, new Kind(name, description, SchemaTrees.toSchema(item), itemTree, itemsAllowed,
+                    keyPattern, file.fileName()));
         }
         return new FindingKinds(kinds);
     }

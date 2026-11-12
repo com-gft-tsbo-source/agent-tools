@@ -69,5 +69,12 @@ class BuiltInTypesTest {
         // missing responsibility, unknown evidence name
         assertEquals(8, violations.size(), String.join("\n", violations));
         assertTrue(violations.get(0).contains("expects 'note'"));
+
+        var tree = kinds.kind("module").orElseThrow().itemTree();
+        assertEquals(List.of("key", "confidence", "evidence", "responsibility"),
+                List.copyOf(((Map<?, ?>) tree.get("properties")).keySet()));
+        assertEquals(List.of("key", "confidence", "responsibility"), tree.get("required"));
+        assertEquals(Map.of("pattern", "module:.+"), tree.get("x-key"));
+        assertEquals(false, tree.get("additionalProperties"));
     }
 }

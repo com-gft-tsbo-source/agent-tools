@@ -21,6 +21,8 @@ Driven by the P2 Task T-0001 in the repo Workspace.
 
 ## Resolution
 
+> Amended by [Checking Documents](029-checking-documents.md): `validate` is an Agent Command too (item 8); `lint` resolves refs only to the doc store's own types and checks refs to Tasks, Groups, Sets, Loops and Runs by form (item 9).
+
 Grilled with the human. Term added to `CONTEXT.md`: Executable. No ADR: [ADR 0005](../../adr/0005-tool-with-several-executables.md)'s mechanism stands; its closing "case by case" is replaced by the principle in 1. The deliverables and "done when" are in [phase-2-specs-and-documents.md](../phase-2-specs-and-documents.md).
 
 1. **Principle (all Tools)**: an Executable is named after the task it serves (you write specs with `at-spec`, documentation with `at-doc`). It offers only the operations that task needs, enforces that context's internal consistency and refuses work belonging to another Executable's context. Recorded in VISION.md.

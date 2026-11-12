@@ -69,6 +69,50 @@ paths:
             application/json:
               schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
+  /items/{group}/checks:
+    get:
+      operationId: item.check
+      tags: [at-sample]
+      summary: Check some items of a group, or all.
+      parameters:
+        - name: group
+          in: path
+          required: true
+          schema: {type: string}
+        - name: names
+          in: query
+          x-cli-rest: true
+          description: The items to check; all without one.
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: The checks.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /verifications:
+    get:
+      operationId: verify
+      tags: [at-sample]
+      summary: Verify files.
+      parameters:
+        - name: files
+          in: query
+          required: true
+          x-cli-rest: true
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: The verifications.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
   /note:
     get:
       operationId: note
