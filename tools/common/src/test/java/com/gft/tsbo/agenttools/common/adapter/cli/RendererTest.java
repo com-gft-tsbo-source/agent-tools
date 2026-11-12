@@ -1,0 +1,93 @@
+package com.gft.tsbo.agenttools.common.adapter.cli;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** {@code --format md}: the readable output every Tool gets without formatting code. */
+class RendererTest {
+
+    private final Renderer renderer = new Renderer(new GsonJsonCodec());
+
+    private String md(Object body) {
+        return renderer.render(body, OutputFormat.MD);
+    }
+
+    private static Map<String, Object> row(Object... keyValues) {
+        var map = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            map.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return map;
+    }
+
+    @Test
+    void aListOfObjectsIsAPaddedTableWithListsAndSmallObjectsInCells() {
+        var rows = List.of(row("handle", "T-0001", "labels", List.of("a", "b"), "states", row("open", 2)),
+                row("handle", "T-0002", "title", "Pipe | and\nnewline"));
+        assertEquals("""
+                | handle | labels | states  | title                  |
+                | ------ | ------ | ------- | ---------------------- |
+                | T-0001 | a, b   | open: 2 |                        |
+                | T-0002 |        |         | Pipe \\| and<br>newline |
+                """, md(rows));
+    }
+
+    @Test
+    void objectsCarryingTablesBecomeSectionsUnderAWrapper() {
+        var body = Map.of("groups", List.of(
+                row("handle", "G-0001", "key", "p2", "total", 1, "tasks", List.of(row("handle", "T-0001"))),
+                row("handle", "G-0002", "key", "p3", "total", 0, "tasks", List.of())));
+        assertEquals("""
+                ## G-0001 · p2 · 1
+
+                | handle |
+                | ------ |
+                | T-0001 |
+
+                ## G-0002 · p3 · 0
+
+                _none_
+
+                """, md(body));
+    }
+
+    @Test
+    void anObjectShowsItsFieldsAsATableAndTheRestAsSections() {
+        var body = row("handle", "T-0003", "status", "open", "depends-on", List.of("T-0001", "T-0002"),
+                "vars", row("phase", "P2"), "history", List.of("09:00 created", "09:05 started"));
+        assertEquals("""
+                | field      | value          |
+                | ---------- | -------------- |
+                | handle     | T-0003         |
+                | status     | open           |
+                | depends-on | T-0001, T-0002 |
+
+                ## vars
+
+                - **phase**: P2
+
+                ## history
+
+                - 09:00 created
+                - 09:05 started
+
+                """, md(body));
+    }
+
+    @Test
+    void textShowsListsOfIdentifiersOnOneLine() {
+        var body = row("handle", "T-0003", "depends-on", List.of("T-0001", "T-0002"),
+                "history", List.of("09:00 created"));
+        assertEquals("""
+                handle: T-0003
+                depends-on: T-0001, T-0002
+                history:
+                  - 09:00 created
+                """, renderer.render(body, OutputFormat.TEXT));
+    }
+}

@@ -187,9 +187,16 @@ public final class DocumentStore {
     public Stored create(NewDocument spec, Handle handle) {
         var type = types.type(spec.type()).orElseThrow(() -> new ToolException(
                 Problem.usage("Unknown Document Type '" + spec.type() + "'.")));
+        var retired = retired();
         if (handle == null) {
             handle = index().allocate(type.prefix());
-        } else if (!handle.prefix().equals(type.prefix()) || index().get(handle).isPresent()) {
+            int floor = retired.stream().filter(h -> h.prefix().equals(type.prefix())).mapToInt(Handle::number)
+                    .max().orElse(0);
+            if (handle.number() <= floor) {
+                handle = new Handle(type.prefix(), floor + 1);
+            }
+        } else if (!handle.prefix().equals(type.prefix()) || index().get(handle).isPresent()
+                || retired.contains(handle)) {
             throw new IllegalArgumentException("Handle " + handle + " is taken or not of type " + spec.type());
         }
         var id = new DocumentId(type.prefix(), Ulid.next(clock.millis(), random));
@@ -261,6 +268,42 @@ public final class DocumentStore {
         index().put(entry);
         saveIndex();
         return new Stored(entry, result);
+    }
+
+    /**
+     * Deletes a Document's file and index entry and retires its Handle, so it is never allocated again. Only a store
+     * with an index may delete; the caller checks that nothing still refers to the Document.
+     */
+    public void delete(String idOrHandle, String author) {
+        if (indexName == null) {
+            throw new IllegalStateException("A store without an index owns no Documents to delete.");
+        }
+        var entry = read(idOrHandle).entry();
+        files.delete(workspace.root().resolve(entry.path()));
+        index().remove(entry.id());
+        saveIndex();
+        var line = new LinkedHashMap<String, Object>();
+        line.put("handle", entry.handle().toString());
+        line.put("id", entry.id().toString());
+        line.put("path", entry.path());
+        line.put("deleted", clock.instant().toString());
+        line.put("by", author);
+        var file = workspace.retired(indexName);
+        files.write(file, files.read(file).orElse("") + json.write(line) + "\n");
+    }
+
+    /** The Handles {@link #delete} retired; empty for a store without an index. */
+    public List<Handle> retired() {
+        if (indexName == null) {
+            return List.of();
+        }
+        var out = new ArrayList<Handle>();
+        for (var line : files.read(workspace.retired(indexName)).orElse("").split("\n")) {
+            if (!line.isBlank() && json.parse(line) instanceof Map<?, ?> m && m.get("handle") instanceof String h) {
+                Handle.parse(h).ifPresent(out::add);
+            }
+        }
+        return out;
     }
 
     private void saveIndex() {

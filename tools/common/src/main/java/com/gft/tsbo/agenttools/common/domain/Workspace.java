@@ -24,6 +24,11 @@ public record Workspace(Path root) {
         return marker().resolve("index").resolve(name + ".json");
     }
 
+    /** The Handles a Tool has deleted, one JSON object per line, e.g. {@code retired/tasks.jsonl}; never reused. */
+    public Path retired(String name) {
+        return marker().resolve("retired").resolve(name + ".jsonl");
+    }
+
     /** Workspace types and Type Extensions. */
     public Path types() {
         return marker().resolve("types");

@@ -32,6 +32,10 @@ final class Readiness {
             reasons.add(task.handle() + " is " + task.status() + ".");
             return reasons;
         }
+        var group = order.group(task.group());
+        if (group.isPresent() && group.get().disabled()) {
+            reasons.add("Group " + group.get().handle() + " is disabled.");
+        }
         if (task.callable()) {
             reasons.add(task.handle() + " is callable and runs only from a Set.");
         }

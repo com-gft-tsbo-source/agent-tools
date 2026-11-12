@@ -17,6 +17,7 @@ import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.port.Shell;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,6 +63,14 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
             throw new ToolException(Problem.usage(ref + " is a " + entry.index().type() + ", not a Task."));
         }
         return entry;
+    }
+
+    /** A Set's item snapshots {@code <file>.items.<n>.jsonl}, next to its file. */
+    List<Path> snapshots(Entry set) {
+        var base = workspace.root().resolve(set.index().path());
+        String prefix = base.getFileName().toString().replaceFirst("\\.md$", "") + ".items.";
+        return files.list(base.getParent()).stream()
+                .filter(p -> p.getFileName().toString().startsWith(prefix)).toList();
     }
 
     Entry group(String ref) {

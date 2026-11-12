@@ -71,8 +71,28 @@ public final class TaskList {
         return planning.cancel(ref, revision, reason);
     }
 
-    public Map<String, Object> addGroup(Map<String, Object> body) {
-        return planning.addGroup(body);
+    public Map<String, Object> createGroup(Map<String, Object> body) {
+        return planning.createGroup(body);
+    }
+
+    public List<Object> groups(List<String> statuses) {
+        return read.groups(statuses);
+    }
+
+    public Map<String, Object> showGroup(String ref) {
+        return read.showGroup(ref);
+    }
+
+    public Map<String, Object> disableGroup(String ref, long revision, String reason) {
+        return planning.switchGroup(ref, revision, false, reason);
+    }
+
+    public Map<String, Object> enableGroup(String ref, long revision) {
+        return planning.switchGroup(ref, revision, true, null);
+    }
+
+    public Map<String, Object> deleteGroup(String ref, boolean cleanup, boolean dryRun) {
+        return planning.deleteGroup(ref, cleanup, dryRun);
     }
 
     public Map<String, Object> updateGroup(String ref, long revision, Map<String, Object> body) {
@@ -142,7 +162,7 @@ public final class TaskList {
         return read.show(ref);
     }
 
-    public List<Object> list(List<String> states, String group, String label) {
+    public Map<String, Object> list(List<String> states, String group, String label) {
         return read.list(states, group, label);
     }
 

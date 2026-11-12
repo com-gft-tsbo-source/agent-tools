@@ -88,7 +88,7 @@ class TaskCliTest {
 
         @Test
         void groupsTasksReviewsBlockersAndTheStopReasons() throws IOException {
-            assertEquals("G-0001", json("group", "add", "--key", "wave-1", "--title", "Wave 1").get("handle"));
+            assertEquals("G-0001", json("group", "create", "--key", "wave-1", "--title", "Wave 1").get("handle"));
             assertEquals("T-0001", json("create", "--title", "Analyse", "--group", "wave-1", "--review", "agent")
                     .get("handle"));
             assertEquals("T-0002", json("create", "--title", "Build", "--group", "wave-1",
@@ -138,7 +138,7 @@ class TaskCliTest {
 
         @Test
         void aDependencyOnALaterGroupIsRejected() {
-            ok("group", "add", "--key", "later", "--title", "Later");
+            ok("group", "create", "--key", "later", "--title", "Later");
             ok("create", "--title", "Late", "--group", "later");
             var run = cli.run("at-task", "create", "--title", "Early", "--depends-on", "T-0001");
             assertEquals(5, run.exit(), run.stderr());
@@ -181,7 +181,7 @@ class TaskCliTest {
 
         @Test
         void tasksAreReorderedOnlyWithinTheirGroup() {
-            ok("group", "add", "--key", "other", "--title", "Other");
+            ok("group", "create", "--key", "other", "--title", "Other");
             ok("create", "--title", "One");
             ok("create", "--title", "Two", "--group", "other");
             assertEquals(2, cli.run("at-task", "reorder", "T-0002", "--before", "T-0001").exit());
@@ -201,10 +201,10 @@ class TaskCliTest {
 
         @Test
         void aTaskThatNoLongerRendersStopsTheLine() {
-            ok("group", "add", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"table\": \"t\"}}");
+            ok("group", "create", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"table\": \"t\"}}");
             ok("create", "--title", "Uses var", "--group", "g", "--display", "{{ .vars.table }}");
             ok("create", "--title", "Later", "--group", "g");
-            ok("group", "update", "g", "--revision", "1", "--body", "{\"vars\": {}}");
+            ok("group", "update", "g", "--revision", "1", "--unset", "var.table");
             var data = (Map<?, ?>) stop(10, "next").get("data");
             assertTrue(data.get("blockers").toString().contains("no longer renders"), data.toString());
         }
@@ -275,7 +275,7 @@ class TaskCliTest {
 
         @Test
         void templatedFieldsRenderOnReadWithGroupAndTaskVars() {
-            ok("group", "add", "--body", "{\"key\": \"orders\", \"title\": \"Orders\", \"vars\": "
+            ok("group", "create", "--body", "{\"key\": \"orders\", \"title\": \"Orders\", \"vars\": "
                     + "{\"table\": \"orders\"}}");
             var task = json("create", "--body", "{\"title\": \"Analyse\", \"group\": \"orders\", \"vars\": "
                     + "{\"subject\": \"the {{ .vars.table }} table\"}, \"display\": \"Analyse {{ .vars.subject }}\", "

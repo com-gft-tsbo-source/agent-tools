@@ -52,6 +52,11 @@ public record Entry(DocumentIndex.Entry index) {
         return isTask() || isSet() || isLoop();
     }
 
+    /** A Group switched off by {@code group disable}: its Tasks are skipped until it is enabled. */
+    public boolean disabled() {
+        return isGroup() && "disabled".equals(fm().get("status"));
+    }
+
     public String status() {
         return String.valueOf(fm().get("status"));
     }

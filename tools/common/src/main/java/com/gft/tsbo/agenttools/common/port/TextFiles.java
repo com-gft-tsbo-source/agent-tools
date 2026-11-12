@@ -25,6 +25,9 @@ public interface TextFiles {
      */
     List<Path> glob(Path root, String glob);
 
+    /** Deletes the file; nothing happens when it does not exist. */
+    void delete(Path path);
+
     /** The last modification time, or empty when the file does not exist. */
     Optional<Instant> modified(Path path);
 }

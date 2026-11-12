@@ -31,14 +31,14 @@ paths:
     get:
       operationId: list
       tags: [at-task]
-      summary: List Tasks in Planned Order.
+      summary: List Tasks in Planned Order, under their Groups.
       parameters:
         - name: status
           in: query
-          description: Stored (open, in-progress, in-review, done, cancelled) or derived (ready, blocked) states.
+          description: Stored (open, in-progress, in-review, done, cancelled) or derived (ready, waiting, blocked) states, as shown in state.
           schema:
             type: array
-            items: {type: string, enum: [open, in-progress, in-review, done, cancelled, ready, blocked]}
+            items: {type: string, enum: [open, in-progress, in-review, done, cancelled, ready, waiting, blocked]}
         - name: group
           in: query
           description: Only Tasks of this Group key.
@@ -49,10 +49,10 @@ paths:
           schema: {type: string}
       responses:
         '200':
-          description: Task summaries.
+          description: '{groups: [{handle, key, title, status, total, tasks}]}; Groups without matching Tasks are left out unless --group names them.'
           content:
             application/json:
-              schema: {type: array, items: {type: object}}
+              schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}:
     parameters:
@@ -323,10 +323,10 @@ paths:
         default: {$ref: '#/components/responses/Problem'}
   /groups:
     post:
-      operationId: group.add
+      operationId: group.create
       tags: [at-task]
       x-agent: true
-      summary: Define a Group; Tasks may refer to it from then on.
+      summary: Create a Group; Tasks may refer to it from then on.
       requestBody:
         required: true
         content:
@@ -335,24 +335,100 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: group.list
+      tags: [at-task]
+      x-agent: true
+      summary: List the Groups in Planned Order with their Task counts per state.
+      parameters:
+        - name: status
+          in: query
+          description: Only Groups with this status.
+          schema:
+            type: array
+            items: {type: string, enum: [enabled, disabled]}
+      responses:
+        '200':
+          description: Group summaries.
+          content:
+            application/json:
+              schema: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Problem'}
   /groups/{group}:
+    parameters:
+      - $ref: '#/components/parameters/Group'
+    get:
+      operationId: group.show
+      tags: [at-task]
+      x-agent: true
+      summary: Show a Group with its vars, defaults and the Handles of its Tasks.
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
     patch:
       operationId: group.update
       tags: [at-task]
       x-agent: true
       summary: Change a Group's title, description, vars or defaults.
+      description: |
+        vars and defaults are merged entry by entry; --unset var.<key> or default.<field> removes one.
       parameters:
-        - name: group
-          in: path
-          required: true
-          description: Group key, Handle or Document ID.
-          schema: {type: string}
         - $ref: '#/components/parameters/Revision'
       requestBody:
         required: true
         content:
           application/json:
             schema: {$ref: '#/components/schemas/GroupChanges'}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: group.delete
+      tags: [at-task]
+      summary: Delete a disabled Group with its Tasks, Sets, Loops and their snapshots.
+      description: |
+        Refused (exit 5) for the Default Group, an enabled Group, a Group with a Task in progress or in review,
+        or one whose Tasks are referred to from another Group. A done Task refuses it too, unless --cleanup.
+        Documents the Tasks created and Run records stay; deleted Handles are never reused.
+      parameters:
+        - name: cleanup
+          in: query
+          description: Delete done Tasks as well.
+          schema: {type: boolean, default: false}
+        - name: dry-run
+          in: query
+          description: Only report what would be deleted.
+          schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: The Group and the entries and snapshots deleted (or that would be).
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /groups/{group}/disable:
+    post:
+      operationId: group.disable
+      tags: [at-task]
+      summary: Switch a Group off; its Tasks keep their states but are not started until it is enabled.
+      parameters:
+        - $ref: '#/components/parameters/Group'
+        - $ref: '#/components/parameters/Revision'
+        - name: reason
+          in: query
+          description: Kept on the Group while it is disabled.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /groups/{group}/enable:
+    post:
+      operationId: group.enable
+      tags: [at-task]
+      summary: Switch a disabled Group on again; its Tasks continue where they stopped.
+      parameters:
+        - $ref: '#/components/parameters/Group'
+        - $ref: '#/components/parameters/Revision'
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -400,6 +476,12 @@ components:
       required: true
       description: Handle or Document ID.
       schema: {type: string}
+    Group:
+      name: group
+      in: path
+      required: true
+      description: Group key, Handle or Document ID.
+      schema: {type: string}
     Revision:
       name: revision
       in: query
@@ -427,7 +509,7 @@ components:
         depends-on: {type: array, items: {type: string}, description: Tasks that must be done first.}
         inputs: {type: array, items: {type: object}, description: '{id, min-status?, name?} or {glob, name?}.'}
         outputs: {type: array, items: {type: object}, description: '{type, kind?} or {glob}.'}
-        vars: {type: object, description: Task layer of vars.*.}
+        vars: {type: object, x-cli-map: true, x-cli-name: var, description: Task layer of vars.*.}
         render: {type: boolean, description: false switches rendering off.}
         delims: {type: array, items: {type: string}, description: '[left, right] instead of {{ }}.'}
         command: {type: string, description: Makes a Command Task (no role, no template).}
@@ -459,7 +541,7 @@ components:
         depends-on: {type: array, items: {type: string}}
         inputs: {type: array, items: {type: object}}
         outputs: {type: array, items: {type: object}}
-        vars: {type: object}
+        vars: {type: object, x-cli-map: true, x-cli-name: var, description: Replaces the Task's vars.}
         group: {type: string}
         role: {type: string, enum: [analyst, author, coder, reviewer, meta]}
         template: {type: string}
@@ -471,15 +553,27 @@ components:
         key: {type: string, description: What Tasks put in group.}
         title: {type: string}
         description: {type: string}
-        vars: {type: object}
-        defaults: {type: object, description: Task fields filled in when create does not set them.}
+        vars: {type: object, x-cli-map: true, x-cli-name: var, description: Group layer of vars.*.}
+        defaults:
+          type: object
+          x-cli-map: true
+          x-cli-name: default
+          description: Task fields filled in when create does not set them; values take the Task field's type.
     GroupChanges:
       type: object
       properties:
         title: {type: string}
         description: {type: string}
-        vars: {type: object}
-        defaults: {type: object}
+        vars: {type: object, x-cli-map: true, x-cli-name: var, description: Merged into the Group's vars.}
+        defaults:
+          type: object
+          x-cli-map: true
+          x-cli-name: default
+          description: Merged into the Group's defaults; values take the Task field's type.
+        unset:
+          type: array
+          items: {type: string}
+          description: Entries to remove first, var.<key> or default.<field>.
     Problem:
       type: object
       description: RFC 9457 problem details, plus the exit code.

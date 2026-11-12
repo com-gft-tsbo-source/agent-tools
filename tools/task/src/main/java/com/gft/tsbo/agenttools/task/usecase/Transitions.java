@@ -145,8 +145,14 @@ final class Transitions {
         if (inReview.isEmpty() && waiting.isEmpty()) {
             return Result.stopped(StopReason.DONE, Map.of());
         }
-        return Result.stopped(StopReason.WAITING_FOR_HUMAN, Map.of("in-review", handles(inReview),
-                "waiting", handles(waiting)));
+        var data = new LinkedHashMap<String, Object>();
+        data.put("in-review", handles(inReview));
+        data.put("waiting", handles(waiting));
+        var disabled = order.groups().stream().filter(Entry::disabled).toList();
+        if (!disabled.isEmpty()) {
+            data.put("disabled-groups", handles(disabled));
+        }
+        return Result.stopped(StopReason.WAITING_FOR_HUMAN, data);
     }
 
     /** What next and ready hand out: open Tasks; Sets, Loops and Update Tasks are handled by advance. */

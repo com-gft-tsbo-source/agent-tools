@@ -31,13 +31,19 @@ public record Flag(String name, Schema schema, boolean required, String descript
     }
 
     public boolean isRepeatable() {
-        return schema.isArray();
+        return schema.isArray() || isMap();
+    }
+
+    /** An {@code x-cli-map} object: each occurrence {@code key=value} adds one entry. */
+    public boolean isMap() {
+        return schema.cliMap() && schema.isObject();
     }
 
     /**
      * All flags of an operation, in contract order: query and header parameters first, then body
-     * fields. Body fields that are objects become dotted flags at any depth; arrays of objects get
-     * no flag and are set only through {@code --body}.
+     * fields. Body fields that are objects become dotted flags at any depth, unless marked {@code x-cli-map};
+     * arrays of objects get no flag and are set only through {@code --body}. A body field's {@code x-cli-name}
+     * replaces its last name segment.
      */
     public static List<Flag> of(Operation operation) {
         var flags = new ArrayList<Flag>();
@@ -57,11 +63,11 @@ public record Flag(String name, Schema schema, boolean required, String descript
                                      boolean parentRequired) {
         for (var property : object.properties().entrySet()) {
             var schema = property.getValue();
-            var name = prefix + kebab(property.getKey());
+            var name = prefix + (schema.cliName() != null ? schema.cliName() : kebab(property.getKey()));
             var childPath = new ArrayList<>(path);
             childPath.add(property.getKey());
             var required = parentRequired && object.required().contains(property.getKey());
-            if (schema.isFlagShaped()) {
+            if (schema.isFlagShaped() || (schema.cliMap() && schema.isObject())) {
                 flags.add(new Flag(name, schema, required, schema.description(), null, childPath));
             } else if (schema.isObject()) {
                 addBodyFlags(flags, schema, name + ".", childPath, required);

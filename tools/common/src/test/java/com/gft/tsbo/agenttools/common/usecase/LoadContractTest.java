@@ -33,7 +33,7 @@ class LoadContractTest {
                 contract.operations().stream().map(op -> op.id()).toList());
         var add = contract.operation("item.add").orElseThrow();
         assertEquals("group", add.pathParameters().get(0).name());
-        assertEquals(List.of("revision", "dry-run", "title", "tags", "weight", "meta.owner.name"),
+        assertEquals(List.of("revision", "dry-run", "title", "tags", "weight", "label", "meta.owner.name"),
                 Flag.of(add).stream().map(Flag::name).toList());
         assertEquals(List.of("item.list"), contract.operationsOf("at-sample-admin").stream()
                 .map(op -> op.id()).filter(id -> id.startsWith("item")).toList());

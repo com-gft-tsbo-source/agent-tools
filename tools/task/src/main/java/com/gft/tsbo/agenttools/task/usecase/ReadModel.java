@@ -37,6 +37,7 @@ final class ReadModel {
         view.put("title", e.title());
         if (e.isGroup()) {
             view.put("key", e.group());
+            view.put("status", e.status());
         } else {
             displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
@@ -45,6 +46,10 @@ final class ReadModel {
             e.string("role").ifPresent(r -> view.put("role", r));
             if (!e.labels().isEmpty()) {
                 view.put("labels", e.labels());
+            }
+            if (!e.dependsOn().isEmpty()) {
+                view.put("depends-on", e.dependsOn().stream()
+                        .map(d -> byId.containsKey(d) ? byId.get(d).handle().toString() : d).toList());
             }
         }
         view.put("revision", e.revision());
@@ -70,6 +75,9 @@ final class ReadModel {
         if (e.state() != TaskState.OPEN) {
             return order.derivedStatus(e);
         }
+        if (order.group(e.group()).map(Entry::disabled).orElse(false)) {
+            return "blocked";
+        }
         try {
             return readiness.notReady(e, byId, order).isEmpty() ? "ready" : "waiting";
         } catch (RenderException ex) {
@@ -86,9 +94,12 @@ final class ReadModel {
         var view = summary(e, byId, order);
         var fm = stored.document().frontmatter();
         if (e.isGroup()) {
+            e.string("reason").ifPresent(r -> view.put("reason", r));
             view.put("vars", fm.getOrDefault("vars", Map.of()));
             view.put("defaults", fm.getOrDefault("defaults", Map.of()));
             view.put("description", History.description(stored.document().body()));
+            view.put("tasks", order.tasks().stream().filter(t -> t.group().equals(e.group()))
+                    .map(t -> t.handle().toString()).toList());
         } else {
             try {
                 var rendered = context.render(fm, stored.document().body(), order);
@@ -116,21 +127,72 @@ final class ReadModel {
         return detail(context.entry(ref).id());
     }
 
-    List<Object> list(List<String> states, String group, String label) {
+    Map<String, Object> showGroup(String ref) {
+        return detail(context.group(ref).id());
+    }
+
+    /**
+     * The matching Tasks under their Groups, both in Planned Order. A Group without matches is left out unless
+     * {@code group} names it.
+     */
+    Map<String, Object> list(List<String> states, String group, String label) {
+        var entries = context.entries();
+        var order = new PlannedOrder(entries);
+        var byId = context.byIdOrHandle(entries);
+        var groups = new ArrayList<Object>();
+        for (var g : order.groups()) {
+            if (group != null && !group.equals(g.group())) {
+                continue;
+            }
+            var tasks = new ArrayList<Object>();
+            for (var t : order.tasks()) {
+                if (!t.group().equals(g.group())) {
+                    continue;
+                }
+                var view = summary(t, byId, order);
+                if ((states.isEmpty() || states.contains(t.status()) || states.contains(view.get("state")))
+                        && (label == null || t.labels().contains(label))) {
+                    tasks.add(view);
+                }
+            }
+            if (!tasks.isEmpty() || group != null) {
+                var view = groupHeader(g);
+                view.put("total", (long) tasks.size());
+                view.put("tasks", tasks);
+                groups.add(view);
+            }
+        }
+        return Map.of("groups", groups);
+    }
+
+    /** The Groups in Planned Order with their counts per derived state. */
+    List<Object> groups(List<String> statuses) {
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         var out = new ArrayList<Object>();
-        for (var t : order.tasks()) {
-            var view = summary(t, byId, order);
-            boolean matches = (states.isEmpty() || states.contains(t.status()) || states.contains(view.get("state")))
-                    && (group == null || group.equals(t.group()))
-                    && (label == null || t.labels().contains(label));
-            if (matches) {
-                out.add(view);
+        for (var g : order.groups()) {
+            if (!statuses.isEmpty() && !statuses.contains(g.status())) {
+                continue;
             }
+            var counts = new LinkedHashMap<String, Long>();
+            order.tasks().stream().filter(t -> t.group().equals(g.group()))
+                    .forEach(t -> counts.merge(derived(t, byId, order), 1L, Long::sum));
+            var view = groupHeader(g);
+            view.put("total", counts.values().stream().mapToLong(Long::longValue).sum());
+            view.put("states", counts);
+            out.add(view);
         }
         return out;
+    }
+
+    private static Map<String, Object> groupHeader(Entry g) {
+        var view = new LinkedHashMap<String, Object>();
+        view.put("handle", g.handle().toString());
+        view.put("key", g.group());
+        view.put("title", g.title());
+        view.put("status", g.status());
+        return view;
     }
 
     Map<String, Object> progress() {

@@ -66,9 +66,14 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("review.submit", ok((list, r) -> list.submitReview(task(r), r.string("report").orElseThrow())));
         h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null)));
         h.put("ready", (r, c) -> taskList(c).ready());
-        h.put("group.add", ok((list, r) -> list.addGroup(r.bodyObject())));
-        h.put("group.update", ok((list, r) -> list.updateGroup(r.string("group").orElseThrow(), revision(r),
-                r.bodyObject())));
+        h.put("group.create", ok((list, r) -> list.createGroup(r.bodyObject())));
+        h.put("group.list", ok((list, r) -> list.groups(strings(r.parameter("status").orElse(List.of())))));
+        h.put("group.show", ok((list, r) -> list.showGroup(group(r))));
+        h.put("group.update", ok((list, r) -> list.updateGroup(group(r), revision(r), r.bodyObject())));
+        h.put("group.disable", ok((list, r) -> list.disableGroup(group(r), revision(r),
+                r.string("reason").orElse(null))));
+        h.put("group.enable", ok((list, r) -> list.enableGroup(group(r), revision(r))));
+        h.put("group.delete", ok((list, r) -> list.deleteGroup(group(r), r.flag("cleanup"), r.flag("dry-run"))));
         h.put("progress", ok((list, r) -> list.progress()));
         h.put("reindex", ok((list, r) -> list.reindex()));
         h.put("lint", ok((list, r) -> list.lint()));
@@ -136,6 +141,10 @@ public final class TaskModule implements ToolModule, TaskPrompts {
 
     private static String task(OperationRequest request) {
         return request.string("task").orElseThrow();
+    }
+
+    private static String group(OperationRequest request) {
+        return request.string("group").orElseThrow();
     }
 
     private static long revision(OperationRequest request) {
