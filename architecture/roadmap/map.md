@@ -3,6 +3,10 @@ labels: [wayfinder:map]
 status: closed
 ---
 
+> **Reopened 2026-11-12** a fifth time for [Reviewing a done Task](tickets/028-reviewing-a-done-task.md): T-0002 finished as `done` without review and could not reach `in-review` again. Resolved the same day; the map is **closed again**.
+
+> **Reopened 2026-11-12** a fourth time while building and reviewing T-0002: [Commands per Executable and multi-line fields](tickets/026-commands-per-executable-and-multi-line-fields.md) and [Limiting list output](tickets/027-limiting-list-output.md). Both resolved the same day; the map is **closed again**.
+
 > **Reopened 2026-11-12** a third time for [Readable Markdown output](tickets/025-readable-markdown-output.md): `--format md` as the readable output of every Tool. Resolved the same day; the map is **closed again**.
 
 > **Reopened 2026-11-12** again for [Managing Groups](tickets/024-managing-groups.md): listing, showing, disabling, enabling and deleting Groups, `vars`/`defaults` as flags, `list` grouped by Group. Resolved the same day; the map is **closed again**.
@@ -37,6 +41,9 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Reviewing a done Task](tickets/028-reviewing-a-done-task.md): human command `at-task review request` puts a done Task (or one whose last Run failed only its output checks) in review without a Run; verdicts as after any review.
+- [Limiting list output](tickets/027-limiting-list-output.md): every list command returns everything unless `--limit n`; `--offset m` only with `--limit` and skips `m`; grouped lists count their leaf elements.
+- [Commands per Executable and multi-line fields](tickets/026-commands-per-executable-and-multi-line-fields.md): an `operationId` led by the Executable's name drops that word there (`spec.list` → `at-spec list`), command words unique per Executable; multi-line fields in `--format md` get their own heading, printed raw.
 - [Readable Markdown output](tickets/025-readable-markdown-output.md): `--format md` is every Tool's readable output, still derived generically: tables for lists of objects, sections for objects carrying tables, field/value tables for objects.
 - [Managing Groups](tickets/024-managing-groups.md): `group create|update|list|show|disable|enable|delete`; status `enabled|disabled`, disabled Groups' Tasks are skipped, not cancelled; `delete` only when disabled and unreferenced, `--cleanup` also removes done Tasks; `x-cli-map` gives `--var`/`--default`; `list` nests Tasks under their Group.
 - [Spec/ADR tool and document store](tickets/023-spec-adr-tool-and-document-store.md): one `doc` Tool, Executables `at-spec` (spec, adr) and `at-doc` (other types) named after their task, each refusing the other's writes; reads and checks store-wide in `at-doc`; `create` + edit in file + `revise`; `submit`/`approve`/`rework`/`supersede`; `validate`/`lint`/`schema`; atomic per-Executable `import`; `at-task` reads through `at-doc`.
