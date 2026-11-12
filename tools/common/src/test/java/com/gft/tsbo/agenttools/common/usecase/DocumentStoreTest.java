@@ -200,6 +200,44 @@ class DocumentStoreTest {
         }
 
         @Test
+        void refreshPicksUpHandEditsNewAndDeletedFiles() throws IOException {
+            var store = store();
+            createNote(store, "One");
+            var two = createNote(store, "Two");
+            var onePath = workspace.root().resolve("notes/NOTE-0001-one.md");
+            Files.writeString(onePath, Files.readString(onePath).replace("title: One", "title: One edited"));
+            var twoPath = workspace.root().resolve(two.entry().path());
+            var copy = Files.readString(twoPath);
+            Files.delete(twoPath);
+            Files.writeString(workspace.root().resolve("notes/NOTE-0002-moved.md"), copy);
+            Files.writeString(workspace.root().resolve("notes/stray.md"), "# no frontmatter\n");
+
+            var fresh = store();
+            var refreshed = fresh.refresh();
+
+            assertEquals(1, refreshed.skipped().size());
+            assertEquals("One edited", fresh.read("NOTE-0001").entry().frontmatter().get("title"));
+            assertEquals("notes/NOTE-0002-moved.md", fresh.read("NOTE-0002").entry().path());
+            assertTrue(Files.readString(workspace.index("notes")).contains("One edited"));
+        }
+
+        @Test
+        void refreshRereadsOnlyFilesWhoseSizeOrTimeChanged() throws IOException {
+            var store = store();
+            createNote(store, "Abc");
+            var path = workspace.root().resolve("notes/NOTE-0001-abc.md");
+            var time = Files.getLastModifiedTime(path);
+            Files.writeString(path, Files.readString(path).replace("title: Abc", "title: Xyz"));
+            Files.setLastModifiedTime(path, time);
+
+            var fresh = store();
+            fresh.refresh();
+
+            assertEquals("Abc", fresh.read("NOTE-0001").entry().frontmatter().get("title"));
+            assertEquals(Files.size(path), fresh.read("NOTE-0001").entry().size());
+        }
+
+        @Test
         void filesWithoutIdentityAreSkippedByName() throws IOException {
             Files.createDirectories(workspace.root().resolve("notes"));
             Files.writeString(workspace.root().resolve("notes/stray.md"), "# no frontmatter\n");

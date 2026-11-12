@@ -154,9 +154,10 @@ public final class TemplateModule implements ToolModule {
         var loader = new LoadContract(yaml);
         for (var module : ServiceLoader.load(ToolModule.class)) {
             var contract = loader.load(module.contract(), module.contractLocation().toString());
-            for (var op : contract.operations()) {
-                for (var tag : op.tags()) {
-                    commands.computeIfAbsent(tag, k -> new HashMap<>()).put(String.join(" ", op.words()), op.agent());
+            for (var executable : contract.executables()) {
+                for (var op : contract.operationsOf(executable)) {
+                    commands.computeIfAbsent(executable, k -> new HashMap<>())
+                            .put(String.join(" ", op.words()), op.agent());
                 }
             }
         }

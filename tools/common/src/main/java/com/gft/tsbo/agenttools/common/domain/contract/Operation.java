@@ -17,11 +17,12 @@ import java.util.Map;
  * @param result      the JSON schema of the {@code 200} response, or {@code null}
  * @param text        the {@code x-cli-text} property printed raw with {@code --format text|md}, or {@code null}
  * @param agent       {@code x-agent: true}: an Agent Command, the only kind Prompt Templates may use
+ * @param executable  the executable the operation is seen from ({@link #in}), or {@code null} for the contract's view
  */
 public record Operation(String id, String method, String path, String summary, String description,
                         List<String> tags, List<Parameter> parameters, Schema body, boolean bodyRequired,
                         Map<String, List<String>> responses, String stream, Schema result, String text,
-                        boolean agent) {
+                        boolean agent, String executable) {
 
     public static final String STREAM_NDJSON = "ndjson";
 
@@ -31,9 +32,22 @@ public record Operation(String id, String method, String path, String summary, S
         responses = Collections.unmodifiableMap(new LinkedHashMap<>(responses));
     }
 
-    /** The subcommand words: {@code blocker.add} → {@code [blocker, add]}. */
+    /** The operation as {@code executable} exposes it, which decides its {@link #words()}. */
+    public Operation in(String executable) {
+        return new Operation(id, method, path, summary, description, tags, parameters, body, bodyRequired, responses,
+                stream, result, text, agent, executable);
+    }
+
+    /**
+     * The subcommand words: {@code blocker.add} → {@code [blocker, add]}. Seen from an executable, a leading word
+     * equal to its name without {@code at-} is dropped: {@code spec.list} is {@code at-spec list}.
+     */
     public List<String> words() {
-        return Arrays.asList(id.split("\\."));
+        var words = Arrays.asList(id.split("\\."));
+        if (executable != null && words.size() > 1 && executable.equals("at-" + words.get(0))) {
+            return words.subList(1, words.size());
+        }
+        return words;
     }
 
     public boolean isStreaming() {

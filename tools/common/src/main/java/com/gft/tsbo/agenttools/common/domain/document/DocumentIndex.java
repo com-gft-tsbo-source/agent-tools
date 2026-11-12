@@ -19,10 +19,18 @@ public final class DocumentIndex {
     /**
      * @param path        relative to the Workspace root, with {@code /} separators
      * @param frontmatter the full frontmatter, for queries without reading files
+     * @param size        the file's size when it was read, {@code -1} when unknown
+     * @param modified    the file's modification time when it was read, {@code null} when unknown; with
+     *                    {@code size} it tells whether the file must be read again
      */
-    public record Entry(DocumentId id, Handle handle, String type, String path, Map<String, Object> frontmatter) {
+    public record Entry(DocumentId id, Handle handle, String type, String path, Map<String, Object> frontmatter,
+                        long size, String modified) {
         public Entry {
             frontmatter = Collections.unmodifiableMap(new LinkedHashMap<>(frontmatter));
+        }
+
+        public Entry(DocumentId id, Handle handle, String type, String path, Map<String, Object> frontmatter) {
+            this(id, handle, type, path, frontmatter, -1, null);
         }
     }
 
@@ -95,6 +103,10 @@ public final class DocumentIndex {
             tree.put("handle", e.handle().toString());
             tree.put("type", e.type());
             tree.put("path", e.path());
+            if (e.modified() != null) {
+                tree.put("size", e.size());
+                tree.put("modified", e.modified());
+            }
             tree.put("frontmatter", e.frontmatter());
             documents.add(tree);
         }
@@ -119,7 +131,9 @@ public final class DocumentIndex {
             var handle = Handle.parse(String.valueOf(tree.get("handle")))
                     .orElseThrow(() -> new IllegalArgumentException("bad handle " + tree.get("handle")));
             index.put(new Entry(id, handle, String.valueOf(tree.get("type")), String.valueOf(tree.get("path")),
-                    (Map<String, Object>) tree.get("frontmatter")));
+                    (Map<String, Object>) tree.get("frontmatter"),
+                    tree.get("size") instanceof Number size ? size.longValue() : -1,
+                    tree.get("modified") instanceof String modified ? modified : null));
         }
         return index;
     }

@@ -18,7 +18,7 @@ public final class HelpWriter {
             new String[]{"--version", "Show the Tool and contract versions."},
             new String[]{"--workspace <dir>", "The Workspace; default: env AGENT_TOOLS_WORKSPACE, then the nearest directory with .agent-tools/."},
             new String[]{"--config <file>", "An extra configuration file, above all others but flags."},
-            new String[]{"--format json|text|md", "stdout format; default json."},
+            new String[]{"--format json|jsonl|text|md", "stdout format; default json; jsonl one item per line."},
             new String[]{"-v, --verbose", "Also echo the log to stderr."},
             new String[]{"-q, --quiet", "Write nothing to stderr but the error object."});
 

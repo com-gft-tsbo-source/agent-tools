@@ -13,11 +13,13 @@
 2. Contract `src/main/resources/openapi.yaml`:
    - `info.x-tool` is the Tool name (= artifactId).
    - Each executable is a top-level `tags` entry named `at-<name>`. Every operation lists the executables that expose it in its `tags` (ADR 0005). Launchers are generated from these tags, so no list exists anywhere else.
+   - The operationId gives the command words (`blocker.add` → `blocker add`). In an executable, a leading word equal to its name without `at-` is dropped (`spec.list` → `at-spec list`), so two executables can each have their own `list`. Commands must be unique within each executable.
    - Every operation has a `default` response with the Problem schema.
    - The contract checks run at startup. A violation makes every command of the executable exit 1 and list the violations.
 3. `adapter/cli/<Tool>Module implements ToolModule` is the composition root: one `OperationHandler` per operationId (a missing or extra handler is an internal error). Register it in `src/main/resources/META-INF/services/com.gft.tsbo.agenttools.common.port.operation.ToolModule`.
 4. Handlers stay thin. They convert the `OperationRequest` into a use-case call and return `Result.ok(record)` or, when the operation streams, `Result.stopped(reason, data)`. Expected failures are thrown as `ToolException(Problem.…)`. Formatting and exit codes belong to the dispatcher. If a command seems to need CLI-specific code, the contract is wrong.
-5. `--format md` is every Tool's readable output, derived from the response by `adapter.cli.Renderer`: a list of flat objects becomes a table, objects carrying lists become sections. Shape responses so they read well that way, and check the md output of a new command.
+5. `--format md` is every Tool's readable output, derived from the response by `adapter.cli.Renderer`: a list of flat objects becomes a table, objects carrying lists become sections, multi-line text gets its own heading. `--format jsonl` prints the items of the response's list one per line (a grouped response is flattened one level). Shape responses so they read well that way, and check the md output of a new command.
+6. A command returning a list returns all of it unless limited ([Limiting list output](../architecture/roadmap/tickets/027-limiting-list-output.md)): give it `limit` and `offset` query parameters without defaults and pass `request.page()` (`common.domain.Page`) to the use case, which applies it to its full, ordered list and still reports totals of the whole.
 
 ## Package layout
 
@@ -42,6 +44,7 @@ In `common`:
 
 - `tools/task` (`at-task`): `usecase.TaskList` is the facade over its package-private parts, which share a `TaskListContext` (stores, settings, lookup, rendering, the edit-with-History step): `ReadModel` (views, progress, lint, Prompt data), `Readiness` (incl. the output-overlap rule), `Planning` (create, update, Groups, reorder and their checks), `Transitions` (Agent Commands, stop rules, Runs, Blockers, Reviews, enrich outputs), `Iteration` (Set production, Loop expansion and Update Tasks, run by `next`/`ready` before they pick a Task), `Recovery` (release, Leases, recover) and `Redo`. Shell commands go through the `port.Shell` (`adapter.system.ProcessShell`; `task.shell`, default `bash`). `usecase.RenderTask` renders Task definitions on read; `domain.PlannedOrder` and `domain.History` are pure. `TaskModule` also implements the port `common.port.operation.TaskPrompts`, registered in `META-INF/services`.
 - `tools/template` (`at-template`): `usecase.PromptTemplates` (render, which, lint). `render/which --task` gets the Task's data through `TaskPrompts`, found with the `ServiceLoader`; `task` is only a test dependency, so neither Tool depends on the other at compile time. The Template Search Path itself is `common.usecase.TemplateSearchPath`, shared with `at-task create`.
+- `tools/doc` (`at-doc`, `at-spec`): one store over `docs/<type>/` with the index `documents` (`DocumentStore.refresh()` re-reads only changed files on every call). `usecase.Documents` holds `find`, `list`, `show`, `reindex`. The pure query parts (`DocumentQuery`, `Condition`, `Coverage`, `FieldPath`, `Glob`) live in `domain`, and so does `Scope`, which gives the types each executable reads. `spec.*` operations are `at-spec`'s own and read within `Scope.SPEC`.
 - Prompt Templates live in `prompts/` (assembled into `dist/prompts/`, reached as `builtin:`); partials in `prompts/_partials/`. Run `at-template lint --dir prompts` after changing them.
 
 ## Tests

@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
@@ -132,18 +133,21 @@ final class ReadModel {
     }
 
     /**
-     * The matching Tasks under their Groups, both in Planned Order. A Group without matches is left out unless
-     * {@code group} names it.
+     * The matching Tasks under their Groups, both in Planned Order. The page counts Tasks across Groups; a Group's
+     * {@code total} counts all its matches. A Group without Tasks on the page is left out unless {@code group}
+     * names it.
      */
-    Map<String, Object> list(List<String> states, String group, String label) {
+    Map<String, Object> list(List<String> states, String group, String label, Page page) {
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         var groups = new ArrayList<Object>();
+        long index = 0;
         for (var g : order.groups()) {
             if (group != null && !group.equals(g.group())) {
                 continue;
             }
+            long total = 0;
             var tasks = new ArrayList<Object>();
             for (var t : order.tasks()) {
                 if (!t.group().equals(g.group())) {
@@ -152,12 +156,15 @@ final class ReadModel {
                 var view = summary(t, byId, order);
                 if ((states.isEmpty() || states.contains(t.status()) || states.contains(view.get("state")))
                         && (label == null || t.labels().contains(label))) {
-                    tasks.add(view);
+                    total++;
+                    if (page.includes(index++)) {
+                        tasks.add(view);
+                    }
                 }
             }
             if (!tasks.isEmpty() || group != null) {
                 var view = groupHeader(g);
-                view.put("total", (long) tasks.size());
+                view.put("total", total);
                 view.put("tasks", tasks);
                 groups.add(view);
             }

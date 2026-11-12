@@ -28,7 +28,7 @@ paths:
   /things:
     post:
       operationId: thing
-      tags: [at-elsewhere]
+      tags: [at-broken, at-elsewhere]
       parameters:
         - name: name
           in: query

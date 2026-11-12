@@ -19,6 +19,7 @@ import com.gft.tsbo.agenttools.common.port.TextFiles;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,27 +126,84 @@ public final class DocumentStore {
     public Reindexed scan(List<Path> dirs) {
         var rebuilt = DocumentIndex.empty();
         var skipped = new ArrayList<String>();
-        for (var dir : dirs) {
-            for (var path : files.list(dir)) {
-                if (!path.getFileName().toString().endsWith(".md")) {
-                    continue;
-                }
-                String relative = workspace.relativize(path);
-                try {
-                    var fm = codec.parse(files.read(path).orElse("")).frontmatter();
-                    var id = DocumentId.parse(String.valueOf(fm.get("id")));
-                    var handle = Handle.parse(String.valueOf(fm.get("handle")));
-                    if (id.isEmpty() || handle.isEmpty() || !(fm.get("type") instanceof String type)) {
-                        skipped.add(relative + ": no valid id, handle and type in the frontmatter.");
-                        continue;
-                    }
-                    rebuilt.put(new Entry(id.get(), handle.get(), type, relative, fm));
-                } catch (IllegalArgumentException e) {
-                    skipped.add(relative + ": " + e.getMessage());
-                }
-            }
+        for (var path : documentFiles(dirs)) {
+            put(rebuilt, path, skipped);
         }
         return new Reindexed(rebuilt, skipped);
+    }
+
+    /**
+     * Brings the index up to date with the files: reads only files that are new or whose size or modification time
+     * changed, and drops entries whose file is gone. Files without a valid identity are skipped and named.
+     */
+    public Reindexed refresh() {
+        var current = index();
+        var byPath = new HashMap<String, Entry>();
+        current.entries().forEach(e -> byPath.put(e.path(), e));
+        var skipped = new ArrayList<String>();
+        boolean changed = false;
+        var seen = new HashSet<String>();
+        for (var path : documentFiles(directories)) {
+            String relative = workspace.relativize(path);
+            seen.add(relative);
+            var known = byPath.get(relative);
+            var stamp = files.stamp(path);
+            if (known != null && stamp.isPresent() && known.size() == stamp.get().size()
+                    && stamp.get().modified().toString().equals(known.modified())) {
+                continue;
+            }
+            changed = true;
+            if (known != null) {
+                current.remove(known.id());
+            }
+            put(current, path, skipped);
+        }
+        for (var gone : byPath.values()) {
+            // A moved file was re-read under its new path; only an entry still at the vanished path goes.
+            if (!seen.contains(gone.path())
+                    && current.get(gone.id()).filter(e -> e.path().equals(gone.path())).isPresent()) {
+                current.remove(gone.id());
+                changed = true;
+            }
+        }
+        if (changed) {
+            saveIndex();
+        }
+        return new Reindexed(current, skipped);
+    }
+
+    private List<Path> documentFiles(List<Path> dirs) {
+        var out = new ArrayList<Path>();
+        for (var dir : dirs) {
+            files.list(dir).stream().filter(p -> p.getFileName().toString().endsWith(".md")).forEach(out::add);
+        }
+        return out;
+    }
+
+    /** Reads a Document file into {@code index}; a file without a valid identity is skipped and named. */
+    private void put(DocumentIndex index, Path path, List<String> skipped) {
+        try {
+            index.put(entry(path));
+        } catch (IllegalArgumentException e) {
+            skipped.add(workspace.relativize(path) + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * The stamped index entry of a Document file.
+     *
+     * @throws IllegalArgumentException when its frontmatter lacks a valid identity or cannot be read
+     */
+    private Entry entry(Path path) {
+        var stamp = files.stamp(path);
+        var fm = codec.parse(files.read(path).orElse("")).frontmatter();
+        var id = DocumentId.parse(String.valueOf(fm.get("id")));
+        var handle = Handle.parse(String.valueOf(fm.get("handle")));
+        if (id.isEmpty() || handle.isEmpty() || !(fm.get("type") instanceof String type)) {
+            throw new IllegalArgumentException("no valid id, handle and type in the frontmatter.");
+        }
+        return new Entry(id.get(), handle.get(), type, workspace.relativize(path), fm,
+                stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> s.modified().toString()).orElse(null));
     }
 
     /**
@@ -264,7 +322,9 @@ public final class DocumentStore {
         }
         var result = new Document(fm, body);
         files.write(path, codec.format(result));
-        var entry = new Entry(id, handle, String.valueOf(fm.get("type")), relative, fm);
+        var stamp = files.stamp(path);
+        var entry = new Entry(id, handle, String.valueOf(fm.get("type")), relative, fm,
+                stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> s.modified().toString()).orElse(null));
         index().put(entry);
         saveIndex();
         return new Stored(entry, result);

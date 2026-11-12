@@ -18,6 +18,8 @@ How do humans and Agents manage Groups through `at-task` beyond `group.add` / `g
 
 ## Resolution
 
+> Amended by [Limiting list output](027-limiting-list-output.md): `list` and `group list` take `--limit n` and, with it, `--offset m`. `list` counts Tasks across Groups, and a Group's `total` still counts all of its matching Tasks.
+
 Grilled with the human. Amends [Group definitions and variables](014-group-definitions-and-variables.md) (commands, Group status), [Document and Task List details settled while building P1a](022-document-details-from-p1a.md) (Group `status` no longer always `defined`) and [OpenAPI to CLI mapping](004-openapi-cli-mapping.md) (one more extension). No new term, no ADR.
 
 1. **Commands**: `group create` (renamed from `group add`), `group update`, `group list`, `group show`, `group disable`, `group enable`, `group delete`. Agent Commands: `create`, `update`, `list`, `show`. `disable`, `enable`, `delete` are for humans.

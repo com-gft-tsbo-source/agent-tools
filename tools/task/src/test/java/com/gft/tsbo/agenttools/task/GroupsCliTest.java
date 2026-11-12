@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import java.io.IOException;
@@ -133,6 +134,43 @@ class GroupsCliTest {
             var named = groups("--group", "empty");
             assertEquals(1, named.size());
             assertEquals(List.of(), ((Map<?, ?>) named.get(0)).get("tasks"));
+        }
+
+        @Test
+        void aLimitCountsTasksAcrossGroupsAndKeepsTheGroupTotals() {
+            ok("group", "create", "--key", "a", "--title", "A");
+            ok("create", "--title", "One");
+            ok("create", "--title", "Two");
+            ok("create", "--title", "Three", "--group", "a");
+            ok("create", "--title", "Four", "--group", "a");
+            assertEquals(4, ok("list", "--format", "jsonl").stdout().lines().count());
+
+            var page = groups("--limit", "2", "--offset", "1");
+            assertEquals(List.of("default", "a"), page.stream().map(x -> ((Map<?, ?>) x).get("key")).toList());
+            var first = (Map<?, ?>) page.get(0);
+            assertEquals(2L, first.get("total"));
+            assertEquals(List.of("T-0002"), ((List<?>) first.get("tasks")).stream()
+                    .map(t -> ((Map<?, ?>) t).get("handle")).toList());
+            assertEquals(List.of("T-0003"), ((List<?>) ((Map<?, ?>) page.get(1)).get("tasks")).stream()
+                    .map(t -> ((Map<?, ?>) t).get("handle")).toList());
+            assertEquals(List.of("a"), groups("--limit", "1", "--offset", "3").stream()
+                    .map(x -> ((Map<?, ?>) x).get("key")).toList());
+
+            assertEquals(List.of("G-0001"), ((List<?>) ok("group", "list", "--limit", "1", "--offset", "1").json())
+                    .stream().map(x -> ((Map<?, ?>) x).get("handle")).toList());
+            assertTrue(fails(2, "list", "--offset", "1").contains("--offset needs --limit"));
+            assertTrue(fails(2, "group", "list", "--offset", "1").contains("--offset needs --limit"));
+        }
+
+        @Test
+        void jsonLinesGivesOneTaskPerLineWithItsGroup() {
+            ok("group", "create", "--key", "a", "--title", "A");
+            ok("create", "--title", "In default");
+            ok("create", "--title", "In a", "--group", "a");
+            var lines = ok("list", "--format", "jsonl").stdout().lines()
+                    .map(l -> (Map<?, ?>) new GsonJsonCodec().parse(l)).toList();
+            assertEquals(List.of("T-0001", "T-0002"), lines.stream().map(t -> t.get("handle")).toList());
+            assertEquals(List.of("default", "a"), lines.stream().map(t -> t.get("group")).toList());
         }
     }
 

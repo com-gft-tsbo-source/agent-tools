@@ -57,6 +57,48 @@ class RendererTest {
     }
 
     @Test
+    void aMultiLineFieldOfAnObjectGetsItsOwnHeadingAndIsPrintedRaw() {
+        var body = row("handle", "SPEC-0001", "body", "# Title\n\n| a | b |\n", "status", "draft");
+        assertEquals("""
+                | field  | value     |
+                | ------ | --------- |
+                | handle | SPEC-0001 |
+                | status | draft     |
+
+                ## body
+
+                # Title
+
+                | a | b |
+
+                """, md(body));
+    }
+
+    @Test
+    void jsonLinesGivesOneLinePerItemOfTheResponsesList() {
+        var body = row("total", 2, "documents", List.of(row("handle", "SPEC-0001"), row("handle", "ADR-0001")));
+        assertEquals("{\"handle\":\"SPEC-0001\"}\n{\"handle\":\"ADR-0001\"}\n",
+                renderer.render(body, OutputFormat.JSONL));
+    }
+
+    @Test
+    void jsonLinesFlattensItemsThatEachCarryOneListOfObjects() {
+        var body = Map.of("groups", List.of(
+                row("handle", "G-0001", "tasks", List.of(row("handle", "T-0001", "group", "p2"),
+                        row("handle", "T-0002", "group", "p2"))),
+                row("handle", "G-0002", "tasks", List.of())));
+        assertEquals("{\"handle\":\"T-0001\",\"group\":\"p2\"}\n{\"handle\":\"T-0002\",\"group\":\"p2\"}\n",
+                renderer.render(body, OutputFormat.JSONL));
+    }
+
+    @Test
+    void jsonLinesPrintsAnObjectWithoutASingleListOnOneLine() {
+        assertEquals("{\"handle\":\"T-0001\",\"labels\":[\"a\"],\"refs\":[]}\n",
+                renderer.render(row("handle", "T-0001", "labels", List.of("a"), "refs", List.of()),
+                        OutputFormat.JSONL));
+    }
+
+    @Test
     void anObjectShowsItsFieldsAsATableAndTheRestAsSections() {
         var body = row("handle", "T-0003", "status", "open", "depends-on", List.of("T-0001", "T-0002"),
                 "vars", row("phase", "P2"), "history", List.of("09:00 created", "09:05 started"));

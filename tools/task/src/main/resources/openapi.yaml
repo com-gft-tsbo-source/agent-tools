@@ -47,9 +47,11 @@ paths:
           in: query
           description: Only Tasks with this label.
           schema: {type: string}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
-          description: '{groups: [{handle, key, title, status, total, tasks}]}; Groups without matching Tasks are left out unless --group names them.'
+          description: '{groups: [{handle, key, title, status, total, tasks}]}; total counts all matching Tasks of the Group, tasks only those within --limit/--offset (counted across Groups). Groups without Tasks there are left out unless --group names them.'
           content:
             application/json:
               schema: {type: object}
@@ -347,6 +349,8 @@ paths:
           schema:
             type: array
             items: {type: string, enum: [enabled, disabled]}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
           description: Group summaries.
@@ -493,6 +497,16 @@ components:
       in: query
       description: The Run executing the Task, recorded in the Task and its History.
       schema: {type: string}
+    Limit:
+      name: limit
+      in: query
+      description: At most this many elements; without it, all.
+      schema: {type: integer}
+    Offset:
+      name: offset
+      in: query
+      description: Elements to skip before the --limit ones; only with --limit.
+      schema: {type: integer}
   schemas:
     NewTask:
       type: object
