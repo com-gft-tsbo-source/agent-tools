@@ -598,6 +598,131 @@ class DocCliTest {
     }
 
     @Nested
+    class Create {
+
+        @SuppressWarnings("unchecked")
+        private Map<String, Object> frontmatter(String handle) {
+            return (Map<String, Object>) ok("at-doc", "show", handle).jsonObject().get("frontmatter");
+        }
+
+        private void passesLintAndValidate(String handle) {
+            assertEquals(List.of(), issues(ok("at-doc", "lint", handle).jsonObject()));
+            assertEquals(List.of(), issues(ok("at-doc", "validate", handle).jsonObject()));
+        }
+
+        @Test
+        @SuppressWarnings("unchecked")
+        void writesAReviewReportDraftWithItsSkeletonAndReturnsThePath() throws IOException {
+            var result = ok("at-doc", "create", "--type", "review-report", "--title", "Review of T-0013",
+                    "--ref", "reviews=T-0013", "--field", "verdict=approved").jsonObject();
+
+            assertEquals("REVIEW-0001", result.get("handle"));
+            assertEquals("docs/review-report/REVIEW-0001-review-of-t-0013.md", result.get("path"));
+            var fm = frontmatter("REVIEW-0001");
+            assertEquals(result.get("id"), fm.get("id"));
+            assertEquals("draft", fm.get("status"));
+            assertEquals(1L, fm.get("revision"));
+            assertTrue(String.valueOf(fm.get("author")).startsWith("human:"), String.valueOf(fm.get("author")));
+            assertEquals(List.of(Map.of("id", "T-0013", "rel", "reviews")), fm.get("refs"));
+            assertEquals("approved", fm.get("verdict"));
+            var text = Files.readString(ws.resolve((String) result.get("path")));
+            assertTrue(text.endsWith("---\n# Review of T-0013\n\n## Summary\n\n## Findings\n\n## Requested changes\n"),
+                    text);
+            passesLintAndValidate("REVIEW-0001");
+            assertEquals("REVIEW-0002", ok("at-doc", "create", "--type", "review-report", "--title", "Second",
+                    "--ref", "reviews=T-0013", "--field", "verdict=changes-requested").jsonObject().get("handle"));
+        }
+
+        @Test
+        void markdownIsATableOfTheNewDocument() {
+            var md = ok("at-doc", "create", "--type", "review-report", "--title", "Review of T-0013", "--ref",
+                    "reviews=T-0013", "--field", "verdict=approved", "--format", "md").stdout();
+
+            assertTrue(md.startsWith("| field    | value"), md);
+            assertTrue(md.contains("| handle   | REVIEW-0001 "), md);
+            assertTrue(md.contains("| status   | draft "), md);
+            assertTrue(md.contains("| path     | docs/review-report/REVIEW-0001-review-of-t-0013.md |"), md);
+        }
+
+        @Test
+        @SuppressWarnings("unchecked")
+        void refsToStoredDocumentsAreNormalisedAndANamedOneCanBeCited() {
+            var path = (String) ok("at-doc", "create", "--type", "analysis", "--title", "Parser analysis",
+                    "--ref", "derives-from=SPEC-0001:parser", "--ref", "depends-on=ADR-0001").jsonObject()
+                    .get("path");
+
+            var refs = (List<Map<String, Object>>) frontmatter("ANALYSIS-0001").get("refs");
+            assertEquals(List.of(Map.of("id", "SPEC-" + ULID + "A1", "rel", "derives-from", "name", "parser"),
+                    Map.of("id", "ADR-" + ULID + "B1", "rel", "depends-on")), refs);
+            assertEquals("docs/analysis/ANALYSIS-0001-parser-analysis.md", path);
+            passesLintAndValidate("ANALYSIS-0001");
+        }
+
+        @Test
+        @SuppressWarnings("unchecked")
+        void theBodyCarriesEvidenceRefsAndStructuredFields() throws IOException {
+            Files.writeString(ws.resolve("new.json"), """
+                    {"type": "brief", "title": "Rewrite the parser",
+                     "refs": [{"id": "SPEC-0001", "rel": "derives-from"}],
+                     "evidence": [{"name": "loop", "path": "src/parser.c", "lines": "1-2"}],
+                     "fields": {"kind": "creation", "target-architecture": "given", "goals": ["speed"]}}
+                    """);
+
+            ok("at-doc", "create", "--body", "@new.json", "--field", "kind=migration");
+
+            var fm = frontmatter("BRIEF-0002");
+            assertEquals("migration", fm.get("kind"));
+            assertEquals(List.of("speed"), fm.get("goals"));
+            var anchor = ((List<Map<String, Object>>) fm.get("evidence")).get(0);
+            assertTrue(String.valueOf(anchor.get("hash")).startsWith("sha256:"), String.valueOf(anchor));
+            var body = String.valueOf(ok("at-doc", "show", "BRIEF-0002").jsonObject().get("body"));
+            assertEquals("""
+                    <!-- Link definitions generated from refs and evidence; do not edit. -->
+                    [loop]: <../../src/parser.c#L1-L2> "src/parser.c lines 1-2\"""", body.strip(),
+                    "no skeleton, only the link definitions");
+            passesLintAndValidate("BRIEF-0002");
+        }
+
+        @Test
+        void aWorkspaceSkeletonOverridesTheBuiltInOneAndOnlyTheTitleIsFilledIn() throws IOException {
+            Files.createDirectories(ws.resolve(".agent-tools/types"));
+            Files.writeString(ws.resolve(".agent-tools/types/review-report.body.md"),
+                    "Report: {{.title}} {{.verdict}}\n");
+
+            ok("at-doc", "create", "--type", "review-report", "--title", "Mine", "--ref", "reviews=T-0013",
+                    "--field", "verdict=approved");
+
+            assertEquals("Report: Mine {{.verdict}}\n", ok("at-doc", "show", "REVIEW-0001").jsonObject().get("body"));
+        }
+
+        @Test
+        void refusesAnotherExecutablesTypeNamingIt() {
+            fails(2, "at-spec", "at-doc", "create", "--type", "spec", "--title", "Parser");
+            fails(2, "at-task", "at-doc", "create", "--type", "task", "--title", "Work");
+            fails(2, "Unknown Document Type 'memo'", "at-doc", "create", "--type", "memo", "--title", "Memo");
+        }
+
+        @Test
+        void refusesBrokenInputAndWritesNothing() {
+            fails(5, "verdict", "at-doc", "create", "--type", "review-report", "--title", "R", "--ref",
+                    "reviews=T-0013");
+            fails(5, "colour", "at-doc", "create", "--type", "review-report", "--title", "R", "--ref",
+                    "reviews=T-0013", "--field", "verdict=approved", "--field", "colour=blue");
+            fails(5, "SPEC-0099", "at-doc", "create", "--type", "review-report", "--title", "R", "--ref",
+                    "depends-on=SPEC-0099", "--field", "verdict=approved");
+            fails(5, "MEMO-0001", "at-doc", "create", "--type", "review-report", "--title", "R", "--ref",
+                    "depends-on=MEMO-0001", "--field", "verdict=approved");
+            fails(5, "praises", "at-doc", "create", "--type", "review-report", "--title", "R", "--ref",
+                    "praises=T-0013", "--field", "verdict=approved");
+            fails(2, "--ref", "at-doc", "create", "--type", "review-report", "--title", "R", "--ref", "T-0013",
+                    "--field", "verdict=approved");
+            fails(2, "status", "at-doc", "create", "--type", "review-report", "--title", "R", "--ref",
+                    "reviews=T-0013", "--field", "verdict=approved", "--field", "status=approved");
+            assertEquals(List.of(), handles("at-doc", "find", "--type", "review-report"));
+        }
+    }
+
+    @Nested
     class Spec {
 
         @Test

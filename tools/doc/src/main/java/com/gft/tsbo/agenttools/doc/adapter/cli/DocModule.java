@@ -3,6 +3,7 @@ package com.gft.tsbo.agenttools.doc.adapter.cli;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
@@ -19,6 +20,7 @@ import com.gft.tsbo.agenttools.doc.usecase.Documents;
 import com.gft.tsbo.agenttools.doc.usecase.Drafts;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,12 +55,12 @@ public final class DocModule implements ToolModule {
         h.put("lint", checked((checks, r) -> checks.lint(Scope.DOC, strings(r, "documents"))));
         h.put("validate", checked((checks, r) -> checks.validate(strings(r, "documents"))));
         h.put("schema", checked((checks, r) -> checks.schema(strings(r, "types"), r.string("kind").orElse(null))));
-        h.put("reanchor", (r, context) -> Result.ok(new Drafts(store(context))
-                .reanchor(Scope.DOC, document(r), revision(r))));
+        h.put("create", (r, context) -> Result.ok(drafts(context).create(Scope.DOC, newDraft(r))));
+        h.put("reanchor", (r, context) -> Result.ok(drafts(context).reanchor(Scope.DOC, document(r), revision(r))));
         h.put("spec.list", ok((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page())));
         h.put("spec.show", ok((docs, r) -> docs.show(Scope.SPEC, document(r))));
         h.put("spec.lint", checked((checks, r) -> checks.lint(Scope.SPEC, strings(r, "documents"))));
-        h.put("spec.reanchor", (r, context) -> Result.ok(new Drafts(store(context))
+        h.put("spec.reanchor", (r, context) -> Result.ok(drafts(context)
                 .reanchor(Scope.SPEC, document(r), revision(r))));
         return h;
     }
@@ -80,6 +82,26 @@ public final class DocModule implements ToolModule {
         return new DocumentStore(workspace, INDEX, directories(workspace, types.types().stream()
                 .map(DocumentType::name).toList()), context.files(), codec, json, types, context.clock(),
                 new SecureRandom());
+    }
+
+    /** Body skeletons from the Workspace's types, then the built-in ones; the author from {@code common.author}. */
+    private Drafts drafts(InvocationContext context) {
+        var workspace = context.requireWorkspace();
+        var skeletons = new ArrayList<Path>();
+        skeletons.add(workspace.types());
+        context.environment().installation().ifPresent(home -> skeletons.add(home.resolve("types")));
+        String author = context.config().getString(Config.COMMON, "author").orElseGet(() -> "human:"
+                + context.environment().variable("USERNAME")
+                        .or(() -> context.environment().variable("USER")).orElse("unknown"));
+        return new Drafts(store(context), context.files(), workspace.root().resolve("docs"), skeletons, author);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Drafts.NewDraft newDraft(OperationRequest r) {
+        var body = r.bodyObject();
+        return new Drafts.NewDraft((String) body.get("type"), (String) body.get("title"),
+                (List<String>) body.get("ref"), (List<Map<String, Object>>) body.get("refs"),
+                (List<Object>) body.get("evidence"), (Map<String, Object>) body.get("fields"));
     }
 
     private static List<Path> directories(Workspace workspace, List<String> types) {
