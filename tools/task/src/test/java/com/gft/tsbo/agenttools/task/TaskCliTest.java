@@ -83,6 +83,80 @@ class TaskCliTest {
                 + ", rel: reviews}\nverdict: " + verdict);
     }
 
+    /** Reviewing a done Task: {@code review request} puts it in review without a Run. */
+    @Nested
+    class ReviewRequest {
+
+        private CliHarness.Run request(String task, String... more) {
+            var args = new java.util.ArrayList<>(List.of("review", "request", task, "--revision",
+                    String.valueOf(revision(task))));
+            args.addAll(List.of(more));
+            return cli.run("at-task", args.toArray(String[]::new));
+        }
+
+        @Test
+        void putsADoneTaskInReviewAndItsDependantsWaitAgain() throws IOException {
+            ok("create", "--title", "Build");
+            ok("create", "--title", "Use", "--depends-on", "T-0001");
+            ok("next", "--claim");
+            assertEquals("done", json("finish", "T-0001").get("status"));
+            assertEquals("ready", json("show", "T-0002").get("state"));
+
+            var run = request("T-0001", "--review", "human", "--reason", "needs a look after all");
+            assertEquals(0, run.exit(), run.stderr());
+            var task = run.jsonObject();
+            assertEquals("in-review", task.get("status"));
+            assertEquals("human", task.get("review"));
+            var history = (List<?>) task.get("history");
+            assertTrue(String.valueOf(history.get(history.size() - 1))
+                    .endsWith("review requested (human): needs a look after all"), history.toString());
+            assertEquals("waiting", json("show", "T-0002").get("state"));
+
+            review("REVIEW-0001", "N1", "T-0001", "approved", "human:boss");
+            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0001").get("status"));
+            assertEquals("ready", json("show", "T-0002").get("state"));
+        }
+
+        @Test
+        void recoversATaskWhoseLastRunFailedOnlyItsOutputChecks() throws IOException {
+            ok("create", "--body", "{\"title\": \"Build\", \"outputs\": [{\"glob\": \"src/**\"}]}");
+            ok("next", "--claim");
+            assertEquals(5, cli.run("at-task", "finish", "T-0001").exit());
+            ok("update", "T-0001", "--revision", String.valueOf(revision("T-0001")), "--labels", "late");
+
+            var run = request("T-0001", "--review", "agent");
+            assertEquals(0, run.exit(), run.stderr());
+            assertEquals("in-review", run.jsonObject().get("status"));
+
+            review("REVIEW-0001", "N1", "T-0001", "changes-requested", "agent:reviewer");
+            var reworked = json("review", "submit", "T-0001", "--report", "REVIEW-0001");
+            assertEquals("open", reworked.get("status"));
+            assertEquals(1L, reworked.get("rework"));
+        }
+
+        @Test
+        void refusesEveryOtherState() {
+            ok("create", "--title", "Never run");
+            assertEquals(5, request("T-0001", "--review", "human").exit());
+            ok("next", "--claim");
+            assertEquals(5, request("T-0001", "--review", "human").exit());
+
+            ok("create", "--body", "{\"title\": \"Retried\", \"outputs\": [{\"glob\": \"src/**\"}]}");
+            ok("finish", "T-0001");
+            ok("next", "--claim");
+            assertEquals(5, cli.run("at-task", "finish", "T-0002").exit());
+            ok("start", "T-0002", "--revision", String.valueOf(revision("T-0002")));
+            assertEquals(5, request("T-0002", "--review", "human").exit());
+            ok("release", "T-0002", "--outcome", "aborted");
+            assertTrue(cli.run("at-task", "review", "request", "T-0002", "--revision",
+                    String.valueOf(revision("T-0002")), "--review", "human").stderr().contains("last Run"));
+
+            assertEquals(2, request("T-0001").exit());
+            assertEquals(4, cli.run("at-task", "review", "request", "T-0001", "--revision", "1", "--review",
+                    "human").exit());
+        }
+    }
+
     @Nested
     class Lifecycle {
 

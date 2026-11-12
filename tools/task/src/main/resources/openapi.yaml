@@ -275,6 +275,30 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/review-request:
+    post:
+      operationId: review.request
+      tags: [at-task]
+      summary: Put a done Task in review after all, without a Run.
+      description: |
+        Also for an open Task whose last Run failed only its output checks, e.g. after redo of finished work
+        (Reviewing a done Task). The outputs of the last Run stand; the review kind is recorded in the Task.
+        Any other state, or an open Blocker, is rejected (exit 5).
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+        - name: review
+          in: query
+          required: true
+          description: Who reviews.
+          schema: {type: string, enum: [human, agent, agent+human]}
+        - name: reason
+          in: query
+          description: Recorded in the History.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}/reviews:
     post:
       operationId: review.submit

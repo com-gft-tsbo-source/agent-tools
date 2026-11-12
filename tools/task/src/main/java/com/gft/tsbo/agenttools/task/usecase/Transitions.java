@@ -396,6 +396,34 @@ final class Transitions {
         });
     }
 
+    /**
+     * Puts a done Task, or an open one whose last Run failed only its output checks, in review without a Run
+     * (Reviewing a done Task); the outputs of its last Run stand.
+     */
+    Map<String, Object> requestReview(String ref, long revision, String review, String reason) {
+        var t = context.task(ref);
+        if (t.revision() != revision) {
+            throw new ToolException(Problem.conflict(t.handle() + " is at revision " + t.revision() + ", not "
+                    + revision + "; read it again.").with("revision", t.revision()));
+        }
+        boolean done = t.state() == TaskState.DONE;
+        boolean failed = t.state() == TaskState.OPEN
+                && History.lastRunFailed(context.tasks().read(t.id()).document().body());
+        if (!done && !failed) {
+            throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + "; a review can be "
+                    + "requested only for a done Task, or an open one whose last Run failed its output checks."));
+        }
+        if (t.blockers().stream().anyMatch(b -> b.get("resolved") == null)) {
+            throw new ToolException(Problem.rejected(t.handle() + " has an open Blocker; resolve it first."));
+        }
+        String history = "review requested (" + review + ")" + (reason == null ? "" : ": " + reason);
+        return change(t, revision, history, fm -> {
+            fm.put("status", TaskState.IN_REVIEW.text());
+            fm.put("review", review);
+            fm.remove("agent-approval");
+        });
+    }
+
     Map<String, Object> submitReview(String ref, String reportRef) {
         var t = context.task(ref);
         if (t.state() != TaskState.IN_REVIEW) {

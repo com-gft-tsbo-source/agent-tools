@@ -134,6 +134,10 @@ public final class TaskList {
         return transitions.resolveBlocker(ref, blockerId, answer);
     }
 
+    public Map<String, Object> requestReview(String ref, long revision, String review, String reason) {
+        return transitions.requestReview(ref, revision, review, reason);
+    }
+
     public Map<String, Object> submitReview(String ref, String reportRef) {
         return transitions.submitReview(ref, reportRef);
     }
