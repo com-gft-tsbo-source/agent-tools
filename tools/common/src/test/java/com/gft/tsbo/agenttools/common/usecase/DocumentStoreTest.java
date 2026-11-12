@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.common.usecase;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +14,7 @@ import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue.Severity;
+import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
@@ -156,6 +158,28 @@ class DocumentStoreTest {
         void anUnknownDocumentIsNotFound() {
             var e = assertThrows(ToolException.class, () -> store().read("NOTE-0009"));
             assertEquals(ExitCode.NOT_FOUND, e.problem().exit());
+        }
+    }
+
+    @Nested
+    class Deleting {
+
+        @Test
+        void removesFileAndEntryAndRetiresTheHandleForGood() throws IOException {
+            var store = store();
+            createNote(store, "One");
+            var two = createNote(store, "Two");
+            store.delete("NOTE-0002", "human:tester");
+            assertFalse(Files.exists(workspace.root().resolve(two.entry().path())));
+            assertTrue(store.index().find("NOTE-0002").isEmpty());
+            assertEquals(List.of(new Handle("NOTE", 2)), store.retired());
+            assertTrue(Files.readString(workspace.retired("notes")).contains("\"by\":\"human:tester\""));
+
+            assertEquals("NOTE-0003", createNote(store, "Three").entry().handle().toString());
+            store().reindex();
+            assertEquals("NOTE-0004", createNote(store(), "Four").entry().handle().toString());
+            assertThrows(IllegalArgumentException.class, () -> store().create(note("Reused", List.of(), Map.of(),
+                    "", workspace.root().resolve("notes")), new Handle("NOTE", 2)));
         }
     }
 

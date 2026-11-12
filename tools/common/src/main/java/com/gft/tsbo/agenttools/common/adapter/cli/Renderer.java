@@ -76,6 +76,9 @@ public final class Renderer {
                 out.append(indent).append(entry.getKey()).append(':');
                 if (isScalar(value) || isEmpty(value)) {
                     out.append(' ').append(isEmpty(value) ? "" : scalar(value)).append('\n');
+                } else if (isInline(value)) {
+                    out.append(' ').append(String.join(", ", ((List<?>) value).stream().map(Renderer::scalar)
+                            .toList())).append('\n');
                 } else {
                     out.append('\n');
                     textBlock(out, value, indent + "  ");
@@ -93,61 +96,157 @@ public final class Renderer {
         }
     }
 
+    /**
+     * The readable form of any response: lists of objects become tables, lists of objects that carry tables become
+     * one section per object (headed by its scalar fields), an object's scalar fields become a field/value table and
+     * its other fields sections of their own. A wrapper object with a single non-scalar field shows only its value.
+     */
     private static String markdown(Object tree) {
         var out = new StringBuilder();
-        if (isScalar(tree)) {
-            out.append(scalar(tree)).append('\n');
-        } else if (isTable(tree)) {
-            table(out, (List<?>) tree);
-        } else {
-            markdownList(out, tree, "");
-        }
+        markdownBlock(out, unwrap(tree), 2);
         return out.toString();
     }
 
-    private static void markdownList(StringBuilder out, Object node, String indent) {
-        if (node instanceof Map<?, ?> map) {
-            for (var entry : map.entrySet()) {
-                var value = entry.getValue();
-                out.append(indent).append("- **").append(entry.getKey()).append("**:");
-                if (isScalar(value) || isEmpty(value)) {
-                    out.append(' ').append(isEmpty(value) ? "" : scalar(value)).append('\n');
-                } else {
-                    out.append('\n');
-                    markdownList(out, value, indent + "  ");
-                }
-            }
+    private static Object unwrap(Object node) {
+        while (node instanceof Map<?, ?> map && map.size() == 1 && !isScalar(map.values().iterator().next())) {
+            node = map.values().iterator().next();
+        }
+        return node;
+    }
+
+    private static void markdownBlock(StringBuilder out, Object node, int level) {
+        if (isScalar(node)) {
+            out.append(scalar(node)).append('\n');
+        } else if (isEmpty(node)) {
+            out.append("_none_\n");
+        } else if (isTable(node)) {
+            table(out, (List<?>) node);
+        } else if (node instanceof List<?> list && list.stream().allMatch(item -> item instanceof Map)) {
+            sections(out, list, level);
         } else if (node instanceof List<?> list) {
-            for (var item : list) {
-                if (isScalar(item)) {
-                    out.append(indent).append("- ").append(scalar(item)).append('\n');
-                } else {
-                    out.append(indent).append("-\n");
-                    markdownList(out, item, indent + "  ");
+            list.forEach(item -> out.append("- ").append(cell(item)).append('\n'));
+        } else {
+            markdownObject(out, (Map<?, ?>) node, level);
+        }
+    }
+
+    /** One section per object: a heading from its scalar fields, then its other fields. */
+    private static void sections(StringBuilder out, List<?> items, int level) {
+        for (var item : items) {
+            var map = (Map<?, ?>) item;
+            var title = map.values().stream().filter(v -> isScalar(v) && v != null).map(Renderer::scalar).toList();
+            out.append("#".repeat(Math.min(level, 6))).append(' ').append(String.join(" · ", title)).append("\n\n");
+            var rest = map.entrySet().stream().filter(e -> !isScalar(e.getValue())).toList();
+            for (var entry : rest) {
+                if (rest.size() > 1) {
+                    out.append("**").append(entry.getKey()).append("**\n\n");
                 }
+                markdownBlock(out, entry.getValue(), level + 1);
+                out.append('\n');
             }
         }
     }
 
-    /** A non-empty list of objects whose values are all scalars. */
+    private static void markdownObject(StringBuilder out, Map<?, ?> map, int level) {
+        var fields = map.entrySet().stream().filter(e -> isScalar(e.getValue()) || isInline(e.getValue())).toList();
+        if (!fields.isEmpty()) {
+            aligned(out, List.of("field", "value"), fields.stream()
+                    .map(e -> List.of(cell(e.getKey()), cell(e.getValue()))).toList());
+            out.append('\n');
+        }
+        for (var entry : map.entrySet()) {
+            if (isScalar(entry.getValue()) || isInline(entry.getValue())) {
+                continue;
+            }
+            out.append("#".repeat(Math.min(level, 6))).append(' ').append(entry.getKey()).append("\n\n");
+            if (entry.getValue() instanceof Map<?, ?> inner && inner.values().stream().allMatch(Renderer::isScalar)
+                    && !inner.isEmpty()) {
+                inner.forEach((k, v) -> out.append("- **").append(k).append("**: ").append(cell(v)).append('\n'));
+            } else {
+                markdownBlock(out, entry.getValue(), level + 1);
+            }
+            out.append('\n');
+        }
+    }
+
+    /** A non-empty list of objects whose values all fit in a cell. */
     private static boolean isTable(Object tree) {
         return tree instanceof List<?> list && !list.isEmpty() && list.stream().allMatch(item ->
-                item instanceof Map<?, ?> map && map.values().stream().allMatch(v -> isScalar(v) || v == null));
+                item instanceof Map<?, ?> map && map.values().stream().allMatch(Renderer::isCell));
+    }
+
+    /**
+     * A non-empty list of identifiers (scalars without whitespace, such as Handles or labels): shown on one line,
+     * comma-separated, in text and in a field table.
+     */
+    private static boolean isInline(Object value) {
+        return value instanceof List<?> list && !list.isEmpty() && list.stream()
+                .allMatch(item -> isScalar(item) && item != null && !scalar(item).matches("(?s).*\\s.*"));
+    }
+
+    /** A scalar, a list of scalars, or an object of scalars. */
+    private static boolean isCell(Object value) {
+        return isScalar(value)
+                || (value instanceof List<?> l && l.stream().allMatch(Renderer::isScalar))
+                || (value instanceof Map<?, ?> m && m.values().stream().allMatch(Renderer::isScalar));
     }
 
     private static void table(StringBuilder out, List<?> rows) {
         var columns = new LinkedHashSet<String>();
         rows.forEach(row -> ((Map<?, ?>) row).keySet().forEach(k -> columns.add(String.valueOf(k))));
-        out.append("| ").append(String.join(" | ", columns)).append(" |\n");
-        out.append("|").append("---|".repeat(columns.size())).append('\n');
+        var cells = new ArrayList<List<String>>();
         for (var row : rows) {
-            var cells = new ArrayList<String>();
-            for (var column : columns) {
-                var value = ((Map<?, ?>) row).get(column);
-                cells.add(value == null ? "" : scalar(value).replace("|", "\\|"));
-            }
-            out.append("| ").append(String.join(" | ", cells)).append(" |\n");
+            cells.add(columns.stream().map(column -> cell(((Map<?, ?>) row).get(column))).toList());
         }
+        aligned(out, List.copyOf(columns), cells);
+    }
+
+    /** A Markdown table whose columns are padded with spaces to their widest cell, so it reads well unrendered. */
+    private static void aligned(StringBuilder out, List<String> header, List<List<String>> rows) {
+        var widths = new int[header.size()];
+        for (int i = 0; i < header.size(); i++) {
+            widths[i] = Math.max(3, width(header.get(i)));
+            for (var row : rows) {
+                widths[i] = Math.max(widths[i], width(row.get(i)));
+            }
+        }
+        line(out, header, widths);
+        var rule = new ArrayList<String>();
+        for (int width : widths) {
+            rule.add("-".repeat(width));
+        }
+        line(out, rule, widths);
+        rows.forEach(row -> line(out, row, widths));
+    }
+
+    private static void line(StringBuilder out, List<String> cells, int[] widths) {
+        out.append('|');
+        for (int i = 0; i < cells.size(); i++) {
+            var text = cells.get(i);
+            out.append(' ').append(text).append(" ".repeat(widths[i] - width(text))).append(" |");
+        }
+        out.append('\n');
+    }
+
+    /** The number of characters as shown, counting a surrogate pair once. */
+    private static int width(String text) {
+        return text.codePointCount(0, text.length());
+    }
+
+    /** One line of Markdown: lists joined by commas, objects as {@code key: value}, pipes and newlines escaped. */
+    private static String cell(Object value) {
+        String text;
+        if (value == null) {
+            text = "";
+        } else if (value instanceof List<?> list) {
+            text = String.join(", ", list.stream().map(Renderer::cell).toList());
+        } else if (value instanceof Map<?, ?> map) {
+            text = String.join(", ", map.entrySet().stream().map(e -> e.getKey() + ": " + cell(e.getValue()))
+                    .toList());
+        } else {
+            text = scalar(value);
+        }
+        return text.replace("|", "\\|").replace("\r\n", "<br>").replace("\n", "<br>");
     }
 
     private static boolean isScalar(Object value) {

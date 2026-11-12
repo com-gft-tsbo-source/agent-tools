@@ -10,7 +10,7 @@
 
 ## Hand-written ADRs and specs
 
-They already use Document frontmatter, so `at-doc import` (P2) can take them over unchanged. `adr/0001-document-id-and-handle.md` is the reference example:
+They already use Document frontmatter, so `at-spec import` (P2) can take them over unchanged. `adr/0001-document-id-and-handle.md` is the reference example:
 
 ```yaml
 ---

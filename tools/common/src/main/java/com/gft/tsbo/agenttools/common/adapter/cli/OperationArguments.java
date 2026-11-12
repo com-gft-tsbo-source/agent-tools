@@ -85,6 +85,10 @@ public final class OperationArguments {
             } else {
                 raw = inline != null ? inline : next(tokens, ++i, command, name);
             }
+            if (flag.isMap()) {
+                putEntry(command, values, flag, raw);
+                continue;
+            }
             var itemSchema = flag.isRepeatable() ? flag.schema().items() : flag.schema();
             put(command, values, flag, convert(command, "--" + name, itemSchema, raw));
         }
@@ -138,7 +142,8 @@ public final class OperationArguments {
             throw usage(command, "body flags need --body to be a JSON object.");
         }
         for (var entry : bodyFlags) {
-            setPath(command, (Map<String, Object>) body, entry.getKey().bodyPath(), entry.getValue());
+            setPath(command, (Map<String, Object>) body, entry.getKey().bodyPath(), entry.getValue(),
+                    entry.getKey().isMap());
         }
         if (body instanceof Map<?, ?> map && schema.isObject()) {
             for (var required : schema.required()) {
@@ -185,7 +190,8 @@ public final class OperationArguments {
     }
 
     @SuppressWarnings("unchecked")
-    private static void setPath(String command, Map<String, Object> body, List<String> path, Object value) {
+    private static void setPath(String command, Map<String, Object> body, List<String> path, Object value,
+                                boolean merge) {
         var node = body;
         for (var key : path.subList(0, path.size() - 1)) {
             var child = node.get(key);
@@ -199,7 +205,24 @@ public final class OperationArguments {
             node.put(key, child);
             node = (Map<String, Object>) child;
         }
-        node.put(path.get(path.size() - 1), value);
+        var last = path.get(path.size() - 1);
+        if (merge && node.get(last) instanceof Map<?, ?> given) {
+            var merged = new LinkedHashMap<>((Map<String, Object>) given);
+            merged.putAll((Map<String, Object>) value);
+            value = merged;
+        }
+        node.put(last, value);
+    }
+
+    /** {@code key=value} into an {@code x-cli-map} flag; the value stays a string, a later key wins. */
+    @SuppressWarnings("unchecked")
+    private static void putEntry(String command, Map<Flag, Object> values, Flag flag, String raw) {
+        var eq = raw.indexOf('=');
+        if (eq < 1) {
+            throw usage(command, "--" + flag.name() + " expects key=value, not '" + raw + "'.");
+        }
+        ((Map<String, Object>) values.computeIfAbsent(flag, f -> new LinkedHashMap<String, Object>()))
+                .put(raw.substring(0, eq), raw.substring(eq + 1));
     }
 
     @SuppressWarnings("unchecked")

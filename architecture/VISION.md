@@ -1,6 +1,6 @@
 # Vision
 
-> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; see [roadmap/map.md](roadmap/map.md). P0 is done and reviewed; P1 (P1a and P1b) is done; from P2 on, the work is tracked as Tasks in the repo's own Workspace. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; reopened and closed again on 2026-11-12 to detail P2 ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md)); see [roadmap/map.md](roadmap/map.md). P0 is done and reviewed; P1 (P1a and P1b) is done; from P2 on, the work is tracked as Tasks in the repo's own Workspace. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
 
 ## Goal
 
@@ -49,6 +49,8 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 - **Local and self-built** over third-party applications.
 - **Java OpenJDK 21**, JDK out of the box. External modules only via the **Whitelist** (snakeyaml-engine, commonmark, gson). Build: Maven + JUnit 5, with the enforcer guarding the Whitelist.
 - **GNU motto**: each Tool does one thing, well and comprehensively. Tools are separate programs sharing a `common` module; a Tool may expose several executables, each a tag-selected subset of its contract ([ADR 0005](adr/0005-tool-with-several-executables.md)).
+- **Readable by default**: `--format md` is the readable output of every Tool (tables, sections), derived generically from the JSON response, so no Tool writes formatting code ([Readable Markdown output](roadmap/tickets/025-readable-markdown-output.md)).
+- **Named after the task**: an Executable is named after the task it serves (you write specs with `at-spec`, documentation with `at-doc`). It offers only the operations that task needs, enforces that context's consistency and refuses work belonging to another Executable, even when both share one Tool and one store ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md)).
 - **Facts are not Documents**: Tools extract Facts (entities and relations) from source code into immutable, hashed Scans in `<ws>/facts/`, with deterministic ids and the Evidence Anchor location syntax, so Documents can cite them and drift shows without git ([Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)).
 - **Clean Architecture** in every Tool: core (domain + use cases) → ports → adapters.
 - **API-first**: each Tool has an OpenAPI contract. The CLI is **derived at runtime** from it by a generic dispatcher ([ADR 0002](adr/0002-cli-derived-from-openapi.md)). HTTP API and MCP follow from the same contract.
@@ -73,7 +75,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 |---|---|---|
 | [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | done (reviewed 2026-11-11) |
 | [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting; split into [P1a](roadmap/phase-1a-task-core-and-template.md) (engine, Documents, `at-task` core, `at-template`) and [P1b](roadmap/phase-1b-sets-loops-recovery.md) (Sets, Loops, recovery) | done (P1a and P1b reviewed 2026-11-11); handed over to self-hosting |
-| [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | next; tracked as Tasks (Group `p2`) |
+| [P2](roadmap/phase-2-specs-and-documents.md) | `doc` Tool with `at-spec` (specs, ADRs) and `at-doc` (other Documents, store-wide queries and checks); framework Brief + Transformation Plan | next; tracked as Tasks (Group `p2`) |
 | [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
 | [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Meta-Agent prompts, Parallel Mode | outline |

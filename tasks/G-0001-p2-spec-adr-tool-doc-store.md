@@ -3,7 +3,7 @@ id: G-01M75ED9EXBYNJAKXV3J9KCDE1
 handle: G-0001
 type: group
 title: P2 - spec/ADR Tool + doc store
-status: defined
+status: enabled
 revision: 1
 created: 2026-11-11T13:57:55.806274900Z
 updated: 2026-11-11T13:57:55.806274900Z

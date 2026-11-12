@@ -3,6 +3,12 @@ labels: [wayfinder:map]
 status: closed
 ---
 
+> **Reopened 2026-11-12** a third time for [Readable Markdown output](tickets/025-readable-markdown-output.md): `--format md` as the readable output of every Tool. Resolved the same day; the map is **closed again**.
+
+> **Reopened 2026-11-12** again for [Managing Groups](tickets/024-managing-groups.md): listing, showing, disabling, enabling and deleting Groups, `vars`/`defaults` as flags, `list` grouped by Group. Resolved the same day; the map is **closed again**.
+
+> **Reopened 2026-11-12** to detail P2 (Task T-0001 in the repo Workspace): [Spec/ADR tool and document store](tickets/023-spec-adr-tool-and-document-store.md) graduated the fog of the same name. Resolved the same day; the map is **closed again**.
+
 > **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). All four are resolved; the map was **closed again on 2026-11-10**. P0 and P1 are ready to build.
 
 # Map: Build Roadmap for agent-tools
@@ -31,6 +37,9 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Readable Markdown output](tickets/025-readable-markdown-output.md): `--format md` is every Tool's readable output, still derived generically: tables for lists of objects, sections for objects carrying tables, field/value tables for objects.
+- [Managing Groups](tickets/024-managing-groups.md): `group create|update|list|show|disable|enable|delete`; status `enabled|disabled`, disabled Groups' Tasks are skipped, not cancelled; `delete` only when disabled and unreferenced, `--cleanup` also removes done Tasks; `x-cli-map` gives `--var`/`--default`; `list` nests Tasks under their Group.
+- [Spec/ADR tool and document store](tickets/023-spec-adr-tool-and-document-store.md): one `doc` Tool, Executables `at-spec` (spec, adr) and `at-doc` (other types) named after their task, each refusing the other's writes; reads and checks store-wide in `at-doc`; `create` + edit in file + `revise`; `submit`/`approve`/`rework`/`supersede`; `validate`/`lint`/`schema`; atomic per-Executable `import`; `at-task` reads through `at-doc`.
 - [Document and Task List details settled while building P1a](tickets/022-document-details-from-p1a.md): Handle prefixes per type, mandatory `handle` field, `order` for `reorder`, input/output field names, `group` defaults to `default`, `role` values, Group status `defined`.
 - [Raw text output of one response field](tickets/021-raw-text-output.md): `x-cli-text: <property>` prints one response property raw with `--format text|md`; used by `at-template render`.
 - [Declaring executables in the contract](tickets/020-declaring-executables.md): `info.x-tool` = Tool name (artifactId, config section); executables = top-level `tags` named `at-<name>`; operation tags only name declared executables; launchers generated from them.
@@ -59,11 +68,11 @@ Settled while charting (recorded in [VISION.md](../VISION.md)): Build Roadmap vs
 
 ## Not yet specified
 
-- **Spec/ADR tool and document store (P2)**: commands, templates for specs/ADRs, how lint/validate checks document types. (Queries are settled: [Document queries](tickets/017-document-queries.md).) Whether `at-spec` becomes a second executable of `at-doc`'s Tool ([ADR 0005](../adr/0005-tool-with-several-executables.md)).
 - **prompt-runner (P3)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
 - **source-inventory (P3)**: Fact format, storage and P3 content are settled ([Source inventory facts](tickets/018-source-inventory-facts.md)). Still open: the built-in kind list and Extractor declaration format in detail, the manifest-file catalogue for build units; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
 - **Orchestrator (P5)**: selection, stop conditions and retries are settled ([Task model](tickets/007-task-model.md), [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md)), as are its judgement calls and the Stop Summary ([Prompt inventory](tickets/009-prompt-inventory.md)). Still open: the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
 - **Review gates**: the mechanism is settled (per-Task `review` field, checklist partials per Document Type). Still open: the default `review` setting per role/Document Type, and the content of the built-in checklists.
+- **Group hierarchy and shared variables**: nested Groups, and inheriting or propagating variables across Groups, including shared secrets such as API keys (deferred by [Managing Groups](tickets/024-managing-groups.md); today the Workspace config is the only layer above Groups).
 - **Parallel Mode**: how the human grants it and how it is scoped.
 - **Test Project setup**: how the Test Project is provisioned as Workspaces (Migration; Documentation Transformation feeding a separate Creation) and what end-to-end checks each phase runs against them.
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).

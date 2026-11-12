@@ -119,6 +119,7 @@ components:
           type: array
           items: {type: string}
         weight: {type: number}
+        labels: {type: object, x-cli-map: true, x-cli-name: label, description: Free key=value labels.}
         meta:
           type: object
           properties:

@@ -56,7 +56,7 @@ class TemplateCliTest {
                 ---
                 Wave 1 Prompt for {{ .task.handle }} on {{ .vars.table }} in {{ .vars.project }}.
                 {{ template "_partials/at-task-commands" . }}""");
-        ok(task, "at-task", "group", "add", "--body", "{\"key\": \"wave-1\", \"title\": \"Wave 1\", "
+        ok(task, "at-task", "group", "create", "--body", "{\"key\": \"wave-1\", \"title\": \"Wave 1\", "
                 + "\"vars\": {\"table\": \"orders\"}}");
         ok(task, "at-task", "create", "--title", "Analyse", "--group", "wave-1", "--template", "work-on-task");
 

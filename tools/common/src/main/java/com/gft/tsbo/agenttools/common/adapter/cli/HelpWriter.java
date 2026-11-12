@@ -114,6 +114,9 @@ public final class HelpWriter {
         if (flag.isBoolean()) {
             return "--" + flag.name() + ", --no-" + flag.name();
         }
+        if (flag.isMap()) {
+            return "--" + flag.name() + " <key=value> ...";
+        }
         var schema = flag.isRepeatable() ? flag.schema().items() : flag.schema();
         var placeholder = schema != null && !schema.enumValues().isEmpty()
                 ? schema.enumValues().stream().map(String::valueOf).collect(Collectors.joining("|"))
@@ -129,7 +132,7 @@ public final class HelpWriter {
         if (required) {
             parts.add("Required.");
         }
-        if (schema != null && schema.isArray()) {
+        if (schema != null && (schema.isArray() || schema.cliMap())) {
             parts.add("Repeatable.");
         }
         if (defaultValue != null) {

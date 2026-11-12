@@ -15,9 +15,11 @@ import java.util.Map;
  * @param items       element schema of an array, or {@code null}
  * @param enumValues  allowed values, empty when unrestricted
  * @param defaultValue the {@code default}, or {@code null}
+ * @param cliName     the {@code x-cli-name} of a body property, or {@code null}
+ * @param cliMap      {@code x-cli-map}: a free-form object offered as a repeatable {@code key=value} flag
  */
 public record Schema(String type, String description, Map<String, Schema> properties, List<String> required,
-                     Schema items, List<Object> enumValues, Object defaultValue) {
+                     Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap) {
 
     public Schema {
         properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
@@ -26,7 +28,7 @@ public record Schema(String type, String description, Map<String, Schema> proper
     }
 
     public static Schema ofType(String type) {
-        return new Schema(type, null, Map.of(), List.of(), null, List.of(), null);
+        return new Schema(type, null, Map.of(), List.of(), null, List.of(), null, null, false);
     }
 
     public boolean isObject() {

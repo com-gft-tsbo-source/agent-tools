@@ -17,6 +17,7 @@
    - The contract checks run at startup. A violation makes every command of the executable exit 1 and list the violations.
 3. `adapter/cli/<Tool>Module implements ToolModule` is the composition root: one `OperationHandler` per operationId (a missing or extra handler is an internal error). Register it in `src/main/resources/META-INF/services/com.gft.tsbo.agenttools.common.port.operation.ToolModule`.
 4. Handlers stay thin. They convert the `OperationRequest` into a use-case call and return `Result.ok(record)` or, when the operation streams, `Result.stopped(reason, data)`. Expected failures are thrown as `ToolException(Problem.…)`. Formatting and exit codes belong to the dispatcher. If a command seems to need CLI-specific code, the contract is wrong.
+5. `--format md` is every Tool's readable output, derived from the response by `adapter.cli.Renderer`: a list of flat objects becomes a table, objects carrying lists become sections. Shape responses so they read well that way, and check the md output of a new command.
 
 ## Package layout
 

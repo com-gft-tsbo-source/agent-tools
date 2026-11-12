@@ -128,7 +128,7 @@ All entries in a Workspace's Task directory — Groups, Tasks, Sets and Loops; e
 _Avoid_: backlog, queue, task file
 
 **Group**:
-An entry in the Task List, defined before the Tasks that belong to it, carrying a title, variables and default Task fields; usually one phase or wave of a Transformation Plan.
+An entry in the Task List, defined before the Tasks that belong to it, carrying a title, variables and default Task fields; usually one phase or wave of a Transformation Plan. A disabled Group keeps its Tasks but none of them is started until it is enabled again.
 _Avoid_: phase (reserved for the Build Roadmap), epic, wave
 
 **Default Group**:
@@ -210,8 +210,12 @@ One AI CLI invocation on a rendered prompt, acting in a single role, reading inp
 _Avoid_: bot, assistant, worker
 
 **Tool**:
-A deterministic Java CLI program that does one thing well, exposed through one or more executables that each offer a subset of its operations; contains no AI.
+A deterministic Java CLI program that does one thing well, exposed through one or more Executables that each offer a subset of its operations; contains no AI.
 _Avoid_: utility, script, agent
+
+**Executable**:
+One `at-<name>` command of a Tool, named after the task it serves; it offers only the operations that task needs and refuses work that belongs to another Executable's context.
+_Avoid_: command (that is one operation), binary, launcher
 
 **Orchestrator**:
 The Agent that drives a Transformation: it delegates tasks to sub-agents via Tools, has Meta-Agents build those tasks, and loops in the human when information is missing, a blocker is raised, or a review state is reached.

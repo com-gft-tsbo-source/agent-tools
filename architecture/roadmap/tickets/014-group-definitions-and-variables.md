@@ -21,6 +21,8 @@ To decide:
 
 ## Resolution
 
+> Amended by [Managing Groups](024-managing-groups.md): `group.add` is renamed `group create`; `group list`, `show`, `disable`, `enable`, `delete` added; Group status is `enabled | disabled`.
+
 > Amended by [Document and Task List details settled while building P1a](022-document-details-from-p1a.md): a Group's `status` is always `defined`; `order` stores Group order changed by `reorder`.
 
 Terms added/changed in `CONTEXT.md`: Task List (new), Group (redefined), Default Group (new).

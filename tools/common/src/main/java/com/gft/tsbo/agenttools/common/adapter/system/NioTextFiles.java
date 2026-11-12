@@ -73,6 +73,15 @@ public final class NioTextFiles implements TextFiles {
     }
 
     @Override
+    public void delete(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot delete " + path, e);
+        }
+    }
+
+    @Override
     public List<Path> glob(Path root, String glob) {
         if (!Files.isDirectory(root)) {
             return List.of();

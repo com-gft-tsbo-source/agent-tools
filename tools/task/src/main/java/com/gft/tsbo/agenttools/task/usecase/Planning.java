@@ -12,7 +12,9 @@ import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -28,6 +30,8 @@ final class Planning {
             "depends-on", "inputs", "outputs", "group", "role", "template", "review");
     private static final List<String> OPEN_ONLY = List.of("depends-on", "inputs", "outputs", "group", "role",
             "template", "review");
+    static final String ENABLED = "enabled";
+    static final String DISABLED = "disabled";
 
     private final TaskListContext context;
     private final ReadModel read;
@@ -46,7 +50,7 @@ final class Planning {
         fields.put("key", Entry.DEFAULT_GROUP);
         fields.put("vars", Map.of());
         fields.put("defaults", Map.of());
-        context.tasks().create(new NewDocument(Entry.GROUP, "Default", "defined", context.settings().author(), null,
+        context.tasks().create(new NewDocument(Entry.GROUP, "Default", ENABLED, context.settings().author(), null,
                 List.of(), fields, "Tasks created without a group.\n", TaskList.directory(context.workspace())),
                 new Handle("G", 0));
     }
@@ -56,7 +60,7 @@ final class Planning {
         var order = context.order();
         String groupKey = body.get("group") instanceof String g ? g : Entry.DEFAULT_GROUP;
         var group = order.group(groupKey).orElseThrow(() -> new ToolException(Problem.rejected(
-                "Group '" + groupKey + "' does not exist; add it with group.add first.")));
+                "Group '" + groupKey + "' does not exist; create it with group create first.")));
         String type = body.get("type") instanceof String t ? t : Entry.TASK;
         List<String> allowed;
         try {
@@ -172,7 +176,7 @@ final class Planning {
                 fm -> fm.put("status", TaskState.CANCELLED.text()), null, false);
     }
 
-    Map<String, Object> addGroup(Map<String, Object> body) {
+    Map<String, Object> createGroup(Map<String, Object> body) {
         ensureDefaultGroup();
         String key = String.valueOf(body.get("key"));
         if (context.order().group(key).isPresent()) {
@@ -181,27 +185,171 @@ final class Planning {
         var fields = new LinkedHashMap<String, Object>();
         fields.put("key", key);
         fields.put("vars", body.getOrDefault("vars", Map.of()));
-        fields.put("defaults", body.getOrDefault("defaults", Map.of()));
+        fields.put("defaults", typedDefaults(Entry.map(body.get("defaults"))));
         String description = body.get("description") instanceof String s ? s : "";
         var stored = context.tasks().create(new NewDocument(Entry.GROUP, String.valueOf(body.get("title")),
-                "defined", context.settings().author(), null, List.of(), fields, description,
+                ENABLED, context.settings().author(), null, List.of(), fields, description,
                 TaskList.directory(context.workspace())));
         return read.detail(stored.entry().id().toString());
     }
 
+    /** {@code vars} and {@code defaults} are merged entry by entry; {@code unset} removes entries first. */
     Map<String, Object> updateGroup(String ref, long revision, Map<String, Object> body) {
         var g = context.group(ref);
+        var unset = body.get("unset") instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.<String>of();
+        for (var entry : unset) {
+            if (!entry.startsWith("var.") && !entry.startsWith("default.")) {
+                throw ToolException.usage("--unset takes var.<key> or default.<field>, not '" + entry + "'.");
+            }
+        }
         var stored = context.tasks().update(g.id(), revision, doc -> {
             var fm = new LinkedHashMap<>(doc.frontmatter());
-            for (var key : List.of("title", "vars", "defaults")) {
-                if (body.containsKey(key)) {
-                    fm.put(key, body.get(key));
-                }
+            if (body.get("title") instanceof String title) {
+                fm.put("title", title);
             }
+            fm.put("vars", merged(fm.get("vars"), "var.", unset, Entry.map(body.get("vars"))));
+            fm.put("defaults", merged(fm.get("defaults"), "default.", unset,
+                    typedDefaults(Entry.map(body.get("defaults")))));
             String text = body.get("description") instanceof String s ? s : doc.body();
             return new Document(fm, text);
         });
         return read.detail(stored.entry().id().toString());
+    }
+
+    private static Map<String, Object> merged(Object current, String prefix, List<String> unset,
+            Map<String, Object> changes) {
+        var out = new LinkedHashMap<>(Entry.map(current));
+        unset.stream().filter(u -> u.startsWith(prefix)).forEach(u -> out.remove(u.substring(prefix.length())));
+        out.putAll(changes);
+        return out;
+    }
+
+    /** {@code --default} values arrive as text; they take the type the Task schema declares for the field. */
+    private Map<String, Object> typedDefaults(Map<String, Object> defaults) {
+        var schema = context.tasks().types().type(Entry.TASK).map(DocumentType::schema).orElse(null);
+        var out = new LinkedHashMap<String, Object>();
+        defaults.forEach((field, value) -> {
+            var declared = schema == null ? null : schema.properties().get(field);
+            if (declared == null) {
+                throw ToolException.usage("Default '" + field + "' is not a Task field.");
+            }
+            out.put(field, value instanceof String text && declared.type() != null
+                    ? typed(field, declared.type(), text) : value);
+        });
+        return out;
+    }
+
+    private static Object typed(String field, String type, String text) {
+        try {
+            return switch (type) {
+                case "integer" -> Long.parseLong(text.strip());
+                case "number" -> Double.parseDouble(text.strip());
+                case "boolean" -> switch (text.strip()) {
+                    case "true" -> true;
+                    case "false" -> false;
+                    default -> throw new NumberFormatException(text);
+                };
+                case "array" -> text.isBlank() ? List.of() : Arrays.stream(text.split(",")).map(String::strip).toList();
+                default -> text;
+            };
+        } catch (NumberFormatException e) {
+            throw ToolException.usage("Default '" + field + "' expects " + type + ", not '" + text + "'.");
+        }
+    }
+
+    /** {@code enabled} switches a Group on, otherwise off; the reason is kept while it is off. */
+    Map<String, Object> switchGroup(String ref, long revision, boolean enabled, String reason) {
+        var g = context.group(ref);
+        if (g.disabled() != enabled) {
+            throw new ToolException(Problem.rejected("Group " + g.handle() + " is already "
+                    + (enabled ? ENABLED : DISABLED) + "."));
+        }
+        var stored = context.tasks().update(g.id(), revision, doc -> {
+            var fm = new LinkedHashMap<>(doc.frontmatter());
+            fm.put("status", enabled ? ENABLED : DISABLED);
+            fm.remove("reason");
+            if (!enabled && reason != null) {
+                fm.put("reason", reason);
+            }
+            return new Document(fm, doc.body());
+        });
+        return read.detail(stored.entry().id().toString());
+    }
+
+    /**
+     * Deletes a disabled Group with its Tasks, Sets, Loops and their snapshots; refused while one of them runs or
+     * awaits review, is done (unless {@code cleanup}), or is referred to from outside the Group.
+     */
+    Map<String, Object> deleteGroup(String ref, boolean cleanup, boolean dryRun) {
+        var g = context.group(ref);
+        if (Entry.DEFAULT_GROUP.equals(g.group())) {
+            throw new ToolException(Problem.rejected("The Default Group cannot be deleted."));
+        }
+        if (!g.disabled()) {
+            throw new ToolException(Problem.rejected("Group " + g.handle() + " is enabled; disable it first."));
+        }
+        var entries = context.entries();
+        var byId = context.byIdOrHandle(entries);
+        var members = new PlannedOrder(entries).tasks().stream().filter(e -> e.group().equals(g.group())).toList();
+        var memberIds = members.stream().map(Entry::id).toList();
+        var violations = new ArrayList<String>();
+        for (var m : members) {
+            if (m.state() == TaskState.IN_PROGRESS || m.state() == TaskState.IN_REVIEW) {
+                violations.add(m.handle() + " is " + m.status() + ".");
+            } else if (m.state() == TaskState.DONE && !cleanup) {
+                violations.add(m.handle() + " is done; --cleanup deletes completed work too.");
+            }
+        }
+        for (var e : entries) {
+            if (!e.isWork() || e.group().equals(g.group())) {
+                continue;
+            }
+            for (var target : references(e)) {
+                var t = byId.get(target);
+                if (t != null && memberIds.contains(t.id())) {
+                    violations.add(e.handle() + " in '" + e.group() + "' refers to " + t.handle() + ".");
+                }
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new ToolException(Problem.rejected("Group " + g.handle() + " cannot be deleted.")
+                    .with("violations", violations));
+        }
+        var snapshots = members.stream().filter(Entry::isSet).flatMap(s -> context.snapshots(s).stream()).toList();
+        if (!dryRun) {
+            snapshots.forEach(context.files()::delete);
+            for (var m : members) {
+                context.tasks().delete(m.id(), context.settings().author());
+            }
+            context.tasks().delete(g.id(), context.settings().author());
+        }
+        var result = new LinkedHashMap<String, Object>();
+        result.put("group", g.handle().toString());
+        result.put("deleted", members.stream().map(m -> m.handle().toString()).toList());
+        result.put("snapshots", snapshots.stream().map(context.workspace()::relativize).toList());
+        result.put("dry-run", dryRun);
+        return result;
+    }
+
+    /** What an entry names by ID or Handle: dependencies, Loop inputs, Sets, generators and Update targets. */
+    private static List<String> references(Entry e) {
+        var out = new ArrayList<>(e.dependsOn());
+        for (var input : e.fm().get("inputs") instanceof List<?> l ? l : List.of()) {
+            if (Entry.map(input).get("from") instanceof String from) {
+                out.add(from);
+            }
+        }
+        var generator = Entry.map(e.fm().get("generator"));
+        for (var key : List.of("outputs-of", "task")) {
+            if (generator.get(key) instanceof String target) {
+                out.add(target);
+            }
+        }
+        if (Entry.map(e.fm().get("for-each")).get("set") instanceof String set) {
+            out.add(set);
+        }
+        e.string("update").ifPresent(out::add);
+        return out;
     }
 
     Map<String, Object> reorder(String ref, String before, String after) {

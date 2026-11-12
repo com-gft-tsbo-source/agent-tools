@@ -4,13 +4,15 @@ handle: T-0008
 type: task
 title: Write the framework's Transformation Brief
 status: open
-revision: 1
+revision: 3
 created: 2026-11-11T13:57:59.837409200Z
-updated: 2026-11-11T13:57:59.837409200Z
+updated: 2026-11-12T09:20:23.418289900Z
 author: agent:meta
 refs:
-  - rel: depends-on
-    id: T-01M75EDBCCSNPX4FMGYVZZPX23
+  - id: T-01M75EDBCCSNPX4FMGYVZZPX23
+    rel: depends-on
+  - id: T-01M75EDBXVBS4069041CR026AX
+    rel: depends-on
 group: p2
 role: author
 review: human
@@ -23,3 +25,5 @@ A brief (kind creation) derived from architecture/VISION.md: Java 21, the Whitel
 ## History
 
 - 2026-11-11T13:57:59.814648Z agent:meta — created
+- 2026-11-12T09:19:57.950385500Z agent:meta — updated depends-on
+- 2026-11-12T09:20:23.418289900Z agent:meta — updated depends-on

@@ -2,11 +2,11 @@
 id: T-01M75EDBCCSNPX4FMGYVZZPX23
 handle: T-0004
 type: task
-title: Build at-doc import
+title: Build import in at-doc and at-spec
 status: open
-revision: 1
+revision: 2
 created: 2026-11-11T13:57:57.788802200Z
-updated: 2026-11-11T13:57:57.788802200Z
+updated: 2026-11-12T09:19:56.088256Z
 author: agent:meta
 refs:
   - id: T-01M75EDAEBMPR34DPKV7KMWMKQ
@@ -17,8 +17,9 @@ rework: 0
 attempts: 0
 blockers: []
 ---
-Generic at-doc import <file|dir>: validate against the type schema, assign the Document ID and revision 1, keep the Handle if free ('Self-hosting Workspace' item 5). See architecture/roadmap/phase-2-specs-and-documents.md and the tickets it links.
+import <file|dir> in each Executable for its own types: validate against the type schema, assign Document ID and revision 1, keep the Handle if free; atomic, refuse a source holding a foreign type (exit 2, listing the files). See architecture/roadmap/phase-2-specs-and-documents.md and 'Spec/ADR tool and document store'.
 
 ## History
 
 - 2026-11-11T13:57:57.768383200Z agent:meta — created
+- 2026-11-12T09:19:56.086529100Z agent:meta — updated title, description

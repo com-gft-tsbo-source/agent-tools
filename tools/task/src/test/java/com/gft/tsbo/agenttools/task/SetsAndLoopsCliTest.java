@@ -61,8 +61,10 @@ class SetsAndLoopsCliTest {
         return handled;
     }
 
+    /** All Tasks in Planned Order, across their Groups. */
     private List<?> list() {
-        return (List<?>) ok("list").json();
+        var groups = (List<?>) ok("list").jsonObject().get("groups");
+        return groups.stream().flatMap(g -> ((List<?>) ((Map<?, ?>) g).get("tasks")).stream()).toList();
     }
 
     private static boolean bash() {
@@ -109,7 +111,7 @@ class SetsAndLoopsCliTest {
 
     @Test
     void anUpdateTaskChangesOnlyLoopsExpandedAfterIt() {
-        json("group", "add", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"items\": \"a\\nb\"}}");
+        json("group", "create", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"items\": \"a\\nb\"}}");
         create("{\"type\": \"set\", \"title\": \"Items\", \"group\": \"g\", "
                 + "\"generator\": {\"template\": \"{{ .vars.items }}\"}}");
         create("{\"type\": \"loop\", \"title\": \"First\", \"group\": \"g\", \"for-each\": {\"set\": \"S-0001\"}, "

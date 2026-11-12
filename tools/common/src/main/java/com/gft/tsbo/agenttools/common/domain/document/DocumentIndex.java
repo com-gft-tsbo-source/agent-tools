@@ -42,6 +42,14 @@ public final class DocumentIndex {
         return new Handle(prefix, highest + 1);
     }
 
+    /** Removes the entry; nothing happens when it is not indexed. */
+    public void remove(DocumentId id) {
+        var previous = byId.remove(id);
+        if (previous != null) {
+            byHandle.remove(previous.handle());
+        }
+    }
+
     /**
      * Adds or replaces the entry for its Document ID.
      *

@@ -62,6 +62,18 @@ class CliTest {
         }
 
         @Test
+        void mapFieldsTakeRepeatedKeyValueFlagsMergedIntoTheBody() {
+            var run = cli.run("at-sample", "item", "add", "inbox", "--title", "T", "--body",
+                    "{\"title\":\"T\",\"labels\":{\"kept\":\"yes\",\"colour\":\"red\"}}",
+                    "--label", "colour=blue", "--label", "eq=a=b");
+            var help = cli.run("at-sample", "item", "add", "--help");
+
+            assertEquals(0, run.exit(), run.stderr());
+            assertEquals(Map.of("kept", "yes", "colour", "blue", "eq", "a=b"), at(run.json(), "body", "labels"));
+            assertTrue(help.stdout().contains("--label <key=value> ..."), help.stdout());
+        }
+
+        @Test
         void bodyFlagTakesJsonAndFlagsOverrideItsFields() {
             var run = cli.run("at-sample", "item", "add", "inbox",
                     "--body", "{\"title\":\"From JSON\",\"children\":[{\"title\":\"c\"}],\"meta\":{\"owner\":{\"name\":\"X\"}}}",
@@ -125,6 +137,8 @@ class CliTest {
         @Test
         void missingRequiredBodyField() {
             assertUsage(cli.run("at-sample", "item", "add", "inbox"), "missing required flag '--title'");
+            assertUsage(cli.run("at-sample", "item", "add", "inbox", "--title", "T", "--label", "nokey"),
+                    "--label expects key=value");
         }
 
         @Test
@@ -228,7 +242,7 @@ class CliTest {
 
             assertEquals(Map.of("executable", "at-sample", "tool", "sample", "version", "dev", "contract", "2.3.4"), json.json());
             assertTrue(text.stdout().contains("contract: 2.3.4"), text.stdout());
-            assertTrue(md.stdout().contains("- **contract**: 2.3.4"), md.stdout());
+            assertTrue(md.stdout().contains("| contract   | 2.3.4     |"), md.stdout());
         }
     }
 
@@ -257,7 +271,7 @@ class CliTest {
 
             var table = renderer.render(List.of(Map.of("id", "T-1"), Map.of("id", "T-2")), OutputFormat.MD);
 
-            assertEquals("| id |\n|---|\n| T-1 |\n| T-2 |\n", table);
+            assertEquals("| id  |\n| --- |\n| T-1 |\n| T-2 |\n", table);
         }
 
         @Test

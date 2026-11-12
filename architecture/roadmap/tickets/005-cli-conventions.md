@@ -15,6 +15,8 @@ Starting point from [OpenAPI to CLI mapping](004-openapi-cli-mapping.md): exit c
 
 ## Resolution
 
+> Amended by [Readable Markdown output](025-readable-markdown-output.md): `--format md` is the readable output of every Tool, rendered generically by tables and sections.
+
 > Amended by [Declaring executables in the contract](020-declaring-executables.md): launcher names (item 8) equal the contract's top-level `tags` (`at-<name>`), not `info.x-tool`, which is the Tool name.
 
 1. **stdout**: always JSON by default; `--format text|md` for humans (a personal default may be set in the user config). No TTY detection.

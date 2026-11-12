@@ -230,10 +230,7 @@ final class Iteration {
     }
 
     private List<Path> snapshots(Entry set) {
-        var base = context.workspace().root().resolve(set.index().path());
-        String prefix = base.getFileName().toString().replaceFirst("\\.md$", "") + ".items.";
-        return context.files().list(base.getParent()).stream()
-                .filter(p -> p.getFileName().toString().startsWith(prefix)).toList();
+        return context.snapshots(set);
     }
 
     private Path snapshotPath(Entry set, int number) {
