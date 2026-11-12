@@ -13,6 +13,8 @@ Writing the Document handling and the built-in type schemas (`types/`) showed de
 
 ## Resolution
 
+> Amended by [Managing Groups](024-managing-groups.md): a Group's `status` is `enabled | disabled` (item 7).
+
 Proposed by the agent, confirmed by the human.
 
 1. **Handle prefixes**: `brief` BRIEF, `analysis` ANALYSIS, `spec` SPEC, `adr` ADR, `transformation-plan` PLAN, `group` G, `task` T, `set` S, `loop` L, `finding` FINDING, `review-report` REVIEW, `run` RUN. A type schema declares its prefix as `x-prefix`.
