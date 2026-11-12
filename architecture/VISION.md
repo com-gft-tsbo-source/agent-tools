@@ -1,6 +1,6 @@
 # Vision
 
-> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; see [roadmap/map.md](roadmap/map.md). P0 is done and reviewed; P1 is split into P1a (done) and P1b (in progress). Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
+> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; see [roadmap/map.md](roadmap/map.md). P0 is done and reviewed; P1 (P1a and P1b) is done; from P2 on, the work is tracked as Tasks in the repo's own Workspace. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [adr/](adr/).
 
 ## Goal
 
@@ -72,8 +72,8 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | Phase | Content | Status |
 |---|---|---|
 | [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | done (reviewed 2026-11-11) |
-| [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting; split into [P1a](roadmap/phase-1a-task-core-and-template.md) (engine, Documents, `at-task` core, `at-template`) and [P1b](roadmap/phase-1b-sets-loops-recovery.md) (Sets, Loops, recovery) | P1a done (reviewed 2026-11-11); P1b in progress |
-| [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | outline |
+| [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting; split into [P1a](roadmap/phase-1a-task-core-and-template.md) (engine, Documents, `at-task` core, `at-template`) and [P1b](roadmap/phase-1b-sets-loops-recovery.md) (Sets, Loops, recovery) | done (P1a and P1b reviewed 2026-11-11); handed over to self-hosting |
+| [P2](roadmap/phase-2-specs-and-documents.md) | `at-spec` + `at-doc` (incl. `import`); framework Brief + Transformation Plan | next; tracked as Tasks (Group `p2`) |
 | [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
 | [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Meta-Agent prompts, Parallel Mode | outline |

@@ -132,6 +132,76 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/release:
+    post:
+      operationId: release
+      tags: [at-task]
+      summary: Return a running Task to open after its Run ended without finish or blocker add.
+      description: |
+        Called by prompt-runner (or a human). aborted (cause outside the Task) costs no attempt; failed
+        counts one, and above the attempts limit raises a Blocker. Not an Agent Command.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Run'
+        - name: outcome
+          in: query
+          required: true
+          description: Why the Run ended.
+          schema: {type: string, enum: [aborted, failed]}
+        - name: reason
+          in: query
+          description: Recorded in the History.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /recovery:
+    post:
+      operationId: recover
+      tags: [at-task]
+      summary: Release every running Task whose Lease has expired, as aborted.
+      responses:
+        '200':
+          description: The released Tasks.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /redo:
+    post:
+      operationId: redo
+      tags: [at-task]
+      summary: Reopen done or in-review Tasks and, transitively, what depends on them.
+      description: |
+        Running Tasks are released (aborted) first. Redoing a Set or Loop cancels the Loops' instances and
+        opens them again for a new production and expansion. Approved outputs stay frozen; the next finish
+        produces superseding Documents. --dry-run lists the whole chain without changing anything.
+      parameters:
+        - name: entry
+          in: query
+          description: The Task, Set or Loop to redo.
+          schema: {type: string}
+        - name: group
+          in: query
+          description: Redo the Tasks of this Group (e.g. after its vars changed).
+          schema: {type: string}
+        - name: status
+          in: query
+          description: With --group, which Tasks to reopen; done and in-review by default.
+          schema:
+            type: array
+            items: {type: string, enum: [done, in-review]}
+        - name: dry-run
+          in: query
+          description: Only list what would change.
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: What was (or would be) reopened, released, cancelled and reset.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}/log:
     post:
       operationId: log
@@ -361,6 +431,24 @@ components:
         render: {type: boolean, description: false switches rendering off.}
         delims: {type: array, items: {type: string}, description: '[left, right] instead of {{ }}.'}
         command: {type: string, description: Makes a Command Task (no role, no template).}
+        callable: {type: boolean, description: A Command Task only a Set's task generator runs.}
+        update: {type: string, description: Makes an Update Task that recalculates this Set when next reaches it.}
+        type: {type: string, enum: [task, set, loop], description: The entry to create; task by default.}
+        generator:
+          type: object
+          description: 'Set: exactly one of command, task, template, list, outputs-of (all templates).'
+        # A Set's 'format' (lines | jsonl) is accepted in --body only: as a flag it would clash with --format.
+        separator: {type: string, enum: [newline, 'null'], description: 'Set, lines: newline or \0.'}
+        key: {type: string, description: 'Set: the item field that identifies an item.'}
+        mode: {type: string, enum: [static, positional, dynamic], description: 'Set: when it is calculated.'}
+        timeout: {type: string, description: 'Set: time limit such as 30s, 10m, 1h.'}
+        for-each:
+          type: object
+          description: 'Loop: {set, as?, batch?, batch-as?, index-as?, filter?}.'
+        do:
+          type: array
+          items: {type: object}
+          description: 'Loop: the steps of one round (a Task by default, or type set / loop).'
     TaskChanges:
       type: object
       properties:

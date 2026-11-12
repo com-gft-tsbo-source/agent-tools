@@ -15,6 +15,8 @@ public record Entry(DocumentIndex.Entry index) {
 
     public static final String GROUP = "group";
     public static final String TASK = "task";
+    public static final String SET = "set";
+    public static final String LOOP = "loop";
     public static final String DEFAULT_GROUP = "default";
 
     public Map<String, Object> fm() {
@@ -35,6 +37,19 @@ public record Entry(DocumentIndex.Entry index) {
 
     public boolean isTask() {
         return TASK.equals(index.type());
+    }
+
+    public boolean isSet() {
+        return SET.equals(index.type());
+    }
+
+    public boolean isLoop() {
+        return LOOP.equals(index.type());
+    }
+
+    /** A Task, Set or Loop: an entry with a place in Planned Order (Groups have none). */
+    public boolean isWork() {
+        return isTask() || isSet() || isLoop();
     }
 
     public String status() {
@@ -85,6 +100,12 @@ public record Entry(DocumentIndex.Entry index) {
         return ids;
     }
 
+    /** Whether this entry has a {@code derives-from} reference to {@code other} (an Instance of a Loop). */
+    public boolean derivesFrom(Entry other) {
+        return maps(fm().get("refs")).stream().anyMatch(r -> "derives-from".equals(r.get("rel"))
+                && (other.id().equals(r.get("id")) || other.handle().toString().equals(r.get("id"))));
+    }
+
     public List<Map<String, Object>> blockers() {
         return maps(fm().get("blockers"));
     }
@@ -105,6 +126,13 @@ public record Entry(DocumentIndex.Entry index) {
         return fm().get(field) instanceof String s ? Optional.of(s) : Optional.empty();
     }
 
+    /** {@code raw} as a mapping; empty if it is none. */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> map(Object raw) {
+        return raw instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+    }
+
+    /** The mappings in {@code raw}; empty if it is no list. */
     @SuppressWarnings("unchecked")
     public static List<Map<String, Object>> maps(Object raw) {
         var out = new ArrayList<Map<String, Object>>();

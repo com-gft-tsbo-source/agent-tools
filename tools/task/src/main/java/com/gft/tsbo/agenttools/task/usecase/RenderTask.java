@@ -47,6 +47,11 @@ public final class RenderTask {
         public String review() {
             return fields.get("review") instanceof String r ? r : "none";
         }
+
+        /** A rendered list field ({@code inputs}, {@code outputs}) as its mappings; empty if it is not set. */
+        public List<Map<String, Object>> maps(String field) {
+            return Entry.maps(fields.get(field));
+        }
     }
 
     private final Map<String, Object> configVars;
@@ -64,36 +69,15 @@ public final class RenderTask {
      */
     public Rendered render(Map<String, Object> task, String body, Entry group,
             Function<List<Map<String, Object>>, Map<String, Object>> inputs) {
-        boolean render = !Boolean.FALSE.equals(task.get("render"));
-        var delims = task.get("delims") instanceof List<?> d && d.size() == 2
-                ? List.of(String.valueOf(d.get(0)), String.valueOf(d.get(1))) : List.of("{{", "}}");
-        String where = String.valueOf(task.get("handle"));
-
-        var vars = new LinkedHashMap<String, Object>(configVars);
-        var sources = new LinkedHashMap<String, String>();
-        configVars.keySet().forEach(k -> sources.put(k, "workspace config"));
-        vars.putAll(briefVars);
-        briefVars.keySet().forEach(k -> sources.put(k, "brief"));
-        if (group != null) {
-            var groupVars = map(group.fm().get("vars"));
-            layer(vars, groupVars, render, delims, where + " (Group " + group.group() + ") vars");
-            groupVars.keySet().forEach(k -> sources.put(k, "group " + group.group()));
-        }
-        var taskVars = map(task.get("vars"));
-        layer(vars, taskVars, render, delims, where + " vars");
-        taskVars.keySet().forEach(k -> sources.put(k, "task " + where));
-
-        var structural = new LinkedHashMap<String, Object>();
-        for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command")) {
-            if (task.get(key) != null) {
-                structural.put(key, task.get(key));
-            }
-        }
-        var data = new LinkedHashMap<String, Object>();
-        data.put("task", structural);
-        data.put("group", group == null ? Map.of("key", Entry.DEFAULT_GROUP, "title", "Default")
-                : Map.of("key", group.group(), "title", group.title()));
-        data.put("vars", vars);
+        var scope = scope(task, group, Map.of());
+        boolean render = scope.render();
+        var delims = scope.delims();
+        String where = scope.where();
+        var data = scope.data();
+        var vars = scope.vars();
+        var sources = scope.sources();
+        @SuppressWarnings("unchecked")
+        var structural = (Map<String, Object>) data.get("task");
 
         var fields = new LinkedHashMap<String, Object>();
         for (var field : RENDERED) {
@@ -111,8 +95,7 @@ public final class RenderTask {
         }
         String description = History.description(body);
         if (!description.isBlank()) {
-            var rendered = fields.get("inputs") instanceof List<?> l ? Entry.maps(l) : List.<Map<String, Object>>of();
-            data.put("inputs", inputs.apply(rendered));
+            data.put("inputs", inputs.apply(Entry.maps(fields.get("inputs"))));
         }
         if (render) {
             description = renderString(description, data, delims, where + " body");
@@ -120,11 +103,75 @@ public final class RenderTask {
         return new Rendered(fields, description, vars, sources);
     }
 
-    private static void layer(Map<String, Object> vars, Map<String, Object> layer, boolean render, List<String> delims,
-            String where) {
+    /** The render data of one entry: {@code task.*}, {@code group.*}, the merged {@code vars.*}, iteration values. */
+    private record Scope(Map<String, Object> data, Map<String, Object> vars, Map<String, String> sources,
+                         boolean render, List<String> delims, String where) {
+    }
+
+    private static final List<String> NAMESPACES = List.of("task", "group", "vars", "inputs");
+
+    /**
+     * @param extra iteration values not yet frozen into the entry (a Loop being expanded, a Set produced for a
+     *              round); the entry's own {@code iteration.vars} come first
+     */
+    private Scope scope(Map<String, Object> task, Entry group, Map<String, Object> extra) {
+        boolean render = !Boolean.FALSE.equals(task.get("render"));
+        var delims = task.get("delims") instanceof List<?> d && d.size() == 2
+                ? List.of(String.valueOf(d.get(0)), String.valueOf(d.get(1))) : List.of("{{", "}}");
+        String where = String.valueOf(task.get("handle"));
+        var iteration = new LinkedHashMap<String, Object>(Entry.map(Entry.map(task.get("iteration")).get("vars")));
+        iteration.putAll(extra);
+        NAMESPACES.forEach(iteration::remove);
+
+        var vars = new LinkedHashMap<String, Object>(configVars);
+        var sources = new LinkedHashMap<String, String>();
+        configVars.keySet().forEach(k -> sources.put(k, "workspace config"));
+        vars.putAll(briefVars);
+        briefVars.keySet().forEach(k -> sources.put(k, "brief"));
+        if (group != null) {
+            var groupVars = Entry.map(group.fm().get("vars"));
+            layer(vars, groupVars, iteration, render, delims, where + " (Group " + group.group() + ") vars");
+            groupVars.keySet().forEach(k -> sources.put(k, "group " + group.group()));
+        }
+        var taskVars = Entry.map(task.get("vars"));
+        layer(vars, taskVars, iteration, render, delims, where + " vars");
+        taskVars.keySet().forEach(k -> sources.put(k, "task " + where));
+        vars.putAll(iteration);
+        iteration.keySet().forEach(k -> sources.put(k, "iteration"));
+
+        var structural = new LinkedHashMap<String, Object>();
+        for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command")) {
+            if (task.get(key) != null) {
+                structural.put(key, task.get(key));
+            }
+        }
+        var data = new LinkedHashMap<String, Object>(iteration);
+        data.put("task", structural);
+        data.put("group", group == null ? Map.of("key", Entry.DEFAULT_GROUP, "title", "Default")
+                : Map.of("key", group.group(), "title", group.title()));
+        data.put("vars", vars);
+        return new Scope(data, vars, sources, render, delims, where);
+    }
+
+    /**
+     * Renders one value (a Set generator, a Loop filter or step) in an entry's scope; strings anywhere in lists and
+     * maps are templates.
+     *
+     * @throws RenderException naming {@code what}
+     */
+    public Object renderValue(Map<String, Object> entry, Entry group, Object value, Map<String, Object> extra,
+            String what) {
+        var scope = scope(entry, group, extra);
+        return scope.render() ? renderTree(value, scope.data(), scope.delims(), scope.where() + " " + what) : value;
+    }
+
+    private static void layer(Map<String, Object> vars, Map<String, Object> layer, Map<String, Object> iteration,
+            boolean render, List<String> delims, String where) {
         for (var entry : layer.entrySet()) {
-            Object value = render ? renderTree(entry.getValue(), Map.of("vars", new LinkedHashMap<>(vars)), delims,
-                    where + "." + entry.getKey()) : entry.getValue();
+            var data = new LinkedHashMap<String, Object>(iteration);
+            data.put("vars", new LinkedHashMap<>(vars));
+            Object value = render ? renderTree(entry.getValue(), data, delims, where + "." + entry.getKey())
+                    : entry.getValue();
             vars.put(entry.getKey(), value);
         }
     }
@@ -158,10 +205,5 @@ public final class RenderTask {
         } catch (TemplateException e) {
             throw new RenderException(e.getMessage());
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> map(Object raw) {
-        return raw instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
     }
 }

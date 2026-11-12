@@ -25,16 +25,41 @@ public final class PlannedOrder {
         for (int i = 0; i < groups.size(); i++) {
             groupRank.put(groups.get(i).group(), i);
         }
-        this.tasks = order(entries.stream().filter(Entry::isTask).toList());
+        this.tasks = order(entries.stream().filter(Entry::isWork).toList());
     }
 
     public List<Entry> groups() {
         return groups;
     }
 
-    /** All Tasks in Planned Order. */
+    /** All Tasks, Sets and Loops in Planned Order. */
     public List<Entry> tasks() {
         return tasks;
+    }
+
+    /** The Instance Tasks, Sets and Loops a Loop was expanded into (they derive from it). */
+    public List<Entry> instancesOf(Entry loop) {
+        return tasks.stream().filter(e -> e.derivesFrom(loop)).toList();
+    }
+
+    /**
+     * Done for depending on it: a Task or Set that is {@code done}; a Loop once expanded with every instance done
+     * or cancelled (recursively for nested Loops).
+     */
+    public boolean isDone(Entry entry) {
+        if (!entry.isLoop()) {
+            return entry.state() == TaskState.DONE;
+        }
+        return entry.state() != TaskState.OPEN && instancesOf(entry).stream()
+                .allMatch(i -> i.state() == TaskState.CANCELLED || isDone(i));
+    }
+
+    /** The state shown for an entry; a Loop's is derived from its instances. */
+    public String derivedStatus(Entry entry) {
+        if (!entry.isLoop() || entry.state() == TaskState.OPEN) {
+            return entry.status();
+        }
+        return isDone(entry) ? TaskState.DONE.text() : TaskState.IN_PROGRESS.text();
     }
 
     public Optional<Entry> group(String key) {

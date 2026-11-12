@@ -4,17 +4,21 @@ import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Config;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
 import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.adapter.system.ProcessShell;
+import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.usecase.TaskList;
 import java.security.SecureRandom;
 import java.util.LinkedHashMap;
@@ -22,8 +26,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 
-/** Composition root of {@code at-task}: wires the Task List to the Workspace's files, one handler per operation. */
-public final class TaskModule implements ToolModule {
+/**
+ * Composition root of {@code at-task}: wires the Task List to the Workspace's files, one handler per operation.
+ * Also provides {@link TaskPrompts} for {@code at-template render --task}.
+ */
+public final class TaskModule implements ToolModule, TaskPrompts {
 
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
@@ -35,7 +42,8 @@ public final class TaskModule implements ToolModule {
 
     @Override
     public Map<String, Object> configDefaults() {
-        return Map.of("task", Map.of("attempts-limit", 2L, "rework-limit", 2L));
+        return Map.of("task", Map.of("attempts-limit", 2L, "rework-limit", 2L, "lease-minutes", 120L,
+                "shell", "bash"));
     }
 
     @Override
@@ -64,6 +72,11 @@ public final class TaskModule implements ToolModule {
         h.put("progress", ok((list, r) -> list.progress()));
         h.put("reindex", ok((list, r) -> list.reindex()));
         h.put("lint", ok((list, r) -> list.lint()));
+        h.put("release", ok((list, r) -> list.release(task(r), r.string("run").orElse(null),
+                r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
+        h.put("recover", ok((list, r) -> list.recover()));
+        h.put("redo", ok((list, r) -> list.redo(r.string("entry").orElse(null), r.string("group").orElse(null),
+                strings(r.parameter("status").orElse(List.of())), r.flag("dry-run"))));
         return h;
     }
 
@@ -71,8 +84,13 @@ public final class TaskModule implements ToolModule {
         return (request, context) -> Result.ok(call.apply(taskList(context), request));
     }
 
-    /** The Task List of the context's Workspace; also used by {@code at-template render --task}. */
-    public TaskList taskList(InvocationContext context) {
+    @Override
+    public PromptData promptData(InvocationContext context, String task) {
+        return taskList(context).promptData(task);
+    }
+
+    /** The Task List of the context's Workspace. */
+    private TaskList taskList(InvocationContext context) {
         var workspace = context.requireWorkspace();
         var files = context.files();
         var random = new SecureRandom();
@@ -87,7 +105,7 @@ public final class TaskModule implements ToolModule {
         var searchPath = new TemplateSearchPath(files, workspace.root(), context.environment().installation(),
                 TemplateSearchPath.configured(context.config()), List.of());
         return new TaskList(workspace, taskStore, documentStore, files, context.clock(), settings(context),
-                searchPath, codec);
+                searchPath, codec, json, new ProcessShell());
     }
 
     private TypeRegistry loadTypes(InvocationContext context) {
@@ -95,17 +113,25 @@ public final class TaskModule implements ToolModule {
                 context.workspace());
     }
 
-    @SuppressWarnings("unchecked")
     private static TaskList.Settings settings(InvocationContext context) {
         Config config = context.config();
         String author = config.getString(Config.COMMON, "author").orElseGet(() -> "human:"
                 + context.environment().variable("USERNAME")
                         .or(() -> context.environment().variable("USER")).orElse("unknown"));
-        long attempts = config.get("task", "attempts-limit").map(v -> ((Number) v).longValue()).orElse(2L);
-        long rework = config.get("task", "rework-limit").map(v -> ((Number) v).longValue()).orElse(2L);
-        Map<String, Object> vars = config.get(Config.COMMON, "vars")
-                .filter(Map.class::isInstance).map(v -> (Map<String, Object>) v).orElse(Map.of());
-        return new TaskList.Settings(author, attempts, rework, vars);
+        Map<String, Object> vars = config.get(Config.COMMON, "vars").map(Entry::map).orElse(Map.of());
+        return new TaskList.Settings(author, number(config, "attempts-limit", 2), number(config, "rework-limit", 2),
+                number(config, "lease-minutes", 120), config.getString("task", "shell").orElse("bash"), vars);
+    }
+
+    /** A {@code task.<key>} number; environment variables arrive as text. */
+    private static long number(Config config, String key, long fallback) {
+        return config.get("task", key).map(v -> {
+            try {
+                return v instanceof Number n ? n.longValue() : Long.parseLong(String.valueOf(v).strip());
+            } catch (NumberFormatException e) {
+                throw ToolException.usage("Configuration task." + key + " must be a whole number, not '" + v + "'.");
+            }
+        }).orElse(fallback);
     }
 
     private static String task(OperationRequest request) {
