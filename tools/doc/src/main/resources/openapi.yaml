@@ -59,6 +59,26 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Summaries'}
         default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: create
+      tags: [at-doc]
+      x-agent: true
+      summary: Create a draft of one of at-doc's types with its body skeleton and return its path.
+      description: |
+        For brief, analysis, transformation-plan, review-report and finding; another type is refused (exit 2)
+        with the Executable that writes it. The body is the type's skeleton (<ws>/.agent-tools/types/<type>.body.md,
+        else the built-in one; empty without one) with {{.title}} filled in; edit the draft in the file. Refs by
+        Handle are stored as Document IDs, refs to Tasks keep the Handle. A ref to a Document missing from the
+        store or a break of the type's schema is rejected (exit 5) and nothing is written; at-doc schema <type>
+        shows the fields.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewDocument'}
+      responses:
+        '200': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
   /documents/{document}:
     get:
       operationId: show
@@ -303,6 +323,29 @@ components:
       description: Matches to skip before the --limit ones; only with --limit.
       schema: {type: integer}
   schemas:
+    NewDocument:
+      type: object
+      required: [type, title]
+      properties:
+        type: {type: string, description: 'The Document Type, e.g. review-report.'}
+        title: {type: string}
+        ref:
+          type: array
+          items: {type: string}
+          description: '<rel>=<Handle>[:<name>], e.g. reviews=T-0013; a name lets the body cite it as [text][name].'
+        refs:
+          type: array
+          description: 'References as {id, rel, name}, besides --ref.'
+          items: {type: object}
+        evidence:
+          type: array
+          description: 'Evidence Anchors {name, path, lines}; the hash is filled in.'
+          items: {type: object}
+        fields:
+          type: object
+          x-cli-map: true
+          x-cli-name: field
+          description: 'The type''s own fields, e.g. verdict=approved; a flag gives text, lists and numbers go in --body.'
     Problem:
       type: object
       description: RFC 9457 problem details, plus the exit code.
@@ -326,6 +369,11 @@ components:
           schema: {type: object}
     Issues:
       description: '{documents, errors, warnings, issues: [{severity, document, message}]}; document is a Handle, or a path for a file.'
+      content:
+        application/json:
+          schema: {type: object}
+    Created:
+      description: '{handle, id, type, title, status, revision, path}; path is relative to the Workspace root.'
       content:
         application/json:
           schema: {type: object}
