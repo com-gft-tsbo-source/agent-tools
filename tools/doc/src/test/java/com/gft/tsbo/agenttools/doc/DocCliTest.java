@@ -723,6 +723,239 @@ class DocCliTest {
     }
 
     @Nested
+    class Import {
+
+        /** A hand-written ADR in the form of architecture/adr: no id, no revision, a date as created. */
+        private void adr(String file, String handle, String title, String refs, String body) throws IOException {
+            write("incoming/adr/" + file, """
+                    ---
+                    %stype: adr
+                    title: %s
+                    status: approved
+                    created: 2026-11-10
+                    author: human:Thomas Brunko
+                    refs: %s
+                    ---
+
+                    %s""".formatted(handle == null ? "" : "handle: " + handle + "\n", title, refs, body));
+        }
+
+        private void write(String relative, String text) throws IOException {
+            var path = ws.resolve(relative);
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, text);
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<Map<String, Object>> documents(Map<String, Object> result) {
+            return (List<Map<String, Object>>) result.get("documents");
+        }
+
+        @SuppressWarnings("unchecked")
+        private Map<String, Object> frontmatter(String handle) {
+            return (Map<String, Object>) ok("at-doc", "show", handle).jsonObject().get("frontmatter");
+        }
+
+        private String body(String handle) {
+            return String.valueOf(ok("at-doc", "show", handle).jsonObject().get("body"));
+        }
+
+        private void passesLintAndValidate(String... handles) {
+            var lint = new java.util.ArrayList<>(List.of("lint"));
+            lint.addAll(List.of(handles));
+            assertEquals(List.of(), issues(ok("at-doc", lint.toArray(String[]::new)).jsonObject()));
+            var validate = new java.util.ArrayList<>(List.of("validate"));
+            validate.addAll(List.of(handles));
+            assertEquals(List.of(), issues(ok("at-doc", validate.toArray(String[]::new)).jsonObject()));
+        }
+
+        private void sampleAdrs() throws IOException {
+            adr("0002-cli.md", "ADR-0002", "The CLI is derived from OpenAPI", "[]", """
+                    # The CLI is derived from OpenAPI
+
+                    Details in [CLI conventions](../roadmap/tickets/005-cli-conventions.md).
+                    """);
+            adr("0005-several.md", "ADR-0005", "A Tool may expose several executables",
+                    "[{id: ADR-0002, rel: depends-on}]", """
+                    # A Tool may expose several executables
+
+                    The dispatcher ([ADR 0002](0002-cli.md)) filters by tag.
+                    """);
+        }
+
+        @Test
+        void aDirectoryOfAdrsKeepsHandlesAndSourceFieldsAndGetsIdentityAndRevisionOne() throws IOException {
+            sampleAdrs();
+
+            var result = ok("at-spec", "import", "incoming/adr").jsonObject();
+
+            assertEquals(2L, result.get("imported"));
+            var listed = documents(result);
+            assertEquals(List.of("incoming/adr/0002-cli.md", "incoming/adr/0005-several.md"),
+                    listed.stream().map(d -> d.get("source")).toList());
+            assertEquals(List.of("ADR-0002", "ADR-0005"), listed.stream().map(d -> d.get("handle")).toList());
+            assertEquals(List.of("", ""), listed.stream().map(d -> d.get("renumbered")).toList());
+            assertEquals("docs/adr/ADR-0002-the-cli-is-derived-from-openapi.md", listed.get(0).get("path"));
+            var fm = frontmatter("ADR-0005");
+            assertEquals(listed.get(1).get("id"), fm.get("id"));
+            assertEquals(1L, fm.get("revision"));
+            assertEquals("approved", fm.get("status"));
+            assertEquals("human:Thomas Brunko", fm.get("author"));
+            assertEquals("2026-11-10T00:00:00Z", fm.get("created"));
+            assertEquals(List.of(Map.of("id", listed.get(0).get("id"), "rel", "depends-on")), fm.get("refs"));
+            assertTrue(body("ADR-0005").contains("([ADR 0002](ADR-0002-the-cli-is-derived-from-openapi.md))"),
+                    body("ADR-0005"));
+            assertTrue(body("ADR-0002").contains("(../../incoming/roadmap/tickets/005-cli-conventions.md)"),
+                    body("ADR-0002"));
+            assertTrue(Files.exists(ws.resolve("incoming/adr/0002-cli.md")), "the source stays");
+            passesLintAndValidate("ADR-0002", "ADR-0005");
+            assertEquals(List.of("ADR-0001", "ADR-0002", "ADR-0005"), handles("at-spec", "list", "--type", "adr"));
+        }
+
+        @Test
+        void aTakenHandleIsRenumberedAndRefsAndLinksAmongTheSourceFollow() throws IOException {
+            adr("a.md", "ADR-0001", "Hand-written lexer", "[]", "Lexer.\n");
+            adr("b.md", "ADR-0003", "Token cache", "[{id: ADR-0001, rel: depends-on, name: lexer}]",
+                    "Needs the [lexer][lexer], see [the file](a.md).\n");
+            adr("c.md", null, "No handle yet", "[]", "New.\n");
+
+            var listed = documents(ok("at-spec", "import", "incoming/adr").jsonObject());
+
+            assertEquals(List.of("ADR-0004", "ADR-0003", "ADR-0005"), listed.stream().map(d -> d.get("handle"))
+                    .toList());
+            assertEquals(List.of("ADR-0001", "", ""), listed.stream().map(d -> d.get("renumbered")).toList());
+            var ref = ((List<?>) frontmatter("ADR-0003").get("refs")).get(0);
+            assertEquals(listed.get(0).get("id"), ((Map<?, ?>) ref).get("id"));
+            assertTrue(body("ADR-0003").contains("[the file](ADR-0004-hand-written-lexer.md)"), body("ADR-0003"));
+            assertTrue(body("ADR-0003").contains("[lexer]: <ADR-0004-hand-written-lexer.md> \"ADR-0004\""),
+                    body("ADR-0003"));
+            assertEquals("Use a hand-written parser", frontmatter("ADR-0001").get("title"));
+            passesLintAndValidate("ADR-0003", "ADR-0004", "ADR-0005");
+        }
+
+        @Test
+        void atDocImportsASingleFileOfItsOwnType() throws IOException {
+            write("brief.md", """
+                    ---
+                    handle: BRIEF-0001
+                    type: brief
+                    title: Port the parser
+                    status: draft
+                    created: '2026-11-09T08:00:00Z'
+                    author: human:tester
+                    refs: [{id: SPEC-0001, rel: derives-from}]
+                    kind: migration
+                    target-architecture: given
+                    goals: [same behaviour]
+                    ---
+                    Goals.
+                    """);
+
+            var listed = documents(ok("at-doc", "import", "brief.md").jsonObject());
+
+            assertEquals("BRIEF-0002", listed.get(0).get("handle"));
+            assertEquals("BRIEF-0001", listed.get(0).get("renumbered"));
+            var fm = frontmatter("BRIEF-0002");
+            assertEquals("2026-11-09T08:00:00Z", fm.get("created"));
+            assertEquals("migration", fm.get("kind"));
+            assertEquals(List.of(Map.of("id", "SPEC-" + ULID + "A1", "rel", "derives-from")), fm.get("refs"));
+            passesLintAndValidate("BRIEF-0002");
+        }
+
+        @Test
+        void aSourceHoldingAnotherExecutablesTypeIsRefusedAsAWholeNamingTheFiles() throws IOException {
+            sampleAdrs();
+            write("incoming/adr/brief.md", """
+                    ---
+                    type: brief
+                    title: A brief
+                    status: draft
+                    created: 2026-11-10
+                    author: human:tester
+                    refs: []
+                    ---
+                    """);
+
+            var run = run("at-spec", "import", "incoming/adr");
+
+            assertEquals(2, run.exit(), run.stderr());
+            var detail = String.valueOf(run.problem().get("detail"));
+            assertTrue(detail.contains("incoming/adr/brief.md (brief)"), detail);
+            assertTrue(detail.contains("at-doc import"), detail);
+            assertEquals(List.of("ADR-0001"), handles("at-spec", "list", "--type", "adr"));
+            fails(2, "at-spec import", "at-doc", "import", "incoming/adr/0002-cli.md");
+        }
+
+        @Test
+        @SuppressWarnings("unchecked")
+        void violationsAreReportedPerFileAndNothingIsWritten() throws IOException {
+            sampleAdrs();
+            adr("0006-colour.md", "ADR-0006", "Colourful", "[]", "Colour.\n");
+            var colour = ws.resolve("incoming/adr/0006-colour.md");
+            Files.writeString(colour, Files.readString(colour).replace("refs: []", "refs: []\ncolour: blue"));
+            write("incoming/adr/0007-identified.md", """
+                    ---
+                    id: ADR-01JDXK3R5Q8MZ7T2V9W4C6B0Z9
+                    revision: 3
+                    type: adr
+                    title: Already a Document
+                    status: draft
+                    created: 2026-11-10
+                    author: human:tester
+                    refs: []
+                    ---
+                    """);
+            write("incoming/adr/notes.md", "# Just notes\n");
+            write("incoming/adr/untyped.md", "---\ntitle: No type\n---\n");
+            write("incoming/adr/0008-dangling.md", """
+                    ---
+                    type: adr
+                    title: Dangling
+                    status: approved
+                    created: 2026-11-10
+                    author: human:tester
+                    refs: [{id: SPEC-0042, rel: depends-on}]
+                    ---
+                    """);
+
+            var run = run("at-spec", "import", "incoming/adr");
+
+            assertEquals(5, run.exit(), run.stderr());
+            var files = (List<Map<String, Object>>) run.problem().get("files");
+            assertEquals(List.of("incoming/adr/0006-colour.md", "incoming/adr/0007-identified.md",
+                    "incoming/adr/0008-dangling.md", "incoming/adr/notes.md", "incoming/adr/untyped.md"),
+                    files.stream().map(f -> f.get("source")).toList());
+            assertTrue(String.valueOf(files.get(0).get("violations")).contains("colour"), files.toString());
+            assertEquals(2, ((List<?>) files.get(1).get("violations")).size(), files.toString());
+            assertTrue(String.valueOf(files.get(2).get("violations")).contains("SPEC-0042"), files.toString());
+            assertTrue(String.valueOf(files.get(4).get("violations")).contains("type"), files.toString());
+            assertTrue(String.valueOf(run.problem().get("detail")).contains("Nothing was written"),
+                    String.valueOf(run.problem()));
+            assertEquals(List.of("ADR-0001"), handles("at-spec", "list", "--type", "adr"));
+            assertTrue(Files.notExists(ws.resolve("docs/adr/ADR-0002-the-cli-is-derived-from-openapi.md")));
+        }
+
+        @Test
+        void aMissingSourceIsNotFoundAndAnEmptyOneIsAUsageError() throws IOException {
+            fails(3, "nowhere", "at-spec", "import", "nowhere");
+            Files.createDirectories(ws.resolve("empty"));
+            fails(2, "no Markdown files", "at-spec", "import", "empty");
+        }
+
+        @Test
+        void markdownListsEachFileWithItsHandleAndPath() throws IOException {
+            sampleAdrs();
+
+            var md = ok("at-spec", "import", "incoming/adr", "--format", "md").stdout();
+
+            assertTrue(md.startsWith("| field    | value        |\n| -------- | ------------ |\n"
+                    + "| source   | incoming/adr |\n| imported | 2            |\n\n## documents\n\n| source "), md);
+            assertTrue(md.contains("| incoming/adr/0002-cli.md     | ADR-0002 |            | ADR-"), md);
+            assertTrue(md.contains("| docs/adr/ADR-0005-a-tool-may-expose-several-executables.md |"), md);
+        }
+    }
+
+    @Nested
     class Spec {
 
         @Test

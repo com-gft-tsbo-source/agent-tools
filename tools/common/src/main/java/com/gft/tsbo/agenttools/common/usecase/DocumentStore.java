@@ -8,6 +8,7 @@ import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
@@ -19,6 +20,7 @@ import com.gft.tsbo.agenttools.common.port.TextFiles;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -28,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.random.RandomGenerator;
+import java.util.stream.Stream;
 
 /**
  * One Tool's Documents in a Workspace (Document identity and types): files under the Tool's directories, plus
@@ -37,10 +40,27 @@ import java.util.random.RandomGenerator;
  */
 public final class DocumentStore {
 
-    /** What a caller gives to create a Document; identity, revision and timestamps are added. */
+    /**
+     * What a caller gives to create a Document; identity, revision and timestamps are added.
+     *
+     * @param created {@code null} for now; an imported Document keeps its own
+     */
     public record NewDocument(String type, String title, String status, String author, String run,
                               List<Map<String, Object>> refs, Map<String, Object> fields, String body,
-                              Path directory) {
+                              Path directory, String created) {
+
+        public NewDocument(String type, String title, String status, String author, String run,
+                List<Map<String, Object>> refs, Map<String, Object> fields, String body, Path directory) {
+            this(type, title, status, author, run, refs, fields, body, directory, null);
+        }
+    }
+
+    /** One Document of {@link #createAll}, under a Handle the caller chose. */
+    public record Creation(NewDocument document, Handle handle) {
+    }
+
+    /** A Document ready to be written, with what breaks its type's rules. */
+    private record Prepared(DocumentId id, Handle handle, Path path, Document document, List<String> violations) {
     }
 
     /** A Document with its index entry. */
@@ -252,39 +272,145 @@ public final class DocumentStore {
      * @throws IllegalArgumentException when the Handle is taken or has another type's prefix
      */
     public Stored create(NewDocument spec, Handle handle) {
-        var type = types.type(spec.type()).orElseThrow(() -> new ToolException(
-                Problem.usage("Unknown Document Type '" + spec.type() + "'.")));
-        var retired = retired();
+        var type = type(spec);
         if (handle == null) {
-            handle = index().allocate(type.prefix());
-            int floor = retired.stream().filter(h -> h.prefix().equals(type.prefix())).mapToInt(Handle::number)
-                    .max().orElse(0);
-            if (handle.number() <= floor) {
-                handle = new Handle(type.prefix(), floor + 1);
-            }
+            handle = nextHandle(type.prefix(), List.of());
         } else if (!handle.prefix().equals(type.prefix()) || index().get(handle).isPresent()
-                || retired.contains(handle)) {
+                || retired().contains(handle)) {
             throw new IllegalArgumentException("Handle " + handle + " is taken or not of type " + spec.type());
         }
         var id = new DocumentId(type.prefix(), Ulid.next(clock.millis(), random));
+        return write(id, handle, path(spec, handle), initial(id, handle, spec));
+    }
+
+    /**
+     * The next free Handle for {@code prefix}: above every indexed and retired one, and above {@code claimed}, the
+     * Handles a caller holds for Documents not written yet.
+     */
+    public Handle nextHandle(String prefix, Collection<Handle> claimed) {
+        var next = index().allocate(prefix);
+        int floor = Stream.concat(retired().stream(), claimed.stream())
+                .filter(h -> h.prefix().equals(prefix)).mapToInt(Handle::number).max().orElse(0);
+        return next.number() <= floor ? new Handle(prefix, floor + 1) : next;
+    }
+
+    /**
+     * What breaks the rules if {@code creations} were written together, one list per creation in their order; all
+     * empty when {@link #createAll} would write them. Refs among them resolve as if they were stored already. A
+     * Handle that is taken, retired, of another type or given twice is a violation.
+     *
+     * @throws ToolException usage (exit 2) for an unknown type
+     */
+    public List<List<String>> check(List<Creation> creations) {
+        return prepare(creations).stream().map(Prepared::violations).toList();
+    }
+
+    /**
+     * Writes several Documents at once, all or none, e.g. an import; each keeps its {@code created}. Refs among them
+     * are normalised to their Document IDs.
+     *
+     * @throws ToolException rejected (exit 5) with {@code documents: [{handle, violations}]} when one breaks the
+     *                       rules, as {@link #check} names them; nothing is written then
+     */
+    public List<Stored> createAll(List<Creation> creations) {
+        var prepared = prepare(creations);
+        var broken = new ArrayList<Object>();
+        for (var p : prepared) {
+            if (!p.violations().isEmpty()) {
+                var view = new LinkedHashMap<String, Object>();
+                view.put("handle", p.handle().toString());
+                view.put("violations", p.violations());
+                broken.add(view);
+            }
+        }
+        if (!broken.isEmpty()) {
+            throw new ToolException(Problem.rejected(broken.size() + " of " + prepared.size()
+                    + " Documents break the rules of their types; nothing was written.").with("documents", broken));
+        }
+        var stored = new ArrayList<Stored>();
+        for (var p : prepared) {
+            stored.add(persist(p.id(), p.handle(), p.path(), p.document()));
+        }
+        saveIndex();
+        return stored;
+    }
+
+    /** Builds each creation as it would be written; the Documents stand in the index only while refs resolve. */
+    private List<Prepared> prepare(List<Creation> creations) {
+        var retired = retired();
+        var claimed = new HashSet<Handle>();
+        var standIns = new ArrayList<DocumentId>();
+        var drafts = new ArrayList<Prepared>();
+        try {
+            for (var creation : creations) {
+                var spec = creation.document();
+                var type = type(spec);
+                var handle = creation.handle();
+                var violations = new ArrayList<String>();
+                if (!handle.prefix().equals(type.prefix())) {
+                    violations.add("Handle " + handle + " is not of type " + type.name() + ".");
+                } else if (index().get(handle).isPresent() || retired.contains(handle) || !claimed.add(handle)) {
+                    violations.add("Handle " + handle + " is taken.");
+                }
+                var id = new DocumentId(type.prefix(), Ulid.next(clock.millis(), random));
+                var path = path(spec, handle);
+                var document = initial(id, handle, spec);
+                if (violations.isEmpty()) {
+                    index().put(new Entry(id, handle, type.name(), workspace.relativize(path),
+                            document.frontmatter()));
+                    standIns.add(id);
+                }
+                drafts.add(new Prepared(id, handle, path, document, violations));
+            }
+            var out = new ArrayList<Prepared>();
+            for (var d : drafts) {
+                var violations = new ArrayList<>(d.violations());
+                var document = prepared(d.handle(), d.path(), d.document(), violations);
+                out.add(new Prepared(d.id(), d.handle(), d.path(), document, violations));
+            }
+            return out;
+        } finally {
+            standIns.forEach(index()::remove);
+        }
+    }
+
+    private DocumentType type(NewDocument spec) {
+        return types.type(spec.type()).orElseThrow(() -> new ToolException(
+                Problem.usage("Unknown Document Type '" + spec.type() + "'.")));
+    }
+
+    private static Path path(NewDocument spec, Handle handle) {
+        return spec.directory().resolve(fileName(handle, spec.title()));
+    }
+
+    /** A new Document's file name, {@code <HANDLE>-<slug>.md}. */
+    public static String fileName(Handle handle, String title) {
+        return handle + "-" + slug(title) + ".md";
+    }
+
+    /** The new Document's frontmatter in its fixed order, with the body as given. */
+    private Document initial(DocumentId id, Handle handle, NewDocument spec) {
         String now = clock.instant().toString();
         var fm = new LinkedHashMap<String, Object>();
         fm.put("id", id.toString());
         fm.put("handle", handle.toString());
         fm.put("type", spec.type());
-        fm.put("title", spec.title());
-        fm.put("status", spec.status());
+        putPresent(fm, "title", spec.title());
+        putPresent(fm, "status", spec.status());
         fm.put("revision", 1L);
-        fm.put("created", now);
+        fm.put("created", spec.created() == null ? now : spec.created());
         fm.put("updated", now);
-        fm.put("author", spec.author());
-        if (spec.run() != null) {
-            fm.put("run", spec.run());
-        }
+        putPresent(fm, "author", spec.author());
+        putPresent(fm, "run", spec.run());
         fm.put("refs", spec.refs());
         spec.fields().forEach(fm::putIfAbsent);
-        var path = spec.directory().resolve(handle + "-" + slug(spec.title()) + ".md");
-        return write(id, handle, path, new Document(fm, spec.body()));
+        return new Document(fm, spec.body());
+    }
+
+    private static void putPresent(Map<String, Object> fm, String key, Object value) {
+        if (value != null) {
+            fm.put(key, value);
+        }
     }
 
     /**
@@ -310,10 +436,25 @@ public final class DocumentStore {
     }
 
     private Stored write(DocumentId id, Handle handle, Path path, Document document) {
+        var violations = new ArrayList<String>();
+        var result = prepared(handle, path, document, violations);
+        if (!violations.isEmpty()) {
+            throw new ToolException(Problem.rejected(handle + " breaks the rules of its Document Type.")
+                    .with("violations", violations));
+        }
+        var stored = persist(id, handle, path, result);
+        saveIndex();
+        return stored;
+    }
+
+    /**
+     * The Document as it is written: Handles in refs normalised, evidence hashed, link definitions generated.
+     * Whatever breaks its type's rules goes to {@code violations}.
+     */
+    private Document prepared(Handle handle, Path path, Document document, List<String> violations) {
         var fm = new LinkedHashMap<>(document.frontmatter());
         String relative = workspace.relativize(path);
         fm.put("refs", normalisedRefs(fm.get("refs")));
-        var violations = new ArrayList<String>();
         if (fm.get("evidence") instanceof List<?> evidence) {
             fm.put("evidence", hashedEvidence(evidence, violations));
         }
@@ -325,18 +466,18 @@ public final class DocumentStore {
                 violations.add("The body cites [" + used + "], which no refs or evidence entry names.");
             }
         }
-        if (!violations.isEmpty()) {
-            throw new ToolException(Problem.rejected(handle + " breaks the rules of its Document Type.")
-                    .with("violations", violations));
-        }
-        var result = new Document(fm, body);
-        files.write(path, codec.format(result));
+        return new Document(fm, body);
+    }
+
+    /** Writes the file and its index entry; the caller saves the index. */
+    private Stored persist(DocumentId id, Handle handle, Path path, Document document) {
+        var fm = document.frontmatter();
+        files.write(path, codec.format(document));
         var stamp = files.stamp(path);
-        var entry = new Entry(id, handle, String.valueOf(fm.get("type")), relative, fm,
+        var entry = new Entry(id, handle, String.valueOf(fm.get("type")), workspace.relativize(path), fm,
                 stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> s.modified().toString()).orElse(null));
         index().put(entry);
-        saveIndex();
-        return new Stored(entry, result);
+        return new Stored(entry, document);
     }
 
     /**
@@ -558,7 +699,7 @@ public final class DocumentStore {
 
     /** A file-name slug: lower case, words joined by {@code -}, at most 40 characters. */
     public static String slug(String title) {
-        String slug = title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        String slug = (title == null ? "" : title).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
         if (slug.length() > 40) {
             slug = slug.substring(0, 40).replaceAll("-+$", "");
         }
