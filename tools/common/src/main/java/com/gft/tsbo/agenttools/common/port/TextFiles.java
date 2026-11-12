@@ -30,4 +30,10 @@ public interface TextFiles {
 
     /** The last modification time, or empty when the file does not exist. */
     Optional<Instant> modified(Path path);
+
+    /** Size and modification time, which tell a cache whether to read the file again; empty when it does not exist. */
+    Optional<Stamp> stamp(Path path);
+
+    record Stamp(long size, Instant modified) {
+    }
 }

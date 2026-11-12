@@ -17,9 +17,9 @@ public record Contract(String tool, String title, String version, String descrip
         operations = List.copyOf(operations);
     }
 
-    /** The operations an executable exposes: those tagged with its name. */
+    /** The operations an executable exposes: those tagged with its name, with the words it gives them. */
     public List<Operation> operationsOf(String executable) {
-        return operations.stream().filter(op -> op.tags().contains(executable)).toList();
+        return operations.stream().filter(op -> op.tags().contains(executable)).map(op -> op.in(executable)).toList();
     }
 
     public Optional<Operation> operation(String id) {

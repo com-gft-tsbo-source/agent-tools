@@ -13,6 +13,8 @@ Should a Tool's CLI be derived at runtime from its OpenAPI contract by a generic
 
 ## Resolution
 
+> Amended by [Commands per Executable and multi-line fields](026-commands-per-executable-and-multi-line-fields.md): an `operationId` whose first word is the Executable's name without `at-` drops that word in that Executable (`spec.list` → `at-spec list`); command words must be unique, and no command a group prefix, within each Executable.
+
 > Amended by [Managing Groups](024-managing-groups.md): `x-cli-map` makes a free-form object property a repeatable `--<name> key=value` flag.
 
 > Amended by [Raw text output of one response field](021-raw-text-output.md): a third generic extension `x-cli-text: <property>` prints only that response property, raw, with `--format text|md`.

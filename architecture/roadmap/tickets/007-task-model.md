@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Reviewing a done Task](028-reviewing-a-done-task.md): human command `review request` puts a `done` Task (or an `open` one whose last Run failed only its output checks) `in-review` without a Run, recording the kind of review.
+
 > Amended by [Document and Task List details settled while building P1a](022-document-details-from-p1a.md): `order` stores `reorder`; input/output field names; `group` defaults to `default`; `role` values.
 >
 > Amended by [Structured Findings](019-structured-findings.md): `finish` validates each `finding` output against its Finding Kind; a violation is a Failed Run (attempt counted, Blocker only above the limit), not an automatic Blocker.

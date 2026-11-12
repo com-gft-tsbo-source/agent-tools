@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
@@ -75,8 +76,8 @@ public final class TaskList {
         return planning.createGroup(body);
     }
 
-    public List<Object> groups(List<String> statuses) {
-        return read.groups(statuses);
+    public List<Object> groups(List<String> statuses, Page page) {
+        return page.apply(read.groups(statuses));
     }
 
     public Map<String, Object> showGroup(String ref) {
@@ -162,8 +163,8 @@ public final class TaskList {
         return read.show(ref);
     }
 
-    public Map<String, Object> list(List<String> states, String group, String label) {
-        return read.list(states, group, label);
+    public Map<String, Object> list(List<String> states, String group, String label, Page page) {
+        return read.list(states, group, label, page);
     }
 
     public Map<String, Object> progress() {

@@ -13,6 +13,8 @@ What should `--format md` look like, now that responses nest (e.g. `at-task list
 
 ## Resolution
 
+> Amended by [Commands per Executable and multi-line fields](026-commands-per-executable-and-multi-line-fields.md): a field of an object holding text with line breaks gets a heading of its own and is printed raw, instead of a `<br>` cell in the `field | value` table; cells of tables built from lists keep `<br>`.
+
 Decided by the human. Amends [CLI conventions](005-cli-conventions.md). No new term, no ADR.
 
 1. **Principle**: `--format md` is the readable output of every Tool that supports `--format`; `json` stays the machine format, `text` the plain one.

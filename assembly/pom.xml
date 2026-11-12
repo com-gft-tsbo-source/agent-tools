@@ -33,6 +33,10 @@
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>template</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>doc</artifactId>
+    </dependency>
   </dependencies>
 
   <build>

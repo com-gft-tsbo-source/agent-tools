@@ -66,7 +66,7 @@ class LoadContractTest {
                 "Operation 'thing' (POST /things): tag 'at-elsewhere' is not an executable the contract declares",
                 "Operation 'thing' (POST /things): has no 'default' (problem details) error response",
                 "body field 'name' and query parameter 'name' both map to '--name'",
-                "Operation 'thing' is a command and also the group prefix of 'thing.export'",
+                "'at-broken thing' (operation 'thing') is a command and also the group prefix of 'at-broken thing export'",
                 "response 200 has non-JSON content 'text/csv' but the operation has no x-cli-stream",
                 "x-cli-text 'csv' must name a property of the 200 JSON response"
         ).forEach(expected -> assertTrue(message.contains(expected), () -> "missing: " + expected + "\n" + message));
@@ -93,6 +93,53 @@ class LoadContractTest {
 
         assertTrue(e.getMessage().contains("$ref '#/components/responses/Missing' points to nothing"), e.getMessage());
         assertTrue(e.getMessage().contains("$ref 'other.yaml#/Problem' is not local"), e.getMessage());
+    }
+
+    private static final String TWO_EXECUTABLES = """
+            openapi: 3.1.0
+            info: {title: D, version: '1', x-tool: doc}
+            tags: [{name: at-doc}, {name: at-spec}]
+            paths:
+            %s
+            """;
+
+    private static String op(String path, String id, String tags) {
+        return """
+                  %s:
+                    get:
+                      operationId: %s
+                      tags: [%s]
+                      responses:
+                        '200': {description: ok, content: {application/json: {}}}
+                        default: {description: problem}
+                """.formatted(path, id, tags);
+    }
+
+    @Test
+    void anOperationLedByTheExecutableNameDropsThatWordThere() {
+        var contract = loader.load(TWO_EXECUTABLES.formatted(op("/documents", "list", "at-doc")
+                + op("/specs", "spec.list", "at-spec") + op("/specs/x", "spec.x.show", "at-spec, at-doc")), "d.yaml");
+
+        assertEquals(List.of(List.of("list")), contract.operationsOf("at-spec").stream()
+                .filter(o -> o.id().equals("spec.list")).map(o -> o.words()).toList());
+        assertEquals(List.of(List.of("x", "show")), contract.operationsOf("at-spec").stream()
+                .filter(o -> o.id().equals("spec.x.show")).map(o -> o.words()).toList());
+        assertEquals(List.of(List.of("spec", "x", "show")), contract.operationsOf("at-doc").stream()
+                .filter(o -> o.id().equals("spec.x.show")).map(o -> o.words()).toList());
+        assertEquals(List.of("spec", "list"), contract.operation("spec.list").orElseThrow().words());
+    }
+
+    @Test
+    void commandWordsMustBeUniqueWithinEachExecutable() {
+        var e = assertThrows(InvalidContractException.class, () -> loader.load(TWO_EXECUTABLES.formatted(
+                op("/documents", "list", "at-doc, at-spec") + op("/specs", "spec.list", "at-spec")
+                        + op("/a", "show", "at-spec") + op("/b", "spec.show.all", "at-spec")), "d.yaml"));
+
+        assertTrue(e.getMessage().contains("Operations 'list' and 'spec.list' are both 'at-spec list'"),
+                e.getMessage());
+        assertTrue(e.getMessage().contains("'at-spec show' (operation 'show') is a command and also the group "
+                + "prefix of 'at-spec show all' (operation 'spec.show.all')"), e.getMessage());
+        assertEquals(2, e.violations().size(), e.getMessage());
     }
 
     @Test

@@ -180,7 +180,7 @@ class CliTest {
 
         @Test
         void badFormat() {
-            assertUsage(cli.run("at-sample", "item", "list", "--format", "xml"), "--format must be json, text or md");
+            assertUsage(cli.run("at-sample", "item", "list", "--format", "xml"), "--format must be json, jsonl, text or md");
         }
     }
 

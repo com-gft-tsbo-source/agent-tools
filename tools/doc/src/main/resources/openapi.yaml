@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  title: Doc Tool
+  version: 0.1.0
+  x-tool: doc
+  description: |
+    The Documents of a Workspace in <ws>/docs/<type>/, with the index .agent-tools/index/documents.json
+    (Spec/ADR tool and document store, Document queries). at-spec works on specs and ADRs, at-doc on all other
+    Documents and reads the whole store. Every call refreshes the index from the files that changed.
+    Operations marked x-agent are Agent Commands. Documents are named by Handle (SPEC-0007) or Document ID.
+tags:
+  - name: at-doc
+    description: Read and write the Documents of a Transformation.
+  - name: at-spec
+    description: Write and read the specs and ADRs of a Transformation.
+paths:
+  /document-queries:
+    get:
+      operationId: find
+      tags: [at-doc]
+      x-agent: true
+      summary: Find the Documents matching all filters, in Handle order.
+      description: |
+        Without --status, every status except superseded. Per match id, handle, type, title, status and path,
+        plus the --fields; no bodies (use show). total counts all matches, also beyond --limit.
+      parameters:
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Where'
+        - $ref: '#/components/parameters/RefTo'
+        - $ref: '#/components/parameters/Rel'
+        - $ref: '#/components/parameters/RefFrom'
+        - $ref: '#/components/parameters/Covers'
+        - $ref: '#/components/parameters/Grep'
+        - $ref: '#/components/parameters/Fields'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200': {$ref: '#/components/responses/Summaries'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents:
+    get:
+      operationId: list
+      tags: [at-doc]
+      summary: List the Documents in Handle order, with the filters of find.
+      description: Like find, for humans; without --status, every status except superseded.
+      parameters:
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Where'
+        - $ref: '#/components/parameters/RefTo'
+        - $ref: '#/components/parameters/Rel'
+        - $ref: '#/components/parameters/RefFrom'
+        - $ref: '#/components/parameters/Covers'
+        - $ref: '#/components/parameters/Grep'
+        - $ref: '#/components/parameters/Fields'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200': {$ref: '#/components/responses/Summaries'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}:
+    get:
+      operationId: show
+      tags: [at-doc]
+      x-agent: true
+      summary: Show one Document with its frontmatter and body.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+      responses:
+        '200': {$ref: '#/components/responses/Document'}
+        default: {$ref: '#/components/responses/Problem'}
+  /index:
+    post:
+      operationId: reindex
+      tags: [at-doc]
+      summary: Rebuild the index from the files; files without a valid identity are skipped and named.
+      responses:
+        '200':
+          description: '{documents, skipped}: the number of Documents indexed and the skipped files.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /specs:
+    get:
+      operationId: spec.list
+      tags: [at-spec]
+      summary: List the specs and ADRs in Handle order.
+      description: Without --status, every status except superseded.
+      parameters:
+        - name: type
+          in: query
+          description: Only this type.
+          schema: {type: string, enum: [spec, adr]}
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Where'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200': {$ref: '#/components/responses/Summaries'}
+        default: {$ref: '#/components/responses/Problem'}
+  /specs/{document}:
+    get:
+      operationId: spec.show
+      tags: [at-spec]
+      summary: Show one spec or ADR with its frontmatter and body.
+      description: Another type is refused (exit 2) with a hint to at-doc show.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+      responses:
+        '200': {$ref: '#/components/responses/Document'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  parameters:
+    Document:
+      name: document
+      in: path
+      required: true
+      description: Handle or Document ID.
+      schema: {type: string}
+    Type:
+      name: type
+      in: query
+      description: Only Documents of this type; fields in --where and --fields are checked against its schema.
+      schema: {type: string}
+    Status:
+      name: status
+      in: query
+      description: Only these statuses (repeatable); replaces the default of all but superseded.
+      schema:
+        type: array
+        items: {type: string}
+    Where:
+      name: where
+      in: query
+      description: '<field><op><value> (repeatable), op = (equals), != (equals none) or ~ (glob); fields are dot paths such as refs.rel; on a list any element matches.'
+      schema:
+        type: array
+        items: {type: string}
+    RefTo:
+      name: ref-to
+      in: query
+      description: Only Documents referencing this one.
+      schema: {type: string}
+    Rel:
+      name: rel
+      in: query
+      description: Only references with this rel, for --ref-to and --ref-from.
+      schema: {type: string}
+    RefFrom:
+      name: ref-from
+      in: query
+      description: Only Documents this one references.
+      schema: {type: string}
+    Covers:
+      name: covers
+      in: query
+      description: '<path|glob>[:<lines>]: only Documents with an Evidence Anchor on a matching path whose lines overlap; an anchor without lines covers the whole file.'
+      schema: {type: string}
+    Grep:
+      name: grep
+      in: query
+      description: A regular expression the body must contain; scans only Documents that pass the other filters.
+      schema: {type: string}
+    Fields:
+      name: fields
+      in: query
+      description: 'Frontmatter fields added to each match, comma-separated: kind,goals.'
+      schema: {type: string}
+    Limit:
+      name: limit
+      in: query
+      description: At most this many matches; without it, all.
+      schema: {type: integer}
+    Offset:
+      name: offset
+      in: query
+      description: Matches to skip before the --limit ones; only with --limit.
+      schema: {type: integer}
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus the exit code.
+      required: [type, title, status, exit]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Summaries:
+      description: '{total, documents: [{id, handle, type, title, status, path, …fields}]}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Document:
+      description: '{handle, path, frontmatter, body}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

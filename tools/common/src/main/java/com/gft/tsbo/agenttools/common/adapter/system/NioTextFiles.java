@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -112,6 +113,18 @@ public final class NioTextFiles implements TextFiles {
             return Optional.empty();
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the time of " + path, e);
+        }
+    }
+
+    @Override
+    public Optional<Stamp> stamp(Path path) {
+        try {
+            var attributes = Files.readAttributes(path, BasicFileAttributes.class);
+            return Optional.of(new Stamp(attributes.size(), attributes.lastModifiedTime().toInstant()));
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the attributes of " + path, e);
         }
     }
 

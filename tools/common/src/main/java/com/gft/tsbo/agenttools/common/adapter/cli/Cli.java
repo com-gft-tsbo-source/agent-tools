@@ -107,7 +107,7 @@ public final class Cli {
                 return stopped.reason().exit().code();
             }
             var body = ((Result.Ok) result).body();
-            if (op.text() != null && format != OutputFormat.JSON) {
+            if (op.text() != null && (format == OutputFormat.TEXT || format == OutputFormat.MD)) {
                 services.stdout().print(renderer.raw(body, op.text()));
             } else {
                 services.stdout().print(renderer.render(body, format));

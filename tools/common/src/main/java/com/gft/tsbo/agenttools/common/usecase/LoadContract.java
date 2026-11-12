@@ -132,7 +132,7 @@ public final class LoadContract {
             var tags = list(op.get("tags")).stream().map(String::valueOf).toList();
             return new Operation(id, method, path, string(op.get("summary")), string(op.get("description")), tags,
                     List.copyOf(parameters.values()), body, bodyRequired, responses, string(op.get("x-cli-stream")),
-                    result, string(op.get("x-cli-text")), Boolean.TRUE.equals(op.get("x-agent")));
+                    result, string(op.get("x-cli-text")), Boolean.TRUE.equals(op.get("x-agent")), null);
         }
 
         private Parameter parameter(Map<String, Object> p, String where) {

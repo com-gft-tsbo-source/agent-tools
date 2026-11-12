@@ -23,9 +23,52 @@ public final class Renderer {
     public String render(Object body, OutputFormat format) {
         return switch (format) {
             case JSON -> json.writePretty(body) + "\n";
+            case JSONL -> jsonLines(tree(body));
             case TEXT -> text(tree(body));
             case MD -> markdown(tree(body));
         };
+    }
+
+    /**
+     * One compact JSON value per line: the items of the response's list (an object's single list field, scalars such
+     * as {@code total} aside), where items that each carry one list of objects under the same name give way to
+     * those objects ({@code {groups: [{tasks: […]}]}} → one Task per line). Any other response is one line.
+     */
+    private String jsonLines(Object tree) {
+        var out = new StringBuilder();
+        for (var item : lines(tree)) {
+            out.append(json.write(item)).append('\n');
+        }
+        return out.toString();
+    }
+
+    private static List<?> lines(Object tree) {
+        if (tree instanceof Map<?, ?> map) {
+            var lists = map.values().stream().filter(v -> v instanceof List).toList();
+            if (lists.size() != 1 || map.values().stream().anyMatch(v -> v instanceof Map)) {
+                return List.of(tree);
+            }
+            tree = lists.get(0);
+        }
+        var items = (List<?>) tree;
+        var keys = new LinkedHashSet<Object>();
+        for (var item : items) {
+            if (!(item instanceof Map<?, ?> map)) {
+                return items;
+            }
+            var nested = map.entrySet().stream().filter(e -> !isScalar(e.getValue())).toList();
+            if (nested.size() != 1 || !(nested.get(0).getValue() instanceof List<?> list)
+                    || !list.stream().allMatch(inner -> inner instanceof Map)) {
+                return items;
+            }
+            keys.add(nested.get(0).getKey());
+        }
+        if (keys.size() != 1) {
+            return items;
+        }
+        // One level only: the sections of a grouped response, never the lists inside its items.
+        var key = keys.iterator().next();
+        return items.stream().flatMap(item -> ((List<?>) ((Map<?, ?>) item).get(key)).stream()).toList();
     }
 
     /** One top-level property of the body, unformatted ({@code x-cli-text}), ending in a newline. */
@@ -37,7 +80,7 @@ public final class Renderer {
 
     /** One NDJSON event line, or a single readable line for text and Markdown. */
     public String event(Map<String, Object> event, OutputFormat format) {
-        if (format == OutputFormat.JSON) {
+        if (format == OutputFormat.JSON || format == OutputFormat.JSONL) {
             return json.write(event) + "\n";
         }
         var tree = (Map<?, ?>) tree(event);
@@ -142,31 +185,51 @@ public final class Renderer {
                     out.append("**").append(entry.getKey()).append("**\n\n");
                 }
                 markdownBlock(out, entry.getValue(), level + 1);
-                out.append('\n');
+                blankLine(out);
             }
         }
     }
 
+    /** Ends the block with one blank line, also after a nested block that already ended with one. */
+    private static void blankLine(StringBuilder out) {
+        if (out.length() < 2 || out.charAt(out.length() - 2) != '\n') {
+            out.append('\n');
+        }
+    }
+
     private static void markdownObject(StringBuilder out, Map<?, ?> map, int level) {
-        var fields = map.entrySet().stream().filter(e -> isScalar(e.getValue()) || isInline(e.getValue())).toList();
+        var fields = map.entrySet().stream().filter(e -> isField(e.getValue())).toList();
         if (!fields.isEmpty()) {
             aligned(out, List.of("field", "value"), fields.stream()
                     .map(e -> List.of(cell(e.getKey()), cell(e.getValue()))).toList());
             out.append('\n');
         }
         for (var entry : map.entrySet()) {
-            if (isScalar(entry.getValue()) || isInline(entry.getValue())) {
+            if (isField(entry.getValue())) {
                 continue;
             }
             out.append("#".repeat(Math.min(level, 6))).append(' ').append(entry.getKey()).append("\n\n");
-            if (entry.getValue() instanceof Map<?, ?> inner && inner.values().stream().allMatch(Renderer::isScalar)
+            if (isMultiLine(entry.getValue())) {
+                var text = (String) entry.getValue();
+                out.append(text).append(text.endsWith("\n") ? "" : "\n");
+            } else if (entry.getValue() instanceof Map<?, ?> inner && inner.values().stream().allMatch(Renderer::isScalar)
                     && !inner.isEmpty()) {
                 inner.forEach((k, v) -> out.append("- **").append(k).append("**: ").append(cell(v)).append('\n'));
             } else {
                 markdownBlock(out, entry.getValue(), level + 1);
             }
-            out.append('\n');
+            blankLine(out);
         }
+    }
+
+    /** A value shown in an object's {@code field | value} table: a one-line scalar or a list of identifiers. */
+    private static boolean isField(Object value) {
+        return (isScalar(value) && !isMultiLine(value)) || isInline(value);
+    }
+
+    /** Text with line breaks, which gets a heading of its own and is printed raw. */
+    private static boolean isMultiLine(Object value) {
+        return value instanceof String s && s.contains("\n");
     }
 
     /** A non-empty list of objects whose values all fit in a cell. */

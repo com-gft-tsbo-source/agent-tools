@@ -147,13 +147,24 @@ public final class ContractChecks {
     }
 
     /** A command must not also be the prefix of another command (`task blocker` vs `task blocker add`). */
+    /** Within each executable, commands are unique and none is the group prefix of another. */
     private static void checkGroupPrefixes(Contract contract, List<String> violations) {
-        var ids = contract.operations().stream().map(Operation::id).toList();
-        for (var id : ids) {
-            for (var other : ids) {
-                if (other.startsWith(id + ".")) {
-                    violations.add("Operation '" + id + "' is a command and also the group prefix of '" + other
-                            + "'; rename one of them.");
+        for (var executable : contract.executables()) {
+            var ops = contract.operationsOf(executable);
+            for (int i = 0; i < ops.size(); i++) {
+                var op = ops.get(i);
+                var command = executable + " " + String.join(" ", op.words());
+                for (int j = 0; j < ops.size(); j++) {
+                    var other = ops.get(j);
+                    var otherCommand = executable + " " + String.join(" ", other.words());
+                    if (j > i && command.equals(otherCommand)) {
+                        violations.add("Operations '" + op.id() + "' and '" + other.id() + "' are both '" + command
+                                + "'; rename one of them.");
+                    } else if (otherCommand.startsWith(command + " ")) {
+                        violations.add("'" + command + "' (operation '" + op.id() + "') is a command and also the "
+                                + "group prefix of '" + otherCommand + "' (operation '" + other.id()
+                                + "'); rename one of them.");
+                    }
                 }
             }
         }

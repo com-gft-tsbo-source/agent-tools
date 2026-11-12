@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.common.port.operation;
 
+import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.contract.Operation;
 
 import java.util.Collections;
@@ -32,6 +33,16 @@ public record OperationRequest(Operation operation, Map<String, Object> paramete
 
     public boolean flag(String name) {
         return Boolean.TRUE.equals(parameters.get(name));
+    }
+
+    /**
+     * The {@code limit} and {@code offset} parameters of a command returning a list (Limiting list output).
+     *
+     * @throws com.gft.tsbo.agenttools.common.domain.ToolException usage (exit 2) for an offset without a limit
+     */
+    public Page page() {
+        return Page.of(parameter("limit").map(v -> ((Number) v).longValue()).orElse(null),
+                parameter("offset").map(v -> ((Number) v).longValue()).orElse(null));
     }
 
     /** The body as an object; empty when none was given. */
