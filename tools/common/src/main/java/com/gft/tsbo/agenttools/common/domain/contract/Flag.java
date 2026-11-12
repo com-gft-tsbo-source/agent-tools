@@ -43,12 +43,12 @@ public record Flag(String name, Schema schema, boolean required, String descript
      * All flags of an operation, in contract order: query and header parameters first, then body
      * fields. Body fields that are objects become dotted flags at any depth, unless marked {@code x-cli-map};
      * arrays of objects get no flag and are set only through {@code --body}. A body field's {@code x-cli-name}
-     * replaces its last name segment.
+     * replaces its last name segment. The {@code x-cli-rest} parameter takes positionals, not a flag.
      */
     public static List<Flag> of(Operation operation) {
         var flags = new ArrayList<Flag>();
         for (var p : operation.parameters()) {
-            if (p.in() != Parameter.Location.PATH) {
+            if (p.in() != Parameter.Location.PATH && !p.rest()) {
                 var name = p.cliName() != null ? p.cliName() : kebab(p.name());
                 flags.add(new Flag(name, p.schema(), p.required(), p.description(), p, List.of()));
             }

@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * One contract operation.
@@ -60,5 +61,10 @@ public record Operation(String id, String method, String path, String summary, S
                 .filter(p -> p.in() == Parameter.Location.PATH)
                 .sorted((a, b) -> Integer.compare(path.indexOf("{" + a.name() + "}"), path.indexOf("{" + b.name() + "}")))
                 .toList();
+    }
+
+    /** The {@code x-cli-rest} parameter, which takes the positionals after the path parameters, if any. */
+    public Optional<Parameter> restParameter() {
+        return parameters.stream().filter(Parameter::rest).findFirst();
     }
 }

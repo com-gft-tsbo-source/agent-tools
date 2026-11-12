@@ -95,6 +95,17 @@ public final class ContractChecks {
     }
 
     private static void checkFlags(Operation op, String where, List<String> violations) {
+        var rests = op.parameters().stream().filter(Parameter::rest).toList();
+        for (var p : rests) {
+            if (p.in() != Parameter.Location.QUERY || p.schema() == null || !p.schema().isArray()) {
+                violations.add(where + ": " + p.in().name().toLowerCase() + " parameter '" + p.name()
+                        + "' has x-cli-rest; only a query parameter with an array schema may take the "
+                        + "remaining positionals.");
+            }
+        }
+        if (rests.size() > 1) {
+            violations.add(where + ": more than one parameter has x-cli-rest.");
+        }
         var owners = new HashMap<String, String>();
         if (op.body() != null) {
             owners.put(Flag.BODY, "the request body flag");

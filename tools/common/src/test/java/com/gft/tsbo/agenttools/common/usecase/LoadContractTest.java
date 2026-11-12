@@ -29,7 +29,7 @@ class LoadContractTest {
 
         assertEquals("sample", contract.tool());
         assertEquals(List.of("at-sample", "at-sample-admin"), contract.executables());
-        assertEquals(List.of("item.add", "item.list", "purge", "note", "run"),
+        assertEquals(List.of("item.add", "item.list", "purge", "item.check", "verify", "note", "run"),
                 contract.operations().stream().map(op -> op.id()).toList());
         var add = contract.operation("item.add").orElseThrow();
         assertEquals("group", add.pathParameters().get(0).name());
@@ -140,6 +140,31 @@ class LoadContractTest {
         assertTrue(e.getMessage().contains("'at-spec show' (operation 'show') is a command and also the group "
                 + "prefix of 'at-spec show all' (operation 'spec.show.all')"), e.getMessage());
         assertEquals(2, e.violations().size(), e.getMessage());
+    }
+
+    @Test
+    void theRestParameterIsOneArrayQueryParameterPerOperation() {
+        var yaml = TWO_EXECUTABLES.formatted("""
+                  /a/{x}:
+                    get:
+                      operationId: a
+                      tags: [at-doc]
+                      parameters:
+                        - {name: x, in: path, required: true, x-cli-rest: true, schema: {type: array}}
+                        - {name: y, in: query, x-cli-rest: true, schema: {type: string}}
+                        - {name: z, in: query, x-cli-rest: true, schema: {type: array}}
+                      responses:
+                        '200': {description: ok, content: {application/json: {}}}
+                        default: {description: problem}
+                """);
+
+        var e = assertThrows(InvalidContractException.class, () -> loader.load(yaml, "d.yaml"));
+
+        assertTrue(e.getMessage().contains("path parameter 'x' has x-cli-rest; only a query parameter "
+                + "with an array schema may"), e.getMessage());
+        assertTrue(e.getMessage().contains("query parameter 'y' has x-cli-rest; only a query parameter "
+                + "with an array schema may"), e.getMessage());
+        assertTrue(e.getMessage().contains("more than one parameter has x-cli-rest"), e.getMessage());
     }
 
     @Test

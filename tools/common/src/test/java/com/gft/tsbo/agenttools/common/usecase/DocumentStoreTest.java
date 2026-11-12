@@ -245,6 +245,19 @@ class DocumentStoreTest {
             assertEquals(1, rebuilt.skipped().size());
             assertTrue(rebuilt.skipped().get(0).startsWith("notes/stray.md"));
         }
+
+        @Test
+        void aSecondFileWithATakenHandleIsSkippedNamingTheFirst() throws IOException {
+            var stored = createNote(store(), "One");
+            var path = workspace.root().resolve(stored.entry().path());
+            Files.writeString(workspace.root().resolve("notes/NOTE-0001-twin.md"), Files.readString(path)
+                    .replace(stored.entry().id().toString(), "NOTE-01JDXK3R5Q8MZ7T2V9W4C6B0Z9"));
+
+            var skipped = store().reindex().skippedFiles();
+
+            assertEquals(List.of(new DocumentStore.Skipped("notes/NOTE-0001-twin.md",
+                    "duplicate Handle NOTE-0001, also used by notes/NOTE-0001-one.md.")), skipped);
+        }
     }
 
     @Nested
@@ -271,6 +284,36 @@ class DocumentStoreTest {
                     "refs:\n- {id: NOTE-0001, rel: depends-on}"));
             var issues = store.lint(store.read("NOTE-0001"));
             assertEquals(Severity.WARNING, issues.get(0).severity());
+        }
+
+        @Test
+        void aRefWithAnUnknownPrefixIsAnError() throws IOException {
+            var store = store();
+            var stored = createNote(store, "Note");
+            var path = workspace.root().resolve(stored.entry().path());
+            Files.writeString(path, Files.readString(path).replace("refs: []",
+                    "refs:\n- {id: NOPE-0001, rel: depends-on}"));
+
+            var issues = store.lint(store.read("NOTE-0001"));
+
+            assertEquals(1, issues.size(), issues.toString());
+            assertEquals(Severity.ERROR, issues.get(0).severity());
+            assertEquals("refs names NOPE-0001, whose prefix is no Document Type's.", issues.get(0).message());
+        }
+
+        @Test
+        void evidenceAtAnotherToolsDocumentIsAnError() throws IOException {
+            var store = store();
+            var other = createNote(store, "Other");
+            Files.createDirectories(workspace.root().resolve("elsewhere"));
+            Files.copy(workspace.root().resolve(other.entry().path()), workspace.root().resolve("elsewhere/x.md"));
+            store.create(note("Anchored", List.of(), Map.of("evidence", List.of(Map.of("path", "elsewhere/x.md"))),
+                    "Body.\n", workspace.root().resolve("notes")));
+
+            var issues = store.lint(store.read("NOTE-0002"));
+
+            assertEquals(1, issues.size(), issues.toString());
+            assertTrue(issues.get(0).message().startsWith("evidence points at the Document elsewhere/x.md"));
         }
     }
 

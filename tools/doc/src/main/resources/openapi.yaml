@@ -82,6 +82,87 @@ paths:
             application/json:
               schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
+  /document-checks:
+    get:
+      operationId: lint
+      tags: [at-doc]
+      x-agent: true
+      summary: Check Documents against every rule; each issue has a severity, errors exit 5.
+      description: |
+        Without arguments, the whole store, including files that could not be indexed (no identity, duplicate
+        Handle). Checks the effective schema, that refs resolve (refs to Tasks, Groups and Runs only by form),
+        declared rels, body link names, Evidence Anchors (stale-evidence; an error on drafts, a warning
+        otherwise), unnormalised Handles, evidence pointing at Documents and Finding Kinds (kind-mismatch, the
+        same severities as stale-evidence). With errors, the issues come in the problem details.
+      parameters:
+        - $ref: '#/components/parameters/Documents'
+      responses:
+        '200': {$ref: '#/components/responses/Issues'}
+        default: {$ref: '#/components/responses/Problem'}
+  /validations:
+    get:
+      operationId: validate
+      tags: [at-doc]
+      x-agent: true
+      summary: Check Documents or files against the effective schema of their type only; violations exit 5.
+      description: |
+        Each argument is a Handle, a Document ID or a file, also one outside the store (relative to the working
+        directory). A Finding is also checked against its Finding Kind. No other lint checks.
+      parameters:
+        - name: documents
+          in: query
+          required: true
+          x-cli-rest: true
+          description: Handles, Document IDs or files.
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Issues'}
+        default: {$ref: '#/components/responses/Problem'}
+  /types:
+    get:
+      operationId: schema
+      tags: [at-doc]
+      summary: Print the effective schemas of Document Types, with the schema files each is built from.
+      description: |
+        Without a type, all of them in name order. finding also lists its Finding Kinds; with --kind its items
+        are narrowed to that kind's closed item schema, as validate and at-task finish check them.
+      parameters:
+        - name: types
+          in: query
+          x-cli-rest: true
+          description: Document Types, e.g. spec; all without one.
+          schema:
+            type: array
+            items: {type: string}
+        - name: kind
+          in: query
+          description: Only with the type finding; narrows its items to this Finding Kind.
+          schema: {type: string}
+      responses:
+        '200':
+          description: '{types: [{type, prefix, sources, kinds | kind, schema}]}; kinds [{name, description, items, key}] for finding.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/evidence:
+    post:
+      operationId: reanchor
+      tags: [at-doc]
+      x-agent: true
+      summary: Re-hash the Evidence Anchors of a draft after checking that they still exist.
+      description: |
+        Only for drafts of at-doc's types (brief, analysis, transformation-plan, review-report, finding); an
+        approved Document stays frozen and is superseded instead. Counts as a draft edit: revision + 1, and
+        hand edits are folded in.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Reanchored'}
+        default: {$ref: '#/components/responses/Problem'}
   /specs:
     get:
       operationId: spec.list
@@ -111,6 +192,35 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Document'}
         default: {$ref: '#/components/responses/Problem'}
+  /spec-checks:
+    get:
+      operationId: spec.lint
+      tags: [at-spec]
+      x-agent: true
+      summary: Check specs and ADRs against every rule; each issue has a severity, errors exit 5.
+      description: |
+        The checks of at-doc lint, for specs and ADRs only; without arguments all of them. Another type is
+        refused (exit 2) with a hint to at-doc lint.
+      parameters:
+        - $ref: '#/components/parameters/Documents'
+      responses:
+        '200': {$ref: '#/components/responses/Issues'}
+        default: {$ref: '#/components/responses/Problem'}
+  /specs/{document}/evidence:
+    post:
+      operationId: spec.reanchor
+      tags: [at-spec]
+      x-agent: true
+      summary: Re-hash the Evidence Anchors of a draft spec or ADR after checking that they still exist.
+      description: |
+        Only for drafts; an approved one stays frozen and is superseded instead. Counts as a draft edit:
+        revision + 1, and hand edits are folded in. Another type is refused (exit 2) with a hint to at-doc.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Reanchored'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     Document:
@@ -119,6 +229,20 @@ components:
       required: true
       description: Handle or Document ID.
       schema: {type: string}
+    Documents:
+      name: documents
+      in: query
+      x-cli-rest: true
+      description: Handles or Document IDs; all without one.
+      schema:
+        type: array
+        items: {type: string}
+    Revision:
+      name: revision
+      in: query
+      required: true
+      description: The revision you last read; a newer one is a conflict (exit 4).
+      schema: {type: integer}
     Type:
       name: type
       in: query
@@ -197,6 +321,16 @@ components:
           schema: {type: object}
     Document:
       description: '{handle, path, frontmatter, body}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Issues:
+      description: '{documents, errors, warnings, issues: [{severity, document, message}]}; document is a Handle, or a path for a file.'
+      content:
+        application/json:
+          schema: {type: object}
+    Reanchored:
+      description: '{handle, path, revision, anchors: [{name, path, lines, hash, changed}]}.'
       content:
         application/json:
           schema: {type: object}

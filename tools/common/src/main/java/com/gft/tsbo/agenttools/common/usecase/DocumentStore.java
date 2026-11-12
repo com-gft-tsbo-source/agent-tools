@@ -51,7 +51,16 @@ public final class DocumentStore {
         }
     }
 
-    public record Reindexed(DocumentIndex index, List<String> skipped) {
+    /** A file in the store's directories that could not be indexed, and why. */
+    public record Skipped(String path, String reason) {
+    }
+
+    public record Reindexed(DocumentIndex index, List<Skipped> skippedFiles) {
+
+        /** The skipped files as {@code <path>: <reason>}. */
+        public List<String> skipped() {
+            return skippedFiles.stream().map(s -> s.path() + ": " + s.reason()).toList();
+        }
     }
 
     private final Workspace workspace;
@@ -125,7 +134,7 @@ public final class DocumentStore {
      */
     public Reindexed scan(List<Path> dirs) {
         var rebuilt = DocumentIndex.empty();
-        var skipped = new ArrayList<String>();
+        var skipped = new ArrayList<Skipped>();
         for (var path : documentFiles(dirs)) {
             put(rebuilt, path, skipped);
         }
@@ -140,7 +149,7 @@ public final class DocumentStore {
         var current = index();
         var byPath = new HashMap<String, Entry>();
         current.entries().forEach(e -> byPath.put(e.path(), e));
-        var skipped = new ArrayList<String>();
+        var skipped = new ArrayList<Skipped>();
         boolean changed = false;
         var seen = new HashSet<String>();
         for (var path : documentFiles(directories)) {
@@ -181,11 +190,11 @@ public final class DocumentStore {
     }
 
     /** Reads a Document file into {@code index}; a file without a valid identity is skipped and named. */
-    private void put(DocumentIndex index, Path path, List<String> skipped) {
+    private void put(DocumentIndex index, Path path, List<Skipped> skipped) {
         try {
             index.put(entry(path));
         } catch (IllegalArgumentException e) {
-            skipped.add(workspace.relativize(path) + ": " + e.getMessage());
+            skipped.add(new Skipped(workspace.relativize(path), e.getMessage()));
         }
     }
 
@@ -418,7 +427,13 @@ public final class DocumentStore {
         return out;
     }
 
-    private Optional<String> anchorHash(String path, String lines) {
+    /**
+     * The hash of an Evidence Anchor's lines as they are now.
+     *
+     * @param lines {@code null} for the whole file
+     * @return empty when the file or the line range does not exist
+     */
+    public Optional<String> anchorHash(String path, String lines) {
         if (lines != null && EvidenceAnchor.range(lines).isEmpty()) {
             return Optional.empty();
         }
@@ -465,7 +480,11 @@ public final class DocumentStore {
 
     // --- lint
 
-    /** Problems a write does not catch, or that arose since: stale anchors, unresolved refs, hand edits. */
+    /**
+     * Problems a write does not catch, or that arose since: stale anchors, the form of refs, hand edits, Findings
+     * that no longer fit their kind. Whether refs resolve is left to the caller, which knows the Tools' stores. A
+     * stale anchor or a Finding Kind mismatch is an error in a draft and a warning in a frozen Document.
+     */
     public List<DocumentIssue> lint(Stored stored) {
         var issues = new ArrayList<DocumentIssue>();
         String handle = stored.entry().handle().toString();
@@ -476,12 +495,22 @@ public final class DocumentStore {
             if (!(ref.get("id") instanceof String id)) {
                 continue;
             }
-            if (Handle.parse(id).isPresent()) {
-                issues.add(DocumentIssue.warning(handle, "refs names " + id + " by Handle; the next write "
-                        + "replaces it by its Document ID."));
-            } else if (DocumentId.parse(id).isEmpty()) {
+            var asHandle = Handle.parse(id);
+            var prefix = DocumentId.parse(id).map(DocumentId::prefix).or(() -> asHandle.map(Handle::prefix));
+            if (prefix.isEmpty()) {
                 issues.add(DocumentIssue.error(handle, "refs names '" + id + "', which is neither a Document ID "
                         + "nor a Handle."));
+            } else if (types.byPrefix(prefix.get()).isEmpty()) {
+                issues.add(DocumentIssue.error(handle, "refs names " + id + ", whose prefix is no Document Type's."));
+            } else if (asHandle.isPresent() && index().find(id).isPresent()) {
+                issues.add(DocumentIssue.warning(handle, "refs names " + id + " by Handle; the next write "
+                        + "replaces it by its Document ID."));
+            }
+        }
+        if ("finding".equals(fm.get("type"))) {
+            for (var violation : types.findingKinds().check(fm, null)) {
+                String message = "kind-mismatch: " + violation;
+                issues.add(draft ? DocumentIssue.error(handle, message) : DocumentIssue.warning(handle, message));
             }
         }
         var documentPaths = new HashSet<String>();
@@ -490,7 +519,7 @@ public final class DocumentStore {
             if (!(anchor.get("path") instanceof String path)) {
                 continue;
             }
-            if (documentPaths.contains(path)) {
+            if (documentPaths.contains(path) || isDocument(path)) {
                 issues.add(DocumentIssue.error(handle, "evidence points at the Document " + path
                         + "; reference Documents with refs."));
                 continue;
@@ -510,6 +539,19 @@ public final class DocumentStore {
             }
         }
         return issues;
+    }
+
+    /** A Markdown file with a Document ID in its frontmatter, wherever it lies (another Tool's Documents too). */
+    private boolean isDocument(String path) {
+        if (!path.endsWith(".md")) {
+            return false;
+        }
+        try {
+            return files.read(workspace.root().resolve(path)).map(text -> codec.parse(text).frontmatter().get("id"))
+                    .filter(id -> DocumentId.parse(String.valueOf(id)).isPresent()).isPresent();
+        } catch (RuntimeException unreadable) {
+            return false;
+        }
     }
 
     // --- helpers
