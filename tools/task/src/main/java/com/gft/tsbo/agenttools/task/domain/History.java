@@ -50,6 +50,24 @@ public final class History {
         return lines;
     }
 
+    /**
+     * Whether the Task's last Run failed its output checks: a {@code failed run} entry with no {@code started}
+     * after it. Edits in between, such as updates, do not count (Reviewing a done Task).
+     */
+    public static boolean lastRunFailed(String body) {
+        boolean failed = false;
+        for (var entry : entries(body)) {
+            int dash = entry.indexOf(" — ");
+            String text = dash < 0 ? entry : entry.substring(dash + 3);
+            if (text.startsWith("failed run:")) {
+                failed = true;
+            } else if (text.equals("started")) {
+                failed = false;
+            }
+        }
+        return failed;
+    }
+
     /** The body without its History, for rendering. */
     public static String description(String body) {
         String text = LinkDefinitions.strip(body);

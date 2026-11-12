@@ -3,10 +3,10 @@ id: T-01M75EDAEBMPR34DPKV7KMWMKQ
 handle: T-0002
 type: task
 title: 'Build at-doc: store, index, list, find and show'
-status: open
-revision: 13
+status: done
+revision: 15
 created: 2026-11-11T13:57:56.827797600Z
-updated: 2026-11-12T12:32:30.775827900Z
+updated: 2026-11-12T12:59:56.720389400Z
 author: agent:meta
 refs:
   - rel: depends-on
@@ -44,3 +44,5 @@ The doc Tool with its two Executables at-doc and at-spec (ADR 0005, tag-selected
 - 2026-11-12T12:24:57.260023400Z agent:coder — started
 - 2026-11-12T12:24:58.023660500Z agent:coder — failed run: No file matching tools/doc/** changed since the Run started. No file matching tools/common/** changed since the Run started.
 - 2026-11-12T12:32:30.775827900Z agent:meta — updated depends-on
+- 2026-11-12T12:52:17.018603300Z agent:coder — review requested (human): Work of 2026-11-12 (PR #13) awaits the human's review; finish could not reach in-review after redo.
+- 2026-11-12T12:59:56.720389400Z human:Thomas Brunko — approved in REVIEW-0003
