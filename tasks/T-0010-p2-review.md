@@ -4,9 +4,9 @@ handle: T-0010
 type: task
 title: P2 review
 status: open
-revision: 4
+revision: 5
 created: 2026-11-11T13:58:00.888855900Z
-updated: 2026-11-12T14:28:30.620501400Z
+updated: 2026-11-12T17:06:40.674700600Z
 author: agent:meta
 refs:
   - id: T-01M75EDAYBT38V6RZFWDBQE0NS
@@ -22,6 +22,8 @@ refs:
   - id: T-01M782EN0CM5S367Q0X0WMPFTX
     rel: depends-on
   - id: T-01M782ENH3H7RVJZPW4QG1ETRG
+    rel: depends-on
+  - id: T-01M78BK2PT177AQ4FAF196WYGE
     rel: depends-on
 group: p2
 role: reviewer
@@ -41,3 +43,4 @@ Human review of P2 against its 'done when' list before P3 starts.
 - 2026-11-12T11:27:14.262648400Z agent:meta — updated template
 - 2026-11-12T11:28:17.655973300Z agent:meta — updated outputs
 - 2026-11-12T14:28:30.620501400Z agent:meta — updated depends-on
+- 2026-11-12T17:06:40.674700600Z agent:meta — updated depends-on

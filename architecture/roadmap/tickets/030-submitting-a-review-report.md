@@ -1,0 +1,24 @@
+---
+id: 030
+title: Submitting a Review Report
+labels: [wayfinder:grilling]
+status: closed
+assignee: Thomas Brunko
+blocked_by: [7, 23]
+---
+
+## Question
+
+`at-task review submit <task> --report <REVIEW-…>` takes the verdict of any Review Report that has a `reviews` reference to the Task. [Task model](007-task-model.md) does not say which status the Review Report must have. `at-doc create` writes every Review Report as a `draft`, and REVIEW-0007 was linked to T-0013 while still a draft. That made T-0013 `done` on a verdict nobody had submitted.
+
+- Must `review submit` refuse a Review Report in `draft`? Which status is enough: `review` or `approved`?
+- Who moves the Review Report out of `draft`? If `at-task` changed it itself, it would write a Document it does not own ([Document identity and types](006-document-identity-and-types.md), item 3; [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md), item 11).
+
+## Resolution
+
+Proposed by the agent, decided by the human. Amends [Task model](007-task-model.md) (a precondition of `review submit`). No new term, no ADR.
+
+1. **`review submit` refuses a Review Report in `draft`** (exit 5), for both verdicts. `review` or `approved` is enough. The message names the command that submits it: `at-doc submit <Handle> --revision n`.
+2. **`at-task` only reads the status**, through the port `Documents` (`at-doc show`). It never changes the Review Report: the reviewer submits it with `at-doc submit` (or approves it with `at-doc approve`) before linking it. Freezing the report as a side effect of `review submit` was rejected, because only `at-doc` writes `at-doc`'s Documents.
+3. **Order**: built as its own Task in Group `p2` after T-0005 (`submit`, `approve`) and T-0006 (the port `Documents`).
+4. **REVIEW-0007**, linked to the `done` T-0013 as a `draft`, is set to `approved` by hand at the human's request, since `at-doc approve` does not exist yet.
