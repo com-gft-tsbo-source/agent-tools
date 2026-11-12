@@ -4,21 +4,25 @@ handle: T-0010
 type: task
 title: P2 review
 status: open
-revision: 3
+revision: 4
 created: 2026-11-11T13:58:00.888855900Z
-updated: 2026-11-12T11:28:17.657508900Z
+updated: 2026-11-12T14:28:30.620501400Z
 author: agent:meta
 refs:
-  - rel: depends-on
-    id: T-01M75EDAYBT38V6RZFWDBQE0NS
-  - rel: depends-on
-    id: T-01M75EDBXVBS4069041CR026AX
-  - rel: depends-on
-    id: T-01M75EDCE4NE9V01FH8R9DRF5S
-  - rel: depends-on
-    id: T-01M75EDCXD8AD9V8753ZR81695
-  - rel: depends-on
-    id: T-01M75EDDVPNZGVNP1MXTK3N7AG
+  - id: T-01M75EDAYBT38V6RZFWDBQE0NS
+    rel: depends-on
+  - id: T-01M75EDBXVBS4069041CR026AX
+    rel: depends-on
+  - id: T-01M75EDCE4NE9V01FH8R9DRF5S
+    rel: depends-on
+  - id: T-01M75EDCXD8AD9V8753ZR81695
+    rel: depends-on
+  - id: T-01M75EDDVPNZGVNP1MXTK3N7AG
+    rel: depends-on
+  - id: T-01M782EN0CM5S367Q0X0WMPFTX
+    rel: depends-on
+  - id: T-01M782ENH3H7RVJZPW4QG1ETRG
+    rel: depends-on
 group: p2
 role: reviewer
 review: human
@@ -36,3 +40,4 @@ Human review of P2 against its 'done when' list before P3 starts.
 - 2026-11-11T13:58:00.867316400Z agent:meta — created
 - 2026-11-12T11:27:14.262648400Z agent:meta — updated template
 - 2026-11-12T11:28:17.655973300Z agent:meta — updated outputs
+- 2026-11-12T14:28:30.620501400Z agent:meta — updated depends-on

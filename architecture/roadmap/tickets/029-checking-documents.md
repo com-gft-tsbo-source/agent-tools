@@ -26,3 +26,5 @@ Decided by the human while working on P2 Task T-0003. Amends OpenAPI to CLI mapp
 3. **`validate` is an Agent Command**, as Structured Findings says: Agents check a Document or Finding before `finish`.
 4. **`schema [<type>…] [--kind <name>]`**: without a type, all types; always `{types: […]}` in name order. `finding` lists its kinds (name, description, whether items are allowed, key pattern). `--kind`, only with `finding`, fixes `kind` and replaces `items` by the kind's closed item schema (with `x-key` and `x-merge`), or forbids items for a kind without them: the schema `validate` and `at-task finish` check against.
 5. **Errors stay problem details on stderr**, JSON in every format. `--format md` shows the issue table only when there are no errors. Left as a known gap.
+
+Not decided: which Executable writes a type a Workspace adds. For now the code (`Scope.owner`) gives every type other than `spec`, `adr` and at-task's and prompt-runner's types to `at-doc`, so Workspace types are written by `at-doc` and their refs must resolve in the doc store. To be settled when a Workspace first adds a type.
