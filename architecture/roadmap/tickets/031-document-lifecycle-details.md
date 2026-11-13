@@ -20,6 +20,8 @@ blocked_by: [6, 16, 23, 29, 30]
 
 ## Resolution
 
+> Amended by [Supersede chains and the written state](034-supersede-chains-and-written-state.md): approving a successor flips its whole `supersedes` chain and folds the predecessors' hand edits in (a Tool-field edit refuses it); `DocumentStore` records the written state for every store, only the doc Tool checks it; the commands take `<document>` and `--revision`.
+
 Grilled with the human before T-0005 started. Amends [Document identity and types](006-document-identity-and-types.md) (lifecycle: `approve` from `draft`, superseding a `draft` or `review`) and [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (items 5 and 7). No new term, no ADR.
 
 1. **Written state**: every Tool write records in the Document's index entry a hash of the file and its Tool fields (`id`, `handle`, `type`, `revision`, `created`, `author`, `status` and the transition fields of 6). The index stays a cache: after `reindex` the record is gone and the checks of 2 and 3 are skipped until the next Tool write.
