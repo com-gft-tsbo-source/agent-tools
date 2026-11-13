@@ -184,6 +184,77 @@ class DocumentStoreTest {
     }
 
     @Nested
+    class CreatingSeveral {
+
+        private DocumentStore.Creation creation(String title, String handle, List<Map<String, Object>> refs,
+                Map<String, Object> fields) {
+            var document = new NewDocument("note", title, "approved", "human:writer", null, refs, fields, "Body.\n",
+                    workspace.root().resolve("notes"), "2026-11-10T00:00:00Z");
+            return new DocumentStore.Creation(document, Handle.parse(handle).orElseThrow());
+        }
+
+        @Test
+        void writesAllUnderTheirHandlesKeepingCreatedAndResolvingRefsAmongThem() throws IOException {
+            var store = store();
+            var written = store.createAll(List.of(
+                    creation("Second", "NOTE-0007", List.of(Map.of("id", "NOTE-0003", "rel", "depends-on",
+                            "name", "first")), Map.of()),
+                    creation("First", "NOTE-0003", List.of(), Map.of())));
+            assertEquals(List.of("NOTE-0007", "NOTE-0003"), written.stream()
+                    .map(s -> s.entry().handle().toString()).toList());
+            var second = written.get(0).document().frontmatter();
+            assertEquals("2026-11-10T00:00:00Z", second.get("created"));
+            assertEquals("2026-11-11T09:00:00Z", second.get("updated"));
+            assertEquals("approved", second.get("status"));
+            assertEquals(1L, second.get("revision"));
+            var ref = (Map<?, ?>) ((List<?>) second.get("refs")).get(0);
+            assertEquals(written.get(1).entry().id().toString(), ref.get("id"));
+            assertTrue(written.get(0).document().body().contains("[first]: <NOTE-0003-first.md> \"NOTE-0003\""));
+            assertTrue(Files.exists(workspace.root().resolve("notes/NOTE-0003-first.md")));
+            assertEquals(2, store().reindex().index().entries().size());
+        }
+
+        @Test
+        void writesNoneWhenOneBreaksTheRulesAndReportsEachByHandle() {
+            var store = store();
+            var creations = List.of(creation("Good", "NOTE-0001", List.of(), Map.of()),
+                    creation("Bad", "NOTE-0002", List.of(), Map.of("colour", "blue")));
+            var violations = store.check(creations);
+            assertEquals(List.of(), violations.get(0));
+            assertEquals(1, violations.get(1).size(), violations.toString());
+
+            var e = assertThrows(ToolException.class, () -> store.createAll(creations));
+            assertEquals(ExitCode.REJECTED, e.problem().exit());
+            var documents = (List<?>) e.problem().extensions().get("documents");
+            assertEquals(1, documents.size());
+            assertEquals("NOTE-0002", ((Map<?, ?>) documents.get(0)).get("handle"));
+            assertFalse(Files.exists(workspace.root().resolve("notes")));
+            assertTrue(store.index().entries().isEmpty());
+        }
+
+        @Test
+        void aTakenOrDoubledHandleIsAViolation() {
+            var store = store();
+            createNote(store, "One");
+            var violations = store.check(List.of(creation("A", "NOTE-0001", List.of(), Map.of()),
+                    creation("B", "NOTE-0002", List.of(), Map.of()), creation("C", "NOTE-0002", List.of(), Map.of())));
+            assertTrue(violations.get(0).get(0).contains("NOTE-0001 is taken"), violations.toString());
+            assertEquals(List.of(), violations.get(1));
+            assertTrue(violations.get(2).get(0).contains("NOTE-0002 is taken"), violations.toString());
+        }
+
+        @Test
+        void nextHandleSkipsIndexedRetiredAndClaimedHandles() {
+            var store = store();
+            createNote(store, "One");
+            createNote(store, "Two");
+            store.delete("NOTE-0002", "human:tester");
+            assertEquals(new Handle("NOTE", 3), store.nextHandle("NOTE", List.of()));
+            assertEquals(new Handle("NOTE", 6), store.nextHandle("NOTE", List.of(new Handle("NOTE", 5))));
+        }
+    }
+
+    @Nested
     class Indexing {
 
         @Test

@@ -183,6 +183,25 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Reanchored'}
         default: {$ref: '#/components/responses/Problem'}
+  /imports/{source}:
+    post:
+      operationId: import
+      tags: [at-doc]
+      summary: Import hand-written Documents of at-doc's types from a file or directory, all or none.
+      description: |
+        A Markdown file, or every *.md directly in a directory. Each file keeps its frontmatter and, when free,
+        its Handle, and gets a Document ID and revision 1; a date-only created becomes that day's start in UTC.
+        A taken or missing Handle gets the next free one (renumbered names the one given); refs and relative
+        body links among the source's files follow, other relative links are rewritten to stay valid from
+        docs/<type>/. The source stays where it is. A source holding another Executable's type is refused as a
+        whole (exit 2, naming each file and its Executable). A file without frontmatter or type, with an id or
+        revision of its own, with a ref to a missing Document or breaking its type's schema rejects the import
+        (exit 5, every violation per file); nothing is written then.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+      responses:
+        '200': {$ref: '#/components/responses/Imported'}
+        default: {$ref: '#/components/responses/Problem'}
   /specs:
     get:
       operationId: spec.list
@@ -241,8 +260,29 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Reanchored'}
         default: {$ref: '#/components/responses/Problem'}
+  /spec-imports/{source}:
+    post:
+      operationId: spec.import
+      tags: [at-spec]
+      summary: Import hand-written specs and ADRs from a file or directory, all or none.
+      description: |
+        Like at-doc import, for specs and ADRs: each file keeps its frontmatter and, when free, its Handle, and
+        gets a Document ID and revision 1; refs and relative body links follow renumbered files. The source
+        stays where it is. Another type in the source refuses it as a whole (exit 2, with a hint to at-doc
+        import); a file that is no Document or breaks the rules rejects it (exit 5, every violation per file).
+      parameters:
+        - $ref: '#/components/parameters/Source'
+      responses:
+        '200': {$ref: '#/components/responses/Imported'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
+    Source:
+      name: source
+      in: path
+      required: true
+      description: A Markdown file or a directory of them, relative to the working directory.
+      schema: {type: string}
     Document:
       name: document
       in: path
@@ -374,6 +414,11 @@ components:
           schema: {type: object}
     Created:
       description: '{handle, id, type, title, status, revision, path}; path is relative to the Workspace root.'
+      content:
+        application/json:
+          schema: {type: object}
+    Imported:
+      description: '{source, imported, documents: [{source, handle, renumbered, id, type, title, status, path}]}; renumbered is the Handle the file gave, or empty when kept.'
       content:
         application/json:
           schema: {type: object}

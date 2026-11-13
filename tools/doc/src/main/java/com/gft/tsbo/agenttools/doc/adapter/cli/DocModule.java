@@ -18,6 +18,7 @@ import com.gft.tsbo.agenttools.doc.domain.Scope;
 import com.gft.tsbo.agenttools.doc.usecase.Checks;
 import com.gft.tsbo.agenttools.doc.usecase.Documents;
 import com.gft.tsbo.agenttools.doc.usecase.Drafts;
+import com.gft.tsbo.agenttools.doc.usecase.Imports;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -57,12 +58,23 @@ public final class DocModule implements ToolModule {
         h.put("schema", checked((checks, r) -> checks.schema(strings(r, "types"), r.string("kind").orElse(null))));
         h.put("create", (r, context) -> Result.ok(drafts(context).create(Scope.DOC, newDraft(r))));
         h.put("reanchor", (r, context) -> Result.ok(drafts(context).reanchor(Scope.DOC, document(r), revision(r))));
+        h.put("import", (r, context) -> Result.ok(imports(context).importFrom(Scope.DOC, source(r))));
         h.put("spec.list", ok((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page())));
         h.put("spec.show", ok((docs, r) -> docs.show(Scope.SPEC, document(r))));
         h.put("spec.lint", checked((checks, r) -> checks.lint(Scope.SPEC, strings(r, "documents"))));
         h.put("spec.reanchor", (r, context) -> Result.ok(drafts(context)
                 .reanchor(Scope.SPEC, document(r), revision(r))));
+        h.put("spec.import", (r, context) -> Result.ok(imports(context).importFrom(Scope.SPEC, source(r))));
         return h;
+    }
+
+    private Imports imports(InvocationContext context) {
+        return new Imports(store(context), context.files(), codec, context.environment().workingDirectory(),
+                context.requireWorkspace().root().resolve("docs"));
+    }
+
+    private static String source(OperationRequest r) {
+        return r.string("source").orElseThrow();
     }
 
     private OperationHandler ok(BiFunction<Documents, OperationRequest, Object> call) {
