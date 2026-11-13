@@ -34,6 +34,7 @@ Work branch off `main` → commits → PR to `main`. Create the PR with the `gh`
 ## Environment gotchas (Windows)
 
 - Run git through the PowerShell tool. The Bash tool's working-directory handling is unreliable on this machine.
+- Run `mvn verify` through the Bash tool, with an absolute POM path: `mvn -q -f C:/Users/tsbo/Projects/agent-tools/pom.xml verify`. From the PowerShell tool, `bash` cannot start `/usr/bin/find` ("Permission denied"), so `SetsAndLoopsCliTest` fails and the build stops at `task`. The Bash tool then reports exit 1 with "claude-…-cwd: No such file or directory"; that message is harmless, the build's own exit code counts.
 - Multi-line commit messages: write the message to a file in the scratchpad, then `git commit -F <file>`. PowerShell 5.1 splits multi-line `-m` arguments.
 - Double quotes inside arguments to native programs (e.g. a `gh` title) must be escaped as `\"` in PowerShell 5.1, or the argument is split at the spaces.
 - If `git add <dir>` fails with "unable to create temporary file", stage the files one by one.
