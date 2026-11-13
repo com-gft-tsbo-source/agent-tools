@@ -74,15 +74,37 @@ public final class Checks {
         var issues = new ArrayList<DocumentIssue>();
         for (var entry : entries) {
             try {
-                var stored = store.read(entry.id().toString());
-                issues.addAll(store.lint(stored));
-                issues.addAll(unresolvedRefs(entry.handle().toString(), stored.document().frontmatter(), index));
+                issues.addAll(issues(store.read(entry.id().toString()), index));
             } catch (ToolException e) {
                 issues.add(DocumentIssue.error(entry.handle().toString(), e.problem().detail()));
             }
         }
         skipped.forEach(s -> issues.add(DocumentIssue.error(s.path(), "not indexed: " + s.reason())));
         return report(entries.size(), issues, "in the Documents");
+    }
+
+    /**
+     * What {@code lint} reports for one Document: the store's rules, unresolved refs and hand edits the Tool did not
+     * record, which are errors for a Tool field, and for a Document that is no draft or has an open successor.
+     */
+    List<DocumentIssue> issues(DocumentStore.Stored stored, DocumentIndex index) {
+        var handle = stored.entry().handle().toString();
+        var issues = new ArrayList<>(store.lint(stored));
+        issues.addAll(unresolvedRefs(handle, stored.document().frontmatter(), index));
+        var edit = store.handEdit(stored).filter(DocumentStore.HandEdit::edited);
+        if (edit.isPresent() && !edit.get().toolFields().isEmpty()) {
+            issues.add(DocumentIssue.error(handle, "hand edit of Tool fields: " + Writes.describe(edit.get()
+                    .toolFields()) + "; every write is refused until they are restored."));
+        } else if (edit.isPresent()) {
+            var status = stored.document().frontmatter().get("status");
+            var open = Writes.openSuccessor(index, stored.entry());
+            if (!"draft".equals(status) || open.isPresent()) {
+                issues.add(DocumentIssue.error(handle, "hand edit of a frozen Document ("
+                        + (open.isPresent() ? "open successor " + open.get().handle() : String.valueOf(status))
+                        + "); rework it from review, or supersede it."));
+            }
+        }
+        return issues;
     }
 
     /**

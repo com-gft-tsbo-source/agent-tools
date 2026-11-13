@@ -263,11 +263,39 @@ class DocumentStoreTest {
             createNote(store, "One");
             createNote(store, "Two");
             store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "s"));
-            String incremental = Files.readString(workspace.index("notes"));
+            var incremental = store().index().entries().stream().map(e -> e.withWritten(null)).toList();
             Files.delete(workspace.index("notes"));
             var rebuilt = store().reindex();
             assertEquals(List.of(), rebuilt.skipped());
-            assertEquals(incremental, Files.readString(workspace.index("notes")));
+            assertEquals(incremental, List.copyOf(rebuilt.index().entries()));
+        }
+
+        @Test
+        void everyWriteRecordsTheWrittenStateAndAReindexDropsIt() throws IOException {
+            var store = store();
+            var one = createNote(store, "One");
+            assertEquals(Optional.of(new DocumentStore.HandEdit(false, Map.of())), store().handEdit(one));
+            assertEquals(1L, store().index().entries().iterator().next().written().fields().get("revision"));
+
+            store().reindex();
+
+            assertEquals(Optional.empty(), store().handEdit(store().read("NOTE-0001")));
+        }
+
+        @Test
+        void aHandEditIsToldApartAndNamesTheToolFieldsItChanged() throws IOException {
+            createNote(store(), "One");
+            var path = workspace.root().resolve("notes/NOTE-0001-one.md");
+            Files.writeString(path, Files.readString(path).replace("title: One", "title: Uno"));
+            var store = store();
+            store.refresh();
+
+            assertEquals(Optional.of(new DocumentStore.HandEdit(true, Map.of())), store.handEdit(store.read("NOTE-0001")));
+
+            Files.writeString(path, Files.readString(path).replace("status: draft", "status: approved"));
+            store.refresh();
+            var edit = store.handEdit(store.read("NOTE-0001")).orElseThrow();
+            assertEquals(Map.of("status", "draft"), edit.toolFields());
         }
 
         @Test

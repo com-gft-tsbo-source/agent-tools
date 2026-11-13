@@ -183,6 +183,83 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Reanchored'}
         default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/revisions:
+    post:
+      operationId: revise
+      tags: [at-doc]
+      x-agent: true
+      summary: Record the hand edits of a draft of at-doc's types as a new revision; without one nothing changes.
+      description: |
+        Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
+        revision + 1. Only for a draft without an open successor; a frozen one is refused (exit 5). After a
+        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Revised'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/submissions:
+    post:
+      operationId: submit
+      tags: [at-doc]
+      x-agent: true
+      summary: Submit a draft of at-doc's types for review (draft to review), recorded in submitted.
+      description: |
+        Refused (exit 5) on the errors lint reports for the Document, e.g. stale-evidence, with the issues in the
+        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Transitioned'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/approvals:
+    post:
+      operationId: approve
+      tags: [at-doc]
+      summary: Approve a draft or reviewed Document of at-doc's types, recorded in approved.
+      description: |
+        Refused (exit 5) on the errors lint reports for the Document, e.g. a hand edit after submit. Every
+        Document behind it in its supersedes chain that is not superseded yet becomes superseded, naming its
+        direct successor; a hand edit of a Tool field in one of them refuses the approve and nothing is written.
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Approved'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/reworks:
+    post:
+      operationId: rework
+      tags: [at-doc]
+      summary: Send a reviewed Document of at-doc's types back to draft, recorded in reworked.
+      description: |
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Transitioned'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/successors:
+    post:
+      operationId: supersede
+      tags: [at-doc]
+      summary: Start a new draft that supersedes a draft, reviewed or approved Document of at-doc's types.
+      description: |
+        The new draft gets a new Handle and copies title, refs, evidence, the type's own fields and the body, plus
+        a supersedes ref; its author is the caller. The old Document stays as it is, frozen, and becomes
+        superseded only when the new one is approved. One open successor at a time: a second one is refused
+        (exit 5, naming it). Evidence Anchors are copied with their hashes, so a stale one rejects the
+        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Superseding'}
+        default: {$ref: '#/components/responses/Problem'}
   /imports/{source}:
     post:
       operationId: import
@@ -219,6 +296,22 @@ paths:
         - $ref: '#/components/parameters/Offset'
       responses:
         '200': {$ref: '#/components/responses/Summaries'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: spec.create
+      tags: [at-spec]
+      x-agent: true
+      summary: Create a draft spec or ADR with its body skeleton and return its path.
+      description: |
+        Like at-doc create, for spec and adr; another type is refused (exit 2) with a hint to at-doc create.
+        The body is the type's skeleton with {{.title}} filled in; edit the draft in the file, then revise it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewDocument'}
+      responses:
+        '200': {$ref: '#/components/responses/Created'}
         default: {$ref: '#/components/responses/Problem'}
   /specs/{document}:
     get:
@@ -259,6 +352,83 @@ paths:
         - $ref: '#/components/parameters/Revision'
       responses:
         '200': {$ref: '#/components/responses/Reanchored'}
+        default: {$ref: '#/components/responses/Problem'}
+  /specs/{document}/revisions:
+    post:
+      operationId: spec.revise
+      tags: [at-spec]
+      x-agent: true
+      summary: Record the hand edits of a draft spec or ADR as a new revision; without one nothing changes.
+      description: |
+        Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
+        revision + 1. Only for a draft without an open successor; a frozen one is refused (exit 5). After a
+        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Revised'}
+        default: {$ref: '#/components/responses/Problem'}
+  /specs/{document}/submissions:
+    post:
+      operationId: spec.submit
+      tags: [at-spec]
+      x-agent: true
+      summary: Submit a draft spec or ADR for review (draft to review), recorded in submitted.
+      description: |
+        Refused (exit 5) on the errors lint reports for the Document, e.g. stale-evidence, with the issues in the
+        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Transitioned'}
+        default: {$ref: '#/components/responses/Problem'}
+  /specs/{document}/approvals:
+    post:
+      operationId: spec.approve
+      tags: [at-spec]
+      summary: Approve a draft or reviewed spec or ADR, recorded in approved.
+      description: |
+        Refused (exit 5) on the errors lint reports for the Document, e.g. a hand edit after submit. Every
+        Document behind it in its supersedes chain that is not superseded yet becomes superseded, naming its
+        direct successor; a hand edit of a Tool field in one of them refuses the approve and nothing is written.
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Approved'}
+        default: {$ref: '#/components/responses/Problem'}
+  /specs/{document}/reworks:
+    post:
+      operationId: spec.rework
+      tags: [at-spec]
+      summary: Send a reviewed spec or ADR back to draft, recorded in reworked.
+      description: |
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Transitioned'}
+        default: {$ref: '#/components/responses/Problem'}
+  /specs/{document}/successors:
+    post:
+      operationId: spec.supersede
+      tags: [at-spec]
+      summary: Start a new draft that supersedes a draft, reviewed or approved spec or ADR.
+      description: |
+        The new draft gets a new Handle and copies title, refs, evidence, the type's own fields and the body, plus
+        a supersedes ref; its author is the caller. The old Document stays as it is, frozen, and becomes
+        superseded only when the new one is approved. One open successor at a time: a second one is refused
+        (exit 5, naming it). Evidence Anchors are copied with their hashes, so a stale one rejects the
+        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Superseding'}
         default: {$ref: '#/components/responses/Problem'}
   /spec-imports/{source}:
     post:
@@ -419,6 +589,26 @@ components:
           schema: {type: object}
     Imported:
       description: '{source, imported, documents: [{source, handle, renumbered, id, type, title, status, path}]}; renumbered is the Handle the file gave, or empty when kept.'
+      content:
+        application/json:
+          schema: {type: object}
+    Revised:
+      description: '{handle, id, type, status, revision, path, changed}; changed is false when there was no hand edit.'
+      content:
+        application/json:
+          schema: {type: object}
+    Transitioned:
+      description: '{handle, id, type, status, revision, path}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Approved:
+      description: '{handle, id, type, status, revision, path, superseded}; superseded lists the Handles of the predecessors it flipped.'
+      content:
+        application/json:
+          schema: {type: object}
+    Superseding:
+      description: '{handle, id, type, status, revision, path, supersedes}: the new draft; supersedes is the Handle it replaces.'
       content:
         application/json:
           schema: {type: object}

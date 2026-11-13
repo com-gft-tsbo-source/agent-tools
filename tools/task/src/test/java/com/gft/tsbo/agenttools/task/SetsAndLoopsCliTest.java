@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import java.io.IOException;
@@ -189,7 +190,8 @@ class SetsAndLoopsCliTest {
 
         String incremental = Files.readString(ws.resolve(".agent-tools/index/tasks.json"));
         ok("reindex");
-        assertEquals(incremental, Files.readString(ws.resolve(".agent-tools/index/tasks.json")));
+        assertEquals(withoutWrittenState(incremental),
+                withoutWrittenState(Files.readString(ws.resolve(".agent-tools/index/tasks.json"))));
     }
 
     @Test
@@ -236,5 +238,13 @@ class SetsAndLoopsCliTest {
                 + "\"for-each\": {\"set\": \"S-0001\"}, \"do\": [{\"type\": \"set\", \"mode\": \"static\", "
                 + "\"generator\": {\"list\": [1]}}]}");
         assertEquals(5, run.exit(), run.stderr());
+    }
+
+    /** The index without the written state, which a reindex drops (Supersede chains and the written state). */
+    @SuppressWarnings("unchecked")
+    private static Object withoutWrittenState(String index) {
+        var tree = (Map<String, Object>) new GsonJsonCodec().parse(index);
+        ((List<Map<String, Object>>) tree.get("documents")).forEach(d -> d.remove("written"));
+        return tree;
     }
 }

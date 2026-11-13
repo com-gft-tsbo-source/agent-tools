@@ -19,6 +19,7 @@ import com.gft.tsbo.agenttools.doc.usecase.Checks;
 import com.gft.tsbo.agenttools.doc.usecase.Documents;
 import com.gft.tsbo.agenttools.doc.usecase.Drafts;
 import com.gft.tsbo.agenttools.doc.usecase.Imports;
+import com.gft.tsbo.agenttools.doc.usecase.Lifecycle;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -59,13 +60,32 @@ public final class DocModule implements ToolModule {
         h.put("create", (r, context) -> Result.ok(drafts(context).create(Scope.DOC, newDraft(r))));
         h.put("reanchor", (r, context) -> Result.ok(drafts(context).reanchor(Scope.DOC, document(r), revision(r))));
         h.put("import", (r, context) -> Result.ok(imports(context).importFrom(Scope.DOC, source(r))));
+        lifecycle(h, "", Scope.DOC);
         h.put("spec.list", ok((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page())));
         h.put("spec.show", ok((docs, r) -> docs.show(Scope.SPEC, document(r))));
         h.put("spec.lint", checked((checks, r) -> checks.lint(Scope.SPEC, strings(r, "documents"))));
+        h.put("spec.create", (r, context) -> Result.ok(drafts(context).create(Scope.SPEC, newDraft(r))));
+        lifecycle(h, "spec.", Scope.SPEC);
         h.put("spec.reanchor", (r, context) -> Result.ok(drafts(context)
                 .reanchor(Scope.SPEC, document(r), revision(r))));
         h.put("spec.import", (r, context) -> Result.ok(imports(context).importFrom(Scope.SPEC, source(r))));
         return h;
+    }
+
+    /** {@code revise}, {@code submit}, {@code approve}, {@code rework}, {@code supersede} within {@code scope}. */
+    private void lifecycle(Map<String, OperationHandler> h, String prefix, Scope scope) {
+        h.put(prefix + "revise", (r, c) -> Result.ok(lifecycle(c).revise(scope, document(r), revision(r))));
+        h.put(prefix + "submit", (r, c) -> Result.ok(lifecycle(c).submit(scope, document(r), revision(r))));
+        h.put(prefix + "approve", (r, c) -> Result.ok(lifecycle(c).approve(scope, document(r), revision(r))));
+        h.put(prefix + "rework", (r, c) -> Result.ok(lifecycle(c).rework(scope, document(r), revision(r))));
+        h.put(prefix + "supersede", (r, c) -> Result.ok(lifecycle(c).supersede(scope, document(r), revision(r))));
+    }
+
+    private Lifecycle lifecycle(InvocationContext context) {
+        var store = store(context);
+        return new Lifecycle(store, new Checks(store, context.files(), codec, context.environment()
+                .workingDirectory()), context.requireWorkspace().root().resolve("docs"), author(context),
+                context.clock());
     }
 
     private Imports imports(InvocationContext context) {
@@ -96,16 +116,21 @@ public final class DocModule implements ToolModule {
                 new SecureRandom());
     }
 
-    /** Body skeletons from the Workspace's types, then the built-in ones; the author from {@code common.author}. */
+    /** Body skeletons from the Workspace's types, then the built-in ones. */
     private Drafts drafts(InvocationContext context) {
         var workspace = context.requireWorkspace();
         var skeletons = new ArrayList<Path>();
         skeletons.add(workspace.types());
         context.environment().installation().ifPresent(home -> skeletons.add(home.resolve("types")));
-        String author = context.config().getString(Config.COMMON, "author").orElseGet(() -> "human:"
+        return new Drafts(store(context), context.files(), workspace.root().resolve("docs"), skeletons,
+                author(context));
+    }
+
+    /** {@code common.author}, else {@code human:<user name>}. */
+    private static String author(InvocationContext context) {
+        return context.config().getString(Config.COMMON, "author").orElseGet(() -> "human:"
                 + context.environment().variable("USERNAME")
                         .or(() -> context.environment().variable("USER")).orElse("unknown"));
-        return new Drafts(store(context), context.files(), workspace.root().resolve("docs"), skeletons, author);
     }
 
     @SuppressWarnings("unchecked")
