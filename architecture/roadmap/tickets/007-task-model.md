@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Submitting a Review Report](030-submitting-a-review-report.md): `review submit` refuses a Review Report in `draft` (exit 5); `at-task` reads its status through `at-doc` and never changes it.
+
 > Amended by [Reviewing a done Task](028-reviewing-a-done-task.md): human command `review request` puts a `done` Task (or an `open` one whose last Run failed only its output checks) `in-review` without a Run, recording the kind of review.
 
 > Amended by [Document and Task List details settled while building P1a](022-document-details-from-p1a.md): `order` stores `reorder`; input/output field names; `group` defaults to `default`; `role` values.
