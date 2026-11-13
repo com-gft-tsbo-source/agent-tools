@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Preflight and Quality check](033-preflight-and-quality-check.md): a Task is worked on in up to three Stages (Preflight, Execute, Quality check), each its own Run, tracked in a field `stage`; new status `awaiting-approval` with the human command `approve`; Quality-check errors raise `rework`; a successful Stage resets `attempts`; human commands `preflight` and `quality-check`, Agent Command `refine`.
+
 > Amended by [Submitting a Review Report](030-submitting-a-review-report.md): `review submit` refuses a Review Report in `draft` (exit 5); `at-task` reads its status through `at-doc` and never changes it.
 
 > Amended by [Reviewing a done Task](028-reviewing-a-done-task.md): human command `review request` puts a `done` Task (or an `open` one whose last Run failed only its output checks) `in-review` without a Run, recording the kind of review.
