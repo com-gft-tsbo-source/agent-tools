@@ -1,6 +1,16 @@
 # agent-tools
 
-A small agentic framework for source-code **Transformations** (legacy migration, creation, documentation): deterministic Java 21 CLI **Tools** plus LLM **Agents**, with a human in the loop. State: **P0** and **P1** (P1a, P1b) are done and reviewed. The repo root is the framework's own Workspace: from **P2** on, the work is tracked as Tasks in `tasks/` (Group `p2`). Build first (`mvn verify`), then `dist/bin/at-task next` shows the next Task and `dist/bin/at-task list --group p2` the whole phase; record your work with the Agent Commands (`start`, `log`, `finish`, `blocker add`). Set `AGENT_TOOLS_COMMON_AUTHOR=agent:<role>` when you act as an Agent. Before working on code, read `tools/CLAUDE.md`: build, module and package layout, adding a Tool, tests.
+A small agentic framework for source-code **Transformations** (legacy migration, creation, documentation): deterministic Java 21 CLI **Tools** plus LLM **Agents**, with a human in the loop. State: **P0** and **P1** (P1a, P1b) are done and reviewed. The repo root is the framework's own Workspace: from **P2** on, the work is tracked as Tasks in `tasks/` (Group `p2`). Build first (`mvn verify`), then `dist/bin/at-task next` shows the next Task and `dist/bin/at-task list --group p2` the whole phase; record your work with the Agent Commands (`start`, `log`, `finish`, `blocker add`). Set `AGENT_TOOLS_COMMON_AUTHOR=agent:<role>` when you act as an Agent.
+
+**"Work on T-NNNN"** (or "Führe T-NNNN aus") means: `dist/bin/at-template render --task T-NNNN --format text` prints the Task's Prompt (its description, its Group's working rules, its inputs and outputs, the Agent Commands). Follow that Prompt. It is complete by design: what it lacks belongs in the Task, its Group or the template, not in the human's request.
+
+**"Detail T-NNNN"** (or "Detailliere T-NNNN") prepares a Task so that "Work on T-NNNN" needs nothing else ([Complete Task Prompts](architecture/roadmap/tickets/032-complete-task-prompts.md)). Act as `agent:meta`; change no code.
+
+1. Read the Task (`dist/bin/at-task show T-NNNN`), the phase file of its Group and the tickets and code it touches. Render its Prompt with `dist/bin/at-template render --task T-NNNN --format text`.
+2. List what the tickets leave open or what contradicts the code. Settle each point with the human (AskUserQuestion, a recommendation first) before writing anything; decide nothing yourself.
+3. Record the decisions as a new closed ticket in `architecture/roadmap/tickets/`, with the "Amended by" notes, the map line and the phase file, as `architecture/CLAUDE.md` describes.
+4. Update the Task with `dist/bin/at-task update` (body as a JSON file): a full description (scope, what to build on, the tests), named `inputs` (the phase file and the tickets by glob, Documents by Handle), and outputs covering every file it will change. A description is rendered as a template, so it must not contain `{{`.
+5. Render the Prompt again and check that it is complete. Then branch `p2/plan-<short-name>` off main, commit and open the PR. Before working on code, read `tools/CLAUDE.md`: build, module and package layout, adding a Tool, tests.
 
 ## Vocabulary
 

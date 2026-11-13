@@ -4,9 +4,9 @@ handle: G-0001
 type: group
 title: P2 - spec/ADR Tool + doc store
 status: enabled
-revision: 2
+revision: 3
 created: 2026-11-11T13:57:55.806274900Z
-updated: 2026-11-12T11:27:05.723093100Z
+updated: 2026-11-13T08:43:20.601530500Z
 author: agent:meta
 refs: []
 key: p2
@@ -16,3 +16,13 @@ defaults:
   template: work-on-task
 ---
 Manage specs, ADRs and all other Documents in the Workspace; validate Document Types and links. See architecture/roadmap/phase-2-specs-and-documents.md and the tickets it links.
+
+How to work on a Task of this Group:
+
+- Read CLAUDE.md and tools/CLAUDE.md first. Build and test with `mvn verify` through the Bash tool (see "Environment gotchas (Windows)" in CLAUDE.md); it is green before you start and when you finish.
+- Set AGENT_TOOLS_COMMON_AUTHOR=agent:<role> for every at-task, at-doc and at-spec call; the role is in the frontmatter of the Task's file.
+- Work on a branch `p2/<short-name>` off the current main.
+- Work test-first. Test CLI behaviour end to end through CliHarness in a scratch Workspace; tests never touch the repo's own docs/ or tasks/.
+- Check the `--format md` output of every new or changed command.
+- Name every change outside the Task's outputs in the finish summary.
+- After finish, stop: commit and open the PR only when the human has reviewed the Task and asks for it.

@@ -13,6 +13,8 @@ Which Prompt Templates does the framework need — per role (Orchestrator, Meta-
 
 ## Resolution
 
+> Amended by [Complete Task Prompts](032-complete-task-prompts.md): `work-on-task` also renders the Group's description and tells the Agent to read its inputs and ask with `blocker add` about whatever they leave open; the Agent Commands partial names `start`.
+
 Terms added to `CONTEXT.md`: Transformation Brief (new Document Type `brief`), Stop Summary.
 
 > Amended by [Sets and iteration](012-sets-and-iteration.md): Prompt Templates and partials are written in Go `text/template` syntax ([ADR 0004](../../adr/0004-go-templates.md)); per-batch results use the new `finding` Document Type.

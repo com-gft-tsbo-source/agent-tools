@@ -13,6 +13,8 @@ How is a document identified and typed inside a Workspace: id scheme, path conve
 
 ## Resolution
 
+> Amended by [Document lifecycle details](031-document-lifecycle-details.md): `approve` also from `draft`; a `draft` or `review` can be superseded too (one open successor, the predecessor frozen until it flips); transition fields `submitted`, `reworked`, `approved`, `superseded`; `author` stays the creator.
+
 > Amended by [Document and Task List details settled while building P1a](022-document-details-from-p1a.md): Handle prefixes per type (`x-prefix`), and `handle` is a mandatory frontmatter field.
 
 > Amended by [Extensible frontmatter and references](016-extensible-frontmatter-and-references.md): type schemas are closed but built-ins may be extended (never altered) by Type Extensions; `rel` becomes a registry (built-ins plus `x-rels` declared per type); a generic optional `evidence` field anchors Documents to source locations.

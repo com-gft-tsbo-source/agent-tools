@@ -89,6 +89,22 @@ class TemplateCliTest {
     }
 
     @Test
+    void theBuiltInTemplateCarriesTheGroupsDescriptionAndHowToStartAndAsk() {
+        ok(task, "at-task", "group", "create", "--body", "{\"key\": \"wave-2\", \"title\": \"Wave 2\", "
+                + "\"description\": \"Build with make before you finish.\"}");
+        ok(task, "at-task", "create", "--title", "Port", "--group", "wave-2", "--template", "work-on-task",
+                "--body", "{\"description\": \"Port the module.\", \"inputs\": [{\"glob\": \"src/*.c\", "
+                        + "\"name\": \"sources\"}]}");
+
+        var text = ok(template, "at-template", "render", "--task", "T-0001", "--format", "text").stdout();
+
+        assertTrue(text.contains("Port the module.\n\n## Working in this Group\n\n"
+                + "Build with make before you finish.\n"), text);
+        assertTrue(text.contains("decide nothing they leave open"), text);
+        assertTrue(text.contains("`at-task start T-0001 --revision <n>`"), text);
+    }
+
+    @Test
     void aMissingVariableIsAUsageError() throws IOException {
         Files.writeString(ws.resolve("broken.md"), "{{ .vars.nope }}");
         var run = template.run("at-template", "render", "--template", "path:broken.md");

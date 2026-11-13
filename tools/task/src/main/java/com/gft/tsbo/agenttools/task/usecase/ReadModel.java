@@ -316,8 +316,9 @@ final class ReadModel {
         var group = order.group(t.group());
         var data = new LinkedHashMap<String, Object>();
         data.put("task", task);
-        data.put("group", group.<Map<String, Object>>map(g -> Map.of("key", g.group(), "title", g.title()))
-                .orElse(Map.of("key", t.group(), "title", t.group())));
+        data.put("group", group.<Map<String, Object>>map(g -> Map.of("key", g.group(), "title", g.title(),
+                        "description", context.tasks().read(g.id()).document().body().strip()))
+                .orElse(Map.of("key", t.group(), "title", t.group(), "description", "")));
         data.put("vars", rendered.vars());
         data.put("inputs", context.inputData(rendered.maps("inputs")));
         String template = rendered.fields().get("template") instanceof String s ? s : null;
