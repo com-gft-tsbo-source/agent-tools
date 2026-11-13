@@ -21,6 +21,8 @@ Driven by the P2 Task T-0001 in the repo Workspace.
 
 ## Resolution
 
+> Amended by [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md): the port `Documents` runs one lazy `at-doc find` per invocation and filters it in `at-task`, `show` for bodies; `at-doc` is started as a child `java` process through a mechanism in `tools/common`; `finish` lints the Run's Findings with `at-doc lint`, approves them with `at-doc approve`, and writes the Task last (item 11).
+
 > Amended by [Document lifecycle details](031-document-lifecycle-details.md): the index records each Document's written state, so `revise` without hand edits changes nothing and hand edits of Tool fields or frozen Documents are refused or linted (item 5); `approve` from `draft` or `review`, both `submit` and `approve` refused on lint errors; `supersede` on `draft`, `review` or `approved` with one open successor (item 7).
 
 > Amended by [Checking Documents](029-checking-documents.md): `validate` is an Agent Command too (item 8); `lint` resolves refs only to the doc store's own types and checks refs to Tasks, Groups, Sets, Loops and Runs by form (item 9).

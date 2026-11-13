@@ -20,6 +20,8 @@ Affects P1 deliverable 5 (built-in `finding` schema) and the P3 analyst template
 
 ## Resolution
 
+> Amended by [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md): `finish` checks the Run's Findings with `at-doc lint` instead of its own kind check (still a Failed Run on errors) and approves them with `at-doc approve` (item 4).
+
 Term added to `CONTEXT.md`: Finding Kind. Amends [Sets and iteration](012-sets-and-iteration.md) (`finding` gains `kind` and `items`) and [Task model](007-task-model.md) (a Finding that violates its kind is a Failed Run, not an automatic Blocker). No ADR.
 
 1. **Structured Findings**: yes. A Finding carries machine-readable claims, so Findings can be combined by a Tool. Agents only name and summarise.
