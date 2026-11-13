@@ -21,6 +21,8 @@ Driven by the P2 Task T-0001 in the repo Workspace.
 
 ## Resolution
 
+> Amended by [Document lifecycle details](031-document-lifecycle-details.md): the index records each Document's written state, so `revise` without hand edits changes nothing and hand edits of Tool fields or frozen Documents are refused or linted (item 5); `approve` from `draft` or `review`, both `submit` and `approve` refused on lint errors; `supersede` on `draft`, `review` or `approved` with one open successor (item 7).
+
 > Amended by [Checking Documents](029-checking-documents.md): `validate` is an Agent Command too (item 8); `lint` resolves refs only to the doc store's own types and checks refs to Tasks, Groups, Sets, Loops and Runs by form (item 9).
 
 Grilled with the human. Term added to `CONTEXT.md`: Executable. No ADR: [ADR 0005](../../adr/0005-tool-with-several-executables.md)'s mechanism stands; its closing "case by case" is replaced by the principle in 1. The deliverables and "done when" are in [phase-2-specs-and-documents.md](../phase-2-specs-and-documents.md).

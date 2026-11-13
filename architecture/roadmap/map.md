@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: closed
 ---
 
+> **Reopened 2026-11-13** an eighth time before T-0005: [Document lifecycle details](tickets/031-document-lifecycle-details.md) and [Complete Task Prompts](tickets/032-complete-task-prompts.md). Both resolved the same day; the map is **closed again**.
+
 > **Reopened 2026-11-12** a seventh time: [Submitting a Review Report](tickets/030-submitting-a-review-report.md), after REVIEW-0007 was linked to T-0013 as a draft. Resolved the same day; the map is **closed again**.
 
 > **Reopened 2026-11-12** a sixth time while building T-0003: [Checking Documents](tickets/029-checking-documents.md). Resolved the same day; the map is **closed again**.
@@ -45,6 +47,8 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Complete Task Prompts](tickets/032-complete-task-prompts.md): a Task's Prompt carries everything: the Group's description holds the Workspace's working rules, inputs name what to read, the description what to build and test; open points are settled before the Task starts; "Work on T-NNNN" means rendering and following its Prompt.
+- [Document lifecycle details](tickets/031-document-lifecycle-details.md): the index records each Document's written state (hash, Tool fields); `revise` without hand edits changes nothing; non-drafts and predecessors are frozen; `approve` from `draft` or `review`, `submit`/`approve` blocked by lint errors; `supersede` on any non-superseded status with one open successor; transition fields `{by, at, revision}`; `author` stays the creator.
 - [Submitting a Review Report](tickets/030-submitting-a-review-report.md): `at-task review submit` refuses a Review Report in `draft` (exit 5); it reads the status through `at-doc` and never changes it; the reviewer runs `at-doc submit` first.
 - [Checking Documents](tickets/029-checking-documents.md): `x-cli-rest` gives a command any number of positionals; `lint` checks refs to other Tools' types by form only; `validate` is an Agent Command; `schema` without a type prints all, `--kind` narrows a Finding's items; lint errors stay JSON problem details in every format.
 - [Reviewing a done Task](tickets/028-reviewing-a-done-task.md): human command `at-task review request` puts a done Task (or one whose last Run failed only its output checks) in review without a Run; verdicts as after any review.
