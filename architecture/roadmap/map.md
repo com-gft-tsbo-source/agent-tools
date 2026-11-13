@@ -51,6 +51,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Refreshing every index](tickets/037-refreshing-every-index.md): `DocumentStore` refreshes every index (size and mtime) on its first access per invocation, so `at-task` sees files changed from outside (git, hand edits) and allocates Handles from the refreshed index.
 - [Supersede chains and the written state](tickets/034-supersede-chains-and-written-state.md): approving a successor flips every not yet superseded Document behind it in its `supersedes` chain, folding their hand edits in (a Tool-field edit refuses the approve); `DocumentStore` records the written state for every store, only the doc Tool checks it; the write and lifecycle commands take `<document>` and `--revision`.
 - [Preflight and Quality check](tickets/033-preflight-and-quality-check.md): a Task is worked on in up to three Stages, each its own Run: an optional Preflight refines the Task (approved by an Agent or the human), Execute, an optional Quality check in the context of the Task (errors raise `rework`); a successful Stage resets `attempts`; both can be triggered by hand; built in P3.
 - [Complete Task Prompts](tickets/032-complete-task-prompts.md): a Task's Prompt carries everything: the Group's description holds the Workspace's working rules, inputs name what to read, the description what to build and test; open points are settled before the Task starts; "Work on T-NNNN" means rendering and following its Prompt.

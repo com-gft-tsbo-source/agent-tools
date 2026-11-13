@@ -13,6 +13,8 @@ How is a document identified and typed inside a Workspace: id scheme, path conve
 
 ## Resolution
 
+> Amended by [Refreshing every index](037-refreshing-every-index.md): every index, `tasks.json` included, is refreshed incrementally (size and mtime) on the first access of each invocation, before it is read or a Handle is allocated (item 3).
+
 > Amended by [Document lifecycle details](031-document-lifecycle-details.md): `approve` also from `draft`; a `draft` or `review` can be superseded too (one open successor, the predecessor frozen until it flips); transition fields `submitted`, `reworked`, `approved`, `superseded`; `author` stays the creator.
 
 > Amended by [Document and Task List details settled while building P1a](022-document-details-from-p1a.md): Handle prefixes per type (`x-prefix`), and `handle` is a mandatory frontmatter field.
