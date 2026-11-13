@@ -15,6 +15,8 @@ Starting point from [OpenAPI to CLI mapping](004-openapi-cli-mapping.md): exit c
 
 ## Resolution
 
+> Amended by [Fixed-width timestamps](036-fixed-width-timestamps.md): every timestamp a Tool writes is UTC with exactly nine fractional digits (`2026-11-12T12:24:51.489936000Z`), formatted by one function in `common`; reading accepts any ISO-8601 instant; no migration.
+
 > Amended by [Readable Markdown output](025-readable-markdown-output.md): `--format md` is the readable output of every Tool, rendered generically by tables and sections.
 
 > Amended by [Declaring executables in the contract](020-declaring-executables.md): launcher names (item 8) equal the contract's top-level `tags` (`at-<name>`), not `info.x-tool`, which is the Tool name.
