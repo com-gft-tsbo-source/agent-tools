@@ -51,6 +51,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Refreshing every index](tickets/037-refreshing-every-index.md): `DocumentStore` refreshes every index (size and mtime) on its first access per invocation, so `at-task` sees files changed from outside (git, hand edits) and allocates Handles from the refreshed index.
 - [Fixed-width timestamps](tickets/036-fixed-width-timestamps.md): every timestamp a Tool writes is UTC with exactly nine fractional digits, formatted by one function in `common`; reading accepts any ISO-8601 instant; existing files are not migrated.
 - [Handing at-task's Document reads to at-doc](tickets/035-handing-document-reads-to-at-doc.md): the port `Documents` in `at-task` runs one lazy `at-doc find` per invocation (filtered in `at-task`) and `show` for bodies, as a child `java` process started through `tools/common`; `finish` lints the Run's Findings with `at-doc lint`, approves them with `at-doc approve` and writes the Task last; `at-doc` failures keep their exit code.
 - [Supersede chains and the written state](tickets/034-supersede-chains-and-written-state.md): approving a successor flips every not yet superseded Document behind it in its `supersedes` chain, folding their hand edits in (a Tool-field edit refuses the approve); `DocumentStore` records the written state for every store, only the doc Tool checks it; the write and lifecycle commands take `<document>` and `--revision`.
