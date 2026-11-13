@@ -3,7 +3,9 @@ labels: [wayfinder:map]
 status: closed
 ---
 
-> **Reopened 2026-11-13** a ninth time while detailing T-0005: [Supersede chains and the written state](tickets/034-supersede-chains-and-written-state.md). Resolved the same day; the map is **closed again**.
+> **Reopened 2026-11-13** a tenth time while detailing T-0005: [Supersede chains and the written state](tickets/034-supersede-chains-and-written-state.md). Resolved the same day; the map is **closed again**.
+
+> **Reopened 2026-11-13** a ninth time: [Preflight and Quality check](tickets/033-preflight-and-quality-check.md), so that a Task List can start as an outline and each Task is detailed just before it is worked on. Resolved the same day; the map is **closed again**.
 
 > **Reopened 2026-11-13** an eighth time before T-0005: [Document lifecycle details](tickets/031-document-lifecycle-details.md) and [Complete Task Prompts](tickets/032-complete-task-prompts.md). Both resolved the same day; the map is **closed again**.
 
@@ -50,6 +52,7 @@ Done when all three hold:
 <!-- one line per closed ticket -->
 
 - [Supersede chains and the written state](tickets/034-supersede-chains-and-written-state.md): approving a successor flips every not yet superseded Document behind it in its `supersedes` chain, folding their hand edits in (a Tool-field edit refuses the approve); `DocumentStore` records the written state for every store, only the doc Tool checks it; the write and lifecycle commands take `<document>` and `--revision`.
+- [Preflight and Quality check](tickets/033-preflight-and-quality-check.md): a Task is worked on in up to three Stages, each its own Run: an optional Preflight refines the Task (approved by an Agent or the human), Execute, an optional Quality check in the context of the Task (errors raise `rework`); a successful Stage resets `attempts`; both can be triggered by hand; built in P3.
 - [Complete Task Prompts](tickets/032-complete-task-prompts.md): a Task's Prompt carries everything: the Group's description holds the Workspace's working rules, inputs name what to read, the description what to build and test; open points are settled before the Task starts; "Work on T-NNNN" means rendering and following its Prompt.
 - [Document lifecycle details](tickets/031-document-lifecycle-details.md): the index records each Document's written state (hash, Tool fields); `revise` without hand edits changes nothing; non-drafts and predecessors are frozen; `approve` from `draft` or `review`, `submit`/`approve` blocked by lint errors; `supersede` on any non-superseded status with one open successor; transition fields `{by, at, revision}`; `author` stays the creator.
 - [Submitting a Review Report](tickets/030-submitting-a-review-report.md): `at-task review submit` refuses a Review Report in `draft` (exit 5); it reads the status through `at-doc` and never changes it; the reviewer runs `at-doc submit` first.

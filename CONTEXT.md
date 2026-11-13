@@ -178,6 +178,18 @@ _Avoid_: agent API, shortcut, alias
 An open Task whose dependencies are done, whose inputs are present and which has no open Blocker; derived, never stored.
 _Avoid_: available task, unblocked task
 
+**Stage**:
+One of up to three consecutive parts of working on a Task (Preflight, Execute, Quality check), each its own Run with its own Prompt and role.
+_Avoid_: step (a Loop's inline Task definitions), phase (reserved for the Build Roadmap)
+
+**Preflight**:
+The optional Stage before Execute that checks whether a Task is described well enough for its predecessors' actual results, and refines it if not.
+_Avoid_: refinement, pre-review, review
+
+**Quality check**:
+The optional Stage after Execute that checks the result in the context of its own Task, independently of the Agent that executed it; unlike a Review, it does not judge the result against the project's state and direction.
+_Avoid_: verify, review
+
 **Run**:
 One recorded execution of an Agent by the prompt-runner Tool.
 _Avoid_: session, call, execution
