@@ -155,24 +155,14 @@ public final class Drafts {
      * {@code {handle, path, revision, anchors: [{name, path, lines, hash, changed}]}}: re-hashes every Evidence
      * Anchor of a draft after checking that its file and lines still exist.
      *
-     * @throws ToolException usage (exit 2) for another Executable's type, rejected (exit 5) for a Document that is
-     *                       no draft or an anchor that is gone, conflict (exit 4) on a stale revision
+     * @throws ToolException usage (exit 2) for another Executable's type, rejected (exit 5) for a frozen Document
+     *                       (no draft, or one with an open successor), a hand edit of a Tool field or an anchor
+     *                       that is gone, conflict (exit 4) on a stale revision
      */
     public Map<String, Object> reanchor(Scope scope, String idOrHandle, long revision) {
-        store.refresh();
-        var stored = store.read(idOrHandle);
+        var stored = Writes.writable(store, scope, idOrHandle, "reanchor");
         var handle = stored.entry().handle().toString();
-        var type = stored.entry().type();
-        if (!scope.writes(type)) {
-            String owner = Scope.owner(type);
-            throw ToolException.usage(handle + " is a " + type + ", which " + scope.executable() + " does not write. "
-                    + (Scope.stored(type) ? "Use " + owner + " reanchor " + handle + "." : owner + " writes it."));
-        }
-        var status = stored.document().frontmatter().get("status");
-        if (!"draft".equals(status)) {
-            throw new ToolException(Problem.rejected(handle + " is " + status + "; only a draft is reanchored. "
-                    + "A frozen Document stays as it is and is superseded instead."));
-        }
+        Writes.requireOpenDraft(store.index(), stored, "reanchored");
         var anchors = new ArrayList<Map<String, Object>>();
         var gone = new ArrayList<String>();
         var updated = store.update(handle, revision, document -> {

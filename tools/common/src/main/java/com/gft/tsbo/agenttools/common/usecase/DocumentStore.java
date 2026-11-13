@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Written;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 import java.util.random.RandomGenerator;
 import java.util.stream.Stream;
@@ -36,9 +38,17 @@ import java.util.stream.Stream;
  * One Tool's Documents in a Workspace (Document identity and types): files under the Tool's directories, plus
  * the Tool's rebuildable index. Every write assigns identity, raises {@code revision}, normalises Handles in
  * {@code refs} to Document IDs, fills Evidence Anchor hashes, regenerates the body's link definitions and
- * validates the frontmatter against its type; a violation rejects the write (exit 5).
+ * validates the frontmatter against its type; a violation rejects the write (exit 5). Every write records the
+ * Document's written state in its index entry, so {@link #handEdit} can tell hand edits apart.
  */
 public final class DocumentStore {
+
+    /**
+     * The fields only Tools change (Document lifecycle details): identity, {@code revision}, {@code created},
+     * {@code author}, {@code status} and the transition fields.
+     */
+    public static final List<String> TOOL_FIELDS = List.of("id", "handle", "type", "revision", "created", "author",
+            "status", "submitted", "reworked", "approved", "superseded");
 
     /**
      * What a caller gives to create a Document; identity, revision and timestamps are added.
@@ -69,6 +79,15 @@ public final class DocumentStore {
         public long revision() {
             return ((Number) document.frontmatter().get("revision")).longValue();
         }
+    }
+
+    /**
+     * How a Document's file differs from what the last Tool write left in it.
+     *
+     * @param edited     whether the file changed at all
+     * @param toolFields each Tool field that changed, with its recorded value ({@code null} when it had none)
+     */
+    public record HandEdit(boolean edited, Map<String, Object> toolFields) {
     }
 
     /** A file in the store's directories that could not be indexed, and why. */
@@ -156,7 +175,7 @@ public final class DocumentStore {
         var rebuilt = DocumentIndex.empty();
         var skipped = new ArrayList<Skipped>();
         for (var path : documentFiles(dirs)) {
-            put(rebuilt, path, skipped);
+            put(rebuilt, path, skipped, null);
         }
         return new Reindexed(rebuilt, skipped);
     }
@@ -185,7 +204,7 @@ public final class DocumentStore {
             if (known != null) {
                 current.remove(known.id());
             }
-            put(current, path, skipped);
+            put(current, path, skipped, known);
         }
         for (var gone : byPath.values()) {
             // A moved file was re-read under its new path; only an entry still at the vanished path goes.
@@ -209,10 +228,20 @@ public final class DocumentStore {
         return out;
     }
 
-    /** Reads a Document file into {@code index}; a file without a valid identity is skipped and named. */
-    private void put(DocumentIndex index, Path path, List<Skipped> skipped) {
+    /**
+     * Reads a Document file into {@code index}; a file without a valid identity is skipped and named. The written
+     * state of the same Document, read before ({@code known}) or under another path, is kept, so a hand edit stays
+     * recognisable after a refresh.
+     */
+    private void put(DocumentIndex index, Path path, List<Skipped> skipped, Entry known) {
         try {
-            index.put(entry(path));
+            var entry = entry(path);
+            var previous = known != null && known.id().equals(entry.id()) ? Optional.of(known)
+                    : index.get(entry.id());
+            if (previous.isPresent() && previous.get().written() != null) {
+                entry = entry.withWritten(previous.get().written());
+            }
+            index.put(entry);
         } catch (IllegalArgumentException e) {
             skipped.add(new Skipped(workspace.relativize(path), e.getMessage()));
         }
@@ -472,12 +501,59 @@ public final class DocumentStore {
     /** Writes the file and its index entry; the caller saves the index. */
     private Stored persist(DocumentId id, Handle handle, Path path, Document document) {
         var fm = document.frontmatter();
-        files.write(path, codec.format(document));
+        String text = codec.format(document);
+        files.write(path, text);
         var stamp = files.stamp(path);
+        var toolFields = new LinkedHashMap<String, Object>();
+        TOOL_FIELDS.stream().filter(fm::containsKey).forEach(f -> toolFields.put(f, fm.get(f)));
         var entry = new Entry(id, handle, String.valueOf(fm.get("type")), workspace.relativize(path), fm,
-                stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> s.modified().toString()).orElse(null));
+                stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> s.modified().toString()).orElse(null),
+                new Written(hash(text), toolFields));
         index().put(entry);
         return new Stored(entry, document);
+    }
+
+    /**
+     * How the Document's file differs from its written state; empty when the index holds none, after a reindex
+     * or before the first Tool write.
+     */
+    public Optional<HandEdit> handEdit(Stored stored) {
+        var written = stored.entry().written();
+        if (written == null) {
+            return Optional.empty();
+        }
+        var text = files.read(workspace.root().resolve(stored.entry().path())).orElse("");
+        if (hash(text).equals(written.hash())) {
+            return Optional.of(new HandEdit(false, Map.of()));
+        }
+        var fm = stored.document().frontmatter();
+        var changed = new LinkedHashMap<String, Object>();
+        for (var field : TOOL_FIELDS) {
+            var recorded = written.fields().get(field);
+            if (!plain(recorded).equals(plain(fm.get(field)))) {
+                changed.put(field, recorded);
+            }
+        }
+        return Optional.of(new HandEdit(true, changed));
+    }
+
+    private static String hash(String text) {
+        return EvidenceAnchor.hash(text, null).orElseThrow();
+    }
+
+    /** A value as text, numbers without a fraction as integers, so YAML, JSON and memory compare alike. */
+    private static String plain(Object value) {
+        return switch (value) {
+            case null -> "null";
+            case Number n when n.doubleValue() == Math.rint(n.doubleValue()) -> Long.toString(n.longValue());
+            case Map<?, ?> m -> {
+                var sorted = new TreeMap<String, String>();
+                m.forEach((k, v) -> sorted.put(String.valueOf(k), plain(v)));
+                yield sorted.toString();
+            }
+            case List<?> l -> l.stream().map(DocumentStore::plain).toList().toString();
+            default -> String.valueOf(value);
+        };
     }
 
     /**

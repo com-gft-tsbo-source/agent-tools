@@ -22,15 +22,39 @@ public final class DocumentIndex {
      * @param size        the file's size when it was read, {@code -1} when unknown
      * @param modified    the file's modification time when it was read, {@code null} when unknown; with
      *                    {@code size} it tells whether the file must be read again
+     * @param written     what the last Tool write left in the file, {@code null} when unknown (after a reindex)
      */
     public record Entry(DocumentId id, Handle handle, String type, String path, Map<String, Object> frontmatter,
-                        long size, String modified) {
+                        long size, String modified, Written written) {
         public Entry {
             frontmatter = Collections.unmodifiableMap(new LinkedHashMap<>(frontmatter));
         }
 
+        public Entry(DocumentId id, Handle handle, String type, String path, Map<String, Object> frontmatter,
+                long size, String modified) {
+            this(id, handle, type, path, frontmatter, size, modified, null);
+        }
+
         public Entry(DocumentId id, Handle handle, String type, String path, Map<String, Object> frontmatter) {
             this(id, handle, type, path, frontmatter, -1, null);
+        }
+
+        /** The same entry with {@code written} as its written state. */
+        public Entry withWritten(Written written) {
+            return new Entry(id, handle, type, path, frontmatter, size, modified, written);
+        }
+    }
+
+    /**
+     * A Document's written state (Document lifecycle details): the hash of the file as a Tool wrote it and the
+     * values of its Tool fields, so hand edits can be told apart from Tool writes.
+     *
+     * @param hash   {@code sha256:<hex>} of the file text, LF-normalised
+     * @param fields the Tool fields present in the frontmatter, by name
+     */
+    public record Written(String hash, Map<String, Object> fields) {
+        public Written {
+            fields = Collections.unmodifiableMap(new LinkedHashMap<>(fields));
         }
     }
 
@@ -108,6 +132,12 @@ public final class DocumentIndex {
                 tree.put("modified", e.modified());
             }
             tree.put("frontmatter", e.frontmatter());
+            if (e.written() != null) {
+                var written = new LinkedHashMap<String, Object>();
+                written.put("hash", e.written().hash());
+                written.put("fields", e.written().fields());
+                tree.put("written", written);
+            }
             documents.add(tree);
         }
         var root = new LinkedHashMap<String, Object>();
@@ -133,7 +163,10 @@ public final class DocumentIndex {
             index.put(new Entry(id, handle, String.valueOf(tree.get("type")), String.valueOf(tree.get("path")),
                     (Map<String, Object>) tree.get("frontmatter"),
                     tree.get("size") instanceof Number size ? size.longValue() : -1,
-                    tree.get("modified") instanceof String modified ? modified : null));
+                    tree.get("modified") instanceof String modified ? modified : null,
+                    tree.get("written") instanceof Map<?, ?> w && w.get("hash") instanceof String hash
+                            ? new Written(hash, w.get("fields") instanceof Map<?, ?> f ? (Map<String, Object>) f
+                                    : Map.of()) : null));
         }
         return index;
     }

@@ -3,10 +3,10 @@ id: T-01M75EDBXVBS4069041CR026AX
 handle: T-0005
 type: task
 title: Build the write and lifecycle commands of at-doc and at-spec
-status: open
-revision: 7
+status: done
+revision: 10
 created: 2026-11-11T13:57:58.349731600Z
-updated: 2026-11-13T10:26:55.864358700Z
+updated: 2026-11-13T10:54:52.836391100Z
 author: agent:meta
 refs:
   - id: T-01M75EDAEBMPR34DPKV7KMWMKQ
@@ -75,3 +75,8 @@ Every Document a test writes passes at-doc lint and at-doc validate. Check the -
 - 2026-11-12T12:24:50.519101800Z agent:coder — updated review
 - 2026-11-13T08:36:34.001626600Z agent:meta — updated inputs, outputs, description
 - 2026-11-13T10:26:55.864358700Z agent:meta — updated inputs, outputs, description
+- 2026-11-13T10:30:04.749760300Z agent:coder — started
+- 2026-11-13T10:37:49.080164800Z agent:coder — Written state in DocumentStore (index entry 'written', kept across refresh, handEdit); Lifecycle use case (revise, submit, approve, rework, supersede) with chain flips; Writes guards shared with reanchor and lint; contract, skeletons, transition fields; LifecycleCliTest green
+- 2026-11-13T10:40:44.249825700Z agent:coder — finished: Built revise, submit, approve, rework, supersede (with chain flips) and at-spec create in both Executables on the new written state (tools/common: DocumentIndex.Entry.written and Written, DocumentStore.TOOL_FIELDS, HandEdit and handEdit, recording in every write, kept across refresh); outside the outputs: the reindex-equality tests in tools/task (TaskCliTest, SetsAndLoopsCliTest) and DocumentStoreTest now ignore the written state, and tools/CLAUDE.md names Lifecycle and Writes; open: supersede copies evidence hashes as they are, so a predecessor with stale evidence cannot be superseded until the store's hash check is settled.; waiting for review
+- 2026-11-13T10:47:08.827795900Z agent:coder — Human decided: supersede keeps copying Evidence Anchors with their hashes, so a stale one rejects the successor. Documented in the contract, named violations in the refusal, test aStaleAnchorIsCopiedWithItsHashAndRejectsTheSuccessor; mvn verify green.
+- 2026-11-13T10:54:52.827245600Z human:tsbo — approved in REVIEW-0009
