@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: closed
 ---
 
+> **Reopened 2026-11-16** an eleventh time before T-0006: [Gaps in handing Document reads to at-doc](tickets/038-at-doc-handover-gaps.md), after checking the decision against the code. Resolved the same day; the map is **closed again**.
+
 > **Reopened 2026-11-13** a tenth time while detailing T-0005: [Supersede chains and the written state](tickets/034-supersede-chains-and-written-state.md). Resolved the same day; the map is **closed again**.
 
 > **Reopened 2026-11-13** a ninth time: [Preflight and Quality check](tickets/033-preflight-and-quality-check.md), so that a Task List can start as an outline and each Task is detailed just before it is worked on. Resolved the same day; the map is **closed again**.
@@ -51,6 +53,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Gaps in handing Document reads to at-doc](tickets/038-at-doc-handover-gaps.md): the one `find` also returns `created` and `kind`; `finish` checks a Finding's expected `kind` itself and lint the rest; `start` records the `enrich` revision in the Run; the Brief is looked up only when a template uses `vars`; the child `at-doc` sees only the `Environment` port's variables; exit 2–5 and 14 pass through.
 - [Refreshing every index](tickets/037-refreshing-every-index.md): `DocumentStore` refreshes every index (size and mtime) on its first access per invocation, so `at-task` sees files changed from outside (git, hand edits) and allocates Handles from the refreshed index.
 - [Fixed-width timestamps](tickets/036-fixed-width-timestamps.md): every timestamp a Tool writes is UTC with exactly nine fractional digits, formatted by one function in `common`; reading accepts any ISO-8601 instant; existing files are not migrated.
 - [Handing at-task's Document reads to at-doc](tickets/035-handing-document-reads-to-at-doc.md): the port `Documents` in `at-task` runs one lazy `at-doc find` per invocation (filtered in `at-task`) and `show` for bodies, as a child `java` process started through `tools/common`; `finish` lints the Run's Findings with `at-doc lint`, approves them with `at-doc approve` and writes the Task last; `at-doc` failures keep their exit code.
