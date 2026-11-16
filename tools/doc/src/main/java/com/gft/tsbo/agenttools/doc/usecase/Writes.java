@@ -31,7 +31,6 @@ final class Writes {
      *                       for a hand edit of a Tool field
      */
     static Stored writable(DocumentStore store, Scope scope, String idOrHandle, String command) {
-        store.refresh();
         var stored = store.read(idOrHandle);
         var handle = stored.entry().handle().toString();
         var type = stored.entry().type();

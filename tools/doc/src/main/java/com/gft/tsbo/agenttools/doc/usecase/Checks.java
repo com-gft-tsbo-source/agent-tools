@@ -115,7 +115,7 @@ public final class Checks {
      * @throws ToolException not found (exit 3), rejected (exit 5) on violations
      */
     public Map<String, Object> validate(List<String> targets) {
-        var index = store.refresh().index();
+        var index = store.index();
         var frontmatters = new LinkedHashMap<String, Map<String, Object>>();
         var issues = new ArrayList<DocumentIssue>();
         for (var target : targets) {

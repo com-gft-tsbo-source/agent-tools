@@ -397,6 +397,44 @@ class TaskCliTest {
             assertEquals(Map.of("ready", 1L), progress.get("states"));
             assertEquals(Map.of("ready", 1L), ((Map<?, ?>) progress.get("labels")).get("analysis"));
         }
+
+        @Test
+        void aTaskChangedOnDiskIsSeenWithoutReindex() throws IOException {
+            ok("create", "--title", "One");
+            var path = ws.resolve("tasks/T-0001-one.md");
+            // as a branch switch would leave it
+            Files.writeString(path, Files.readString(path).replace("title: One", "title: Uno")
+                    .replace("revision: 1", "revision: 7"));
+
+            var shown = json("show", "T-0001");
+            assertEquals("Uno", shown.get("title"));
+            assertEquals(7L, shown.get("revision"));
+            assertTrue(ok("list", "--format", "md").stdout().contains("Uno"));
+        }
+
+        @Test
+        void aTaskFileFromOutsideIsKnownBeforeTheNextHandleIsChosen() throws IOException {
+            ok("create", "--title", "One");
+            String id = (String) json("show", "T-0001").get("id");
+            var copy = Files.readString(ws.resolve("tasks/T-0001-one.md")).replace(id, "T-01M7AB6T1N7QVQ8BWNKK10AXM5")
+                    .replace("T-0001", "T-0002").replace("title: One", "title: Pulled");
+            Files.writeString(ws.resolve("tasks/T-0002-pulled.md"), copy);
+
+            assertEquals("Pulled", json("show", "T-0002").get("title"));
+            assertEquals("T-0003", json("create", "--title", "Three").get("handle"));
+        }
+
+        @Test
+        void aDeletedTaskFileLeavesTheList() throws IOException {
+            ok("create", "--title", "One");
+            ok("create", "--title", "Two");
+            Files.delete(ws.resolve("tasks/T-0002-two.md"));
+
+            assertEquals(3, cli.run("at-task", "show", "T-0002").exit());
+            var list = ok("list", "--format", "md").stdout();
+            assertTrue(list.contains("T-0001"));
+            assertTrue(!list.contains("T-0002"), list);
+        }
     }
 
     /** The index without the written state, which a reindex drops (Supersede chains and the written state). */

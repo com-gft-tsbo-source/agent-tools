@@ -114,7 +114,7 @@ public final class Imports {
                     + "is refused as a whole: " + String.join("; ", refusals) + ". Nothing was written.")
                     .with("files", foreign));
         }
-        var index = store.refresh().index();
+        var index = store.index();
         assignHandles(sources);
         var renamed = new HashMap<Handle, Handle>();
         var moved = new HashMap<Path, Path>();

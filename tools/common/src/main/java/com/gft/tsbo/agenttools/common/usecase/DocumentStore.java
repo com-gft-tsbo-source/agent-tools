@@ -112,6 +112,7 @@ public final class DocumentStore {
     private final Clock clock;
     private final RandomGenerator random;
     private DocumentIndex index;
+    private Reindexed opened;
 
     /**
      * @param indexName   e.g. {@code tasks} for {@code .agent-tools/index/tasks.json}; {@code null} for none
@@ -135,28 +136,31 @@ public final class DocumentStore {
     }
 
     /**
-     * The index, read from its file or rebuilt when the file is missing or unreadable. A store without an index
-     * name (Documents another Tool owns) scans its directories once per instance and writes no index file.
+     * The index, brought up to date with the files on the first access of this instance: read from its file and
+     * refreshed, or rebuilt when the file is missing or unreadable. A store without an index name (Documents another
+     * Tool owns) scans its directories once per instance and writes no index file.
      */
-    @SuppressWarnings("unchecked")
     public DocumentIndex index() {
         if (index == null && indexName == null) {
-            index = scan(directories).index();
-        }
-        if (index == null) {
-            var text = files.read(workspace.index(indexName));
-            if (text.isPresent()) {
-                try {
-                    index = DocumentIndex.fromTree((Map<String, Object>) json.parse(text.get()));
-                } catch (RuntimeException e) {
-                    index = null;
-                }
-            }
-            if (index == null) {
-                index = reindex().index();
-            }
+            opened = scan(directories);
+            index = opened.index();
+        } else if (index == null) {
+            opened = open();
         }
         return index;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Reindexed open() {
+        var text = files.read(workspace.index(indexName));
+        if (text.isPresent()) {
+            try {
+                index = DocumentIndex.fromTree((Map<String, Object>) json.parse(text.get()));
+            } catch (RuntimeException e) {
+                index = null;
+            }
+        }
+        return index == null ? reindex() : update();
     }
 
     /** Rebuilds the index from the files; files without a valid identity are skipped and named. */
@@ -182,10 +186,19 @@ public final class DocumentStore {
 
     /**
      * Brings the index up to date with the files: reads only files that are new or whose size or modification time
-     * changed, and drops entries whose file is gone. Files without a valid identity are skipped and named.
+     * changed, and drops entries whose file is gone. Files without a valid identity are skipped and named. The first
+     * access of an instance has already done so, and its result is returned.
      */
     public Reindexed refresh() {
-        var current = index();
+        if (index == null || indexName == null) {
+            index();
+            return opened;
+        }
+        return update();
+    }
+
+    private Reindexed update() {
+        var current = index;
         var byPath = new HashMap<String, Entry>();
         current.entries().forEach(e -> byPath.put(e.path(), e));
         var skipped = new ArrayList<Skipped>();
