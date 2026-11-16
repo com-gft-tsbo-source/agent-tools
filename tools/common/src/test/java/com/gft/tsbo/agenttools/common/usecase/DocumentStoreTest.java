@@ -337,6 +337,36 @@ class DocumentStoreTest {
         }
 
         @Test
+        void theFirstAccessOfAStoreRefreshesItsIndex() throws IOException {
+            var store = store();
+            createNote(store, "One");
+            var two = createNote(store, "Two");
+            var onePath = workspace.root().resolve("notes/NOTE-0001-one.md");
+            Files.writeString(onePath, Files.readString(onePath).replace("title: One", "title: One edited"));
+            Files.delete(workspace.root().resolve(two.entry().path()));
+
+            var fresh = store();
+
+            assertEquals("One edited", fresh.index().find("NOTE-0001").orElseThrow().frontmatter().get("title"));
+            assertTrue(fresh.index().find("NOTE-0002").isEmpty());
+            assertFalse(Files.readString(workspace.index("notes")).contains("NOTE-0002"));
+        }
+
+        @Test
+        void aHandleCarriedByAFileFromOutsideIsNotHandedOutAgain() throws IOException {
+            var store = store();
+            var one = createNote(store, "One");
+            var path = workspace.root().resolve(one.entry().path());
+            var copy = Files.readString(path).replace(one.entry().id().toString(), "NOTE-01M7AB6T1N7QVQ8BWNKK10AXM5")
+                    .replace("NOTE-0001", "NOTE-0002").replace("title: One", "title: Pulled");
+            Files.writeString(workspace.root().resolve("notes/NOTE-0002-pulled.md"), copy);
+
+            var created = createNote(store(), "Three");
+
+            assertEquals("NOTE-0003", created.entry().handle().toString());
+        }
+
+        @Test
         void filesWithoutIdentityAreSkippedByName() throws IOException {
             Files.createDirectories(workspace.root().resolve("notes"));
             Files.writeString(workspace.root().resolve("notes/stray.md"), "# no frontmatter\n");

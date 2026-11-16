@@ -62,7 +62,6 @@ public final class Documents {
      * @throws ToolException not found (exit 3); usage (exit 2) when it lies outside the scope
      */
     public Map<String, Object> show(Scope scope, String idOrHandle) {
-        store.refresh();
         var stored = store.read(idOrHandle);
         var entry = stored.entry();
         if (!scope.includes(entry.type())) {
@@ -89,7 +88,7 @@ public final class Documents {
     // --- querying
 
     private List<Entry> matches(Scope scope, Filters filters) {
-        var index = store.refresh().index();
+        var index = store.index();
         var types = types(scope, filters.types());
         var schemas = schemas(scope, types);
         var fields = new ArrayList<String>(filters.fields());

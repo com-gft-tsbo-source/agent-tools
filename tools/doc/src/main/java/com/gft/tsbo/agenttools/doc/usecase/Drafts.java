@@ -94,7 +94,7 @@ public final class Drafts {
                 throw ToolException.usage("--ref " + e.getMessage());
             }
         }
-        var index = store.refresh().index();
+        var index = store.index();
         var missing = new ArrayList<String>();
         for (var ref : refs) {
             String id = String.valueOf(ref.get("id"));
