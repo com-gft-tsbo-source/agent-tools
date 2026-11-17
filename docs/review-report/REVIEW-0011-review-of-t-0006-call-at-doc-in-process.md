@@ -3,15 +3,19 @@ id: REVIEW-01M7M9QQ4AKJA1BQ153NXY27Y4
 handle: REVIEW-0011
 type: review-report
 title: 'Review of T-0006: call at-doc in-process'
-status: draft
-revision: 1
+status: approved
+revision: 2
 created: 2026-11-17T08:24:51.113464600Z
-updated: 2026-11-17T08:24:51.113464600Z
+updated: 2026-11-17T10:02:38.844406600Z
 author: human:Thomas Brunko
 refs:
   - id: T-0006
     rel: reviews
 verdict: changes-requested
+approved:
+  by: human:tsbo
+  at: 2026-11-17T10:02:38.844406600Z
+  revision: 2
 ---
 # Review of T-0006: call at-doc in-process
 
