@@ -22,6 +22,8 @@ blocked_by: [23, 34]
 
 > Amended by [Gaps in handing Document reads to at-doc](038-at-doc-handover-gaps.md): `find` also returns `created` and `kind`; `finish` compares each Finding's `kind` with the expected one itself; `start` records the `enrich` revision in the Run instead of parsing the snapshot; the Brief is looked up only when a template uses `vars`; the child gets only the `Environment` port's variables, its `user.home` and the parent's `--config`, plus the UTF-8 encodings; exit 14 is passed on too; `tools/template` takes `doc` as a test dependency.
 
+> Amended by [Refinements to handing Document reads to at-doc](039-at-doc-handover-refinements.md): the port also offers `lint`, and `lint`'s exit 5 is a result; lint errors become ordinary violations; every Finding that counts for an output is linted, only those not yet approved are approved; `at-task` no longer reads the `enrich` snapshot back.
+
 Proposed by the agent, decided by the human before T-0006 started. Amends [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (item 11) and [Structured Findings](019-structured-findings.md) (item 4). No new term, no ADR.
 
 1. **Port**: `Documents` in `at-task` offers domain methods: the Brief's `vars`, one entry by Document ID or Handle, the Documents that `derives-from` a given id, a full read (frontmatter and body), and `approve(id, revision)`. No `at-doc` argument reaches the use cases. Every read of `docs/` in `at-task` goes through it.

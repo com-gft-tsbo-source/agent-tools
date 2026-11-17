@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: closed
 ---
 
+> **Reopened 2026-11-17** a twelfth time when T-0006 started: [Refinements to handing Document reads to at-doc](tickets/039-at-doc-handover-refinements.md), after checking both decisions against the code. Resolved the same day; the map is **closed again**.
+
 > **Reopened 2026-11-16** an eleventh time before T-0006: [Gaps in handing Document reads to at-doc](tickets/038-at-doc-handover-gaps.md), after checking the decision against the code. Resolved the same day; the map is **closed again**.
 
 > **Reopened 2026-11-13** a tenth time while detailing T-0005: [Supersede chains and the written state](tickets/034-supersede-chains-and-written-state.md). Resolved the same day; the map is **closed again**.
@@ -53,6 +55,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Refinements to handing Document reads to at-doc](tickets/039-at-doc-handover-refinements.md): `vars` is a layered map that fetches the Brief only for a key no Group, Task or iteration holds; `start` records the `enrich` revision in a Task field `enriched`; the port also lints, and lint errors become ordinary violations; the parent's `--config` reaches the child.
 - [Gaps in handing Document reads to at-doc](tickets/038-at-doc-handover-gaps.md): the one `find` also returns `created` and `kind`; `finish` checks a Finding's expected `kind` itself and lint the rest; `start` records the `enrich` revision in the Run; the Brief is looked up only when a template uses `vars`; the child `at-doc` sees only the `Environment` port's variables; exit 2–5 and 14 pass through.
 - [Refreshing every index](tickets/037-refreshing-every-index.md): `DocumentStore` refreshes every index (size and mtime) on its first access per invocation, so `at-task` sees files changed from outside (git, hand edits) and allocates Handles from the refreshed index.
 - [Fixed-width timestamps](tickets/036-fixed-width-timestamps.md): every timestamp a Tool writes is UTC with exactly nine fractional digits, formatted by one function in `common`; reading accepts any ISO-8601 instant; existing files are not migrated.

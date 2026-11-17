@@ -22,6 +22,8 @@ Checking [Handing at-task's Document reads to at-doc](035-handing-document-reads
 
 ## Resolution
 
+> Amended by [Refinements to handing Document reads to at-doc](039-at-doc-handover-refinements.md): the `enrich` revision goes to a new Task field `enriched`, and the snapshot is no longer read; the lazy Brief is a layered `vars` map in `at-task`, the engine stays unchanged, and a Prompt render always fetches the Brief; the parent's `--config` reaches the child through `InvocationContext.configFile()`.
+
 Proposed by the agent, decided by the human before T-0006 started. Amends [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md) (items 2, 3, 4, 5, 6 and 9). No new term, no ADR.
 
 1. **Fields**: the one `find` asks for `--fields refs,revision,author,created,vars,verdict,kind` over the statuses `draft`, `review`, `approved` and `superseded` (each as `--status`).
