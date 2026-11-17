@@ -20,7 +20,11 @@ blocked_by: [23, 34]
 
 ## Resolution
 
+> Amended by [In-process calls between Tools](040-in-process-calls-between-tools.md): `at-task` calls `at-doc` in the same JVM through `InvocationContext.call` ([ADR 0006](../../adr/0006-tools-call-each-other-through-their-contract.md)), not as a child process; one `find` per invocation stays; a failure of `at-doc` keeps its exit code, every other exception is exit 1.
+
 > Amended by [Gaps in handing Document reads to at-doc](038-at-doc-handover-gaps.md): `find` also returns `created` and `kind`; `finish` compares each Finding's `kind` with the expected one itself; `start` records the `enrich` revision in the Run instead of parsing the snapshot; the Brief is looked up only when a template uses `vars`; the child gets only the `Environment` port's variables, its `user.home` and the parent's `--config`, plus the UTF-8 encodings; exit 14 is passed on too; `tools/template` takes `doc` as a test dependency.
+
+> Amended by [Refinements to handing Document reads to at-doc](039-at-doc-handover-refinements.md): the port also offers `lint`, and `lint`'s exit 5 is a result; lint errors become ordinary violations; every Finding that counts for an output is linted, only those not yet approved are approved; `at-task` no longer reads the `enrich` snapshot back.
 
 Proposed by the agent, decided by the human before T-0006 started. Amends [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (item 11) and [Structured Findings](019-structured-findings.md) (item 4). No new term, no ADR.
 

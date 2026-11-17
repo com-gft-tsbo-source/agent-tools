@@ -1,0 +1,222 @@
+package com.gft.tsbo.agenttools.common.adapter.local;
+
+import com.gft.tsbo.agenttools.common.domain.Config;
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.contract.Contract;
+import com.gft.tsbo.agenttools.common.domain.contract.InvalidContractException;
+import com.gft.tsbo.agenttools.common.domain.contract.Operation;
+import com.gft.tsbo.agenttools.common.domain.contract.RequestCheck;
+import com.gft.tsbo.agenttools.common.port.Environment;
+import com.gft.tsbo.agenttools.common.port.JsonCodec;
+import com.gft.tsbo.agenttools.common.port.TextFiles;
+import com.gft.tsbo.agenttools.common.port.YamlCodec;
+import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
+import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import com.gft.tsbo.agenttools.common.usecase.DiscoverWorkspace;
+import com.gft.tsbo.agenttools.common.usecase.LoadConfig;
+import com.gft.tsbo.agenttools.common.usecase.LoadContract;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.ServiceLoader;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
+
+/**
+ * One Tool calling another in the same JVM through its contract (ADR 0006): finds the Tool that exposes the
+ * executable, checks the request against the operation, runs its handler with a context of its own and returns
+ * the response body as a plain JSON tree. Contracts are loaded once per instance, i.e. per invocation of the caller.
+ */
+public final class LocalCalls {
+
+    /**
+     * What a callee shares with its caller.
+     *
+     * @param configFile the caller's {@code --config}, absolute
+     * @param loggers    the logger of a Tool by its name; it writes through the caller's log handlers
+     */
+    public record Scope(Environment environment, TextFiles files, YamlCodec yaml, JsonCodec json, Clock clock,
+                        Optional<Workspace> workspace, Optional<Path> configFile, Function<String, Logger> loggers) {
+    }
+
+    private record Callee(ToolModule module, Contract contract) {
+    }
+
+    private final Supplier<List<ToolModule>> modules;
+    private final Scope scope;
+    private final List<String> chain;
+    private final Map<String, Callee> callees;
+
+    /** @param chain the executables of the calls this one is part of, outermost first */
+    public LocalCalls(Supplier<List<ToolModule>> modules, Scope scope, List<String> chain) {
+        this(modules, scope, chain, new HashMap<>());
+    }
+
+    private LocalCalls(Supplier<List<ToolModule>> modules, Scope scope, List<String> chain,
+            Map<String, Callee> callees) {
+        this.modules = modules;
+        this.scope = scope;
+        this.chain = List.copyOf(chain);
+        this.callees = callees;
+    }
+
+    /** The Tool modules on the class path. */
+    public static List<ToolModule> serviceLoader() {
+        return ServiceLoader.load(ToolModule.class).stream().map(ServiceLoader.Provider::get).toList();
+    }
+
+    /**
+     * @param parameters typed values by the contract's parameter names
+     * @param body       the request body, or {@code null}
+     * @return the response body as {@code Map}, {@code List}, {@code String}, {@code Long}, {@code Double},
+     *         {@code Boolean} or {@code null}
+     * @throws ToolException the callee's failure with its exit code, the detail prefixed with the call and its
+     *                       problem under {@code problem}; exit 1 for anything else
+     */
+    public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
+        if (chain.contains(executable)) {
+            var cycle = new ArrayList<>(chain);
+            cycle.add(executable);
+            throw new ToolException(Problem.internal("A call cycle is refused: " + String.join(" → ", cycle) + "."));
+        }
+        var callee = callee(executable);
+        var operation = callee.contract().operationsOf(executable).stream()
+                .filter(op -> op.id().equals(operationId)).findFirst()
+                .orElseThrow(() -> new ToolException(Problem.internal(executable + " has no operation '"
+                        + operationId + "'.")));
+        String call = executable + " " + String.join(" ", operation.words());
+        if (operation.isStreaming()) {
+            throw new ToolException(Problem.internal(call + " streams; only operations with one response can be "
+                    + "called."));
+        }
+        try {
+            var result = handle(callee, executable, operation, parameters, body);
+            if (!(result instanceof Result.Ok ok)) {
+                throw new ToolException(Problem.internal("stopped instead of returning a response."));
+            }
+            return scope.json().parse(scope.json().write(ok.body()));
+        } catch (ToolException e) {
+            var problem = e.problem();
+            throw new ToolException(new Problem(problem.type(), problem.title(), problem.status(),
+                    call + ": " + problem.detail(), problem.exit(), Map.of("problem", problem.toTree())), e);
+        } catch (RuntimeException e) {
+            throw new ToolException(Problem.internal(call + ": " + e.getClass().getSimpleName() + ": "
+                    + e.getMessage()), e);
+        }
+    }
+
+    private Result handle(Callee callee, String executable, Operation operation, Map<String, Object> parameters,
+            Object body) {
+        var all = RequestCheck.withDefaults(operation, parameters);
+        var violations = RequestCheck.violations(operation, all, body);
+        if (!violations.isEmpty()) {
+            throw ToolException.usage(String.join(" ", violations));
+        }
+        var handler = callee.module().handlers().get(operation.id());
+        if (handler == null) {
+            throw new IllegalStateException("Tool '" + callee.module().name() + "' has no handler for "
+                    + operation.id() + ".");
+        }
+        var inner = new ArrayList<>(chain);
+        inner.add(executable);
+        return handler.handle(new OperationRequest(operation, all, body),
+                new Context(callee.module(), new LocalCalls(modules, scope, inner, callees)));
+    }
+
+    private Callee callee(String executable) {
+        var known = callees.get(executable);
+        if (known != null) {
+            return known;
+        }
+        var loader = new LoadContract(scope.yaml());
+        for (var module : modules.get()) {
+            Contract contract;
+            try {
+                contract = loader.load(module.contract(), module.contractLocation().toString());
+            } catch (InvalidContractException e) {
+                throw new ToolException(Problem.internal(e.getMessage()).with("violations", e.violations()));
+            }
+            if (contract.executables().contains(executable)) {
+                var callee = new Callee(module, contract);
+                callees.put(executable, callee);
+                return callee;
+            }
+        }
+        throw new ToolException(Problem.internal("No Tool on the class path declares the executable '" + executable
+                + "'."));
+    }
+
+    /** The callee's context: the caller's Workspace and environment, its own configuration and logger. */
+    private final class Context implements InvocationContext {
+        private final ToolModule module;
+        private final LocalCalls calls;
+        private Config config;
+
+        Context(ToolModule module, LocalCalls calls) {
+            this.module = module;
+            this.calls = calls;
+        }
+
+        @Override
+        public Config config() {
+            if (config == null) {
+                config = new LoadConfig(scope.yaml(), scope.files(), scope.environment()).load(module.name(),
+                        module.configDefaults(), scope.workspace(), scope.configFile().map(String::valueOf),
+                        new LinkedHashMap<>());
+            }
+            return config;
+        }
+
+        @Override
+        public Optional<Workspace> workspace() {
+            return scope.workspace();
+        }
+
+        @Override
+        public Workspace requireWorkspace() {
+            return scope.workspace().orElseThrow(() -> DiscoverWorkspace.notFound(
+                    scope.environment().workingDirectory()));
+        }
+
+        @Override
+        public Environment environment() {
+            return scope.environment();
+        }
+
+        @Override
+        public Logger logger() {
+            return scope.loggers().apply(module.name());
+        }
+
+        @Override
+        public Clock clock() {
+            return scope.clock();
+        }
+
+        @Override
+        public TextFiles files() {
+            return scope.files();
+        }
+
+        @Override
+        public void emit(String event, Object data) {
+            throw new IllegalStateException("An operation called by another Tool does not stream.");
+        }
+
+        @Override
+        public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
+            return calls.call(executable, operationId, parameters, body);
+        }
+    }
+}

@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.port.Environment;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 
 import java.time.Clock;
+import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
 
@@ -36,4 +37,16 @@ public interface InvocationContext {
      * @throws IllegalStateException for an operation that does not stream
      */
     void emit(String event, Object data);
+
+    /**
+     * Calls an operation of another Tool in this JVM, through its contract (ADR 0006).
+     *
+     * @param executable  the executable exposing the operation, e.g. {@code at-doc}
+     * @param operationId the contract's operationId, e.g. {@code find}
+     * @param parameters  typed values by the contract's parameter names ({@code Long}, {@code List}, …)
+     * @param body        the request body, or {@code null}
+     * @return the response body as a plain JSON tree
+     * @throws ToolException the callee's failure, keeping its exit code; exit 1 for anything else
+     */
+    Object call(String executable, String operationId, Map<String, Object> parameters, Object body);
 }

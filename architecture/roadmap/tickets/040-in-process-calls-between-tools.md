@@ -1,0 +1,26 @@
+---
+id: 040
+title: In-process calls between Tools
+labels: [wayfinder:grilling]
+status: closed
+assignee: Thomas Brunko
+blocked_by: [35, 38, 39]
+---
+
+## Question
+
+T-0006 runs `at-doc` as a child process, as [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md) (item 3) decided. Every call starts a JVM (about 0.7 s), so nearly every `at-task` command that prints a Task, and the test suite, became markedly slower. Can `at-task` use `at-doc` without a new process, keep the OpenAPI contract as the only interface (for the HTTP API and MCP later), and still give its use cases typed results? And how, for every Tool?
+
+## Resolution
+
+Proposed by the agent, decided by the human before T-0006 was committed. The general rule is [ADR 0006](../../adr/0006-tools-call-each-other-through-their-contract.md). Amends [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md) (items 2, 3 and 6) and [Gaps in handing Document reads to at-doc](038-at-doc-handover-gaps.md) (items 5, 6 and 7). No new term.
+
+1. **The call**: `InvocationContext.call(executable, operationId, parameters, body)` returns the response body as a plain tree (`Map`, `List`, `String`, `Long`, `Double`, `Boolean`, `null`), obtained by a round trip through the `JsonCodec`. The executable must expose the operation. `parameters` is keyed by the contract's parameter names, with typed values (`List` for arrays, `Long` for integers).
+2. **Checking the request**: a new adapter-neutral check in `common.domain.contract` rejects unknown parameters, checks each parameter's type and enum with `SchemaValidation`, fills in defaults, checks required parameters and the body, and builds the `OperationRequest`. The CLI's `OperationArguments` turns tokens into typed values and then uses the same check. A violation is exit 2 in the callee.
+3. **Finding the callee**: the CLI's context implements `call` through `common.adapter.local.LocalCalls`, which finds the Tool modules with the `ServiceLoader` (its tests pass modules in) and loads and checks each callee's contract once per invocation. A contract with violations is exit 1.
+4. **The callee's context**: the caller's Workspace, environment, files, clock and `configFile()`; its own configuration (`LoadConfig` with its name and defaults, the caller's `--config`, no flag layer); its own logger, writing through the caller's log handlers into the caller's log file. `emit` is refused.
+5. **Failures**: a `ToolException` of the callee keeps its exit code; its detail is prefixed with the call (`at-doc approve FINDING-0002: …`) and the callee's problem is kept under `problem`. Any other exception is exit 1.
+6. **Guards**: a call into an executable already in the current chain of calls is refused (exit 1, naming the chain). Streaming operations cannot be called, and a handler returning `Result.Stopped` is exit 1.
+7. **at-task**: `AtDocDocuments` calls `at-doc` through `context.call` and maps the trees into the records of the port `Documents`; for `lint` it reads exit 5 with the nested problem's `issues` as a result. The port, its use cases and every other decision of the amended tickets stay.
+8. **Removed**: the child-process mechanism (`Executables`, `JavaExecutables`, `CallExecutable`) and its rules on environment, JVM arguments and exit codes. `tools/CLAUDE.md` describes the call.
+9. **T-0006**: reopened by a human Review Report (changes requested) and extended, so the child process never reaches `main`.

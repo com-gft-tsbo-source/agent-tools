@@ -9,6 +9,7 @@ import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.port.Shell;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -18,8 +19,8 @@ import java.util.Map;
 /**
  * The Task List of one Workspace (Task model, Group definitions and variables): Groups and Tasks in
  * {@code <ws>/tasks/}, their Planned Order and derived readiness, the transitions, Reviews and Blockers.
- * State changes only through the transition methods. Other Documents (inputs, outputs, Review Reports) are read
- * from {@code <ws>/docs/<type>/} until {@code at-doc} owns them (P2).
+ * State changes only through the transition methods. Other Documents (inputs, outputs, Review Reports) belong to
+ * {@code at-doc} and are reached through the port {@link Documents}.
  *
  * <p>A facade over its parts: {@link ReadModel} (views), {@link Readiness}, {@link Planning} (definitions and
  * order) and {@link Transitions} (Agent Commands, Runs, Blockers, Reviews), which share a {@link TaskListContext}.
@@ -41,7 +42,7 @@ public final class TaskList {
     private final Recovery recovery;
     private final Redo redo;
 
-    public TaskList(Workspace workspace, DocumentStore tasks, DocumentStore documents, TextFiles files, Clock clock,
+    public TaskList(Workspace workspace, DocumentStore tasks, Documents documents, TextFiles files, Clock clock,
             Settings settings, TemplateSearchPath searchPath, DocumentCodec codec, JsonCodec json, Shell shell) {
         var context = new TaskListContext(workspace, tasks, documents, files, clock, settings, searchPath, codec,
                 json, shell);

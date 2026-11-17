@@ -6,8 +6,8 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.contract.Flag;
 import com.gft.tsbo.agenttools.common.domain.contract.Operation;
 import com.gft.tsbo.agenttools.common.domain.contract.Parameter;
+import com.gft.tsbo.agenttools.common.domain.contract.RequestCheck;
 import com.gft.tsbo.agenttools.common.domain.contract.Schema;
-import com.gft.tsbo.agenttools.common.domain.contract.SchemaValidation;
 import com.gft.tsbo.agenttools.common.port.Environment;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
@@ -27,7 +27,7 @@ import java.util.function.Supplier;
  * by the OpenAPI to CLI mapping. Path parameters are positionals in path order, any further positionals
  * fill the {@code x-cli-rest} parameter; query, header and
  * scalar body fields are flags; {@code --body '{json}'|@file|-} gives the whole body, and flags
- * override its fields.
+ * override its fields. The typed request is then checked by {@link RequestCheck}, as every adapter does.
  */
 public final class OperationArguments {
 
@@ -108,7 +108,12 @@ public final class OperationArguments {
                 throw usage(command, "missing required flag '--" + flag.name() + "'.");
             }
         }
-        return new OperationRequest(operation, parameters, body(command, operation, bodyArgument, values));
+        var body = body(command, operation, bodyArgument, values);
+        var violations = RequestCheck.violations(operation, parameters, body);
+        if (!violations.isEmpty()) {
+            throw usage(command, String.join(" ", violations));
+        }
+        return new OperationRequest(operation, parameters, body);
     }
 
     private void pathParameters(String command, Operation operation, List<String> positionals,
@@ -175,12 +180,6 @@ public final class OperationArguments {
         }
         if (body == null && operation.bodyRequired()) {
             throw usage(command, "missing the request body; pass it with --body.");
-        }
-        if (body != null) {
-            var violations = SchemaValidation.validate(schema, body, "body");
-            if (!violations.isEmpty()) {
-                throw usage(command, String.join(" ", violations));
-            }
         }
         return body;
     }

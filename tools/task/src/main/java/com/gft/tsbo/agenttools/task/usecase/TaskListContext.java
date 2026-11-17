@@ -4,7 +4,6 @@ import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
-import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
@@ -14,6 +13,7 @@ import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.port.Shell;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
@@ -31,7 +31,7 @@ import java.util.function.UnaryOperator;
  * What the parts of the {@link TaskList} share: the stores, the settings, entry lookup, rendering and the
  * edit-with-History step.
  */
-record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore documents, TextFiles files,
+record TaskListContext(Workspace workspace, DocumentStore tasks, Documents documents, TextFiles files,
                        Clock clock, TaskList.Settings settings, TemplateSearchPath searchPath, DocumentCodec codec,
                        JsonCodec json, Shell shell) {
 
@@ -90,12 +90,7 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
     }
 
     RenderTask renderer() {
-        Map<String, Object> briefVars = documents.index().entries().stream()
-                .filter(e -> "brief".equals(e.type()) && "approved".equals(e.frontmatter().get("status")))
-                .reduce((a, b) -> b)
-                .map(e -> Entry.map(e.frontmatter().get("vars")))
-                .orElse(Map.of());
-        return new RenderTask(settings.configVars(), briefVars);
+        return new RenderTask(settings.configVars(), documents::briefVars);
     }
 
     Rendered render(Map<String, Object> fm, String body, PlannedOrder order) {
@@ -127,13 +122,13 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
                 item.put("glob", glob);
                 item.put("files", files.glob(workspace.root(), glob).stream().map(workspace::relativize).toList());
             } else if (input.get("id") instanceof String id) {
-                var doc = documents.index().find(id);
-                item.put("id", doc.map(e -> e.id().toString()).orElse(id));
-                item.put("handle", doc.map(e -> e.handle().toString()).orElse(id));
-                item.put("title", doc.map(e -> e.frontmatter().get("title")).orElse(""));
-                item.put("status", doc.map(e -> e.frontmatter().get("status")).orElse(""));
-                item.put("path", doc.map(DocumentIndex.Entry::path).orElse(""));
-                item.put("body", doc.map(e -> documents.read(e.id().toString()).document().body()).orElse(""));
+                var doc = documents.find(id);
+                item.put("id", doc.map(Documents.Item::id).orElse(id));
+                item.put("handle", doc.map(Documents.Item::handle).orElse(id));
+                item.put("title", doc.map(Documents.Item::title).orElse(""));
+                item.put("status", doc.map(Documents.Item::status).orElse(""));
+                item.put("path", doc.map(Documents.Item::path).orElse(""));
+                item.put("body", doc.map(d -> documents.read(d.id()).body()).orElse(""));
             }
             data.put(name, item);
         }
@@ -167,17 +162,15 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, DocumentStore d
                 out.addAll(outputsOf(instance, order));
                 continue;
             }
-            for (var doc : documents.index().entries()) {
-                if (new Entry(doc).derivesFrom(instance)) {
-                    var item = new LinkedHashMap<String, Object>();
-                    item.put("id", doc.id().toString());
-                    item.put("handle", doc.handle().toString());
-                    item.put("type", doc.type());
-                    item.put("title", doc.frontmatter().get("title"));
-                    item.put("status", doc.frontmatter().get("status"));
-                    item.put("path", doc.path());
-                    out.add(item);
-                }
+            for (var doc : documents.derivingFrom(instance.id(), instance.handle().toString())) {
+                var item = new LinkedHashMap<String, Object>();
+                item.put("id", doc.id());
+                item.put("handle", doc.handle());
+                item.put("type", doc.type());
+                item.put("title", doc.title());
+                item.put("status", doc.status());
+                item.put("path", doc.path());
+                out.add(item);
             }
         }
         return out;
