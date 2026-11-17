@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-17** a twenty-first time while detailing T-0022: [Output fields and Print Templates](tickets/050-output-fields-and-print-templates.md), resolved the same day. 046 and 047 stay **open**.
+
 > **Reopened 2026-11-17** a twentieth time while detailing T-0021: [Filter Expressions](tickets/049-filter-expressions.md), resolved the same day. 046 and 047 stay **open**.
 
 > **Reopened 2026-11-17** a nineteenth time before T-0008: [Query, output and graph enhancements in P2](tickets/048-query-output-and-graph-enhancements.md), resolved the same day; it moves the decision on [A review Executable](tickets/046-a-review-executable.md) into P2 (T-0025). 046 and 047 stay **open**.
@@ -71,6 +73,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Output fields and Print Templates](tickets/050-output-fields-and-print-templates.md): `--format fields:<f>,…` (Markdown table) and `--format print:<template>` (a Print Template per object; inline, `@file` or `-`) over the fields of Filter Expressions, on the list and show commands of `at-task`, `at-doc`, `at-spec` marked `x-cli-objects`; only on the command line; `--fields` stays for JSON (T-0022).
 - [Filter Expressions](tickets/049-filter-expressions.md): `--filter '<expr>'` (and, or, not, parentheses; `= != ~ < <= > >=`, `exists()`; durations compare age, enums their schema order) over scalar fields, lists of scalars and dot paths, plus the Virtual Fields `description`, `state`, `path`, `mtime`, `ctime`, `ftime`; replaces `--status`, `--group`, `--label`, `--where`; `--type` repeatable; `superseded` only with `--all`; `x-cli-values` lists runtime values in `--help` (T-0021).
 
 - [Query, output and graph enhancements in P2](tickets/048-query-output-and-graph-enhancements.md): before T-0008, six outline Tasks in `p2`: find-like filter expressions over scalar frontmatter fields replacing the filter flags (T-0021), `--format fields:`/`print:` (T-0022), `at-task graph` and `at-doc graph` in Mermaid (T-0023, T-0024), `at-review` (T-0025, resolves 046), stdin templates and `task.*`/`group.*`/`inputs.*` overrides in `at-template render` (T-0026); each detailed in its own ticket.

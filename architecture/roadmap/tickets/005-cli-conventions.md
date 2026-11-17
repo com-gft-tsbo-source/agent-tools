@@ -15,6 +15,8 @@ Starting point from [OpenAPI to CLI mapping](004-openapi-cli-mapping.md): exit c
 
 ## Resolution
 
+> Amended by [Output fields and Print Templates](050-output-fields-and-print-templates.md): `--format fields:<f>,…` (a Markdown table of chosen fields) and `--format print:<template>` (a Print Template per object, inline, `@file` or `-` for stdin) on commands returning Tasks, Groups or Documents; both only on the command line, never from the config.
+
 > Amended by [Fixed-width timestamps](036-fixed-width-timestamps.md): every timestamp a Tool writes is UTC with exactly nine fractional digits (`2026-11-12T12:24:51.489936000Z`), formatted by one function in `common`; reading accepts any ISO-8601 instant; no migration.
 
 > Amended by [Readable Markdown output](025-readable-markdown-output.md): `--format md` is the readable output of every Tool, rendered generically by tables and sections.

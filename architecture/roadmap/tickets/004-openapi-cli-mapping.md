@@ -13,6 +13,8 @@ Should a Tool's CLI be derived at runtime from its OpenAPI contract by a generic
 
 ## Resolution
 
+> Amended by [Output fields and Print Templates](050-output-fields-and-print-templates.md): a further generic extension `x-cli-objects: true` marks an operation whose objects `--format fields:` and `--format print:` can show; other operations refuse those formats.
+
 > Amended by [Filter Expressions](049-filter-expressions.md): a further generic extension `x-cli-values: <name>` lets the Tool supply a parameter's values at runtime for `--help`; every enum parameter lists its values in the help.
 
 > Amended by [Checking Documents](029-checking-documents.md): `x-cli-rest` on one array query parameter makes it take the positionals after the path parameters (`lint [<documents>...]`, `validate <documents>...`).
