@@ -287,7 +287,7 @@ class CliTest {
             var run = cli.run("at-sample", "note", "--busy");
 
             assertEquals(14, run.exit(), run.stderr());
-            assertEquals(List.of(Map.of("ts", "2026-11-10T09:00:00Z", "event", "stopped", "reason", "busy",
+            assertEquals(List.of(Map.of("ts", "2026-11-10T09:00:00.000000000Z", "event", "stopped", "reason", "busy",
                     "data", Map.of("running", "T-0001"))), run.events());
         }
 
@@ -320,7 +320,7 @@ class CliTest {
                 assertEquals(exit, run.exit(), reason);
                 var events = run.events();
                 assertEquals(2, events.size());
-                assertEquals(Map.of("ts", "2026-11-10T09:00:00Z", "event", "started", "data", Map.of("step", 1L)), events.get(0));
+                assertEquals(Map.of("ts", "2026-11-10T09:00:00.000000000Z", "event", "started", "data", Map.of("step", 1L)), events.get(0));
                 assertEquals("stopped", events.get(1).get("event"));
                 assertEquals(reason, events.get(1).get("reason"));
             });
@@ -343,7 +343,7 @@ class CliTest {
         void textFormatWritesOneLinePerEvent() {
             var run = cli.run("at-sample", "run", "--until", "done", "--format", "text");
 
-            assertEquals("2026-11-10T09:00:00Z started step=1\n2026-11-10T09:00:00Z stopped done\n", run.stdout());
+            assertEquals("2026-11-10T09:00:00.000000000Z started step=1\n2026-11-10T09:00:00.000000000Z stopped done\n", run.stdout());
         }
     }
 
@@ -371,6 +371,8 @@ class CliTest {
             assertEquals(Map.of("colour", "green", "workspace", ws.toAbsolutePath().normalize().toString()), run.json());
             var log = Files.readString(ws.resolve(".agent-tools/logs/sample.log"));
             assertTrue(log.contains("Running purge"), log);
+            assertTrue(log.lines().allMatch(line -> line.matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{9}Z .*")),
+                    "every log line starts with a fixed-width timestamp: " + log);
             assertTrue(run.stderr().contains("Running purge"), "-v echoes the log to stderr");
         }
 

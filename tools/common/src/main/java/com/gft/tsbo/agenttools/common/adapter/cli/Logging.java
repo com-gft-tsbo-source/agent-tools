@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 
 import java.io.IOException;
@@ -101,12 +102,12 @@ final class Logging implements AutoCloseable {
         }
     }
 
-    /** {@code 2026-11-10T09:15:02.123Z INFO hello: message}, plus the stack trace if any. */
+    /** {@code 2026-11-10T09:15:02.123000000Z INFO hello: message}, plus the stack trace if any. */
     private static final class LineFormatter extends Formatter {
         @Override
         public String format(LogRecord record) {
             var line = new StringBuilder()
-                    .append(Instant.ofEpochMilli(record.getMillis())).append(' ')
+                    .append(Timestamps.format(Instant.ofEpochMilli(record.getMillis()))).append(' ')
                     .append(record.getLevel().getName()).append(' ')
                     .append(record.getLoggerName().replace(ROOT_LOGGER + ".", "")).append(": ")
                     .append(formatMessage(record)).append(System.lineSeparator());

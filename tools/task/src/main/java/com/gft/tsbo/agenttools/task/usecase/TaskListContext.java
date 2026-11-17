@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
@@ -86,7 +87,7 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
     }
 
     String now() {
-        return clock.instant().toString();
+        return Timestamps.format(clock.instant());
     }
 
     RenderTask renderer() {

@@ -91,6 +91,30 @@ class RecoveryCliTest {
     }
 
     @Test
+    void startWritesFixedWidthTimestamps() throws IOException {
+        cli.environment().set("AGENT_TOOLS_TASK_LEASE_MINUTES", "30");
+        ok("create", "--title", "One");
+        ok("start", "T-0001", "--revision", "1");
+
+        var task = json("show", "T-0001");
+        assertEquals("2026-11-10T09:00:00.000000000Z", task.get("started"));
+        var text = Files.readString(ws.resolve("tasks/T-0001-one.md"));
+        assertTrue(text.contains("lease-until: 2026-11-10T09:30:00.000000000Z\n"), text);
+        assertTrue(task.get("history").toString().contains("2026-11-10T09:00:00.000000000Z human:tester [open → "
+                + "in-progress] — started"), task.toString());
+    }
+
+    @Test
+    void aLeaseWrittenBeforeFixedWidthTimestampsIsStillRead() throws IOException {
+        ok("create", "--title", "One");
+        ok("start", "T-0001", "--revision", "1");
+        var task = ws.resolve("tasks/T-0001-one.md");
+        Files.writeString(task, Files.readString(task).replaceAll("lease-until: .*", "lease-until: '2026-11-10T08:59:59.5Z'"));
+
+        assertEquals(Map.of("released", List.of("T-0001")), json("recover"));
+    }
+
+    @Test
     void readyReturnsOnlyTasksWhoseOutputsDoNotOverlap() {
         ok("create", "--body", "{\"title\": \"A\", \"outputs\": [{\"path\": \"src/a.c\"}]}");
         ok("create", "--body", "{\"title\": \"B\", \"outputs\": [{\"path\": \"src/a.c\"}, {\"path\": \"src/b.c\"}]}");

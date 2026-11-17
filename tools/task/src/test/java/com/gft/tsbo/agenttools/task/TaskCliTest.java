@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
@@ -567,9 +568,11 @@ class TaskCliTest {
             ok("create", "--body", "{\"title\": \"Build\", \"outputs\": [{\"path\": \"src/a.c\"}, "
                     + "{\"path\": \"src/b.c\"}]}");
             ok("next", "--claim");
-            // the first start an hour earlier, as a real clock would have it; a.c written in that Run
+            // the first start an hour earlier, as a real clock would have it, in the format written before
+            // Fixed-width timestamps; a.c written in that Run
             var task = ws.resolve("tasks/T-0001-build.md");
-            Files.writeString(task, Files.readString(task).replace(CliHarness.NOW + " human:tester [open → in-progress]",
+            Files.writeString(task, Files.readString(task).replace(
+                    Timestamps.format(CliHarness.NOW) + " human:tester [open → in-progress]",
                     CliHarness.NOW.minusSeconds(3600) + " human:tester [open → in-progress]"));
             file("src/a.c", CliHarness.NOW.minusSeconds(1800));
             var failed = cli.run("at-task", "finish", "T-0001");

@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
@@ -14,6 +15,10 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.doc.domain.RelativeLinks;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -320,10 +325,20 @@ public final class Imports {
         return null;
     }
 
-    /** A date alone becomes the start of that day in UTC; anything else is checked by the schema as it is. */
+    /**
+     * A date alone becomes the start of that day in UTC, and an instant is written in the Tools' format; anything
+     * else is checked by the schema as it is.
+     */
     private static String created(Object value) {
-        return value instanceof String text && DATE.matcher(text).matches() ? text + "T00:00:00Z"
-                : value == null ? null : String.valueOf(value);
+        if (!(value instanceof String text)) {
+            return value == null ? null : String.valueOf(value);
+        }
+        try {
+            return Timestamps.format(DATE.matcher(text).matches()
+                    ? LocalDate.parse(text).atStartOfDay(ZoneOffset.UTC).toInstant() : Instant.parse(text));
+        } catch (DateTimeParseException e) {
+            return text;
+        }
     }
 
     private static String schemaHint(Scope scope) {

@@ -3,10 +3,10 @@ id: T-01M7AB6T1N7QVQ8BWNKK10AXM5
 handle: T-0016
 type: task
 title: Write fixed-width timestamps
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-11-13T11:38:09.863904Z
-updated: 2026-11-17T11:04:24.174341200Z
+updated: 2026-11-17T11:19:00.578440000Z
 author: agent:meta
 refs:
   - rel: depends-on
@@ -60,3 +60,8 @@ Test-first. Unit-test the function: a fraction with trailing zeros (489936000 ns
 - 2026-11-13T11:38:19.589035700Z agent:meta — moved after T-0015
 - 2026-11-17T09:25:34.421968600Z agent:meta — updated outputs
 - 2026-11-17T11:04:24.174341200Z agent:meta — updated description, inputs, outputs
+- 2026-11-17T11:09:10.503854Z agent:coder [open → in-progress] — started
+- 2026-11-17T11:10:02.299406300Z agent:coder — Added common.domain.Timestamps.format with unit tests (trailing zeros, full fraction, whole second, millis)
+- 2026-11-17T11:15:42.692174400Z agent:coder — Routed every written timestamp through Timestamps.format (DocumentStore incl. index modified and deleted, Lifecycle at, Cli ts, log lines, import created, TaskListContext.now, lease-until); adjusted tests and added CLI tests for writing and reading old formats; mvn verify green
+- 2026-11-17T11:16:09.508371500Z agent:coder [in-progress → in-review] — finished: Timestamps.format writes every Tool timestamp with nine fractional digits; beyond the output, review the call sites in DocumentStore (index modified compared with the same function), Logging, Cli, Lifecycle, Imports.created (dates and instants reformatted, anything else passed through), TaskListContext.now and lease-until in Transitions, and the tests: TaskCliTest's first-start test now rewrites the History line into the old format, DocCliTest.TimestampsWrittenBefore and RecoveryCliTest show old values are still read; waiting for review
+- 2026-11-17T11:19:00.577435200Z human:tsbo [in-review → done] — approved in REVIEW-0015
