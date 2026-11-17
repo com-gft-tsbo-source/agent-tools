@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
+import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -89,6 +90,126 @@ class TaskCliTest {
     private void review(String handle, String tail, String task, String verdict, String author) throws IOException {
         document("review-report", handle, tail, "approved", "author: " + author + "\nrefs:\n- {id: " + task
                 + ", rel: reviews}\nverdict: " + verdict);
+    }
+
+    /** Submitting a Review Report: only one in review or approved is linked; at-task never changes it. */
+    @Nested
+    class ReviewSubmit {
+
+        private CliHarness doc;
+
+        @BeforeEach
+        void setUp() {
+            doc = new CliHarness(new DocModule(), ws, dir.resolve("home"));
+            doc.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
+            ok("create", "--title", "Build", "--review", "human");
+            ok("next", "--claim");
+            assertEquals("in-review", json("finish", "T-0001").get("status"));
+        }
+
+        private Map<String, Object> atDoc(String... args) {
+            var run = doc.run("at-doc", args);
+            assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
+            return run.jsonObject();
+        }
+
+        /** A draft Review Report of T-0001, written by at-doc create. */
+        private String draft(String verdict) {
+            return (String) atDoc("create", "--type", "review-report", "--title", "Review of T-0001",
+                    "--ref", "reviews=T-0001", "--field", "verdict=" + verdict).get("handle");
+        }
+
+        private Map<?, ?> frontmatter(String handle) {
+            return (Map<?, ?>) atDoc("show", handle).get("frontmatter");
+        }
+
+        private long docRevision(String handle) {
+            return (Long) frontmatter(handle).get("revision");
+        }
+
+        private String docStatus(String handle) {
+            return (String) frontmatter(handle).get("status");
+        }
+
+        private CliHarness.Run submit(String report, String... more) {
+            var args = new java.util.ArrayList<>(List.of("review", "submit", "T-0001", "--report", report));
+            args.addAll(List.of(more));
+            return cli.run("at-task", args.toArray(String[]::new));
+        }
+
+        @Test
+        void refusesADraftForEitherVerdictAndChangesNothing() {
+            for (var verdict : List.of("approved", "changes-requested")) {
+                String report = draft(verdict);
+                long task = revision("T-0001");
+                var run = submit(report);
+                assertEquals(5, run.exit(), run.stderr());
+                assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-doc submit " + report
+                        + " --revision 1"), run.stderr());
+                assertTrue(run.problem().get("status") instanceof Long, run.stderr());
+                assertEquals("in-review", json("show", "T-0001").get("status"));
+                assertEquals(task, revision("T-0001"));
+                assertEquals("draft", docStatus(report));
+                assertEquals(1L, docRevision(report));
+            }
+        }
+
+        @Test
+        void linksASubmittedReport() {
+            String report = draft("changes-requested");
+            atDoc("submit", report, "--revision", "1");
+            var reworked = submit(report);
+            assertEquals(0, reworked.exit(), reworked.stderr());
+            assertEquals("open", reworked.jsonObject().get("status"));
+            assertEquals(1L, reworked.jsonObject().get("rework"));
+            assertEquals("review", docStatus(report));
+        }
+
+        @Test
+        void linksAReportApprovedWithoutASubmit() {
+            String report = draft("approved");
+            atDoc("approve", report, "--revision", "1");
+            assertEquals("done", submit(report).jsonObject().get("status"));
+        }
+
+        @Test
+        void refusesASupersededReportAndLinksItsSuccessor() {
+            String old = draft("approved");
+            atDoc("submit", old, "--revision", "1");
+            String successor = (String) atDoc("supersede", old, "--revision", String.valueOf(docRevision(old)))
+                    .get("handle");
+            atDoc("approve", successor, "--revision", String.valueOf(docRevision(successor)));
+            assertEquals("superseded", docStatus(old));
+
+            var run = submit(old);
+            assertEquals(5, run.exit(), run.stderr());
+            assertTrue(run.stderr().contains(old + " is superseded"), run.stderr());
+            assertTrue(run.problem().get("status") instanceof Long, run.stderr());
+            assertEquals("done", submit(successor).jsonObject().get("status"));
+        }
+
+        @Test
+        void refusesTheWrongTypeOrTaskBeforeTheStatus() {
+            String other = (String) atDoc("create", "--type", "review-report", "--title", "Review of T-0002",
+                    "--ref", "reviews=T-0002", "--field", "verdict=approved").get("handle");
+            var run = submit(other);
+            assertEquals(5, run.exit(), run.stderr());
+            assertTrue(run.stderr().contains("no 'reviews' reference to T-0001"), run.stderr());
+
+            String analysis = (String) atDoc("create", "--type", "analysis", "--title", "Notes").get("handle");
+            run = submit(analysis);
+            assertEquals(5, run.exit(), run.stderr());
+            assertTrue(run.stderr().contains("not a review-report"), run.stderr());
+        }
+
+        @Test
+        void theRefusalReadsInMarkdown() {
+            String report = draft("approved");
+            var run = submit(report, "--format", "md");
+            assertEquals(5, run.exit(), run.stderr());
+            assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-doc submit " + report
+                    + " --revision 1"), run.stderr());
+        }
     }
 
     /** Reviewing a done Task: {@code review request} puts it in review without a Run. */

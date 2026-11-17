@@ -305,6 +305,9 @@ paths:
       tags: [at-task]
       x-agent: true
       summary: Link a Review Report; its verdict decides done or rework.
+      description: |
+        The Review Report must be in review or approved: the reviewer runs at-doc submit (or at-doc approve)
+        first. A draft or superseded Report is refused (exit 5) for either verdict; at-task never changes it.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: report

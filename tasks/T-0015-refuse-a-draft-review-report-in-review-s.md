@@ -3,10 +3,10 @@ id: T-01M78BK2PT177AQ4FAF196WYGE
 handle: T-0015
 type: task
 title: Refuse a draft Review Report in review submit
-status: open
-revision: 4
+status: done
+revision: 10
 created: 2026-11-12T17:06:23.066309800Z
-updated: 2026-11-17T10:24:51.149339600Z
+updated: 2026-11-17T10:52:56.291477200Z
 author: agent:meta
 refs:
   - rel: depends-on
@@ -21,7 +21,20 @@ outputs:
   - path: tools/task/src/main/resources/openapi.yaml
 rework: 0
 attempts: 0
-blockers: []
+blockers:
+  - id: B1
+    question: 'Ticket 042 item 4 says the refusal''s problem carries ''status'' (the
+      Report''s status). But ''status'' is the RFC 9457 member of every Problem (required
+      integer, the HTTP status code), and Problem.with(''status'', ''draft'') overwrites
+      it, so the refusal no longer matches the Problem schema. Recommendation: name
+      the field ''report-status'' (amend ticket 042 by a new ticket or a note). Alternatives:
+      drop the field (the detail names the status), or keep ''status'' as decided.'
+    raised-by: agent:coder
+    raised: 2026-11-17T10:35:22.120036200Z
+    answer: 'Drop the field: the refusal carries no extra field (No status field in
+      the review submit refusal).'
+    resolved-by: human:Thomas Brunko
+    resolved: 2026-11-17T10:45:44.118752400Z
 order: 6.5
 inputs:
   - name: decision
@@ -59,3 +72,11 @@ The existing fixtures (the review helper in TaskCliTest) write Reports as approv
 - 2026-11-12T17:06:40.083941800Z agent:meta — moved after T-0006
 - 2026-11-17T09:25:32.006279400Z agent:meta — updated outputs
 - 2026-11-17T10:24:51.148221600Z agent:meta — updated description, inputs, outputs
+- 2026-11-17T10:32:07.506629700Z agent:coder [open → in-progress] — started
+- 2026-11-17T10:35:20.918295100Z agent:coder — Tests first in TaskCliTest.ReviewSubmit through the real at-doc; Transitions.submitReview refuses draft and superseded Reports after the type and reviews checks; review.submit's description names the precondition; mvn verify green.
+- 2026-11-17T10:35:22.120036200Z agent:coder [in-progress → open] — blocker raised: Ticket 042 item 4 says the refusal's problem carries 'status' (the Report's status). But 'status' is the RFC 9457 member of every Problem (required integer, the HTTP status code), and Problem.with('status', 'draft') overwrites it, so the refusal no longer matches the Problem schema. Recommendation: name the field 'report-status' (amend ticket 042 by a new ticket or a note). Alternatives: drop the field (the detail names the status), or keep 'status' as decided.
+- 2026-11-17T10:45:44.118752400Z human:Thomas Brunko — blocker B1 resolved: Drop the field: the refusal carries no extra field (No status field in the review submit refusal).
+- 2026-11-17T10:45:52.129142500Z agent:coder [open → in-progress] — started
+- 2026-11-17T10:45:53.231914900Z agent:coder — B1 answered: the refusal carries no extra field (ticket 043); the tests check that the problem's status stays the integer code; mvn verify green; md refusal checked by hand.
+- 2026-11-17T10:45:54.927401800Z agent:coder [in-progress → in-review] — finished: review submit refuses a draft or superseded Review Report (exit 5) after the type and reviews checks, naming at-doc submit with the real Handle and revision; beyond the contract, look at Transitions.checkSubmitted, the ReviewSubmit tests in TaskCliTest, the new ticket 043 with its notes in 042 and the map, and the Task description's stale line 'Both problems carry the field status', superseded by 043.; waiting for review
+- 2026-11-17T10:52:56.283964400Z human:tsbo [in-review → done] — approved in REVIEW-0014
