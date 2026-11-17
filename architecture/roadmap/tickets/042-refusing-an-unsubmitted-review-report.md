@@ -18,6 +18,8 @@ Detailing T-0015 ([Submitting a Review Report](030-submitting-a-review-report.md
 
 ## Resolution
 
+> Amended by [No status field in the review submit refusal](043-no-status-field-in-the-review-submit-refusal.md): the refusal carries no extra field; `status` in a problem stays the RFC 9457 status code.
+
 Proposed by the agent, decided by the human while detailing T-0015. Amends [Submitting a Review Report](030-submitting-a-review-report.md) (items 1 and 2). No new term, no ADR.
 
 1. **Status from `find`**: `review submit` takes the Review Report's status from the entry of the invocation's one `find` (`Documents.Item.status`), which already covers every status. No `show` call and no change to the port `Documents`, following [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md) (item 2) and [In-process calls between Tools](040-in-process-calls-between-tools.md) (item 7): `at-task` filters what `find` returns itself, and `show` is only for bodies.

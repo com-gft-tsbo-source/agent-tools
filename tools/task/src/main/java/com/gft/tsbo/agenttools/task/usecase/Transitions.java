@@ -461,6 +461,7 @@ final class Transitions {
             throw new ToolException(Problem.rejected(report.handle() + " has no 'reviews' reference to "
                     + t.handle() + "."));
         }
+        checkSubmitted(report);
         String verdict = String.valueOf(report.verdict());
         boolean byHuman = String.valueOf(report.author()).startsWith("human:");
         String review = context.render(context.tasks().read(t.id()).document().frontmatter(), "", context.order())
@@ -501,6 +502,25 @@ final class Transitions {
                         "Changes were requested " + rework + " times; decide how to go on."));
             }
         });
+    }
+
+    /**
+     * Only a Review Report in review or approved carries a verdict (Refusing an unsubmitted Review Report); at-task
+     * never changes it, the reviewer submits it with at-doc.
+     */
+    private void checkSubmitted(Documents.Item report) {
+        String status = String.valueOf(report.status());
+        if ("review".equals(status) || "approved".equals(status)) {
+            return;
+        }
+        String detail = switch (status) {
+            case "draft" -> report.handle() + " is a draft; submit it first: at-doc submit " + report.handle()
+                    + " --revision " + report.revision();
+            case "superseded" -> report.handle() + " is superseded; its verdict has been replaced, link its "
+                    + "successor instead.";
+            default -> report.handle() + " is " + status + ", not review or approved.";
+        };
+        throw new ToolException(Problem.rejected(detail));
     }
 
     /** A transition: no new description, no test render (the definition is unchanged). */
