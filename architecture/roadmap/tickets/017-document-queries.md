@@ -22,6 +22,8 @@ Part of the map's "Spec/ADR tool and document store (P2)" area; the rest of that
 
 ## Resolution
 
+> Amended by [Filter Expressions](049-filter-expressions.md): `--filter '<expr>'` (and, or, not, parentheses; `= != ~ < <= > >=`, `exists()`) replaces `--status` and `--where`; `--type` becomes repeatable; `superseded` is shown only with `--all`. `--ref-to`, `--ref-from`, `--rel`, `--covers`, `--grep`, `--fields` stay.
+
 > Amended by [Limiting list output](027-limiting-list-output.md): `list` has no default page size; both `find` and `list` return all matches unless `--limit n` is given, and `--offset m` (only with `--limit`) skips the first `m`.
 
 No new terms, no ADR. Builds on [Document identity and types](006-document-identity-and-types.md) and [Extensible frontmatter and references](016-extensible-frontmatter-and-references.md).

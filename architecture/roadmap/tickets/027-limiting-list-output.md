@@ -13,6 +13,8 @@ blocked_by: []
 
 ## Resolution
 
+> Amended by [Filter Expressions](049-filter-expressions.md): `--group` is gone from `at-task list`; a Group heading is shown only if at least one of its entries matches.
+
 Decided by the human while reviewing P2 Task T-0002. Amends [Document queries](017-document-queries.md) (items 1 and 7) and [Managing Groups](024-managing-groups.md) (items 2 and 7). Recorded in VISION.md as a design principle. No new term, no ADR.
 
 1. **Principle (all Tools)**: a command that returns a list returns all its elements unless `--limit <n>` is given. With it, the output holds at most `n` elements.

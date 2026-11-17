@@ -13,6 +13,8 @@ Should a Tool's CLI be derived at runtime from its OpenAPI contract by a generic
 
 ## Resolution
 
+> Amended by [Filter Expressions](049-filter-expressions.md): a further generic extension `x-cli-values: <name>` lets the Tool supply a parameter's values at runtime for `--help`; every enum parameter lists its values in the help.
+
 > Amended by [Checking Documents](029-checking-documents.md): `x-cli-rest` on one array query parameter makes it take the positionals after the path parameters (`lint [<documents>...]`, `validate <documents>...`).
 
 > Amended by [Commands per Executable and multi-line fields](026-commands-per-executable-and-multi-line-fields.md): an `operationId` whose first word is the Executable's name without `at-` drops that word in that Executable (`spec.list` → `at-spec list`); command words must be unique, and no command a group prefix, within each Executable.
