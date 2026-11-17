@@ -16,6 +16,8 @@ blocked_by: [7, 23]
 
 ## Resolution
 
+> Amended by [Refusing an unsubmitted Review Report](042-refusing-an-unsubmitted-review-report.md): the status comes from the entry of `at-task`'s one `find`, not from `show`; a `superseded` Review Report is refused too; the refusal names the real Handle and revision; REVIEW-0012 is approved by the human with `at-doc approve`.
+
 Proposed by the agent, decided by the human. Amends [Task model](007-task-model.md) (a precondition of `review submit`). No new term, no ADR.
 
 1. **`review submit` refuses a Review Report in `draft`** (exit 5), for both verdicts. `review` or `approved` is enough. The message names the command that submits it: `at-doc submit <Handle> --revision n`.
