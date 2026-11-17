@@ -87,6 +87,14 @@ _Avoid_: source link, citation
 How well a claim is backed: observed (seen in the sources), inferred (derived from observations) or hypothesis (assumed, unconfirmed).
 _Avoid_: certainty, probability
 
+**Filter Expression**:
+The query language every command that returns Tasks, Groups or Documents accepts in `--filter`: tests on fields (`status <= in-review`, `mtime < 1d`, `exists(run)`) combined with and, or, not and parentheses.
+_Avoid_: where clause, query string, filter flag
+
+**Virtual Field**:
+A field computed when an object is read, never stored, and addressed like a frontmatter field by Filter Expressions and print templates: `description`, `state`, `path`, `mtime`, `ctime`, `ftime`.
+_Avoid_: computed field, pseudo field, derived attribute
+
 ## Facts
 
 **Fact**:

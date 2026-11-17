@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Filter Expressions](049-filter-expressions.md): `list` filters with `--filter '<expr>'` instead of `--status`, `--group`, `--label`; `state` is a Virtual Field of the expression.
+
 > Amended by [Refusing an unsubmitted Review Report](042-refusing-an-unsubmitted-review-report.md): `review submit` accepts only a Review Report in `review` or `approved`; `draft` and `superseded` are refused (exit 5).
 
 > Amended by [Outputs as a contract](041-outputs-as-a-contract.md): outputs are a contract of named files (`path`), Documents and `enrich` targets, no globs. Until the first successful `finish` each must be produced since the Task's first `start`; afterwards each only has to exist. Transitions mark their state change in the History.
