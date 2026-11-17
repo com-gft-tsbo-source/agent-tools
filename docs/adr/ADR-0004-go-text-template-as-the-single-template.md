@@ -1,9 +1,12 @@
 ---
+id: ADR-01M7MR02CTZF51KSHPNQKCX3MK
 handle: ADR-0004
 type: adr
 title: Go text/template as the single template language, implemented in-house
 status: approved
-created: 2026-11-06
+revision: 1
+created: 2026-11-06T00:00:00.000000000Z
+updated: 2026-11-17T12:34:04.826089000Z
 author: human:Thomas Brunko
 refs: []
 ---
@@ -27,4 +30,4 @@ All templates in the framework use Go's `text/template` language: Task, Set and 
 - Syntax everywhere: `{{ .task.title }}`, `{{ .vars.table }}`, `{{ if … }}`, `{{ range … }}`, `{{ template "…" . }}`. Strict on missing keys.
 - Literal braces: `{{"{{"}}`, or per-entry `delims`; `render: false` switches rendering off.
 - Building the engine is part of P1. A conformance test suite against Go's documented `text/template` behaviour keeps it complete.
-- Details: [Sets and iteration](../roadmap/tickets/012-sets-and-iteration.md), research in [Jinja2-compatible template engine for Java](../roadmap/tickets/015-jinja2-compatible-engine.md).
+- Details: [Sets and iteration](../../architecture/roadmap/tickets/012-sets-and-iteration.md), research in [Jinja2-compatible template engine for Java](../../architecture/roadmap/tickets/015-jinja2-compatible-engine.md).

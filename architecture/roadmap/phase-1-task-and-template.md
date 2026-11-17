@@ -14,13 +14,13 @@ The handover to self-hosting below was done on 2026-11-11: the repo root is the 
 ## Prerequisites
 
 - P0 done and reviewed.
-- No new Whitelist entries: the template engine is built in-house ([ADR 0004](../adr/0004-go-templates.md)).
+- No new Whitelist entries: the template engine is built in-house ([ADR 0004](../../docs/adr/ADR-0004-go-text-template-as-the-single-template.md)).
 
 ## Decisions this phase builds on
 
-- [Document identity and types](tickets/006-document-identity-and-types.md) · [ADR 0001](../adr/0001-document-id-and-handle.md)
-- [Task model](tickets/007-task-model.md) · [ADR 0003](../adr/0003-stop-the-line.md)
-- [Template tool syntax and features](tickets/008-template-tool.md) · [ADR 0004](../adr/0004-go-templates.md)
+- [Document identity and types](tickets/006-document-identity-and-types.md) · [ADR 0001](../../docs/adr/ADR-0001-two-identities-per-document-internal-doc.md)
+- [Task model](tickets/007-task-model.md) · [ADR 0003](../../docs/adr/ADR-0003-a-single-open-blocker-stops-all-processi.md)
+- [Template tool syntax and features](tickets/008-template-tool.md) · [ADR 0004](../../docs/adr/ADR-0004-go-text-template-as-the-single-template.md)
 - [Templated Task definitions](tickets/011-templated-task-definitions.md)
 - [Sets and iteration](tickets/012-sets-and-iteration.md) (P1b)
 - [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md) (Failed Runs and attempts in P1a, the rest in P1b)

@@ -1,9 +1,12 @@
 ---
+id: ADR-01M7MR02CRS3RWW840FFZH5F9G
 handle: ADR-0001
 type: adr
 title: Two identities per Document — internal Document ID and Handle
 status: approved
-created: 2026-11-05
+revision: 1
+created: 2026-11-05T00:00:00.000000000Z
+updated: 2026-11-17T12:34:04.824857700Z
 author: human:Thomas Brunko
 refs: []
 ---
@@ -22,4 +25,4 @@ Every Document is identified internally by a typed ULID (`SPEC-01JDXK3R5Q8MZ7T2V
 
 - Handles still need a per-Workspace counter, but it only affects display. A Handle is never changed or reused, and may be renumbered only when Workspaces are merged.
 - Every Tool boundary (CLI, later HTTP/MCP, the template Tool) must translate Handles to Document IDs. Frontmatter written by hand with Handles is normalised on the next Tool write.
-- Details: [Document identity and types](../roadmap/tickets/006-document-identity-and-types.md).
+- Details: [Document identity and types](../../architecture/roadmap/tickets/006-document-identity-and-types.md).

@@ -21,15 +21,15 @@ Use the terms from `CONTEXT.md` exactly (Transformation, Workspace, Task List, H
 - Big picture and principles: `architecture/VISION.md`
 - Repository layout and the list of Tools: `architecture/README.md`
 - What to build in a phase, and its "done when": `architecture/roadmap/phase-N-*.md`
-- Why something is designed the way it is, and its exact rules: the decision ticket in `architecture/roadmap/tickets/` (index: "Decisions so far" in `architecture/roadmap/map.md`) and the ADRs in `architecture/adr/`
+- Why something is designed the way it is, and its exact rules: the decision ticket in `architecture/roadmap/tickets/` (index: "Decisions so far" in `architecture/roadmap/map.md`) and the ADRs in `docs/adr/`
 
 The ticket or ADR is the single source of truth. Read it before implementing or changing behaviour it decides.
 
 ## Standing constraints
 
 - Java OpenJDK 21, JDK first. External libraries only via the Whitelist (`WHITELIST.md`). Build: Maven + JUnit 5.
-- Clean Architecture in every Tool (`domain` / `usecase` / `port` / `adapter.*`). Each Tool has an OpenAPI contract, and its CLI is derived from it (`architecture/adr/0002-cli-derived-from-openapi.md`).
-- Templates: Go `text/template`, implemented in-house (`architecture/adr/0004-go-templates.md`).
+- Clean Architecture in every Tool (`domain` / `usecase` / `port` / `adapter.*`). Each Tool has an OpenAPI contract, and its CLI is derived from it (`docs/adr/ADR-0002-tool-clis-are-derived-at-runtime-from-th.md`).
+- Templates: Go `text/template`, implemented in-house (`docs/adr/ADR-0004-go-text-template-as-the-single-template.md`).
 - The product never uses git for its own operation. Developing it uses git normally.
 - **Test Project isolation**: framework code, prompts and docs stay codebase-agnostic. `minijinja-cli` serves only to exercise the framework end to end; nothing specific to it enters the design.
 

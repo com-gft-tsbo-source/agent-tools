@@ -1,9 +1,12 @@
 ---
+id: ADR-01M7MR02CRYDMWBS7G4JAJT3ZY
 handle: ADR-0002
 type: adr
 title: Tool CLIs are derived at runtime from the OpenAPI contract
 status: approved
-created: 2026-11-05
+revision: 1
+created: 2026-11-05T00:00:00.000000000Z
+updated: 2026-11-17T12:34:04.826089000Z
 author: human:Thomas Brunko
 refs: []
 ---
@@ -21,4 +24,4 @@ No Tool has hand-written CLI code. A generic dispatcher in `common` reads the To
 
 - The mapping rules are the same for every Tool. Only two generic extensions exist: `x-cli-name` (rename a flag) and `x-cli-stream: ndjson` (long-running operations). Anything else that "needs a special case" is a contract design problem.
 - The contract checks run when a Tool starts (`operationId` form, flag collisions incl. reserved global flags, group prefixes, non-JSON responses). A broken contract means a broken Tool.
-- The rules and the prototype are in [OpenAPI to CLI mapping](../roadmap/tickets/004-openapi-cli-mapping.md), and the shared behaviour in [CLI conventions](../roadmap/tickets/005-cli-conventions.md).
+- The rules and the prototype are in [OpenAPI to CLI mapping](../../architecture/roadmap/tickets/004-openapi-cli-mapping.md), and the shared behaviour in [CLI conventions](../../architecture/roadmap/tickets/005-cli-conventions.md).

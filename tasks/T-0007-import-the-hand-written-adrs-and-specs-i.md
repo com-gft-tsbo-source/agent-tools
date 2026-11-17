@@ -3,10 +3,10 @@ id: T-01M75EDCXD8AD9V8753ZR81695
 handle: T-0007
 type: task
 title: Import the hand-written ADRs into docs/
-status: open
-revision: 9
+status: done
+revision: 12
 created: 2026-11-11T13:57:59.358026500Z
-updated: 2026-11-17T11:30:26.444367500Z
+updated: 2026-11-17T12:42:59.392035000Z
 author: agent:meta
 refs:
   - id: T-01M75EDBCCSNPX4FMGYVZZPX23
@@ -68,3 +68,9 @@ Name in the finish summary the files whose links changed.
 - 2026-11-17T11:30:04.804622000Z agent:meta — updated title, description, inputs, outputs
 - 2026-11-17T11:30:17.380303700Z agent:meta — updated title, description, inputs, outputs
 - 2026-11-17T11:30:26.444367500Z agent:meta — updated title, description, inputs, outputs
+- 2026-11-17T12:34:03.734940400Z agent:coder [open → in-progress] — started
+- 2026-11-17T12:34:10.268928100Z agent:coder — Imported architecture/adr with at-spec import: ADR-0001 to ADR-0006 in docs/adr/, revision 1, approved; deleted architecture/adr/.
+- 2026-11-17T12:35:55.554456100Z agent:coder — Updated the ADR links in CLAUDE.md, tools/CLAUDE.md, VISION, README, map and phase-1/2/3; docs/adr/ named as the ADRs' place in CLAUDE.md, README, VISION and map; architecture/CLAUDE.md describes the at-spec workflow.
+- 2026-11-17T12:35:56.671230500Z agent:coder — Checks: at-spec lint and at-doc lint clean, no active file links architecture/adr, all relative links in the edited files and docs/adr resolve, mvn verify green.
+- 2026-11-17T12:35:58.149502700Z agent:coder [in-progress → in-review] — finished: Imported ADR-0001 to ADR-0006 into docs/adr/, deleted architecture/adr/, moved the links in CLAUDE.md, tools/CLAUDE.md, architecture/VISION.md, architecture/README.md, map.md and the phase-1/2/3 files, and replaced the hand-written ADR convention in architecture/CLAUDE.md; reviewers should check README's layout tree and the new convention's wording.; waiting for review
+- 2026-11-17T12:42:59.392035000Z human:tsbo [in-review → done] — approved in REVIEW-0016
