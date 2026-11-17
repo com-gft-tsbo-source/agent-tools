@@ -9,6 +9,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.History;
+import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
@@ -150,6 +151,16 @@ final class Planning {
                 ? dependencyRefs(body.get("depends-on"), groupKey, order, e) : null;
         if (body.containsKey("group")) {
             checkDependants(e, groupKey, order);
+        }
+        if (body.containsKey("outputs") && e.isTask()) {
+            var stored = context.tasks().read(e.id()).document();
+            var probe = new LinkedHashMap<>(stored.frontmatter());
+            body.forEach((key, value) -> {
+                if (!key.equals("description") && !key.equals("depends-on")) {
+                    probe.put(key, value);
+                }
+            });
+            checkOutputs(context.testRender(probe, stored.body(), order).maps("outputs"));
         }
         var changed = new ArrayList<>(body.keySet());
         return change(e, revision, "updated " + String.join(", ", changed), fm -> {
@@ -465,9 +476,21 @@ final class Planning {
 
     /** Finding Kinds exist; the template resolves and agrees with the Task's role and outputs (exit 5). */
     private void checkTemplateAndOutputs(Rendered rendered, String group, String role) {
-        var findingKinds = context.tasks().types().findingKinds();
         var outputs = rendered.maps("outputs");
+        checkOutputs(outputs);
+        if (!(rendered.fields().get("template") instanceof String name)) {
+            return;
+        }
+        checkTemplate(name, outputs, group, role);
+    }
+
+    /** Each output has one of the shapes (Outputs as a contract), names a Finding Kind and a draft to enrich. */
+    private void checkOutputs(List<Map<String, Object>> outputs) {
+        var findingKinds = context.tasks().types().findingKinds();
         for (var output : outputs) {
+            Outputs.problem(output).ifPresent(problem -> {
+                throw new ToolException(Problem.rejected(problem));
+            });
             if (output.get("kind") instanceof String kind && findingKinds.kind(kind).isEmpty()) {
                 throw new ToolException(Problem.rejected("Output kind '" + kind + "' is not a Finding Kind "
                         + findingKinds.names() + "."));
@@ -476,9 +499,9 @@ final class Planning {
                 checkEnrichTarget(output);
             }
         }
-        if (!(rendered.fields().get("template") instanceof String name)) {
-            return;
-        }
+    }
+
+    private void checkTemplate(String name, List<Map<String, Object>> outputs, String group, String role) {
         var fields = new HashMap<String, String>();
         fields.put("group", group);
         if (role != null) {

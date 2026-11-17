@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The output-overlap rule (Recovering from aborted Runs): two Tasks overlap if they write the same Document
- * ({@code enrich} the same {@code id}) or their output globs overlap; conservatively, when the fixed prefix of one
- * glob (before its first wildcard) is a prefix of the other glob. Overlapping Tasks never run at the same time.
+ * The output-overlap rule (Outputs as a contract): two Tasks overlap if they name the same file ({@code path}) or
+ * the same Document ({@code id}). Overlapping Tasks never run at the same time; writes outside the outputs are not
+ * detected.
  */
 public final class Overlap {
 
@@ -16,11 +16,7 @@ public final class Overlap {
     public static boolean overlaps(List<Map<String, Object>> outputsA, List<Map<String, Object>> outputsB) {
         for (var a : outputsA) {
             for (var b : outputsB) {
-                if (a.get("id") instanceof String idA && idA.equals(b.get("id"))) {
-                    return true;
-                }
-                if (a.get("glob") instanceof String globA && b.get("glob") instanceof String globB
-                        && globsOverlap(globA, globB)) {
+                if (same(a, b, "id") || same(a, b, "path")) {
                     return true;
                 }
             }
@@ -28,20 +24,7 @@ public final class Overlap {
         return false;
     }
 
-    static boolean globsOverlap(String a, String b) {
-        String prefixA = fixedPrefix(a);
-        String prefixB = fixedPrefix(b);
-        return b.startsWith(prefixA) || a.startsWith(prefixB) || prefixA.startsWith(prefixB)
-                || prefixB.startsWith(prefixA);
-    }
-
-    /** The part before the first wildcard character. */
-    static String fixedPrefix(String glob) {
-        for (int i = 0; i < glob.length(); i++) {
-            if ("*?[{".indexOf(glob.charAt(i)) >= 0) {
-                return glob.substring(0, i);
-            }
-        }
-        return glob;
+    private static boolean same(Map<String, Object> a, Map<String, Object> b, String key) {
+        return a.get(key) instanceof String value && value.equals(b.get(key));
     }
 }

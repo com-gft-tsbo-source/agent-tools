@@ -29,8 +29,10 @@ contradict, ask the human with `at-task blocker add` instead.
 {{- with index .task "outputs" }}
 
 ## Outputs
-{{ range . }}
-- {{ with index . "type" }}a {{ . }} Document with a derives-from reference to the Task{{ end }}{{ with index . "glob" }}changes to files matching {{ . }}{{ end }}
+
+What this Task promises to the human and to the Tasks after it; change other files as your work requires.
+{{ range $o := . }}
+- {{ with index $o "path" }}the file {{ . }}{{ end }}{{ with index $o "type" }}a {{ . }} Document with a derives-from reference to the Task{{ with index $o "kind" }} (kind {{ . }}){{ end }}{{ end }}{{ with index $o "id" }}the draft {{ . }}, extended (enrich), with a derives-from reference to the Task{{ end }}
 {{- end }}
 {{- end }}
 

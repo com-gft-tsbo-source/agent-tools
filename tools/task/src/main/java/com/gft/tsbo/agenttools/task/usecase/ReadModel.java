@@ -278,6 +278,15 @@ final class ReadModel {
                     issues.add(DocumentIssue.error(h, "depends-on " + d.handle() + " is in a later Group."));
                 }
             }
+            if (e.isTask() && !e.state().isFinal()) {
+                var outputs = Entry.maps(stored.document().frontmatter().get("outputs"));
+                outputs.stream().filter(o -> o.containsKey("glob")).forEach(o -> issues.add(DocumentIssue.error(h,
+                        "output " + o.get("glob") + " is a glob; outputs name files by path (Outputs as a contract).")));
+                if (outputs.isEmpty() && "none".equals(String.valueOf(stored.document().frontmatter()
+                        .getOrDefault("review", "none")))) {
+                    issues.add(DocumentIssue.warning(h, "has neither outputs nor a review; nothing checks it."));
+                }
+            }
             if (e.state() == TaskState.OPEN) {
                 try {
                     context.render(stored.document().frontmatter(), stored.document().body(), order);

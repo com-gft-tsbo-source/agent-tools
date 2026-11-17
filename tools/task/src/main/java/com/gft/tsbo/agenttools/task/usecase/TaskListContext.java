@@ -201,7 +201,9 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
                 testRender(fm, body, order());
             }
             String run = fm.get("run") instanceof String r ? r : null;
-            return new Document(fm, History.append(body, now(), settings.author(), run, history));
+            String from = doc.frontmatter().get("status") instanceof String s ? s : null;
+            String to = fm.get("status") instanceof String s ? s : null;
+            return new Document(fm, History.append(body, now(), settings.author(), run, from, to, history));
         };
     }
 }
