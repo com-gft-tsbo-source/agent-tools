@@ -5,7 +5,6 @@ import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
-import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
@@ -17,6 +16,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.adapter.doc.AtDocDocuments;
 import com.gft.tsbo.agenttools.task.adapter.system.ProcessShell;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.usecase.TaskList;
@@ -105,14 +105,10 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         var types = loadTypes(context);
         var taskStore = new DocumentStore(workspace, "tasks", List.of(TaskList.directory(workspace)), files, codec,
                 json, types, context.clock(), random);
-        var docDirs = types.types().stream().map(DocumentType::name)
-                .map(name -> workspace.root().resolve("docs").resolve(name)).toList();
-        // Other Documents belong to at-doc (P2); until then they are scanned and never indexed here.
-        var documentStore = new DocumentStore(workspace, null, docDirs, files, codec, json, types,
-                context.clock(), random);
+        var documents = new AtDocDocuments(context);
         var searchPath = new TemplateSearchPath(files, workspace.root(), context.environment().installation(),
                 TemplateSearchPath.configured(context.config()), List.of());
-        return new TaskList(workspace, taskStore, documentStore, files, context.clock(), settings(context),
+        return new TaskList(workspace, taskStore, documents, files, context.clock(), settings(context),
                 searchPath, codec, json, new ProcessShell());
     }
 

@@ -455,17 +455,17 @@ final class Planning {
         if (!"enrich".equals(output.get("mode")) || !(output.get("id") instanceof String id)) {
             throw new ToolException(Problem.rejected("Output " + output + ": mode must be 'enrich', with an id."));
         }
-        var target = context.documents().index().find(id).orElseThrow(() -> new ToolException(Problem.rejected(
+        var target = context.documents().find(id).orElseThrow(() -> new ToolException(Problem.rejected(
                 "The enrich target " + id + " does not exist.")));
-        if (!"draft".equals(target.frontmatter().get("status"))) {
+        if (!"draft".equals(target.status())) {
             throw new ToolException(Problem.rejected("The enrich target " + target.handle() + " is "
-                    + target.frontmatter().get("status") + "; only a draft can be extended."));
+                    + target.status() + "; only a draft can be extended."));
         }
     }
 
     /** Finding Kinds exist; the template resolves and agrees with the Task's role and outputs (exit 5). */
     private void checkTemplateAndOutputs(Rendered rendered, String group, String role) {
-        var findingKinds = context.documents().types().findingKinds();
+        var findingKinds = context.tasks().types().findingKinds();
         var outputs = rendered.maps("outputs");
         for (var output : outputs) {
             if (output.get("kind") instanceof String kind && findingKinds.kind(kind).isEmpty()) {

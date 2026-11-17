@@ -5,12 +5,12 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
-import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -183,9 +183,14 @@ final class Transitions {
         if (!reasons.isEmpty()) {
             throw new ToolException(Problem.rejected(t.handle() + " is not ready.").with("reasons", reasons));
         }
-        snapshotEnriched(t, run, order);
+        var enriched = snapshotEnriched(t, run, order);
         return change(t, revision, "started", fm -> {
             fm.put("status", TaskState.IN_PROGRESS.text());
+            if (enriched.isEmpty()) {
+                fm.remove("enriched");
+            } else {
+                fm.put("enriched", enriched);
+            }
             fm.put("started", context.now());
             fm.put("lease-until", context.clock().instant()
                     .plus(Duration.ofMinutes(context.settings().leaseMinutes())).toString());
@@ -216,29 +221,29 @@ final class Transitions {
         var stored = context.tasks().read(t.id());
         var rendered = context.render(stored.document().frontmatter(), stored.document().body(), order);
         var violations = new ArrayList<String>();
-        var findings = new ArrayList<DocumentStore.Stored>();
+        var findings = new LinkedHashMap<String, Documents.Item>();
         Instant started = t.string("started").map(Instant::parse).orElse(Instant.EPOCH);
         for (var output : rendered.maps("outputs")) {
             checkOutput(t, output, started, violations, findings);
         }
+        if (!findings.isEmpty()) {
+            context.documents().lint(findings.values().stream().map(Documents.Item::handle).toList()).stream()
+                    .filter(Documents.Issue::isError).forEach(i -> violations.add(i.document() + ": " + i.message()));
+        }
         if (!violations.isEmpty()) {
             failedRun(t, violations);
         }
+        // An at-doc error ends finish here, the Task still in progress; a repeated finish skips the approved ones.
+        findings.values().stream().filter(f -> !"approved".equals(f.status()))
+                .forEach(f -> context.documents().approve(f.handle(), f.revision()));
         boolean review = !"none".equals(rendered.review());
         String history = "finished" + (summary == null ? "" : ": " + summary) + (review ? "; waiting for review" : "");
-        var result = change(t, t.revision(), history, fm -> {
+        return change(t, t.revision(), history, fm -> {
             fm.put("status", (review ? TaskState.IN_REVIEW : TaskState.DONE).text());
             fm.remove("started");
             fm.remove("lease-until");
+            fm.remove("enriched");
         });
-        for (var finding : findings) {
-            context.documents().update(finding.entry().id().toString(), finding.revision(), doc -> {
-                var fm = new LinkedHashMap<>(doc.frontmatter());
-                fm.put("status", "approved");
-                return new Document(fm, doc.body());
-            });
-        }
-        return result;
     }
 
     /** Where {@code start} keeps the state of each enriched Document before the Run. */
@@ -247,20 +252,28 @@ final class Transitions {
         return context.workspace().root().resolve("runs").resolve(key).resolve("before").resolve(targetHandle + ".md");
     }
 
-    /** Snapshots every {@code enrich} target, so a retry can be shown what changed. */
-    private void snapshotEnriched(Entry t, String run, PlannedOrder order) {
+    /**
+     * Snapshots every {@code enrich} target, so a person can see what a Run changed.
+     *
+     * @return each target's revision before the Run, by Document ID, for {@code enriched}
+     */
+    private Map<String, Object> snapshotEnriched(Entry t, String run, PlannedOrder order) {
+        var enriched = new LinkedHashMap<String, Object>();
         for (var output : readiness.outputs(t, order)) {
             if (output.get("mode") != null && output.get("id") instanceof String id) {
-                var target = context.documents().index().find(id).orElseThrow(() -> new ToolException(
+                var target = context.documents().find(id).orElseThrow(() -> new ToolException(
                         Problem.rejected("The enrich target " + id + " of " + t.handle() + " does not exist.")));
                 var text = context.files().read(context.workspace().root().resolve(target.path())).orElse("");
-                context.files().write(before(t, run, target.handle().toString()), text);
+                context.files().write(before(t, run, target.handle()), text);
+                enriched.put(target.id(), target.revision());
             }
         }
+        return enriched;
     }
 
+    /** @param findings collects the Findings that count for a {@code finding} output, by Document ID */
     private void checkOutput(Entry t, Map<String, Object> output, Instant started, List<String> violations,
-            List<DocumentStore.Stored> findings) {
+            Map<String, Documents.Item> findings) {
         var files = context.files();
         var root = context.workspace().root();
         var documents = context.documents();
@@ -273,59 +286,50 @@ final class Transitions {
                 violations.add("No file matching " + glob + " changed since the Run started.");
             }
         } else if (output.get("type") instanceof String type) {
-            var produced = documents.index().entries().stream()
-                    .filter(d -> type.equals(d.type()) && refersTo(d.frontmatter(), "derives-from", t)).toList();
+            var produced = documents.derivingFrom(t.id(), t.handle().toString()).stream()
+                    .filter(d -> type.equals(d.type())).toList();
             if (!"finding".equals(type)) {
                 if (produced.isEmpty()) {
                     violations.add("No " + type + " Document has a derives-from reference to " + t.handle() + ".");
                 }
                 return;
             }
-            // Findings are approved on finish: check the drafts written in this Run; earlier approved ones count.
+            // Findings are approved on finish: the drafts written in this Run and earlier approved ones count.
             String kind = output.get("kind") instanceof String k ? k : null;
-            var fresh = produced.stream().filter(d -> "draft".equals(d.frontmatter().get("status")))
-                    .filter(d -> files.modified(root.resolve(d.path())).map(m -> m.isAfter(started)).orElse(false))
-                    .toList();
-            boolean approved = produced.stream().anyMatch(d -> "approved".equals(d.frontmatter().get("status")));
-            if (fresh.isEmpty() && !approved) {
+            var counted = produced.stream().filter(d -> "approved".equals(d.status()) || "draft".equals(d.status())
+                    && files.modified(root.resolve(d.path())).map(m -> m.isAfter(started)).orElse(false)).toList();
+            if (counted.isEmpty()) {
                 violations.add("No finding Document written in this Run has a derives-from reference to "
                         + t.handle() + ".");
             }
-            for (var d : fresh) {
-                var stored = documents.read(d.id().toString());
-                documents.types().findingKinds().check(stored.document().frontmatter(), kind)
-                        .forEach(v -> violations.add(d.handle() + ": " + v));
-                findings.add(stored);
+            for (var d : counted) {
+                if (kind != null && !kind.equals(d.kind())) {
+                    violations.add(d.handle() + ": its kind is '" + d.kind() + "', the output expects '" + kind
+                            + "'.");
+                }
+                findings.put(d.id(), d);
             }
         } else {
             violations.add("Output " + output + " names neither a type nor a glob.");
         }
     }
 
-    /** An enriched Document's revision rose since {@code start}, and it derives from the Task. */
+    /** An enriched Document's revision rose since {@code start}, which recorded it in {@code enriched}. */
     private void checkEnriched(Entry t, Map<String, Object> output, List<String> violations) {
-        var target = context.documents().index().find(String.valueOf(output.get("id")));
-        if (target.isEmpty()) {
+        var found = context.documents().find(String.valueOf(output.get("id")));
+        if (found.isEmpty()) {
             violations.add("The enrich target " + output.get("id") + " does not exist.");
             return;
         }
-        var fm = target.get().frontmatter();
-        var snapshot = context.files().read(before(t, null, target.get().handle().toString()));
-        long before = snapshot.map(text -> context.codec().parse(text).frontmatter().get("revision"))
-                .filter(Number.class::isInstance).map(n -> ((Number) n).longValue()).orElse(Long.MAX_VALUE);
-        long now = fm.get("revision") instanceof Number n ? n.longValue() : 0;
-        if (now <= before) {
-            violations.add(target.get().handle() + " was not extended in this Run (revision " + now + ").");
+        var target = found.get();
+        long before = Entry.map(t.fm().get("enriched")).get(target.id()) instanceof Number n ? n.longValue()
+                : Long.MAX_VALUE;
+        if (target.revision() <= before) {
+            violations.add(target.handle() + " was not extended in this Run (revision " + target.revision() + ").");
         }
-        if (!refersTo(fm, "derives-from", t)) {
-            violations.add(target.get().handle() + " has no derives-from reference to " + t.handle() + ".");
+        if (!target.refersTo("derives-from", t.id(), t.handle().toString())) {
+            violations.add(target.handle() + " has no derives-from reference to " + t.handle() + ".");
         }
-    }
-
-    /** A Document's frontmatter has a reference with {@code rel} to {@code t}, by Document ID or Handle. */
-    private static boolean refersTo(Map<String, Object> fm, String rel, Entry t) {
-        return Entry.maps(fm.get("refs")).stream().anyMatch(r -> rel.equals(r.get("rel"))
-                && (t.id().equals(r.get("id")) || t.handle().toString().equals(r.get("id"))));
     }
 
     /** A Failed Run: attempts raised, back to open, the violations in the History; a Blocker above the limit. */
@@ -338,6 +342,7 @@ final class Transitions {
                     fm.put("attempts", attempts);
                     fm.remove("started");
                     fm.remove("lease-until");
+                    fm.remove("enriched");
                     if (attempts > limit) {
                         fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), "at-task",
                                 "Failed " + attempts + " times; last: " + String.join(" ", violations)));
@@ -360,6 +365,7 @@ final class Transitions {
                 fm.put("status", TaskState.OPEN.text());
                 fm.remove("started");
                 fm.remove("lease-until");
+                fm.remove("enriched");
             }
         }, null, false));
     }
@@ -429,28 +435,27 @@ final class Transitions {
         if (t.state() != TaskState.IN_REVIEW) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-review."));
         }
-        var report = context.documents().index().find(reportRef).orElseThrow(() -> new ToolException(
+        var report = context.documents().find(reportRef).orElseThrow(() -> new ToolException(
                 Problem.notFound("No Review Report " + reportRef + ".")));
-        var fm = report.frontmatter();
         if (!"review-report".equals(report.type())) {
             throw new ToolException(Problem.rejected(report.handle() + " is a " + report.type()
                     + ", not a review-report."));
         }
-        if (!refersTo(fm, "reviews", t)) {
+        if (!report.refersTo("reviews", t.id(), t.handle().toString())) {
             throw new ToolException(Problem.rejected(report.handle() + " has no 'reviews' reference to "
                     + t.handle() + "."));
         }
-        String verdict = String.valueOf(fm.get("verdict"));
-        boolean byHuman = String.valueOf(fm.get("author")).startsWith("human:");
+        String verdict = String.valueOf(report.verdict());
+        boolean byHuman = String.valueOf(report.author()).startsWith("human:");
         String review = context.render(context.tasks().read(t.id()).document().frontmatter(), "", context.order())
                 .review();
-        String reportId = report.id().toString();
+        String reportId = report.id();
         if ("approved".equals(verdict)) {
             boolean bothNeeded = review.equals("agent+human");
             if (!byHuman && (bothNeeded || review.equals("human"))) {
                 if (!bothNeeded) {
                     throw new ToolException(Problem.rejected(t.handle() + " needs a human's review; "
-                            + report.handle() + " is by " + fm.get("author") + "."));
+                            + report.handle() + " is by " + report.author() + "."));
                 }
                 return change(t, t.revision(), "approved by an Agent in " + report.handle()
                         + "; waiting for the human", f -> f.put("agent-approval", reportId));

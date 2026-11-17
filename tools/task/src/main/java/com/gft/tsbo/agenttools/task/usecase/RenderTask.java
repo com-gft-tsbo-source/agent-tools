@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Renders a Task definition on read (Templated Task definitions), in fixed order:
@@ -55,9 +56,10 @@ public final class RenderTask {
     }
 
     private final Map<String, Object> configVars;
-    private final Map<String, Object> briefVars;
+    private final Supplier<Map<String, Object>> briefVars;
 
-    public RenderTask(Map<String, Object> configVars, Map<String, Object> briefVars) {
+    /** @param briefVars fetched only when a render needs a key no Group, Task or iteration value holds */
+    public RenderTask(Map<String, Object> configVars, Supplier<Map<String, Object>> briefVars) {
         this.configVars = configVars;
         this.briefVars = briefVars;
     }
@@ -123,21 +125,21 @@ public final class RenderTask {
         iteration.putAll(extra);
         NAMESPACES.forEach(iteration::remove);
 
-        var vars = new LinkedHashMap<String, Object>(configVars);
-        var sources = new LinkedHashMap<String, String>();
-        configVars.keySet().forEach(k -> sources.put(k, "workspace config"));
-        vars.putAll(briefVars);
-        briefVars.keySet().forEach(k -> sources.put(k, "brief"));
+        var top = new LinkedHashMap<String, Object>();
+        var topSources = new LinkedHashMap<String, String>();
         if (group != null) {
             var groupVars = Entry.map(group.fm().get("vars"));
-            layer(vars, groupVars, iteration, render, delims, where + " (Group " + group.group() + ") vars");
-            groupVars.keySet().forEach(k -> sources.put(k, "group " + group.group()));
+            layer(top, groupVars, iteration, render, delims, where + " (Group " + group.group() + ") vars");
+            groupVars.keySet().forEach(k -> topSources.put(k, "group " + group.group()));
         }
         var taskVars = Entry.map(task.get("vars"));
-        layer(vars, taskVars, iteration, render, delims, where + " vars");
-        taskVars.keySet().forEach(k -> sources.put(k, "task " + where));
-        vars.putAll(iteration);
-        iteration.keySet().forEach(k -> sources.put(k, "iteration"));
+        layer(top, taskVars, iteration, render, delims, where + " vars");
+        taskVars.keySet().forEach(k -> topSources.put(k, "task " + where));
+        top.putAll(iteration);
+        iteration.keySet().forEach(k -> topSources.put(k, "iteration"));
+        var vars = new LayeredVars<>(configVars, briefVars, top);
+        var sources = new LayeredVars<>(sources(configVars, "workspace config"),
+                () -> sources(briefVars.get(), "brief"), topSources);
 
         var structural = new LinkedHashMap<String, Object>();
         for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command")) {
@@ -165,15 +167,22 @@ public final class RenderTask {
         return scope.render() ? renderTree(value, scope.data(), scope.delims(), scope.where() + " " + what) : value;
     }
 
-    private static void layer(Map<String, Object> vars, Map<String, Object> layer, Map<String, Object> iteration,
+    /** Renders one layer's values into {@code top}; each sees the layers below and the values before it. */
+    private void layer(Map<String, Object> top, Map<String, Object> layer, Map<String, Object> iteration,
             boolean render, List<String> delims, String where) {
         for (var entry : layer.entrySet()) {
             var data = new LinkedHashMap<String, Object>(iteration);
-            data.put("vars", new LinkedHashMap<>(vars));
+            data.put("vars", new LayeredVars<>(configVars, briefVars, new LinkedHashMap<>(top)));
             Object value = render ? renderTree(entry.getValue(), data, delims, where + "." + entry.getKey())
                     : entry.getValue();
-            vars.put(entry.getKey(), value);
+            top.put(entry.getKey(), value);
         }
+    }
+
+    private static Map<String, String> sources(Map<String, Object> vars, String source) {
+        var sources = new LinkedHashMap<String, String>();
+        vars.keySet().forEach(k -> sources.put(k, source));
+        return sources;
     }
 
     private static Object renderTree(Object value, Map<String, Object> data, List<String> delims, String where) {

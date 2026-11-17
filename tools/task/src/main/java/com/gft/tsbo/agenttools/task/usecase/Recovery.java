@@ -80,6 +80,7 @@ final class Recovery {
             fm.remove("run");
             fm.remove("started");
             fm.remove("lease-until");
+            fm.remove("enriched");
             if (failed && attempts > limit) {
                 fm.put("blockers", context.withBlocker(Entry.maps(fm.get("blockers")), "at-task",
                         "Failed " + attempts + " times" + (run == null ? "" : "; last Run " + run) + ": " + reason));

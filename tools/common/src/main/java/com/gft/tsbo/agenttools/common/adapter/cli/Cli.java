@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.adapter.local.LocalCalls;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
 import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
@@ -96,7 +97,11 @@ public final class Cli {
                     services::stdin).parse(command, op, line.rest());
             logger.fine(() -> "Running " + op.id() + " with " + request.parameters());
 
-            var context = new Context(config, workspace, logger, op, format);
+            var configFile = line.config().map(c -> services.environment().workingDirectory().resolve(c).normalize());
+            var calls = new LocalCalls(LocalCalls::serviceLoader, new LocalCalls.Scope(services.environment(),
+                    services.files(), services.yaml(), services.json(), services.clock(), workspace, configFile,
+                    logging::logger), List.of(executable));
+            var context = new Context(config, workspace, logger, op, format, calls);
             var handler = handlers.get(op.id());
             if (op.isStreaming()) {
                 return stream(handler, request, context);
@@ -208,14 +213,17 @@ public final class Cli {
         private final Logger logger;
         private final Operation operation;
         private final OutputFormat format;
+        private final LocalCalls calls;
         private boolean stopped;
 
-        Context(Config config, Optional<Workspace> workspace, Logger logger, Operation operation, OutputFormat format) {
+        Context(Config config, Optional<Workspace> workspace, Logger logger, Operation operation,
+                OutputFormat format, LocalCalls calls) {
             this.config = config;
             this.workspace = workspace;
             this.logger = logger;
             this.operation = operation;
             this.format = format;
+            this.calls = calls;
         }
 
         @Override
@@ -231,6 +239,11 @@ public final class Cli {
         @Override
         public Workspace requireWorkspace() {
             return workspace.orElseThrow(() -> DiscoverWorkspace.notFound(services.environment().workingDirectory()));
+        }
+
+        @Override
+        public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
+            return calls.call(executable, operationId, parameters, body);
         }
 
         @Override

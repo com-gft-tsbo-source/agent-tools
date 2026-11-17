@@ -19,11 +19,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /** A Tool over {@code contracts/sample.yaml} whose handlers echo what they received. */
-class SampleModule implements ToolModule {
+public class SampleModule implements ToolModule {
 
     private final String resource;
 
-    SampleModule() {
+    public SampleModule() {
         this("contracts/sample.yaml");
     }
 

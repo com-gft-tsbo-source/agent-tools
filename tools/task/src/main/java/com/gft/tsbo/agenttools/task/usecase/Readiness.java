@@ -111,12 +111,12 @@ final class Readiness {
                     ? Optional.of("input " + glob + " matches no file.") : Optional.empty();
         }
         if (input.get("id") instanceof String id) {
-            var doc = context.documents().index().find(id);
+            var doc = context.documents().find(id);
             if (doc.isEmpty()) {
                 return Optional.of("input " + id + " does not exist.");
             }
             String minimum = input.get("min-status") instanceof String m ? m : "approved";
-            String status = String.valueOf(doc.get().frontmatter().get("status"));
+            String status = String.valueOf(doc.get().status());
             if (STATUS_RANK.indexOf(status) < STATUS_RANK.indexOf(minimum)) {
                 return Optional.of("input " + doc.get().handle() + " is " + status + ", not yet " + minimum + ".");
             }

@@ -78,6 +78,40 @@ class TemplateCliTest {
     }
 
     @Test
+    void aTasksPromptSeesTheBriefsVarsAboveTheWorkspaceConfig() throws IOException {
+        var brief = ws.resolve("docs/brief/BRIEF-0001.md");
+        Files.createDirectories(brief.getParent());
+        Files.writeString(brief, """
+                ---
+                id: BRIEF-01JDXK3R5Q8MZ7T2V9W4C6B0B1
+                handle: BRIEF-0001
+                type: brief
+                title: Brief
+                status: approved
+                revision: 1
+                created: '2026-11-10T09:00:00Z'
+                updated: '2026-11-10T09:00:00Z'
+                author: human:tester
+                refs: []
+                kind: migration
+                target-architecture: given
+                vars: {project: billing, domain: invoices}
+                ---
+                The Brief.
+                """);
+        Files.createDirectories(ws.resolve("prompts"));
+        Files.writeString(ws.resolve("prompts/work-on-task.md"),
+                "{{ .task.handle }} migrates {{ .vars.domain }} in {{ .vars.project }}.");
+        ok(task, "at-task", "create", "--title", "Migrate", "--template", "work-on-task");
+
+        var json = ok(template, "at-template", "render", "--task", "T-0001").jsonObject();
+
+        assertEquals("T-0001 migrates invoices in billing.", json.get("prompt"));
+        var used = (List<?>) json.get("variables-used");
+        assertTrue(used.contains(Map.of("name", "vars.project", "source", "brief")), used.toString());
+    }
+
+    @Test
     void theBuiltInTemplateRendersForATaskOfTheDefaultGroup() {
         ok(task, "at-task", "create", "--title", "Summarise", "--template", "work-on-task", "--body",
                 "{\"description\": \"Summarise the module.\", \"outputs\": [{\"type\": \"finding\", "

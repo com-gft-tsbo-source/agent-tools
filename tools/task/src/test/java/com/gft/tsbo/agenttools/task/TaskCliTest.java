@@ -1,10 +1,12 @@
 package com.gft.tsbo.agenttools.task;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
+import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -59,6 +61,11 @@ class TaskCliTest {
 
     private void document(String type, String handle, String ulidTail, String status, String extra)
             throws IOException {
+        document(type, handle, ulidTail, status, "2026-11-10T09:00:00Z", extra);
+    }
+
+    private void document(String type, String handle, String ulidTail, String status, String created, String extra)
+            throws IOException {
         String prefix = handle.substring(0, handle.lastIndexOf('-'));
         String text = """
                 ---
@@ -68,12 +75,12 @@ class TaskCliTest {
                 title: %s
                 status: %s
                 revision: 1
-                created: '2026-11-10T09:00:00Z'
+                created: '%s'
                 updated: '2026-11-10T09:00:00Z'
                 %s
                 ---
                 Body.
-                """.formatted(prefix, ulidTail, handle, type, handle, status, extra);
+                """.formatted(prefix, ulidTail, handle, type, handle, status, created, extra);
         var path = ws.resolve("docs").resolve(type).resolve(handle + ".md");
         Files.createDirectories(path.getParent());
         Files.writeString(path, text);
@@ -322,6 +329,7 @@ class TaskCliTest {
             var failed = cli.run("at-task", "finish", "T-0001");
             assertEquals(5, failed.exit(), failed.stderr());
             assertEquals(1L, failed.problem().get("attempts"));
+            assertTrue(failed.problem().get("violations").toString().contains("FINDING-0001: "), failed.stderr());
             var task = json("show", "T-0001");
             assertEquals("open", task.get("status"));
             assertTrue(((List<?>) task.get("history")).toString().contains("failed run"), task.toString());
@@ -329,7 +337,52 @@ class TaskCliTest {
             ok("next", "--claim");
             finding("N1", "");
             assertEquals("done", json("finish", "T-0001").get("status"));
+            String approved = Files.readString(ws.resolve("docs/finding/FINDING-0001.md"));
+            assertTrue(approved.contains("status: approved"), approved);
+            assertTrue(approved.contains("approved:") && approved.contains("by: human:tester"), approved);
+        }
+
+        @Test
+        void aFindingOfAnotherKindIsAFailedRun() throws IOException {
+            var kinds = Files.createDirectories(ws.resolve(".agent-tools/types"));
+            Files.copy(FakeEnvironment.repositoryRoot().resolve("types/finding.kind-note.schema.json"),
+                    kinds.resolve("finding.kind-memo.schema.json"));
+            ok("create", "--body", OUTPUTS);
+            ok("next", "--claim");
+            document("finding", "FINDING-0001", "N1", "draft", "author: agent:analyst\nrefs:\n- {id: T-0001, "
+                    + "rel: derives-from}\nkind: memo");
+
+            var failed = cli.run("at-task", "finish", "T-0001");
+
+            assertEquals(5, failed.exit(), failed.stderr());
+            assertEquals(List.of("FINDING-0001: its kind is 'memo', the output expects 'note'."),
+                    failed.problem().get("violations"));
+        }
+
+        @Test
+        void anAtDocFailureKeepsItsExitCodeAndARepeatedFinishCompletes() throws IOException {
+            ok("create", "--body", OUTPUTS);
+            ok("next", "--claim");
+            finding("FINDING-0001", "N1", "");
+            finding("FINDING-0002", "N2", "");
+            ok("show", "T-0001"); // at-doc indexes both at revision 1
+            // A change of the same size and time is not seen by at-doc's index, so approve meets a newer revision.
+            var second = ws.resolve("docs/finding/FINDING-0002.md");
+            var modified = Files.getLastModifiedTime(second);
+            Files.writeString(second, Files.readString(second).replace("revision: 1", "revision: 2"));
+            Files.setLastModifiedTime(second, modified);
+
+            var failed = cli.run("at-task", "finish", "T-0001");
+
+            assertEquals(4, failed.exit(), failed.stderr());
+            String detail = failed.problem().get("detail").toString();
+            assertTrue(detail.startsWith("at-doc approve: ") && detail.contains("FINDING-0002"), failed.stderr());
+            assertEquals("in-progress", json("show", "T-0001").get("status"));
             assertTrue(Files.readString(ws.resolve("docs/finding/FINDING-0001.md")).contains("status: approved"));
+
+            Files.setLastModifiedTime(second, java.nio.file.attribute.FileTime.from(java.time.Instant.now()));
+            assertEquals("done", json("finish", "T-0001").get("status"));
+            assertTrue(Files.readString(second).contains("status: approved"));
         }
 
         @Test
@@ -342,6 +395,63 @@ class TaskCliTest {
             }
             assertEquals("blocked", json("show", "T-0001").get("state"));
             stop(10, "next");
+        }
+    }
+
+    /** Documents are read through {@code at-doc}, started only when a command needs one. */
+    @Nested
+    class Documents {
+
+        private final Path atDocIndex = Path.of(".agent-tools/index/documents.json");
+
+        private void brief(String handle, String tail, String status, String created, String vars) throws IOException {
+            document("brief", handle, tail, status, created, "author: human:tester\nrefs: []\nkind: migration\n"
+                    + "target-architecture: given\nvars: " + vars);
+        }
+
+        @Test
+        void varsComeFromTheNewestApprovedBriefBelowTheTasksOwn() throws IOException {
+            brief("BRIEF-0001", "B1", "approved", "2026-11-05T00:00:00Z", "{table: orders, shared: brief}");
+            brief("BRIEF-0002", "B2", "approved", "2026-11-01T00:00:00Z", "{table: old, shared: brief}");
+            brief("BRIEF-0003", "B3", "draft", "2026-11-09T00:00:00Z", "{table: draft}");
+
+            var task = json("create", "--body", "{\"title\": \"T\", \"vars\": {\"shared\": \"task\"}, "
+                    + "\"display\": \"{{ .vars.table }} {{ .vars.shared }}\"}");
+
+            assertEquals("orders task", task.get("display"));
+            assertEquals(Map.of("table", "orders", "shared", "task"), task.get("vars"));
+        }
+
+        @Test
+        void commandsWithoutATaskViewStartNoAtDoc() throws IOException {
+            ok("group", "create", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"table\": \"t\"}}");
+            ok("create", "--title", "Uses var", "--group", "g", "--display", "{{ .vars.table }}");
+            // at-doc writes its index on its first run; create returned the Task with its merged vars
+            var index = ws.resolve(atDocIndex);
+            Files.delete(index);
+
+            ok("list");
+            ok("lint");
+            ok("progress");
+            ok("ready");
+
+            assertFalse(Files.exists(index), "no at-doc ran");
+            ok("show", "T-0001");
+            assertTrue(Files.exists(index));
+        }
+
+        @Test
+        void inputsAreReadWithTheirBodyAndWaitForTheirStatus() throws IOException {
+            document("spec", "SPEC-0001", "S1", "draft", "author: human:tester\nrefs: []");
+            ok("create", "--body", "{\"title\": \"Read\", \"inputs\": [{\"id\": \"SPEC-0001\", \"name\": "
+                    + "\"spec\"}], \"description\": \"{{ .inputs.spec.handle }} says: {{ .inputs.spec.body }}\"}");
+            ok("create", "--body", "{\"title\": \"Draft is enough\", \"inputs\": [{\"id\": "
+                    + "\"SPEC-01JDXK3R5Q8MZ7T2V9W4C6B0S1\", \"min-status\": \"draft\"}]}");
+
+            var read = json("show", "T-0001");
+            assertEquals("waiting", read.get("state"));
+            assertTrue(read.get("description").toString().startsWith("SPEC-0001 says: Body."), read.toString());
+            assertEquals("ready", json("show", "T-0002").get("state"));
         }
     }
 

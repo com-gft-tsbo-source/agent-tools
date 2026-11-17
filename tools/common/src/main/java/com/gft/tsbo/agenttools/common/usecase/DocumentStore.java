@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.UnaryOperator;
@@ -115,13 +116,13 @@ public final class DocumentStore {
     private Reindexed opened;
 
     /**
-     * @param indexName   e.g. {@code tasks} for {@code .agent-tools/index/tasks.json}; {@code null} for none
+     * @param indexName   e.g. {@code tasks} for {@code .agent-tools/index/tasks.json}
      * @param directories where the Tool keeps its Documents; {@link #reindex()} scans them
      */
     public DocumentStore(Workspace workspace, String indexName, List<Path> directories, TextFiles files,
             DocumentCodec codec, JsonCodec json, TypeRegistry types, Clock clock, RandomGenerator random) {
         this.workspace = workspace;
-        this.indexName = indexName;
+        this.indexName = Objects.requireNonNull(indexName);
         this.directories = List.copyOf(directories);
         this.files = files;
         this.codec = codec;
@@ -137,14 +138,10 @@ public final class DocumentStore {
 
     /**
      * The index, brought up to date with the files on the first access of this instance: read from its file and
-     * refreshed, or rebuilt when the file is missing or unreadable. A store without an index name (Documents another
-     * Tool owns) scans its directories once per instance and writes no index file.
+     * refreshed, or rebuilt when the file is missing or unreadable.
      */
     public DocumentIndex index() {
-        if (index == null && indexName == null) {
-            opened = scan(directories);
-            index = opened.index();
-        } else if (index == null) {
+        if (index == null) {
             opened = open();
         }
         return index;
@@ -171,11 +168,8 @@ public final class DocumentStore {
         return scanned;
     }
 
-    /**
-     * Reads the Documents in {@code dirs} into a fresh index without saving it, e.g. to look up Documents another
-     * Tool owns.
-     */
-    public Reindexed scan(List<Path> dirs) {
+    /** Reads the Documents in {@code dirs} into a fresh index without saving it. */
+    private Reindexed scan(List<Path> dirs) {
         var rebuilt = DocumentIndex.empty();
         var skipped = new ArrayList<Skipped>();
         for (var path : documentFiles(dirs)) {
@@ -190,7 +184,7 @@ public final class DocumentStore {
      * access of an instance has already done so, and its result is returned.
      */
     public Reindexed refresh() {
-        if (index == null || indexName == null) {
+        if (index == null) {
             index();
             return opened;
         }
@@ -570,13 +564,10 @@ public final class DocumentStore {
     }
 
     /**
-     * Deletes a Document's file and index entry and retires its Handle, so it is never allocated again. Only a store
-     * with an index may delete; the caller checks that nothing still refers to the Document.
+     * Deletes a Document's file and index entry and retires its Handle, so it is never allocated again. The caller
+     * checks that nothing still refers to the Document.
      */
     public void delete(String idOrHandle, String author) {
-        if (indexName == null) {
-            throw new IllegalStateException("A store without an index owns no Documents to delete.");
-        }
         var entry = read(idOrHandle).entry();
         files.delete(workspace.root().resolve(entry.path()));
         index().remove(entry.id());
@@ -591,11 +582,8 @@ public final class DocumentStore {
         files.write(file, files.read(file).orElse("") + json.write(line) + "\n");
     }
 
-    /** The Handles {@link #delete} retired; empty for a store without an index. */
+    /** The Handles {@link #delete} retired. */
     public List<Handle> retired() {
-        if (indexName == null) {
-            return List.of();
-        }
         var out = new ArrayList<Handle>();
         for (var line : files.read(workspace.retired(indexName)).orElse("").split("\n")) {
             if (!line.isBlank() && json.parse(line) instanceof Map<?, ?> m && m.get("handle") instanceof String h) {
@@ -606,9 +594,6 @@ public final class DocumentStore {
     }
 
     private void saveIndex() {
-        if (indexName == null) {
-            return;
-        }
         files.write(workspace.index(indexName), json.writePretty(index.toTree()) + "\n");
     }
 

@@ -27,6 +27,12 @@
       <type>test-jar</type>
       <scope>test</scope>
     </dependency>
+    <!-- Documents are read through at-doc, started as a child process on the test class path. -->
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>doc</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

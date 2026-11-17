@@ -34,6 +34,12 @@
       <artifactId>task</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- at-task reads Documents through at-doc, started as a child process on the test class path. -->
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>doc</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

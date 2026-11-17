@@ -132,20 +132,47 @@ class SetsAndLoopsCliTest {
     }
 
     @Test
-    void aReduceTaskWaitsForAllInstancesAndSeesTheirOutputs() {
+    void aReduceTaskWaitsForAllInstancesAndSeesTheirOutputs() throws IOException {
         create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\", \"y\"]}}");
         create("{\"type\": \"loop\", \"title\": \"Each\", \"for-each\": {\"set\": \"S-0001\"}, "
                 + "\"do\": [{\"title\": \"Item\"}]}");
         create("{\"title\": \"Reduce\", \"depends-on\": [\"L-0001\"], "
-                + "\"inputs\": [{\"from\": \"L-0001\", \"outputs\": \"all\", \"name\": \"findings\"}]}");
+                + "\"inputs\": [{\"from\": \"L-0001\", \"outputs\": \"all\", \"name\": \"findings\"}], "
+                + "\"description\": \"{{ range .inputs.findings.documents }}{{ .handle }} {{ end }}\"}");
         var first = json("next", "--claim");
         assertEquals("T-0002", first.get("handle"));
         assertEquals("waiting", json("show", "T-0001").get("state"));
+        finding("FINDING-0001", "N1", "T-0002");
         ok("finish", "T-0002");
         assertEquals("T-0003", json("next", "--claim").get("handle"));
+        finding("FINDING-0002", "N2", String.valueOf(json("show", "T-0003").get("id")));
         ok("finish", "T-0003");
         assertEquals("done", json("show", "L-0001").get("state"));
         assertEquals("T-0001", json("next").get("handle"));
+        assertEquals("FINDING-0001 FINDING-0002 \n", json("show", "T-0001").get("description"));
+    }
+
+    /** A Finding deriving from an Instance, by its Handle or Document ID. */
+    private void finding(String handle, String tail, String instance) throws IOException {
+        var path = ws.resolve("docs/finding/" + handle + ".md");
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, """
+                ---
+                id: FINDING-01JDXK3R5Q8MZ7T2V9W4C6B0%s
+                handle: %s
+                type: finding
+                title: %s
+                status: draft
+                revision: 1
+                created: '2026-11-10T09:00:00Z'
+                updated: '2026-11-10T09:00:00Z'
+                author: agent:analyst
+                refs:
+                - {id: %s, rel: derives-from}
+                kind: note
+                ---
+                Body.
+                """.formatted(tail, handle, handle, instance));
     }
 
     @Test

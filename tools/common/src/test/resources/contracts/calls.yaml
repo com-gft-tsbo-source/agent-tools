@@ -1,0 +1,61 @@
+openapi: 3.1.0
+info:
+  title: Calls Tool
+  version: 1.0.0
+  x-tool: calls
+tags:
+  - name: at-calls
+paths:
+  /failures:
+    get:
+      operationId: fail
+      tags: [at-calls]
+      summary: Fail with the given exit code.
+      parameters:
+        - name: exit
+          in: query
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: Never.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /back:
+    get:
+      operationId: back
+      tags: [at-calls]
+      summary: Call this operation again.
+      responses:
+        '200':
+          description: Never.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /context:
+    get:
+      operationId: context
+      tags: [at-calls]
+      summary: What the callee's context holds.
+      responses:
+        '200':
+          description: Logger, configuration and config file.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: {type: string}
+  responses:
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

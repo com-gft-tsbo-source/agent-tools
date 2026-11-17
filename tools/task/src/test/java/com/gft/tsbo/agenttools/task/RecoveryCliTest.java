@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.task;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
@@ -108,13 +109,36 @@ class RecoveryCliTest {
         ok("create", "--body", "{\"title\": \"Extend\", \"outputs\": [{\"id\": \"SPEC-0001\", \"mode\": \"enrich\"}]}");
         ok("next", "--claim");
         assertTrue(Files.exists(ws.resolve("runs/T-0001/before/SPEC-0001.md")));
+        assertTrue(task().contains("enriched:\n  SPEC-01JDXK3R5Q8MZ7T2V9W4C6B0N1: 1\n"), task());
         var failed = cli.run("at-task", "finish", "T-0001");
         assertEquals(5, failed.exit());
         assertEquals(2, ((List<?>) failed.problem().get("violations")).size(), failed.stderr());
+        assertFalse(task().contains("enriched:"), task());
 
         ok("next", "--claim");
         spec("draft", 2, "\n- {id: T-0001, rel: derives-from}");
         assertEquals("done", json("finish", "T-0001").get("status"));
+        assertFalse(task().contains("enriched:"), task());
+    }
+
+    @Test
+    void aReleaseForgetsTheEnrichedRevisions() throws IOException {
+        spec("draft", 1, "");
+        ok("create", "--body", "{\"title\": \"Extend\", \"outputs\": [{\"id\": \"SPEC-0001\", \"mode\": \"enrich\"}]}");
+        ok("next", "--claim");
+        assertTrue(task().contains("enriched:"), task());
+
+        ok("release", "T-0001", "--outcome", "aborted");
+
+        assertFalse(task().contains("enriched:"), task());
+    }
+
+    private String task() {
+        try {
+            return Files.readString(ws.resolve("tasks/T-0001-extend.md"));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     @Test
