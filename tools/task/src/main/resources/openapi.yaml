@@ -31,27 +31,20 @@ paths:
     get:
       operationId: list
       tags: [at-task]
-      summary: List Tasks in Planned Order, under their Groups.
+      summary: List Tasks, Sets and Loops in Planned Order, under their Groups.
       parameters:
-        - name: status
+        - name: filter
           in: query
-          description: Stored (open, in-progress, in-review, done, cancelled) or derived (ready, waiting, blocked) states, as shown in state.
+          description: A Filter Expression over the fields of Tasks, Sets and Loops and the Virtual Fields (repeatable, combined with and), e.g. "group = p2 and state <= in-review".
+          x-cli-values: task-filter
           schema:
             type: array
-            items: {type: string, enum: [open, in-progress, in-review, done, cancelled, ready, waiting, blocked]}
-        - name: group
-          in: query
-          description: Only Tasks of this Group key.
-          schema: {type: string}
-        - name: label
-          in: query
-          description: Only Tasks with this label.
-          schema: {type: string}
+            items: {type: string}
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
       responses:
         '200':
-          description: '{groups: [{handle, key, title, status, total, tasks}]}; total counts all matching Tasks of the Group, tasks only those within --limit/--offset (counted across Groups). Groups without Tasks there are left out unless --group names them.'
+          description: '{groups: [{handle, key, title, status, total, tasks}]}; total counts all matching Tasks of the Group, tasks only those within --limit/--offset (counted across Groups). Groups without Tasks there are left out.'
           content:
             application/json:
               schema: {type: object}
@@ -370,12 +363,13 @@ paths:
       x-agent: true
       summary: List the Groups in Planned Order with their Task counts per state.
       parameters:
-        - name: status
+        - name: filter
           in: query
-          description: Only Groups with this status.
+          description: A Filter Expression over the fields of Groups and the Virtual Fields (repeatable, combined with and), e.g. "status = disabled".
+          x-cli-values: group-filter
           schema:
             type: array
-            items: {type: string, enum: [enabled, disabled]}
+            items: {type: string}
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
       responses:

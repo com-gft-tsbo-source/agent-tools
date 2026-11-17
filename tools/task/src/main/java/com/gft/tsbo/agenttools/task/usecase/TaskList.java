@@ -2,6 +2,8 @@ package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
+import com.gft.tsbo.agenttools.common.domain.filter.FilterHelp;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
@@ -77,8 +79,8 @@ public final class TaskList {
         return planning.createGroup(body);
     }
 
-    public List<Object> groups(List<String> statuses, Page page) {
-        return page.apply(read.groups(statuses));
+    public List<Object> groups(List<String> filter, Page page) {
+        return page.apply(read.groups(filter));
     }
 
     public Map<String, Object> showGroup(String ref) {
@@ -168,8 +170,13 @@ public final class TaskList {
         return read.show(ref);
     }
 
-    public Map<String, Object> list(List<String> states, String group, String label, Page page) {
-        return read.list(states, group, label, page);
+    /** The {@code --help} lines of the {@code --filter} of {@code list}, or of {@code group list} for Groups. */
+    public static List<String> filterHelp(TypeRegistry types, boolean groups) {
+        return FilterHelp.lines(ReadModel.filterTypes(types, groups ? ReadModel.GROUPS : ReadModel.LISTED));
+    }
+
+    public Map<String, Object> list(List<String> filter, Page page) {
+        return read.list(filter, page);
     }
 
     public Map<String, Object> progress() {

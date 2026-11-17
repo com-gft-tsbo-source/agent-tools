@@ -8,6 +8,7 @@ import com.gft.tsbo.agenttools.common.domain.contract.Schema;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /** Generates {@code --help} text from the contract. */
@@ -61,6 +62,14 @@ public final class HelpWriter {
     }
 
     public static String operation(String executable, Operation op) {
+        return operation(executable, op, Map.of());
+    }
+
+    /**
+     * Help for one command. {@code values} holds the lines the Tool gave per {@code x-cli-values} name; each flag
+     * with values gets a section after the flags.
+     */
+    public static String operation(String executable, Operation op, Map<String, List<String>> values) {
         var out = new StringBuilder();
         var command = executable + " " + String.join(" ", op.words());
         out.append("Usage: ").append(command);
@@ -101,6 +110,14 @@ public final class HelpWriter {
             }
             table(out, rows);
         }
+        for (var flag : flags) {
+            var p = flag.parameter();
+            var lines = p != null && p.values() != null ? values.getOrDefault(p.values(), List.of()) : List.<String>of();
+            if (!lines.isEmpty()) {
+                out.append("\nValues of --").append(flag.name()).append(":\n");
+                lines.forEach(line -> out.append("  ").append(line).append('\n'));
+            }
+        }
 
         out.append("\nOutput: ");
         if (op.isStreaming()) {
@@ -127,7 +144,8 @@ public final class HelpWriter {
             return "--" + flag.name() + " <key=value> ...";
         }
         var schema = flag.isRepeatable() ? flag.schema().items() : flag.schema();
-        var placeholder = schema != null && !schema.enumValues().isEmpty()
+        var placeholder = flag.parameter() != null && flag.parameter().values() != null ? flag.parameter().name()
+                : schema != null && !schema.enumValues().isEmpty()
                 ? schema.enumValues().stream().map(String::valueOf).collect(Collectors.joining("|"))
                 : schema == null || schema.type() == null ? "string" : schema.type();
         return "--" + flag.name() + " <" + placeholder + ">" + (flag.isRepeatable() ? " ..." : "");

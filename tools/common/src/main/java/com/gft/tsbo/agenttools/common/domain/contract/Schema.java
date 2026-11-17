@@ -17,14 +17,21 @@ import java.util.Map;
  * @param defaultValue the {@code default}, or {@code null}
  * @param cliName     the {@code x-cli-name} of a body property, or {@code null}
  * @param cliMap      {@code x-cli-map}: a free-form object offered as a repeatable {@code key=value} flag
+ * @param format      the {@code format}, e.g. {@code date-time} for a timestamp, or {@code null}
  */
 public record Schema(String type, String description, Map<String, Schema> properties, List<String> required,
-                     Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap) {
+                     Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap,
+                     String format) {
 
     public Schema {
         properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
         required = List.copyOf(required);
         enumValues = List.copyOf(enumValues);
+    }
+
+    public Schema(String type, String description, Map<String, Schema> properties, List<String> required,
+                  Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap) {
+        this(type, description, properties, required, items, enumValues, defaultValue, cliName, cliMap, null);
     }
 
     public static Schema ofType(String type) {
@@ -37,6 +44,11 @@ public record Schema(String type, String description, Map<String, Schema> proper
 
     public boolean isArray() {
         return "array".equals(type);
+    }
+
+    /** A string holding an ISO-8601 instant ({@code format: date-time}). */
+    public boolean isTimestamp() {
+        return "string".equals(type) && "date-time".equals(format);
     }
 
     public boolean isBoolean() {

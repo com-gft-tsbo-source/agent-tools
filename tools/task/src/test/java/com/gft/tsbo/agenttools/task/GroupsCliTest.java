@@ -105,7 +105,11 @@ class GroupsCliTest {
             assertEquals(2L, g.get("total"));
             assertEquals(Map.of("ready", 2L), g.get("states"));
             assertEquals(List.of("T-0001", "T-0002"), json("group", "show", "g").get("tasks"));
-            assertEquals(List.of(), ok("group", "list", "--status", "disabled").json());
+            assertEquals(List.of(), ok("group", "list", "--filter", "status = disabled").json());
+            var described = (List<?>) ok("group", "list", "--filter", "key = g and not description ~ 'zzz*'").json();
+            assertEquals(1, described.size());
+            assertTrue(fails(2, "group", "list", "--filter", "state = ready").contains("state"));
+            assertTrue(fails(2, "group", "list", "--status", "disabled").contains("--status"));
         }
     }
 
@@ -127,13 +131,55 @@ class GroupsCliTest {
             assertEquals("T-0002", ((Map<?, ?>) ((List<?>) a.get("tasks")).get(0)).get("handle"));
 
             ok("create", "--title", "After", "--group", "a", "--depends-on", "T-0002");
-            var waiting = (List<?>) ((Map<?, ?>) groups("--status", "waiting").get(0)).get("tasks");
+            var waiting = (List<?>) ((Map<?, ?>) groups("--filter", "state = waiting").get(0)).get("tasks");
             assertEquals(List.of("T-0003"), waiting.stream().map(t -> ((Map<?, ?>) t).get("handle")).toList());
             assertEquals(List.of("T-0002"), ((Map<?, ?>) waiting.get(0)).get("depends-on"));
 
-            var named = groups("--group", "empty");
-            assertEquals(1, named.size());
-            assertEquals(List.of(), ((Map<?, ?>) named.get(0)).get("tasks"));
+            assertEquals(List.of(), groups("--filter", "group = empty"));
+            assertEquals(List.of("a"), groups("--filter", "group = a", "--filter", "state < in-progress").stream()
+                    .map(x -> ((Map<?, ?>) x).get("key")).toList());
+        }
+
+        @Test
+        void theFilterTestsLabelsDescriptionsAndAges() {
+            ok("create", "--title", "Labelled", "--labels", "core", "--description", "Parse the loop.");
+            ok("create", "--title", "Plain");
+            assertEquals(List.of("T-0001"), handles(groups("--filter", "labels = core")));
+            assertEquals(List.of("T-0002"), handles(groups("--filter", "labels != core")));
+            assertEquals(List.of("T-0001"), handles(groups("--filter", "description ~ '*loop*'")));
+            assertEquals(List.of("T-0001", "T-0002"), handles(groups("--filter",
+                    "(mtime < 1h or exists(lease-until)) and type = task and path ~ 'tasks/*'")));
+            assertEquals(List.of("T-0002"), handles(groups("--filter", "not title = Labelled and status <= open")));
+        }
+
+        @Test
+        void theOldFiltersAreGoneAndMistakesAreUsageErrors() {
+            assertTrue(fails(2, "list", "--status", "open").contains("--status"));
+            assertTrue(fails(2, "list", "--group", "default").contains("--group"));
+            assertTrue(fails(2, "list", "--label", "core").contains("--label"));
+            assertTrue(fails(2, "list", "--filter", "colour = red").contains("colour"));
+            assertTrue(fails(2, "list", "--filter", "status = opne").contains("opne"));
+            assertTrue(fails(2, "list", "--filter", "status = open and").contains("position 18"));
+        }
+
+        @Test
+        void helpListsTheFieldsOfTasksSetsAndLoops() {
+            var help = ok("list", "--help").stdout();
+            assertTrue(help.contains("--filter <filter> ..."), help);
+            assertTrue(help.contains("Virtual Fields: path (text), mtime (timestamp, = updated), ctime (timestamp,"
+                    + " = created), ftime (timestamp, file), description (text), state (waiting|ready|blocked|open|"
+                    + "in-progress|in-review|done|cancelled)."), help);
+            assertTrue(help.contains("task: "), help);
+            assertTrue(help.contains("status (open|in-progress|in-review|done|cancelled)"), help);
+            assertTrue(help.contains("loop: "), help);
+            var groups = ok("group", "list", "--help").stdout();
+            assertTrue(groups.contains("status (enabled|disabled)"), groups);
+            assertFalse(groups.contains("state ("), groups);
+        }
+
+        private List<?> handles(List<?> groups) {
+            return groups.stream().flatMap(g -> ((List<?>) ((Map<?, ?>) g).get("tasks")).stream())
+                    .map(t -> ((Map<?, ?>) t).get("handle")).toList();
         }
 
         @Test

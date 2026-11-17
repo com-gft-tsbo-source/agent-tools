@@ -98,12 +98,28 @@ public final class DocModule implements ToolModule {
     }
 
     private OperationHandler ok(BiFunction<Documents, OperationRequest, Object> call) {
-        return (request, context) -> Result.ok(call.apply(new Documents(store(context)), request));
+        return (request, context) -> Result.ok(call.apply(new Documents(store(context), context.clock()), request));
     }
 
     private OperationHandler checked(BiFunction<Checks, OperationRequest, Object> call) {
         return (request, context) -> Result.ok(call.apply(new Checks(store(context), context.files(), codec,
                 context.environment().workingDirectory()), request));
+    }
+
+    /**
+     * {@code doc-types}, {@code doc-filter} and {@code spec-filter}: the built-in types, and those of the Workspace
+     * when one is found.
+     */
+    @Override
+    public List<String> values(String name, InvocationContext context) {
+        var types = new LoadTypes(context.files(), json).require(context.environment().installation(),
+                context.workspace()).types();
+        return switch (name) {
+            case "doc-types" -> Documents.typeNames(Scope.DOC, types);
+            case "doc-filter" -> Documents.filterHelp(Scope.DOC, types);
+            case "spec-filter" -> Documents.filterHelp(Scope.SPEC, types);
+            default -> List.of();
+        };
     }
 
     /** The Documents of the context's Workspace: every type's directory {@code docs/<type>/}. */
@@ -146,8 +162,8 @@ public final class DocModule implements ToolModule {
     }
 
     private static Documents.Filters filters(OperationRequest r) {
-        return new Documents.Filters(r.string("type").map(List::of).orElse(List.of()), strings(r, "status"),
-                strings(r, "where"), r.string("ref-to").orElse(null), r.string("rel").orElse(null),
+        return new Documents.Filters(strings(r, "type"), strings(r, "filter"), r.flag("all"),
+                r.string("ref-to").orElse(null), r.string("rel").orElse(null),
                 r.string("ref-from").orElse(null), r.string("covers").orElse(null), r.string("grep").orElse(null),
                 r.string("fields").map(f -> Arrays.stream(f.split(",")).map(String::strip)
                         .filter(s -> !s.isEmpty()).toList()).orElse(List.of()));

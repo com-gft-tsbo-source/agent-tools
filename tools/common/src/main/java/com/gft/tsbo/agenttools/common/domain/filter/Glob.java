@@ -1,4 +1,4 @@
-package com.gft.tsbo.agenttools.doc.domain;
+package com.gft.tsbo.agenttools.common.domain.filter;
 
 import java.util.regex.Pattern;
 

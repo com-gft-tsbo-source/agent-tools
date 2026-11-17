@@ -50,8 +50,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     public Map<String, OperationHandler> handlers() {
         var h = new LinkedHashMap<String, OperationHandler>();
         h.put("create", ok((list, r) -> list.create(r.bodyObject())));
-        h.put("list", ok((list, r) -> list.list(strings(r.parameter("status").orElse(List.of())),
-                r.string("group").orElse(null), r.string("label").orElse(null), r.page())));
+        h.put("list", ok((list, r) -> list.list(strings(r.parameter("filter").orElse(List.of())), r.page())));
         h.put("show", ok((list, r) -> list.show(task(r))));
         h.put("update", ok((list, r) -> list.update(task(r), revision(r), r.bodyObject())));
         h.put("cancel", ok((list, r) -> list.cancel(task(r), revision(r), r.string("reason").orElse(null))));
@@ -69,7 +68,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null)));
         h.put("ready", (r, c) -> taskList(c).ready());
         h.put("group.create", ok((list, r) -> list.createGroup(r.bodyObject())));
-        h.put("group.list", ok((list, r) -> list.groups(strings(r.parameter("status").orElse(List.of())),
+        h.put("group.list", ok((list, r) -> list.groups(strings(r.parameter("filter").orElse(List.of())),
                 r.page())));
         h.put("group.show", ok((list, r) -> list.showGroup(group(r))));
         h.put("group.update", ok((list, r) -> list.updateGroup(group(r), revision(r), r.bodyObject())));
@@ -95,6 +94,16 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     @Override
     public PromptData promptData(InvocationContext context, String task) {
         return taskList(context).promptData(task);
+    }
+
+    /** {@code task-filter} and {@code group-filter}: the built-in types, and those of the Workspace when found. */
+    @Override
+    public List<String> values(String name, InvocationContext context) {
+        return switch (name) {
+            case "task-filter" -> TaskList.filterHelp(loadTypes(context), false);
+            case "group-filter" -> TaskList.filterHelp(loadTypes(context), true);
+            default -> List.of();
+        };
     }
 
     /** The Task List of the context's Workspace. */

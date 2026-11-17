@@ -4,6 +4,11 @@ import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldKind;
+import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
+import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Entry;
@@ -18,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /** The views of the Task List: summaries with the derived state, details, progress, lint and the Prompt data. */
 final class ReadModel {
@@ -132,21 +138,58 @@ final class ReadModel {
         return detail(context.group(ref).id());
     }
 
+    /** The entry types {@code list} filters: Tasks, Sets and Loops. */
+    static final List<String> LISTED = List.of("task", "set", "loop");
+    /** The entry type {@code group list} filters. */
+    static final List<String> GROUPS = List.of("group");
+
     /**
-     * The matching Tasks under their Groups, both in Planned Order. The page counts Tasks across Groups; a Group's
-     * {@code total} counts all its matches. A Group without Tasks on the page is left out unless {@code group}
-     * names it.
+     * The types as a Filter Expression sees them: the effective schema plus the Virtual Fields {@code path},
+     * {@code mtime}, {@code ctime}, {@code ftime} and {@code description}, and {@code state} unless a Group.
      */
-    Map<String, Object> list(List<String> states, String group, String label, Page page) {
+    static List<FilterType> filterTypes(TypeRegistry types, List<String> names) {
+        var out = new ArrayList<FilterType>();
+        for (var name : names) {
+            types.type(name).ifPresent(type -> {
+                var virtuals = new LinkedHashMap<>(FieldData.commonKinds());
+                virtuals.put(FieldData.DESCRIPTION, FieldKind.TEXT);
+                if (!name.equals("group")) {
+                    virtuals.put(FieldData.STATE, FieldKind.STATE);
+                }
+                out.add(new FilterType(name, type.schema(), virtuals));
+            });
+        }
+        return out;
+    }
+
+    private FilterExpression filter(List<String> expressions, List<String> types) {
+        return FilterExpression.of(expressions, filterTypes(context.tasks().types(), types), context.clock());
+    }
+
+    /** The fields of an entry; {@code state} and {@code description} are computed only when tested. */
+    private FieldData fields(Entry e, Supplier<Object> state) {
+        var index = e.index();
+        var virtuals = FieldData.common(e.fm(), index.path(), index.modified());
+        virtuals.put(FieldData.DESCRIPTION, () -> History.description(context.tasks().read(e.id()).document()
+                .body()));
+        if (state != null) {
+            virtuals.put(FieldData.STATE, state);
+        }
+        return new FieldData(index.type(), e.fm(), virtuals);
+    }
+
+    /**
+     * The matching Tasks, Sets and Loops under their Groups, both in Planned Order. The page counts them across
+     * Groups; a Group's {@code total} counts all its matches. A Group without matches on the page is left out.
+     */
+    Map<String, Object> list(List<String> expressions, Page page) {
+        var filter = filter(expressions, LISTED);
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         var groups = new ArrayList<Object>();
         long index = 0;
         for (var g : order.groups()) {
-            if (group != null && !group.equals(g.group())) {
-                continue;
-            }
             long total = 0;
             var tasks = new ArrayList<Object>();
             for (var t : order.tasks()) {
@@ -154,15 +197,14 @@ final class ReadModel {
                     continue;
                 }
                 var view = summary(t, byId, order);
-                if ((states.isEmpty() || states.contains(t.status()) || states.contains(view.get("state")))
-                        && (label == null || t.labels().contains(label))) {
+                if (filter.matches(fields(t, () -> view.get("state")))) {
                     total++;
                     if (page.includes(index++)) {
                         tasks.add(view);
                     }
                 }
             }
-            if (!tasks.isEmpty() || group != null) {
+            if (!tasks.isEmpty()) {
                 var view = groupHeader(g);
                 view.put("total", total);
                 view.put("tasks", tasks);
@@ -172,14 +214,15 @@ final class ReadModel {
         return Map.of("groups", groups);
     }
 
-    /** The Groups in Planned Order with their counts per derived state. */
-    List<Object> groups(List<String> statuses) {
+    /** The matching Groups in Planned Order with their counts per derived state. */
+    List<Object> groups(List<String> expressions) {
+        var filter = filter(expressions, GROUPS);
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         var out = new ArrayList<Object>();
         for (var g : order.groups()) {
-            if (!statuses.isEmpty() && !statuses.contains(g.status())) {
+            if (!filter.matches(fields(g, null))) {
                 continue;
             }
             var counts = new LinkedHashMap<String, Long>();

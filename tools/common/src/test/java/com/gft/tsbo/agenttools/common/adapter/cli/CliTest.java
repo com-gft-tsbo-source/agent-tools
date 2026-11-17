@@ -239,6 +239,16 @@ class CliTest {
         }
 
         @Test
+        void operationHelpListsEnumValuesAndTheValuesTheToolSupplies() {
+            var run = cli.run("at-sample", "item", "list", "--help");
+
+            assertEquals(0, run.exit(), run.stderr());
+            assertTrue(run.stdout().contains("--status <open|done> ..."), run.stdout());
+            assertTrue(run.stdout().contains("--shade <shade>"), run.stdout());
+            assertTrue(run.stdout().contains("Values of --shade:\n  red\n  blue\n"), run.stdout());
+        }
+
+        @Test
         void operationHelpShowsTheRestParameterAsArguments() {
             var optional = cli.run("at-sample", "item", "check", "--help");
             var required = cli.run("at-sample", "verify", "--help");

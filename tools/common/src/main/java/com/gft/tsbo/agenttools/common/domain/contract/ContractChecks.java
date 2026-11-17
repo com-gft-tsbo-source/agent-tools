@@ -106,6 +106,12 @@ public final class ContractChecks {
         if (rests.size() > 1) {
             violations.add(where + ": more than one parameter has x-cli-rest.");
         }
+        for (var p : op.parameters()) {
+            if (p.values() != null && !p.values().matches(WORD)) {
+                violations.add(where + ": parameter '" + p.name() + "' has x-cli-values '" + p.values()
+                        + "'; it must be a kebab-case name.");
+            }
+        }
         var owners = new HashMap<String, String>();
         if (op.body() != null) {
             owners.put(Flag.BODY, "the request body flag");

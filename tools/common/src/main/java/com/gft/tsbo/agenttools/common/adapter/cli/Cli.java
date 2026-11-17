@@ -89,20 +89,19 @@ public final class Cli {
                 return noOperation(executable, operations, line);
             }
             var op = line.operation().get();
+            var configFile = line.config().map(c -> services.environment().workingDirectory().resolve(c).normalize());
+            var calls = new LocalCalls(LocalCalls::serviceLoader, new LocalCalls.Scope(services.environment(),
+                    services.files(), services.yaml(), services.json(), services.clock(), workspace, configFile,
+                    logging::logger), List.of(executable));
+            var context = new Context(config, workspace, logger, op, format, calls);
             if (line.help()) {
-                services.stdout().print(HelpWriter.operation(executable, op));
+                services.stdout().print(HelpWriter.operation(executable, op, values(op, context, logger)));
                 return 0;
             }
             var command = executable + " " + String.join(" ", op.words());
             var request = new OperationArguments(services.json(), services.files(), services.environment(),
                     services::stdin).parse(command, op, line.rest());
             logger.fine(() -> "Running " + op.id() + " with " + request.parameters());
-
-            var configFile = line.config().map(c -> services.environment().workingDirectory().resolve(c).normalize());
-            var calls = new LocalCalls(LocalCalls::serviceLoader, new LocalCalls.Scope(services.environment(),
-                    services.files(), services.yaml(), services.json(), services.clock(), workspace, configFile,
-                    logging::logger), List.of(executable));
-            var context = new Context(config, workspace, logger, op, format, calls);
             var handler = handlers.get(op.id());
             if (op.isStreaming()) {
                 return stream(handler, request, context);
@@ -135,6 +134,22 @@ public final class Cli {
                 logging.close();
             }
         }
+    }
+
+    /** The {@code x-cli-values} of the operation's parameters, by name; a Tool failing to give them gives none. */
+    private Map<String, List<String>> values(Operation op, Context context, Logger logger) {
+        var values = new LinkedHashMap<String, List<String>>();
+        for (var p : op.parameters()) {
+            if (p.values() != null && !values.containsKey(p.values())) {
+                try {
+                    values.put(p.values(), module.values(p.values(), context));
+                } catch (RuntimeException e) {
+                    logger.log(Level.FINE, "No values for " + p.values(), e);
+                    values.put(p.values(), List.of("(unavailable: " + e.getMessage() + ")"));
+                }
+            }
+        }
+        return values;
     }
 
     private Map<String, OperationHandler> checkedHandlers(String executable) {

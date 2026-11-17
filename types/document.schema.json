@@ -8,7 +8,7 @@
       "description": "Who made a lifecycle transition, when, and the revision it wrote; set by the Tool, a repeated transition overwrites it.",
       "properties": {
         "by": {"type": "string", "description": "human:<name> or agent:<role>, like author."},
-        "at": {"type": "string", "description": "ISO-8601 instant."},
+        "at": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
         "revision": {"type": "integer"}
       },
       "required": ["by", "at", "revision"]
@@ -21,8 +21,8 @@
     "title": {"type": "string"},
     "status": {"type": "string"},
     "revision": {"type": "integer", "description": "Raised by every write; writes name the revision they expect."},
-    "created": {"type": "string", "description": "ISO-8601 instant."},
-    "updated": {"type": "string", "description": "ISO-8601 instant."},
+    "created": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
+    "updated": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
     "author": {"type": "string", "description": "human:<name> or agent:<role>."},
     "run": {"type": "string", "description": "The Run that wrote the Document, when an Agent did."},
     "refs": {
@@ -60,7 +60,7 @@
       "description": "When the successor was approved; successor is its Document ID.",
       "properties": {
         "by": {"type": "string"},
-        "at": {"type": "string"},
+        "at": {"type": "string", "format": "date-time"},
         "revision": {"type": "integer"},
         "successor": {"type": "string", "description": "Document ID of the direct successor."}
       },

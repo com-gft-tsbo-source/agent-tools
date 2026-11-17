@@ -143,6 +143,28 @@ class LoadContractTest {
     }
 
     @Test
+    void cliValuesNameAKebabCaseList() {
+        var yaml = TWO_EXECUTABLES.formatted("""
+                  /a:
+                    get:
+                      operationId: a
+                      tags: [at-doc]
+                      parameters:
+                        - {name: x, in: query, x-cli-values: Doc Types, schema: {type: string}}
+                        - {name: y, in: query, x-cli-values: doc-types, schema: {type: string}}
+                      responses:
+                        '200': {description: ok, content: {application/json: {}}}
+                        default: {description: problem}
+                """);
+
+        var e = assertThrows(InvalidContractException.class, () -> loader.load(yaml, "d.yaml"));
+
+        assertTrue(e.getMessage().contains("parameter 'x' has x-cli-values 'Doc Types'; it must be a kebab-case name"),
+                e.getMessage());
+        assertEquals(1, e.violations().size(), e.getMessage());
+    }
+
+    @Test
     void theRestParameterIsOneArrayQueryParameterPerOperation() {
         var yaml = TWO_EXECUTABLES.formatted("""
                   /a/{x}:

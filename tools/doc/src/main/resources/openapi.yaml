@@ -21,12 +21,12 @@ paths:
       x-agent: true
       summary: Find the Documents matching all filters, in Handle order.
       description: |
-        Without --status, every status except superseded. Per match id, handle, type, title, status and path,
+        Without --all, every status except superseded. Per match id, handle, type, title, status and path,
         plus the --fields; no bodies (use show). total counts all matches, also beyond --limit.
       parameters:
         - $ref: '#/components/parameters/Type'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Where'
+        - $ref: '#/components/parameters/Filter'
+        - $ref: '#/components/parameters/All'
         - $ref: '#/components/parameters/RefTo'
         - $ref: '#/components/parameters/Rel'
         - $ref: '#/components/parameters/RefFrom'
@@ -43,11 +43,11 @@ paths:
       operationId: list
       tags: [at-doc]
       summary: List the Documents in Handle order, with the filters of find.
-      description: Like find, for humans; without --status, every status except superseded.
+      description: Like find, for humans; without --all, every status except superseded.
       parameters:
         - $ref: '#/components/parameters/Type'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Where'
+        - $ref: '#/components/parameters/Filter'
+        - $ref: '#/components/parameters/All'
         - $ref: '#/components/parameters/RefTo'
         - $ref: '#/components/parameters/Rel'
         - $ref: '#/components/parameters/RefFrom'
@@ -284,14 +284,22 @@ paths:
       operationId: spec.list
       tags: [at-spec]
       summary: List the specs and ADRs in Handle order.
-      description: Without --status, every status except superseded.
+      description: Without --all, every status except superseded.
       parameters:
         - name: type
           in: query
-          description: Only this type.
-          schema: {type: string, enum: [spec, adr]}
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Where'
+          description: Only these types (repeatable); fields in --filter are checked against their schemas.
+          schema:
+            type: array
+            items: {type: string, enum: [spec, adr]}
+        - name: filter
+          in: query
+          description: A Filter Expression over the fields of specs and ADRs (repeatable, combined with and), e.g. "status = draft and mtime < 1d".
+          x-cli-values: spec-filter
+          schema:
+            type: array
+            items: {type: string}
+        - $ref: '#/components/parameters/All'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
       responses:
@@ -476,22 +484,24 @@ components:
     Type:
       name: type
       in: query
-      description: Only Documents of this type; fields in --where and --fields are checked against its schema.
-      schema: {type: string}
-    Status:
-      name: status
-      in: query
-      description: Only these statuses (repeatable); replaces the default of all but superseded.
+      description: Only Documents of these types (repeatable); fields in --filter and --fields are checked against their schemas.
+      x-cli-values: doc-types
       schema:
         type: array
         items: {type: string}
-    Where:
-      name: where
+    Filter:
+      name: filter
       in: query
-      description: '<field><op><value> (repeatable), op = (equals), != (equals none) or ~ (glob); fields are dot paths such as refs.rel; on a list any element matches.'
+      description: A Filter Expression over frontmatter and Virtual Fields (repeatable, combined with and), e.g. "type = adr and (status = draft or mtime < 1d)".
+      x-cli-values: doc-filter
       schema:
         type: array
         items: {type: string}
+    All:
+      name: all
+      in: query
+      description: Also superseded Documents.
+      schema: {type: boolean}
     RefTo:
       name: ref-to
       in: query

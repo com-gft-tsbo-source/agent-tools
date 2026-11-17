@@ -48,10 +48,10 @@
           "id": {"type": "string", "description": "Local to the Set: B1, B2, ..."},
           "question": {"type": "string", "description": "What the human must supply."},
           "raised-by": {"type": "string", "description": "human:<name> or agent:<role>."},
-          "raised": {"type": "string", "description": "ISO-8601 instant."},
+          "raised": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
           "answer": {"type": "string", "description": "The human's answer."},
           "resolved-by": {"type": "string", "description": "human:<name>."},
-          "resolved": {"type": "string", "description": "ISO-8601 instant; present means the Blocker is resolved."}
+          "resolved": {"type": "string", "format": "date-time", "description": "ISO-8601 instant; present means the Blocker is resolved."}
         },
         "required": ["id", "question", "raised-by", "raised"]
       }
