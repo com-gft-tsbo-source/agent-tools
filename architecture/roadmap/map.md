@@ -65,6 +65,8 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Moving the ADRs into docs/](tickets/045-moving-the-adrs-into-docs.md): `at-spec import architecture/adr`, then `architecture/adr/` is deleted; links in every active file follow the new names, closed tickets, done Tasks and Documents keep theirs; ADRs are written through `at-spec` (the human approves); a convention, not a check; no hand-written specs exist.
+
 - [Fixed-width timestamp details](tickets/044-fixed-width-timestamp-details.md): `common.domain.Timestamps.format` writes every timestamp, also the index's `modified`, log-file lines and the `created` that `import` writes; text comparisons of timestamps stay and may misorder old and new widths; the type schemas are unchanged.
 - [No status field in the review submit refusal](tickets/043-no-status-field-in-the-review-submit-refusal.md): the refusal of an unsubmitted Review Report carries no extra field; a problem's `status` is always the RFC 9457 status code.
 - [Refusing an unsubmitted Review Report](tickets/042-refusing-an-unsubmitted-review-report.md): `review submit` takes the Report's status from its one `find` and accepts only `review` or `approved` (`draft` and `superseded` exit 5), checked after its type and `reviews` reference; the message names `at-doc submit <Handle> --revision n` with the real values.

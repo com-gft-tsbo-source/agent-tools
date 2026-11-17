@@ -21,6 +21,8 @@ Driven by the P2 Task T-0001 in the repo Workspace.
 
 ## Resolution
 
+> Amended by [Moving the ADRs into docs/](045-moving-the-adrs-into-docs.md): `import` copies, so `architecture/adr/` is deleted after a clean import; every active file's links are updated, closed tickets, done Tasks and Documents keep theirs; there are no hand-written specs (item 10).
+
 > Amended by [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md): the port `Documents` runs one lazy `at-doc find` per invocation and filters it in `at-task`, `show` for bodies; `at-doc` is started as a child `java` process through a mechanism in `tools/common`; `finish` lints the Run's Findings with `at-doc lint`, approves them with `at-doc approve`, and writes the Task last (item 11).
 
 > Amended by [Document lifecycle details](031-document-lifecycle-details.md): the index records each Document's written state, so `revise` without hand edits changes nothing and hand edits of Tool fields or frozen Documents are refused or linted (item 5); `approve` from `draft` or `review`, both `submit` and `approve` refused on lint errors; `supersede` on `draft`, `review` or `approved` with one open successor (item 7).
