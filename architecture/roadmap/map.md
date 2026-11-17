@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: closed
 ---
 
+> **Reopened 2026-11-17** a seventeenth time while detailing T-0016: [Fixed-width timestamp details](tickets/044-fixed-width-timestamp-details.md). Resolved the same day; the map is **closed again**.
+
 > **Reopened 2026-11-17** a sixteenth time while T-0015 was blocked: [No status field in the review submit refusal](tickets/043-no-status-field-in-the-review-submit-refusal.md). Resolved the same day; the map is **closed again**.
 
 > **Reopened 2026-11-17** a fifteenth time while detailing T-0015: [Refusing an unsubmitted Review Report](tickets/042-refusing-an-unsubmitted-review-report.md). Resolved the same day; the map is **closed again**.
@@ -63,6 +65,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [Fixed-width timestamp details](tickets/044-fixed-width-timestamp-details.md): `common.domain.Timestamps.format` writes every timestamp, also the index's `modified`, log-file lines and the `created` that `import` writes; text comparisons of timestamps stay and may misorder old and new widths; the type schemas are unchanged.
 - [No status field in the review submit refusal](tickets/043-no-status-field-in-the-review-submit-refusal.md): the refusal of an unsubmitted Review Report carries no extra field; a problem's `status` is always the RFC 9457 status code.
 - [Refusing an unsubmitted Review Report](tickets/042-refusing-an-unsubmitted-review-report.md): `review submit` takes the Report's status from its one `find` and accepts only `review` or `approved` (`draft` and `superseded` exit 5), checked after its type and `reviews` reference; the message names `at-doc submit <Handle> --revision n` with the real values.
 - [Outputs as a contract](tickets/041-outputs-as-a-contract.md): outputs name what a person or a follow-up Task relies on (`path`, Documents, `enrich`), no globs; produced since the first `start` until the first successful `finish`, afterwards they only have to exist; overlap on the same file or Document; transitions mark their state change in the History.
