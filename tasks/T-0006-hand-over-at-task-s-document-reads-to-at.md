@@ -3,10 +3,10 @@ id: T-01M75EDCE4NE9V01FH8R9DRF5S
 handle: T-0006
 type: task
 title: Hand over at-task's Document reads to at-doc
-status: open
-revision: 17
+status: in-review
+revision: 20
 created: 2026-11-11T13:57:58.872773500Z
-updated: 2026-11-17T09:39:33.700726500Z
+updated: 2026-11-17T09:57:03.444328400Z
 author: agent:meta
 refs:
   - id: T-01M75EDBXVBS4069041CR026AX
@@ -24,6 +24,10 @@ blockers:
       start and finish T-0006.'
     raised-by: agent:coder
     raised: 2026-11-17T08:41:37.898482100Z
+    answer: 'T-0018 changed the output rules: T-0006''s first finish succeeded, so
+      its rework Run only needs its named outputs to exist. Start and finish T-0006.'
+    resolved-by: human:Thomas Brunko
+    resolved: 2026-11-17T09:48:49.838224700Z
 template: work-on-task
 outputs:
   - path: tools/CLAUDE.md
@@ -111,3 +115,7 @@ Test-first. tools/task/pom.xml and tools/template/pom.xml take the doc module as
 - 2026-11-17T08:37:06.971908500Z agent:coder — failed run: No file matching tools/template/pom.xml changed since the Run started. No file matching types/task.schema.json changed since the Run started.
 - 2026-11-17T08:41:37.898482100Z agent:coder — blocker raised: finish cannot pass in a Run after a Failed Run whose work was done before: every glob output must change after the new start. The rework (in-process calls, ADR 0006) is complete, mvn verify is green, the code waits on p2/at-doc-handover. Resolve once the follow-up Task about glob outputs in later Runs is done, then start and finish T-0006.
 - 2026-11-17T09:39:33.697636Z agent:meta — updated outputs
+- 2026-11-17T09:48:49.838224700Z human:Thomas Brunko — blocker B1 resolved: T-0018 changed the output rules: T-0006's first finish succeeded, so its rework Run only needs its named outputs to exist. Start and finish T-0006.
+- 2026-11-17T09:57:00.552998700Z agent:coder [open → in-progress] — started
+- 2026-11-17T09:57:01.668635400Z agent:coder — rework 1 complete (in-process calls, ADR 0006); blocked on the output rules until T-0018; the outputs are named files now
+- 2026-11-17T09:57:03.442815500Z agent:coder [in-progress → in-review] — finished: at-task reads, lints and approves Documents only through at-doc, called in-process through its contract (InvocationContext.call, LocalCalls, RequestCheck; ADR 0006); beyond the outputs look at Transitions.finish/start, LayeredVars, AtDocDocuments and LocalCalls, and at ADR 0006, tickets 039/040, REVIEW-0011 and TemplateCliTest; not done: a Failed Run keeps run, so a later start without --run snapshots under a stale key; waiting for review
