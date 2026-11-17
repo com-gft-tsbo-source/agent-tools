@@ -14,7 +14,6 @@ agent-tools/
 ├── architecture/
 │   ├── VISION.md
 │   ├── README.md           this file
-│   ├── adr/                framework ADRs, NNNN-slug.md
 │   └── roadmap/            Build Roadmap: map, tickets, phase files
 ├── research/               research notes behind tickets and phases, <slug>.md (planning input, not decisions)
 ├── tools/
@@ -30,7 +29,8 @@ agent-tools/
 ├── .agent-tools/           marks the repo root as the framework's own Workspace (from end of P1)
 │   ├── config.yaml         committed
 │   ├── index/ · logs/      gitignored
-├── docs/<type>/            the framework's Documents (from P2, via `at-spec`/`at-doc import`) — committed
+├── docs/<type>/            the framework's Documents (from P2, via `at-spec`/`at-doc`) — committed
+│   └── adr/                framework ADRs, ADR-NNNN-slug.md, written through `at-spec`
 ├── tasks/                  the framework's Tasks (from end of P1) — committed
 ├── runs/                   Run records — gitignored
 ├── assembly/               last Maven module: assembles dist/ (launchers from the contracts' executable tags)
@@ -47,7 +47,7 @@ agent-tools/
 - Build output stays in each module's `target/`; `dist/` is assembled from it.
 - Prompt Templates in `dist/prompts/` can be overridden per Workspace.
 - The repo root is the framework's own Workspace (Transformation kind `creation`); `architecture/` stays the human-curated narrative and holds no Documents.
-- Hand-written ADRs (`architecture/adr/`) already carry Document frontmatter without `id`/`revision` and are imported into `docs/` with `at-spec import` in P2.
+- The ADRs live in `docs/adr/` (since P2, imported from the former `architecture/adr/`) and are created and changed only through `at-spec`.
 
 ## Tools
 
@@ -62,6 +62,6 @@ agent-tools/
 | facts | `at-source-inventory` | Scans of source trees into Facts (files, languages, sizes, build units, module graph); drift, summary, `find` | P3 |
 | | `at-facts` | Questions about the Fact Base: `find`, `show`, relation traversal, diff between Scans | P7 |
 
-The `facts` Tool owns the Fact Base (`<ws>/facts/`, format per [Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)) and is exposed through two executables, each a tag-selected subset of one contract ([ADR 0005](adr/0005-tool-with-several-executables.md)). The `doc` Tool does the same for the Document store in `docs/`; its two executables split the writes by Document Type ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md)).
+The `facts` Tool owns the Fact Base (`<ws>/facts/`, format per [Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)) and is exposed through two executables, each a tag-selected subset of one contract ([ADR 0005](../docs/adr/ADR-0005-a-tool-may-expose-several-executables-ea.md)). The `doc` Tool does the same for the Document store in `docs/`; its two executables split the writes by Document Type ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md)).
 
 Every Tool: one or more executables, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](roadmap/tickets/004-openapi-cli-mapping.md)), shared behaviour per [CLI conventions](roadmap/tickets/005-cli-conventions.md).

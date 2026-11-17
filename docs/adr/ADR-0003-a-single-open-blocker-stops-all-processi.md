@@ -1,9 +1,12 @@
 ---
+id: ADR-01M7MR02CT4VN2ZBBEE666Z818
 handle: ADR-0003
 type: adr
 title: A single open Blocker stops all processing
 status: approved
-created: 2026-11-05
+revision: 1
+created: 2026-11-05T00:00:00.000000000Z
+updated: 2026-11-17T12:34:04.826089000Z
 author: human:Thomas Brunko
 refs: []
 ---
@@ -21,4 +24,4 @@ When any Task in a Workspace has an open Blocker, the Agent Commands `next` and 
 
 - The Orchestrator's stop event and Stop Summary name the Blocker(s) that stopped the line.
 - Raising a Blocker is cheap for Agents and is the expected reaction to uncertainty (see `_partials/blocker-protocol`). In return, the human is expected to answer promptly.
-- Details: [Task model](../roadmap/tickets/007-task-model.md).
+- Details: [Task model](../../architecture/roadmap/tickets/007-task-model.md).

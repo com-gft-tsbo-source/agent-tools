@@ -51,7 +51,7 @@ In `common`:
 
 ## One Tool calling another
 
-A Tool never imports another Tool's code. It calls one of the other Tool's operations in the same JVM, through its contract ([ADR 0006](../architecture/adr/0006-tools-call-each-other-through-their-contract.md), [In-process calls between Tools](../architecture/roadmap/tickets/040-in-process-calls-between-tools.md)).
+A Tool never imports another Tool's code. It calls one of the other Tool's operations in the same JVM, through its contract ([ADR 0006](../docs/adr/ADR-0006-tools-call-each-other-in-process-through.md), [In-process calls between Tools](../architecture/roadmap/tickets/040-in-process-calls-between-tools.md)).
 
 - Define a port in the calling Tool with domain methods and typed records (e.g. `task.port.Documents`); no operationId or parameter name of the other Tool reaches the use cases. Its adapter (e.g. `task.adapter.doc.AtDocDocuments`) calls and maps the result into the records.
 - The adapter calls `context.call(executable, operationId, parameters, body)`: the executable exposing the operation (`at-doc`), the contract's operationId (`find`), typed values by the contract's parameter names (`List` for arrays, `Long` for integers), the body or `null`. The result is the response body as a plain JSON tree.

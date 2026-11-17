@@ -8,22 +8,15 @@
 - A later decision that changes an older ticket adds a note at the top of that ticket's Resolution: `> Amended by [Title](file): …`. The original text stays.
 - Resolving a ticket also updates the destination files in the same change: `VISION.md`, `README.md`, the affected `roadmap/phase-*.md`, and `../CONTEXT.md` for new terms.
 
-## Hand-written ADRs and specs
+## ADRs and specs
 
-They already use Document frontmatter, so `at-spec import` (P2) can take them over unchanged. `adr/0001-document-id-and-handle.md` is the reference example:
+They are Documents in `../docs/adr/` and `../docs/spec/`, written only through `at-spec` ([Moving the ADRs into docs/](roadmap/tickets/045-moving-the-adrs-into-docs.md)); never write one by hand.
 
-```yaml
----
-handle: ADR-0005            # ADR-NNNN, matching the file name adr/0005-slug.md
-type: adr                   # or spec
-title: …
-status: approved            # draft | review | approved | superseded
-created: YYYY-MM-DD
-author: human:<name>
-refs: []                    # [{id: <Handle>, rel: derives-from|implements|supersedes|reviews|depends-on}]
----
-```
+1. An Agent runs `at-spec create --type adr --title "…"` (or `--type spec`, refs with `--ref <rel>=<Handle>`). The file gets the house body skeleton.
+2. It edits the body in the file, then records the edit with `at-spec revise <Handle> --revision n`.
+3. It runs `at-spec submit <Handle> --revision n` (draft to review).
+4. The human runs `at-spec approve <Handle> --revision n`; `approve` is not an Agent Command.
 
-`id` and `revision` are left out; the import assigns them. An approved ADR is never edited. A new ADR replaces it, with a `supersedes` reference.
+An approved ADR is never edited. It is changed only through `at-spec supersede <Handle> --revision n`, which starts a new draft that replaces it once approved.
 
 Docs are written in English.
