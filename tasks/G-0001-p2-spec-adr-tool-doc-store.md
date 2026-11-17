@@ -4,9 +4,9 @@ handle: G-0001
 type: group
 title: P2 - spec/ADR Tool + doc store
 status: enabled
-revision: 3
+revision: 4
 created: 2026-11-11T13:57:55.806274900Z
-updated: 2026-11-13T08:43:20.601530500Z
+updated: 2026-11-17T09:25:28.986602200Z
 author: agent:meta
 refs: []
 key: p2
@@ -24,5 +24,5 @@ How to work on a Task of this Group:
 - Work on a branch `p2/<short-name>` off the current main.
 - Work test-first. Test CLI behaviour end to end through CliHarness in a scratch Workspace; tests never touch the repo's own docs/ or tasks/.
 - Check the `--format md` output of every new or changed command.
-- Name every change outside the Task's outputs in the finish summary.
+- Name in the finish summary what a reviewer should look at beyond the Task's outputs.
 - After finish, stop: commit and open the PR only when the human has reviewed the Task and asks for it.

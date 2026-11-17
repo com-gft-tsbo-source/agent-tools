@@ -13,6 +13,8 @@ The [Task model](007-task-model.md) has no transition for a Run that ends abnorm
 
 ## Resolution
 
+> Amended by [Outputs as a contract](041-outputs-as-a-contract.md): no record of the files changed during a Run (item 6) and no "undeclared write" warning (item 7): changes outside the outputs are normal. Two Tasks overlap if they name the same `path` or Document (item 8).
+
 Terms added to `CONTEXT.md`: Aborted Run, Failed Run, Lease.
 
 1. **Release**: `at-task release <Task> --run <Run> --reason <…>` moves `in-progress` → `open`, clears `run`, writes a History entry. Called by prompt-runner whenever a Run ends without the Agent calling `finish` or `blocker.add`; also usable by humans. **Not** an Agent Command (Agents raise Blockers instead of giving up).

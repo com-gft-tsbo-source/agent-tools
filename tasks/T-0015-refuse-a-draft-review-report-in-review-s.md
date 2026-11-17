@@ -4,9 +4,9 @@ handle: T-0015
 type: task
 title: Refuse a draft Review Report in review submit
 status: open
-revision: 2
+revision: 3
 created: 2026-11-12T17:06:23.066309800Z
-updated: 2026-11-12T17:06:40.092395700Z
+updated: 2026-11-17T09:25:32.006279400Z
 author: agent:meta
 refs:
   - rel: depends-on
@@ -17,8 +17,7 @@ group: p2
 role: coder
 template: work-on-task
 review: human
-outputs:
-  - glob: tools/task/**
+outputs: []
 rework: 0
 attempts: 0
 blockers: []
@@ -30,3 +29,4 @@ at-task review submit refuses a Review Report whose status is draft (exit 5), fo
 
 - 2026-11-12T17:06:23.058517300Z agent:meta — created
 - 2026-11-12T17:06:40.083941800Z agent:meta — moved after T-0006
+- 2026-11-17T09:25:32.006279400Z agent:meta — updated outputs

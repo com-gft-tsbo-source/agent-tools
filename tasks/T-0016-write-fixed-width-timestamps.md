@@ -4,9 +4,9 @@ handle: T-0016
 type: task
 title: Write fixed-width timestamps
 status: open
-revision: 2
+revision: 3
 created: 2026-11-13T11:38:09.863904Z
-updated: 2026-11-13T11:38:19.589035700Z
+updated: 2026-11-17T09:25:34.421968600Z
 author: agent:meta
 refs:
   - rel: depends-on
@@ -22,10 +22,7 @@ inputs:
     glob: architecture/roadmap/tickets/005-cli-conventions.md
   - name: tools-guide
     glob: tools/CLAUDE.md
-outputs:
-  - glob: tools/common/**
-  - glob: tools/task/**
-  - glob: tools/doc/**
+outputs: []
 rework: 0
 attempts: 0
 blockers: []
@@ -48,3 +45,4 @@ Test-first. Unit-test the function: a fraction with trailing zeros (489936000 ns
 
 - 2026-11-13T11:38:09.843658400Z agent:meta — created
 - 2026-11-13T11:38:19.589035700Z agent:meta — moved after T-0015
+- 2026-11-17T09:25:34.421968600Z agent:meta — updated outputs
