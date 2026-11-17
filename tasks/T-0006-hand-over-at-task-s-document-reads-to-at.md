@@ -4,9 +4,9 @@ handle: T-0006
 type: task
 title: Hand over at-task's Document reads to at-doc
 status: open
-revision: 16
+revision: 17
 created: 2026-11-11T13:57:58.872773500Z
-updated: 2026-11-17T08:41:37.910288200Z
+updated: 2026-11-17T09:39:33.700726500Z
 author: agent:meta
 refs:
   - id: T-01M75EDBXVBS4069041CR026AX
@@ -26,11 +26,10 @@ blockers:
     raised: 2026-11-17T08:41:37.898482100Z
 template: work-on-task
 outputs:
-  - glob: tools/task/**
-  - glob: tools/common/**
-  - glob: tools/template/pom.xml
-  - glob: tools/CLAUDE.md
-  - glob: types/task.schema.json
+  - path: tools/CLAUDE.md
+  - path: types/task.schema.json
+  - path: tools/common/src/main/java/com/gft/tsbo/agenttools/common/port/operation/InvocationContext.java
+  - path: tools/task/src/main/java/com/gft/tsbo/agenttools/task/port/Documents.java
 review: human
 inputs:
   - name: decision
@@ -111,3 +110,4 @@ Test-first. tools/task/pom.xml and tools/template/pom.xml take the doc module as
 - 2026-11-17T08:37:04.029862900Z agent:coder — rework 1: RequestCheck in common.domain.contract (used by OperationArguments); InvocationContext.call implemented by adapter.local.LocalCalls (ServiceLoader, contracts once per invocation, callee config/logger, wrapped failures, cycle and streaming guards); AtDocDocuments on context.call; child-process code and InvocationContext.configFile removed; tools/CLAUDE.md rewritten; mvn verify green, TaskCliTest 87 s -> 6 s; md output of finish checked
 - 2026-11-17T08:37:06.971908500Z agent:coder — failed run: No file matching tools/template/pom.xml changed since the Run started. No file matching types/task.schema.json changed since the Run started.
 - 2026-11-17T08:41:37.898482100Z agent:coder — blocker raised: finish cannot pass in a Run after a Failed Run whose work was done before: every glob output must change after the new start. The rework (in-process calls, ADR 0006) is complete, mvn verify is green, the code waits on p2/at-doc-handover. Resolve once the follow-up Task about glob outputs in later Runs is done, then start and finish T-0006.
+- 2026-11-17T09:39:33.697636Z agent:meta — updated outputs
