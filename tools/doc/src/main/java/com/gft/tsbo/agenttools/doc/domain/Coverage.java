@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.doc.domain;
 
 import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
+import com.gft.tsbo.agenttools.common.domain.filter.Glob;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

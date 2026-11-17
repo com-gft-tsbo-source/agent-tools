@@ -51,6 +51,11 @@ paths:
           schema:
             type: array
             items: {type: string, enum: [open, done]}
+        - name: shade
+          in: query
+          description: Only items of this shade.
+          x-cli-values: shades
+          schema: {type: string}
       responses:
         '200':
           description: The items.

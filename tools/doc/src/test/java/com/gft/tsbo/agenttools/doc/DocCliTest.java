@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.doc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
@@ -109,28 +110,85 @@ class DocCliTest {
         }
 
         @Test
-        void filtersByTypeAndAnExplicitStatusReplacesTheDefault() {
+        void filtersByRepeatedTypesAndAllAddsSuperseded() {
             assertEquals(List.of("SPEC-0001", "SPEC-0003"), handles("at-doc", "find", "--type", "spec"));
-            assertEquals(List.of("SPEC-0002", "SPEC-0003"), handles("at-doc", "find", "--status", "superseded",
-                    "--status", "draft", "--type", "spec"));
+            assertEquals(List.of("ADR-0001", "SPEC-0001", "SPEC-0003"), handles("at-doc", "find", "--type", "spec",
+                    "--type", "adr"));
+            assertEquals(List.of("SPEC-0001", "SPEC-0002", "SPEC-0003"), handles("at-doc", "find", "--type", "spec",
+                    "--all"));
+            assertEquals(List.of("SPEC-0002", "SPEC-0003"), handles("at-doc", "find", "--type", "spec", "--all",
+                    "--filter", "status = superseded or status = draft"));
+            assertEquals(List.of(), handles("at-doc", "find", "--filter", "status = superseded"));
         }
 
         @Test
-        void whereMatchesDotPathsAnyListElementAndGlobs() {
-            assertEquals(List.of("SPEC-0001"), handles("at-doc", "find", "--where", "evidence.path=src/parser.c"));
-            assertEquals(List.of("BRIEF-0001"), handles("at-doc", "find", "--where", "goals=faster builds"));
-            assertEquals(List.of("ADR-0001", "SPEC-0003"), handles("at-doc", "find", "--where", "refs.rel~{depends-on,supersedes}"));
-            assertEquals(List.of("ADR-0001", "BRIEF-0001", "SPEC-0001"), handles("at-doc", "find", "--where",
-                    "refs.rel!=supersedes"));
-            assertEquals(List.of("SPEC-0001"), handles("at-doc", "find", "--where", "title~Pars*",
-                    "--where", "status=approved"));
+        void filterMatchesDotPathsAnyListElementAndGlobs() {
+            assertEquals(List.of("SPEC-0001"), handles("at-doc", "find", "--filter", "evidence.path = src/parser.c"));
+            assertEquals(List.of("BRIEF-0001"), handles("at-doc", "find", "--filter", "goals = 'faster builds'"));
+            assertEquals(List.of("ADR-0001", "SPEC-0003"), handles("at-doc", "find", "--filter",
+                    "refs.rel ~ '{depends-on,supersedes}'"));
+            assertEquals(List.of("ADR-0001", "BRIEF-0001", "SPEC-0001"), handles("at-doc", "find", "--filter",
+                    "refs.rel != supersedes"));
+            assertEquals(List.of("SPEC-0001"), handles("at-doc", "find", "--filter", "title ~ Pars*",
+                    "--filter", "status = approved"));
+            assertEquals(List.of("ADR-0001", "SPEC-0001"), handles("at-doc", "find", "--filter",
+                    "status >= review and not type = brief"));
+        }
+
+        @Test
+        void filterTestsVirtualFieldsAndAges() {
+            assertEquals(List.of("ADR-0001"), handles("at-doc", "find", "--filter", "path ~ 'docs/adr/*'"));
+            assertEquals(List.of("ADR-0001", "BRIEF-0001", "SPEC-0001", "SPEC-0003"), handles("at-doc", "find",
+                    "--filter", "mtime < 1h and ctime < 2026-11-11 and ftime > 2026-01-01"));
+            assertEquals(List.of(), handles("at-doc", "find", "--filter", "ctime > 1h or updated > 2026-11-11"));
+            fails(2, "ctime", "at-doc", "find", "--filter", "mtime = ctime");
         }
 
         @Test
         void aFieldNoTypeDeclaresIsAUsageError() {
-            fails(2, "colour", "at-doc", "find", "--where", "colour=blue");
-            fails(2, "kind", "at-doc", "find", "--type", "spec", "--where", "kind=migration");
-            fails(2, "--where", "at-doc", "find", "--where", "no operator");
+            fails(2, "colour", "at-doc", "find", "--filter", "colour = blue");
+            fails(2, "kind", "at-doc", "find", "--type", "spec", "--filter", "kind = migration");
+            fails(2, "position 4", "at-doc", "find", "--filter", "no operator");
+            fails(2, "drafty", "at-doc", "find", "--filter", "status = drafty");
+            fails(2, "description", "at-doc", "find", "--filter", "description ~ '*'");
+        }
+
+        @Test
+        void aWorkspaceTypeExtensionFieldCanBeFiltered() throws IOException {
+            Files.createDirectories(ws.resolve(".agent-tools/types"));
+            Files.writeString(ws.resolve(".agent-tools/types/brief.ext-team.schema.json"),
+                    "{\"properties\": {\"team\": {\"type\": \"string\"}}}");
+            assertEquals(List.of(), handles("at-doc", "find", "--filter", "team = parsers"));
+            assertEquals(List.of("BRIEF-0001"), handles("at-doc", "find", "--filter", "not exists(team) and type = brief"));
+        }
+
+        @Test
+        void theOldFilterFlagsAreGone() {
+            fails(2, "--status", "at-doc", "find", "--status", "draft");
+            fails(2, "--where", "at-doc", "list", "--where", "title=Lexer");
+            fails(2, "--status", "at-spec", "list", "--status", "draft");
+            assertEquals(List.of("ADR-0001", "SPEC-0001"), handles("at-spec", "list", "--filter",
+                    "status = approved"));
+            assertEquals(List.of("SPEC-0001", "SPEC-0003"), handles("at-spec", "list", "--type", "spec",
+                    "--type", "adr", "--filter", "type = spec"));
+        }
+
+        @Test
+        void helpListsTheTypesAndTheFieldsOfTheFilter() throws IOException {
+            Files.createDirectories(ws.resolve(".agent-tools/types"));
+            Files.writeString(ws.resolve(".agent-tools/types/brief.ext-team.schema.json"),
+                    "{\"properties\": {\"team\": {\"type\": \"string\"}}}");
+            var help = ok("at-doc", "find", "--help").stdout();
+            assertTrue(help.contains("--type <type> ..."), help);
+            assertTrue(help.contains("Values of --type:\n  adr, analysis, brief, finding,"), help);
+            assertTrue(help.contains("Values of --filter:\n  Tests: field op value"), help);
+            assertTrue(help.contains("Virtual Fields: path (text), mtime (timestamp, = updated)"), help);
+            assertTrue(help.contains("status (draft|review|approved|superseded)"), help);
+            assertTrue(help.contains("team (text)"), help);
+            var spec = ok("at-spec", "list", "--help").stdout();
+            assertTrue(spec.contains("--type <spec|adr> ..."), spec);
+            assertTrue(spec.contains("Fields of every type: id (text)"), spec);
+            assertFalse(spec.contains("brief:"), spec);
         }
 
         @Test
@@ -139,8 +197,7 @@ class DocCliTest {
             assertEquals(List.of("SPEC-0003"), handles("at-doc", "find", "--ref-to", "SPEC-0002", "--rel",
                     "supersedes"));
             assertEquals(List.of(), handles("at-doc", "find", "--ref-to", "SPEC-0002", "--rel", "depends-on"));
-            assertEquals(List.of("SPEC-0002"), handles("at-doc", "find", "--ref-from", "SPEC-0003",
-                    "--status", "superseded"));
+            assertEquals(List.of("SPEC-0002"), handles("at-doc", "find", "--ref-from", "SPEC-0003", "--all"));
             fails(3, "SPEC-0099", "at-doc", "find", "--ref-to", "SPEC-0099");
         }
 
@@ -256,7 +313,7 @@ class DocCliTest {
             ok("at-doc", "find");
             var path = ws.resolve("docs/spec/SPEC-0003.md");
             Files.writeString(path, Files.readString(path).replace("title: Lexer", "title: Tokenizer"));
-            assertEquals(List.of("SPEC-0003"), handles("at-doc", "find", "--where", "title=Tokenizer"));
+            assertEquals(List.of("SPEC-0003"), handles("at-doc", "find", "--filter", "title = Tokenizer"));
             assertTrue(Files.readString(ws.resolve(".agent-tools/index/documents.json")).contains("Tokenizer"));
 
             Files.writeString(ws.resolve("docs/spec/stray.md"), "# no frontmatter\n");

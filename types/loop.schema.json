@@ -45,10 +45,10 @@
           "id": {"type": "string"},
           "question": {"type": "string"},
           "raised-by": {"type": "string"},
-          "raised": {"type": "string"},
+          "raised": {"type": "string", "format": "date-time"},
           "answer": {"type": "string"},
           "resolved-by": {"type": "string"},
-          "resolved": {"type": "string"}
+          "resolved": {"type": "string", "format": "date-time"}
         },
         "required": ["id", "question", "raised-by", "raised"]
       }

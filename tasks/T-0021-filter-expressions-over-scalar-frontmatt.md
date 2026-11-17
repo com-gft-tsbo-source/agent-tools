@@ -3,10 +3,10 @@ id: T-01M7MWQPEEKFPXQWQF9ABTQ3SR
 handle: T-0021
 type: task
 title: Filter expressions over scalar frontmatter fields
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-17T13:56:53.344840900Z
-updated: 2026-11-17T14:27:00.262999300Z
+updated: 2026-11-17T15:50:34.626422200Z
 author: agent:meta
 refs: []
 group: p2
@@ -74,3 +74,8 @@ Test-first. Unit tests in common for the parser (precedence, implicit and, quoti
 
 - 2026-11-17T13:56:53.324133300Z agent:meta — created
 - 2026-11-17T14:27:00.259499200Z agent:meta — updated description, inputs, outputs
+- 2026-11-17T14:41:13.281868900Z agent:coder [open → in-progress] — started
+- 2026-11-17T14:55:31.322879300Z agent:coder — Filter Expression in common (parser, typed evaluator, help), x-cli-values hook, timestamp formats in schemas; at-doc/at-spec switched to --filter/--all with repeatable --type; common and doc tests green.
+- 2026-11-17T15:00:53.616528800Z agent:coder — at-task list and group list switched to --filter (Virtual Fields description and state; Group heading only with matches); x-cli-values tests in common; CLAUDE.md and tools/CLAUDE.md updated; mvn verify green.
+- 2026-11-17T15:00:57.012492100Z agent:coder [in-progress → in-review] — finished: Filter Expressions (--filter, Virtual Fields, typed comparisons, x-cli-values help) replace --status, --group, --label and --where in at-task, at-doc and at-spec.; waiting for review
+- 2026-11-17T15:50:34.626422200Z human:tsbo [in-review → done] — approved in REVIEW-0017

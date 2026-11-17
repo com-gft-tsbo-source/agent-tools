@@ -151,7 +151,8 @@ public final class LoadContract {
             }
             var required = location == Parameter.Location.PATH || Boolean.TRUE.equals(p.get("required"));
             return new Parameter(name, location, required, string(p.get("description")), schema(p.get("schema")),
-                    string(p.get("x-cli-name")), Boolean.TRUE.equals(p.get("x-cli-rest")));
+                    string(p.get("x-cli-name")), Boolean.TRUE.equals(p.get("x-cli-rest")),
+                    string(p.get("x-cli-values")));
         }
 
         private Schema schema(Object raw) {

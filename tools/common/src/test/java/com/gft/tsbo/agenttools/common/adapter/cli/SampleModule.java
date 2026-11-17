@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -53,6 +54,15 @@ public class SampleModule implements ToolModule {
     @Override
     public URL contractLocation() {
         return getClass().getClassLoader().getResource(resource);
+    }
+
+    /** {@code shades}: one line per shade; with a Workspace also the Workspace's own. */
+    @Override
+    public List<String> values(String name, InvocationContext context) {
+        if (!name.equals("shades")) {
+            return List.of();
+        }
+        return context.workspace().isPresent() ? List.of("red", "blue", "workspace green") : List.of("red", "blue");
     }
 
     @Override

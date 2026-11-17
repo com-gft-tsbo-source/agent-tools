@@ -1,9 +1,10 @@
-package com.gft.tsbo.agenttools.doc.domain;
+package com.gft.tsbo.agenttools.common.domain.filter;
 
 import com.gft.tsbo.agenttools.common.domain.contract.Schema;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** A dot path into frontmatter ({@code refs.rel}, {@code evidence.path}); lists are walked element by element. */
 public final class FieldPath {
@@ -50,5 +51,20 @@ public final class FieldPath {
             }
         }
         return true;
+    }
+
+    /** The schema of the field at {@code path}; empty below a free-form object or when undeclared. */
+    public static Optional<Schema> schema(Schema schema, String path) {
+        var current = schema;
+        for (var name : path.split("\\.")) {
+            while (current.isArray() && current.items() != null) {
+                current = current.items();
+            }
+            current = current.properties().get(name);
+            if (current == null) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(current);
     }
 }

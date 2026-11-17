@@ -5,12 +5,16 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldPath;
+import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
+import com.gft.tsbo.agenttools.common.domain.filter.FilterHelp;
+import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
-import com.gft.tsbo.agenttools.doc.domain.Condition;
 import com.gft.tsbo.agenttools.doc.domain.Coverage;
 import com.gft.tsbo.agenttools.doc.domain.DocumentQuery;
-import com.gft.tsbo.agenttools.doc.domain.FieldPath;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -32,16 +36,31 @@ public final class Documents {
     /**
      * The filters of {@code find} and {@code list}, as given on the command line.
      *
+     * @param filter the Filter Expressions, combined with AND
+     * @param all    whether {@code superseded} Documents are included
      * @param fields frontmatter fields added to each summary
      */
-    public record Filters(List<String> types, List<String> statuses, List<String> where, String refTo, String rel,
+    public record Filters(List<String> types, List<String> filter, boolean all, String refTo, String rel,
                           String refFrom, String covers, String grep, List<String> fields) {
     }
 
     private final DocumentStore store;
+    private final Clock clock;
 
-    public Documents(DocumentStore store) {
+    public Documents(DocumentStore store, Clock clock) {
         this.store = store;
+        this.clock = clock;
+    }
+
+    /** The {@code --help} lines of {@code --filter} for the types of {@code scope} among {@code types}. */
+    public static List<String> filterHelp(Scope scope, Collection<DocumentType> types) {
+        return FilterHelp.lines(filterTypes(types.stream().filter(t -> scope.includes(t.name())).toList()));
+    }
+
+    /** The {@code --help} line of {@code --type}: the names of the types of {@code scope}, sorted. */
+    public static List<String> typeNames(Scope scope, Collection<DocumentType> types) {
+        return List.of(String.join(", ", types.stream().map(DocumentType::name).filter(scope::includes).sorted()
+                .toList()));
     }
 
     /**
@@ -91,15 +110,8 @@ public final class Documents {
         var index = store.index();
         var types = types(scope, filters.types());
         var schemas = schemas(scope, types);
-        var fields = new ArrayList<String>(filters.fields());
-        var where = new ArrayList<Condition>();
-        for (var text : filters.where()) {
-            var condition = Condition.parse(text).orElseThrow(() -> ToolException.usage("--where '" + text
-                    + "' is not <field><op><value> with op =, != or ~."));
-            where.add(condition);
-            fields.add(condition.field());
-        }
-        for (var field : fields) {
+        var filter = FilterExpression.of(filters.filter(), filterTypes(schemas), clock);
+        for (var field : filters.fields()) {
             if (schemas.stream().noneMatch(t -> FieldPath.declared(t.schema(), field))) {
                 throw ToolException.usage("No Document Type " + (types.isEmpty() ? "" : "among "
                         + String.join(", ", types) + " ") + "declares the field '" + field + "'.");
@@ -131,12 +143,13 @@ public final class Documents {
         if (allowed.isEmpty()) {
             allowed.addAll(scope.types());
         }
-        var query = new DocumentQuery(allowed, Set.copyOf(filters.statuses()), where, refTo, filters.rel(), refFrom,
-                covers);
+        var query = new DocumentQuery(allowed, filter, filters.all(), refTo, filters.rel(), refFrom, covers);
         var grep = grep(filters.grep());
         var out = new ArrayList<Entry>();
         for (var e : index.entries()) {
-            if (query.matches(e.id().toString(), e.handle().toString(), e.type(), e.frontmatter())
+            var fields = new FieldData(e.type(), e.frontmatter(), FieldData.common(e.frontmatter(), e.path(),
+                    e.modified()));
+            if (query.matches(e.id().toString(), e.handle().toString(), fields)
                     && (grep == null || grep.matcher(store.read(e.id().toString()).document().body()).find())) {
                 out.add(e);
             }
@@ -164,6 +177,11 @@ public final class Documents {
             return types.stream().map(t -> store.types().type(t).orElseThrow()).toList();
         }
         return store.types().types().stream().filter(t -> scope.includes(t.name())).toList();
+    }
+
+    /** The types as a Filter Expression sees them: effective schema plus the Virtual Fields. */
+    private static List<FilterType> filterTypes(List<DocumentType> types) {
+        return types.stream().map(t -> new FilterType(t.name(), t.schema(), FieldData.commonKinds())).toList();
     }
 
     private Entry resolve(String idOrHandle) {

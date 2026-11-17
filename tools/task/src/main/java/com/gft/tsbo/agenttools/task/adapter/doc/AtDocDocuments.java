@@ -21,7 +21,7 @@ import java.util.Optional;
 public final class AtDocDocuments implements Documents {
 
     static final String AT_DOC = "at-doc";
-    static final Map<String, Object> FIND = Map.of("status", List.of("draft", "review", "approved", "superseded"),
+    static final Map<String, Object> FIND = Map.of("all", true,
             "fields", "refs,revision,author,created,vars,verdict,kind");
 
     private final InvocationContext context;

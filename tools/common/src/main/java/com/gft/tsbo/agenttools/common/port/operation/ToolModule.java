@@ -9,6 +9,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -23,6 +24,15 @@ public interface ToolModule {
 
     /** One handler per operationId of the contract, no more and no fewer. */
     Map<String, OperationHandler> handlers();
+
+    /**
+     * The values of the parameters marked {@code x-cli-values: <name>}, one line each, shown by {@code --help}.
+     * The context is the help invocation's, so a Tool can add the values of the Workspace when one is found.
+     * Empty when the Tool knows none.
+     */
+    default List<String> values(String name, InvocationContext context) {
+        return List.of();
+    }
 
     /** Built-in configuration defaults, keyed by section (the Tool name and/or {@code common}). */
     default Map<String, Object> configDefaults() {
