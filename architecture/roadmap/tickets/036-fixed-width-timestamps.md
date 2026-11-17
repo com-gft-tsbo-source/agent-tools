@@ -13,6 +13,8 @@ The Tools write timestamps with `Instant.toString()`, which prints the fraction 
 
 ## Resolution
 
+> Amended by [Fixed-width timestamp details](044-fixed-width-timestamp-details.md): the function is `common.domain.Timestamps.format`; the index's `modified`, log-file lines and the `created` that `import` writes get the format too; the places comparing timestamps as text stay, and may misorder old and new widths; the schemas are unchanged.
+
 Proposed by the agent, decided by the human. Amends [CLI conventions](005-cli-conventions.md). No new term, no ADR.
 
 1. **Format**: every timestamp a Tool writes is UTC with exactly nine fractional digits, `yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSS'Z'` (e.g. `2026-11-12T12:24:51.489936000Z`). Equal-width timestamps sort as text in time order.
