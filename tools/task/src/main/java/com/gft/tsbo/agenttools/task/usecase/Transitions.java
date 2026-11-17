@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
+import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
@@ -184,11 +185,12 @@ final class Transitions {
             throw new ToolException(Problem.rejected(t.handle() + " is not ready.").with("reasons", reasons));
         }
         var enriched = snapshotEnriched(t, run, order);
+        // The revisions before the first start; a later Run only needs the targets to exist (Outputs as a contract).
+        boolean record = !t.fm().containsKey("enriched") && !enriched.isEmpty()
+                && !History.finishedOnce(context.tasks().read(t.id()).document().body());
         return change(t, revision, "started", fm -> {
             fm.put("status", TaskState.IN_PROGRESS.text());
-            if (enriched.isEmpty()) {
-                fm.remove("enriched");
-            } else {
+            if (record) {
                 fm.put("enriched", enriched);
             }
             fm.put("started", context.now());
@@ -222,9 +224,13 @@ final class Transitions {
         var rendered = context.render(stored.document().frontmatter(), stored.document().body(), order);
         var violations = new ArrayList<String>();
         var findings = new LinkedHashMap<String, Documents.Item>();
-        Instant started = t.string("started").map(Instant::parse).orElse(Instant.EPOCH);
+        String body = stored.document().body();
+        // Until the first successful finish every output must be produced since the first start; then it only
+        // has to exist (Outputs as a contract).
+        Instant since = History.finishedOnce(body) ? null
+                : History.firstStart(body).map(Instant::parse).orElse(Instant.EPOCH);
         for (var output : rendered.maps("outputs")) {
-            checkOutput(t, output, started, violations, findings);
+            checkOutput(t, output, since, violations, findings);
         }
         if (!findings.isEmpty()) {
             context.documents().lint(findings.values().stream().map(Documents.Item::handle).toList()).stream()
@@ -271,19 +277,27 @@ final class Transitions {
         return enriched;
     }
 
-    /** @param findings collects the Findings that count for a {@code finding} output, by Document ID */
-    private void checkOutput(Entry t, Map<String, Object> output, Instant started, List<String> violations,
+    /**
+     * @param since    the Task's first start while every output must still be produced; {@code null} after the
+     *                 first successful finish, when each output only has to exist
+     * @param findings collects the Findings that count for a {@code finding} output, by Document ID
+     */
+    private void checkOutput(Entry t, Map<String, Object> output, Instant since, List<String> violations,
             Map<String, Documents.Item> findings) {
         var files = context.files();
         var root = context.workspace().root();
         var documents = context.documents();
-        if (output.get("mode") != null) {
-            checkEnriched(t, output, violations);
-        } else if (output.get("glob") instanceof String glob) {
-            boolean changed = files.glob(root, glob).stream()
-                    .anyMatch(p -> files.modified(p).map(m -> m.isAfter(started)).orElse(false));
-            if (!changed) {
-                violations.add("No file matching " + glob + " changed since the Run started.");
+        var shape = Outputs.problem(output);
+        if (shape.isPresent()) {
+            violations.add(shape.get());
+        } else if (output.get("mode") != null) {
+            checkEnriched(t, output, since, violations);
+        } else if (output.get("path") instanceof String path) {
+            var modified = files.modified(root.resolve(path));
+            if (modified.isEmpty()) {
+                violations.add("The output " + path + " does not exist.");
+            } else if (since != null && !modified.get().isAfter(since)) {
+                violations.add("The output " + path + " has not changed since the Task's first start.");
             }
         } else if (output.get("type") instanceof String type) {
             var produced = documents.derivingFrom(t.id(), t.handle().toString()).stream()
@@ -294,13 +308,15 @@ final class Transitions {
                 }
                 return;
             }
-            // Findings are approved on finish: the drafts written in this Run and earlier approved ones count.
+            // Findings are approved on finish: the drafts written since the first start (any draft once the Task
+            // finished successfully) and the approved ones count.
             String kind = output.get("kind") instanceof String k ? k : null;
             var counted = produced.stream().filter(d -> "approved".equals(d.status()) || "draft".equals(d.status())
-                    && files.modified(root.resolve(d.path())).map(m -> m.isAfter(started)).orElse(false)).toList();
+                    && (since == null || files.modified(root.resolve(d.path())).map(m -> m.isAfter(since))
+                    .orElse(false))).toList();
             if (counted.isEmpty()) {
-                violations.add("No finding Document written in this Run has a derives-from reference to "
-                        + t.handle() + ".");
+                violations.add("No finding Document " + (since == null ? "" : "written since the first start ")
+                        + "has a derives-from reference to " + t.handle() + ".");
             }
             for (var d : counted) {
                 if (kind != null && !kind.equals(d.kind())) {
@@ -309,13 +325,14 @@ final class Transitions {
                 }
                 findings.put(d.id(), d);
             }
-        } else {
-            violations.add("Output " + output + " names neither a type nor a glob.");
         }
     }
 
-    /** An enriched Document's revision rose since {@code start}, which recorded it in {@code enriched}. */
-    private void checkEnriched(Entry t, Map<String, Object> output, List<String> violations) {
+    /**
+     * An enriched Document derives from the Task; until the first successful finish its revision also rose since
+     * the first start, which recorded it in {@code enriched}.
+     */
+    private void checkEnriched(Entry t, Map<String, Object> output, Instant since, List<String> violations) {
         var found = context.documents().find(String.valueOf(output.get("id")));
         if (found.isEmpty()) {
             violations.add("The enrich target " + output.get("id") + " does not exist.");
@@ -324,8 +341,9 @@ final class Transitions {
         var target = found.get();
         long before = Entry.map(t.fm().get("enriched")).get(target.id()) instanceof Number n ? n.longValue()
                 : Long.MAX_VALUE;
-        if (target.revision() <= before) {
-            violations.add(target.handle() + " was not extended in this Run (revision " + target.revision() + ").");
+        if (since != null && target.revision() <= before) {
+            violations.add(target.handle() + " was not extended since the Task's first start (revision "
+                    + target.revision() + ").");
         }
         if (!target.refersTo("derives-from", t.id(), t.handle().toString())) {
             violations.add(target.handle() + " has no derives-from reference to " + t.handle() + ".");
@@ -342,7 +360,6 @@ final class Transitions {
                     fm.put("attempts", attempts);
                     fm.remove("started");
                     fm.remove("lease-until");
-                    fm.remove("enriched");
                     if (attempts > limit) {
                         fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), "at-task",
                                 "Failed " + attempts + " times; last: " + String.join(" ", violations)));
@@ -365,7 +382,6 @@ final class Transitions {
                 fm.put("status", TaskState.OPEN.text());
                 fm.remove("started");
                 fm.remove("lease-until");
-                fm.remove("enriched");
             }
         }, null, false));
     }

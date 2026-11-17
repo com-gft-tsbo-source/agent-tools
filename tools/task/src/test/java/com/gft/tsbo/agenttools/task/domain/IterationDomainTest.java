@@ -38,10 +38,22 @@ class IterationDomainTest {
     }
 
     @Test
-    void outputsOverlapOnTheSameDocumentOrOverlappingGlobs() {
+    void outputsOverlapOnTheSameDocumentOrTheSameFile() {
         assertTrue(Overlap.overlaps(List.of(Map.of("id", "SPEC-1", "mode", "enrich")), List.of(Map.of("id", "SPEC-1"))));
-        assertTrue(Overlap.overlaps(List.of(Map.of("glob", "src/**")), List.of(Map.of("glob", "src/a/*.c"))));
-        assertFalse(Overlap.overlaps(List.of(Map.of("glob", "src/a/**")), List.of(Map.of("glob", "src/b/**"))));
+        assertTrue(Overlap.overlaps(List.of(Map.of("path", "src/a.c")), List.of(Map.of("path", "src/a.c"))));
+        assertFalse(Overlap.overlaps(List.of(Map.of("path", "src/a.c")), List.of(Map.of("path", "src/b.c"))));
         assertFalse(Overlap.overlaps(List.of(Map.of("type", "finding")), List.of(Map.of("type", "finding"))));
+    }
+
+    @Test
+    void anOutputNamesAFileADocumentOrAnEnrichedDraft() {
+        for (var shaped : List.<Map<String, Object>>of(Map.of("path", "a.md"), Map.of("type", "finding"),
+                Map.of("type", "finding", "kind", "note"), Map.of("id", "SPEC-0001", "mode", "enrich"))) {
+            assertTrue(Outputs.problem(shaped).isEmpty(), shaped.toString());
+        }
+        for (var broken : List.<Map<String, Object>>of(Map.of("glob", "src/**"), Map.of("path", "a", "type", "b"),
+                Map.of("id", "SPEC-0001", "mode", "replace"), Map.of("kind", "note"), Map.of("path", ""))) {
+            assertTrue(Outputs.problem(broken).isPresent(), broken.toString());
+        }
     }
 }

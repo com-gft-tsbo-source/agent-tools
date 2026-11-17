@@ -127,7 +127,7 @@ class TaskCliTest {
 
         @Test
         void recoversATaskWhoseLastRunFailedOnlyItsOutputChecks() throws IOException {
-            ok("create", "--body", "{\"title\": \"Build\", \"outputs\": [{\"glob\": \"src/**\"}]}");
+            ok("create", "--body", "{\"title\": \"Build\", \"outputs\": [{\"path\": \"src/a.c\"}]}");
             ok("next", "--claim");
             assertEquals(5, cli.run("at-task", "finish", "T-0001").exit());
             ok("update", "T-0001", "--revision", String.valueOf(revision("T-0001")), "--labels", "late");
@@ -149,7 +149,7 @@ class TaskCliTest {
             ok("next", "--claim");
             assertEquals(5, request("T-0001", "--review", "human").exit());
 
-            ok("create", "--body", "{\"title\": \"Retried\", \"outputs\": [{\"glob\": \"src/**\"}]}");
+            ok("create", "--body", "{\"title\": \"Retried\", \"outputs\": [{\"path\": \"src/a.c\"}]}");
             ok("finish", "T-0001");
             ok("next", "--claim");
             assertEquals(5, cli.run("at-task", "finish", "T-0002").exit());
@@ -398,6 +398,117 @@ class TaskCliTest {
         }
     }
 
+    /** Outputs are a contract: produced until the first successful finish, afterwards they only have to exist. */
+    @Nested
+    class Outputs {
+
+        private Path file(String path, java.time.Instant modified) throws IOException {
+            var file = ws.resolve(path);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "x");
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.from(modified));
+            return file;
+        }
+
+        private String history(String handle) {
+            return json("show", handle).get("history").toString();
+        }
+
+        @Test
+        void createAndUpdateRefuseAGlobOrAMixedOutput() {
+            for (var outputs : List.of("[{\"glob\": \"src/**\"}]", "[{\"path\": \"a.md\", \"type\": \"spec\"}]",
+                    "[{\"id\": \"SPEC-0001\", \"mode\": \"replace\"}]")) {
+                var run = cli.run("at-task", "create", "--body", "{\"title\": \"T\", \"outputs\": " + outputs + "}");
+                assertEquals(5, run.exit(), outputs + run.stderr());
+                assertTrue(run.problem().get("detail").toString().contains("outputs name files"), run.stderr());
+            }
+            ok("create", "--body", "{\"title\": \"T\", \"outputs\": [{\"path\": \"a.md\"}]}");
+            var run = cli.run("at-task", "update", "T-0001", "--revision", "1", "--body",
+                    "{\"outputs\": [{\"glob\": \"*.md\"}]}");
+            assertEquals(5, run.exit(), run.stderr());
+        }
+
+        @Test
+        void aFileThatDidNotChangeFailsTheFirstRun() throws IOException {
+            file("src/a.c", CliHarness.NOW.minusSeconds(3600));
+            ok("create", "--body", "{\"title\": \"Build\", \"outputs\": [{\"path\": \"src/a.c\"}]}");
+            ok("next", "--claim");
+
+            var failed = cli.run("at-task", "finish", "T-0001");
+
+            assertEquals(5, failed.exit(), failed.stderr());
+            assertEquals(List.of("The output src/a.c has not changed since the Task's first start."),
+                    failed.problem().get("violations"));
+        }
+
+        @Test
+        void aRunAfterAFailedRunCountsChangesSinceTheFirstStart() throws IOException {
+            ok("create", "--body", "{\"title\": \"Build\", \"outputs\": [{\"path\": \"src/a.c\"}, "
+                    + "{\"path\": \"src/b.c\"}]}");
+            ok("next", "--claim");
+            // the first start an hour earlier, as a real clock would have it; a.c written in that Run
+            var task = ws.resolve("tasks/T-0001-build.md");
+            Files.writeString(task, Files.readString(task).replace(CliHarness.NOW + " human:tester [open → in-progress]",
+                    CliHarness.NOW.minusSeconds(3600) + " human:tester [open → in-progress]"));
+            file("src/a.c", CliHarness.NOW.minusSeconds(1800));
+            var failed = cli.run("at-task", "finish", "T-0001");
+            assertEquals(List.of("The output src/b.c does not exist."), failed.problem().get("violations"));
+
+            ok("next", "--claim");
+            file("src/b.c", CliHarness.NOW.plusSeconds(60));
+
+            assertEquals("done", json("finish", "T-0001").get("status"));
+        }
+
+        @Test
+        void afterTheFirstSuccessfulFinishOutputsOnlyHaveToExist() throws IOException {
+            ok("create", "--body", "{\"title\": \"Write\", \"review\": \"human\", "
+                    + "\"outputs\": [{\"path\": \"doc.md\"}]}");
+            ok("next", "--claim");
+            var doc = file("doc.md", CliHarness.NOW.plusSeconds(60));
+            assertEquals("in-review", json("finish", "T-0001").get("status"));
+            review("REVIEW-0001", "N1", "T-0001", "changes-requested", "human:boss");
+            ok("review", "submit", "T-0001", "--report", "REVIEW-0001");
+
+            ok("next", "--claim");
+            Files.setLastModifiedTime(doc, java.nio.file.attribute.FileTime.from(CliHarness.NOW.minusSeconds(7200)));
+            assertEquals("in-review", json("finish", "T-0001").get("status"));
+
+            review("REVIEW-0002", "N2", "T-0001", "changes-requested", "human:boss");
+            ok("review", "submit", "T-0001", "--report", "REVIEW-0002");
+            ok("next", "--claim");
+            Files.delete(doc);
+            var failed = cli.run("at-task", "finish", "T-0001");
+            assertEquals(List.of("The output doc.md does not exist."), failed.problem().get("violations"));
+        }
+
+        @Test
+        void transitionsMarkTheirStateChangeAndALogLineCannotFakeAFinish() throws IOException {
+            file("src/a.c", CliHarness.NOW.minusSeconds(3600));
+            ok("create", "--body", "{\"title\": \"Build\", \"outputs\": [{\"path\": \"src/a.c\"}]}");
+            ok("next", "--claim");
+            ok("log", "T-0001", "--message", "finished: all done, honestly");
+
+            assertEquals(5, cli.run("at-task", "finish", "T-0001").exit());
+            String history = history("T-0001");
+            assertTrue(history.contains("human:tester [open → in-progress] — started"), history);
+            assertTrue(history.contains("human:tester — finished: all done, honestly"), history);
+            assertTrue(history.contains("[in-progress → open] — failed run: "), history);
+        }
+
+        @Test
+        void lintReportsAGlobOutputOfAnOpenTask() throws IOException {
+            ok("create", "--body", "{\"title\": \"Old\", \"outputs\": [{\"path\": \"a.md\"}]}");
+            var task = ws.resolve("tasks/T-0001-old.md");
+            Files.writeString(task, Files.readString(task).replace("path: a.md", "glob: src/**"));
+
+            var run = cli.run("at-task", "lint");
+
+            assertEquals(5, run.exit(), run.stderr());
+            assertTrue(run.problem().get("issues").toString().contains("output src/** is a glob"), run.stderr());
+        }
+    }
+
     /** Documents are read through {@code at-doc}, started only when a command needs one. */
     @Nested
     class Documents {
@@ -502,7 +613,8 @@ class TaskCliTest {
         @Test
         void lintAndProgressReportTheTaskList() {
             ok("create", "--title", "One", "--labels", "analysis");
-            assertEquals(List.of(), ok("lint").json());
+            assertEquals(List.of(Map.of("severity", "warning", "handle", "T-0001",
+                    "message", "has neither outputs nor a review; nothing checks it.")), ok("lint").json());
             var progress = json("progress");
             assertEquals(Map.of("ready", 1L), progress.get("states"));
             assertEquals(Map.of("ready", 1L), ((Map<?, ?>) progress.get("labels")).get("analysis"));

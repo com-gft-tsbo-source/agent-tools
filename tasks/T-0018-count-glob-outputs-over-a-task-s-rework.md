@@ -3,10 +3,10 @@ id: T-01M7MAPFZPJ073H3WCTA5QQSF1
 handle: T-0018
 type: task
 title: Make outputs a contract of named files
-status: open
-revision: 2
+status: done
+revision: 8
 created: 2026-11-17T08:41:39.592822100Z
-updated: 2026-11-17T09:26:06.807198600Z
+updated: 2026-11-17T09:55:25.295410200Z
 author: agent:meta
 refs: []
 group: p2
@@ -14,9 +14,9 @@ role: coder
 template: work-on-task
 review: human
 outputs:
-  - glob: types/task.schema.json
-  - glob: prompts/work-on-task.md
-  - glob: tools/CLAUDE.md
+  - path: types/task.schema.json
+  - path: prompts/work-on-task.md
+  - path: tools/CLAUDE.md
 rework: 0
 attempts: 0
 blockers: []
@@ -61,3 +61,10 @@ Test-first, end to end through CliHarness. Cover: create and update refusing a g
 
 - 2026-11-17T08:41:39.571208900Z agent:meta — created
 - 2026-11-17T09:26:06.805191500Z agent:meta — updated title, description, inputs, outputs
+- 2026-11-17T09:31:38.345627200Z agent:coder — started
+- 2026-11-17T09:39:06.241690800Z agent:meta [in-progress → open] — released (aborted): its outputs are single-file globs, to be converted into path before it can finish (Outputs as a contract, item 9)
+- 2026-11-17T09:39:11.514493600Z agent:meta — updated outputs
+- 2026-11-17T09:39:16.232597500Z agent:coder [open → in-progress] — started
+- 2026-11-17T09:40:17.192792400Z agent:coder — outputs as a contract: domain.Outputs shapes, Overlap on path/id, finish checks produced since the first start until the first successful finish, then existence; History markers [from ? to] in TaskListContext.edited, History.changes with the transitional unmarked rule; create/update refuse other shapes; lint error for globs, warning for no outputs and no review; enriched recorded at the first start; schema, Prompt and tools/CLAUDE.md; T-0014, T-0018 and T-0006 (on its branch) converted to path; mvn verify green
+- 2026-11-17T09:40:19.169926Z agent:coder [in-progress → in-review] — finished: at-task treats outputs as a contract of named files, checked for being produced until the first successful finish and for existing afterwards, with state changes marked in the History; beyond the outputs look at Transitions.finish/checkOutput, TaskListContext.edited, domain.History and Planning.update, and at the migration: T-0014 and T-0006 (commit on p2/at-doc-handover) now name paths, and T-0018's own Run was released as aborted to convert its outputs; waiting for review
+- 2026-11-17T09:55:25.295410200Z human:tsbo [in-review → done] — approved in REVIEW-0012

@@ -3,10 +3,13 @@ package com.gft.tsbo.agenttools.task.domain;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The append-only {@code ## History} section at the end of a Task body: one line per transition, reorder or
- * log entry, {@code - <instant> <author> [run <Run>] — <text>}.
+ * log entry, {@code - <instant> <author> [run <Run>] [<from> → <to>] — <text>}. Only a transition that changes the
+ * status writes the bracketed state change; a message cannot reach that position, so the marker cannot be forged
+ * (Outputs as a contract).
  */
 public final class History {
 
@@ -15,7 +18,34 @@ public final class History {
     private History() {
     }
 
+    /** A transition from one status to another, as its History line records it. */
+    public record Change(String instant, String from, String to, String text) {
+
+        public boolean isStart() {
+            return TaskState.IN_PROGRESS.text().equals(to);
+        }
+
+        /** A successful {@code finish}: from in progress to done or into review. */
+        public boolean isFinish() {
+            return TaskState.IN_PROGRESS.text().equals(from)
+                    && (TaskState.DONE.text().equals(to) || TaskState.IN_REVIEW.text().equals(to));
+        }
+
+        public boolean isFailedRun() {
+            return TaskState.IN_PROGRESS.text().equals(from) && text.startsWith("failed run:");
+        }
+    }
+
     public static String append(String body, String instant, String author, String run, String text) {
+        return append(body, instant, author, run, null, null, text);
+    }
+
+    /**
+     * @param from the status before a transition, or {@code null} when the status does not change
+     * @param to   the status after it
+     */
+    public static String append(String body, String instant, String author, String run, String from, String to,
+            String text) {
         String base = LinkDefinitions.strip(body).stripTrailing();
         boolean hasHeading = headingAt(base) >= 0;
         var sb = new StringBuilder(base);
@@ -29,6 +59,9 @@ public final class History {
         sb.append("- ").append(instant).append(' ').append(author);
         if (run != null) {
             sb.append(" run ").append(run);
+        }
+        if (from != null && to != null && !from.equals(to)) {
+            sb.append(" [").append(from).append(" → ").append(to).append(']');
         }
         sb.append(" — ").append(text.replace("\n", " ")).append('\n');
         return sb.toString();
@@ -51,21 +84,89 @@ public final class History {
     }
 
     /**
-     * Whether the Task's last Run failed its output checks: a {@code failed run} entry with no {@code started}
-     * after it. Edits in between, such as updates, do not count (Reviewing a done Task).
+     * Whether the Task's last Run failed its output checks: a Failed Run with no start after it. Edits in between,
+     * such as updates, do not count (Reviewing a done Task).
      */
     public static boolean lastRunFailed(String body) {
         boolean failed = false;
-        for (var entry : entries(body)) {
-            int dash = entry.indexOf(" — ");
-            String text = dash < 0 ? entry : entry.substring(dash + 3);
-            if (text.startsWith("failed run:")) {
+        for (var change : changes(body)) {
+            if (change.isFailedRun()) {
                 failed = true;
-            } else if (text.equals("started")) {
+            } else if (change.isStart()) {
                 failed = false;
             }
         }
         return failed;
+    }
+
+    /** The instant of the Task's first start, if it ever started. */
+    public static Optional<String> firstStart(String body) {
+        return changes(body).stream().filter(Change::isStart).map(Change::instant).findFirst();
+    }
+
+    /** Whether a {@code finish} of the Task ever succeeded, to done or into review. */
+    public static boolean finishedOnce(String body) {
+        return changes(body).stream().anyMatch(Change::isFinish);
+    }
+
+    /** The state changes the History records, oldest first. */
+    public static List<Change> changes(String body) {
+        var changes = new ArrayList<Change>();
+        boolean marked = false;
+        for (var entry : entries(body)) {
+            String[] fromTo = marker(entry);
+            if (fromTo != null) {
+                marked = true;
+                changes.add(new Change(instant(entry), fromTo[0], fromTo[1], text(entry)));
+            } else if (!marked) {
+                unmarked(entry).ifPresent(changes::add);
+            }
+        }
+        return changes;
+    }
+
+    /**
+     * Transitional (Outputs as a contract, item 12): a line written before transitions marked their state change
+     * counts by its text, but only before the Task's first marked line; any later unmarked line is a log entry or
+     * an update. Removed by its own Task once no open Task relies on it.
+     */
+    private static Optional<Change> unmarked(String entry) {
+        String text = text(entry);
+        String instant = instant(entry);
+        String inProgress = TaskState.IN_PROGRESS.text();
+        if (text.equals("started")) {
+            return Optional.of(new Change(instant, null, inProgress, text));
+        }
+        if (text.equals("finished") || text.startsWith("finished:") || text.startsWith("finished;")) {
+            String to = text.endsWith("waiting for review") ? TaskState.IN_REVIEW.text() : TaskState.DONE.text();
+            return Optional.of(new Change(instant, inProgress, to, text));
+        }
+        if (text.startsWith("failed run:")) {
+            return Optional.of(new Change(instant, inProgress, TaskState.OPEN.text(), text));
+        }
+        return Optional.empty();
+    }
+
+    /** {@code [from, to]} of a marked line, else {@code null}. */
+    private static String[] marker(String entry) {
+        int dash = entry.indexOf(" — ");
+        String head = dash < 0 ? entry : entry.substring(0, dash);
+        int open = head.lastIndexOf(" [");
+        if (!head.endsWith("]") || open < 0) {
+            return null;
+        }
+        String[] fromTo = head.substring(open + 2, head.length() - 1).split(" → ");
+        return fromTo.length == 2 ? fromTo : null;
+    }
+
+    private static String instant(String entry) {
+        int space = entry.indexOf(' ');
+        return space < 0 ? entry : entry.substring(0, space);
+    }
+
+    private static String text(String entry) {
+        int dash = entry.indexOf(" — ");
+        return dash < 0 ? entry : entry.substring(dash + 3);
     }
 
     /** The body without its History, for rendering. */

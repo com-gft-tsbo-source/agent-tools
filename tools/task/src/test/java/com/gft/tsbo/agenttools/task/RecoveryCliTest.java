@@ -92,9 +92,9 @@ class RecoveryCliTest {
 
     @Test
     void readyReturnsOnlyTasksWhoseOutputsDoNotOverlap() {
-        ok("create", "--body", "{\"title\": \"A\", \"outputs\": [{\"glob\": \"src/**\"}]}");
-        ok("create", "--body", "{\"title\": \"B\", \"outputs\": [{\"glob\": \"src/a/*.c\"}]}");
-        ok("create", "--body", "{\"title\": \"C\", \"outputs\": [{\"glob\": \"docs/**\"}]}");
+        ok("create", "--body", "{\"title\": \"A\", \"outputs\": [{\"path\": \"src/a.c\"}]}");
+        ok("create", "--body", "{\"title\": \"B\", \"outputs\": [{\"path\": \"src/a.c\"}, {\"path\": \"src/b.c\"}]}");
+        ok("create", "--body", "{\"title\": \"C\", \"outputs\": [{\"path\": \"src/c.c\"}]}");
         var ready = (List<?>) ok("ready").json();
         assertEquals(List.of("T-0001", "T-0003"), ready.stream().map(r -> ((Map<?, ?>) r).get("handle")).toList());
         ok("start", "T-0001", "--revision", "1");
@@ -113,7 +113,7 @@ class RecoveryCliTest {
         var failed = cli.run("at-task", "finish", "T-0001");
         assertEquals(5, failed.exit());
         assertEquals(2, ((List<?>) failed.problem().get("violations")).size(), failed.stderr());
-        assertFalse(task().contains("enriched:"), task());
+        assertTrue(task().contains("enriched:\n  SPEC-01JDXK3R5Q8MZ7T2V9W4C6B0N1: 1\n"), "kept until the first finish");
 
         ok("next", "--claim");
         spec("draft", 2, "\n- {id: T-0001, rel: derives-from}");
@@ -122,14 +122,17 @@ class RecoveryCliTest {
     }
 
     @Test
-    void aReleaseForgetsTheEnrichedRevisions() throws IOException {
+    void theRevisionsBeforeTheFirstStartSurviveAReleaseAndANewStart() throws IOException {
         spec("draft", 1, "");
         ok("create", "--body", "{\"title\": \"Extend\", \"outputs\": [{\"id\": \"SPEC-0001\", \"mode\": \"enrich\"}]}");
         ok("next", "--claim");
-        assertTrue(task().contains("enriched:"), task());
-
         ok("release", "T-0001", "--outcome", "aborted");
+        spec("draft", 2, "\n- {id: T-0001, rel: derives-from}");
 
+        ok("next", "--claim");
+
+        assertTrue(task().contains("enriched:\n  SPEC-01JDXK3R5Q8MZ7T2V9W4C6B0N1: 1\n"), task());
+        assertEquals("done", json("finish", "T-0001").get("status"));
         assertFalse(task().contains("enriched:"), task());
     }
 
