@@ -3,15 +3,19 @@ id: REVIEW-01M7MF5QJN8ZQN2AE9SJWW6X3Y
 handle: REVIEW-0012
 type: review-report
 title: 'Review of T-0006: hand over at-task''s Document reads to at-doc'
-status: draft
-revision: 1
+status: approved
+revision: 2
 created: 2026-11-17T09:59:53.173633100Z
-updated: 2026-11-17T09:59:53.173633100Z
+updated: 2026-11-17T10:28:39.777079800Z
 author: human:Thomas Brunko
 refs:
   - id: T-0006
     rel: reviews
 verdict: approved
+approved:
+  by: human:tsbo
+  at: 2026-11-17T10:28:39.777079800Z
+  revision: 2
 ---
 # Review of T-0006: hand over at-task's Document reads to at-doc
 
