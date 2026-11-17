@@ -24,6 +24,8 @@ Detailed by [Spec/ADR tool and document store](tickets/023-spec-adr-tool-and-doc
 8. **Outputs as a contract** in `at-task`: outputs name files by `path`, Documents or `enrich` targets; checked for being produced until the first successful `finish`, for existing afterwards; state changes marked in the History ([Outputs as a contract](tickets/041-outputs-as-a-contract.md)).
 9. **Fixed-width timestamps**: every timestamp a Tool writes is UTC with exactly nine fractional digits, formatted by `common.domain.Timestamps`; reading accepts any ISO-8601 instant, and existing files are not migrated ([Fixed-width timestamps](tickets/036-fixed-width-timestamps.md), [Fixed-width timestamp details](tickets/044-fixed-width-timestamp-details.md)).
 
+10. **Query, output and graph enhancements** ([Query, output and graph enhancements in P2](tickets/048-query-output-and-graph-enhancements.md)), each detailed in its own ticket: filter expressions over scalar frontmatter fields replace the filter flags, and `--format fields:…` and `--format print:…`, in every command of `at-task`, `at-doc`, `at-spec` and `at-review` that returns Tasks, Groups or Documents; `at-task graph` and `at-doc graph` write Mermaid graphs; `at-review` as a third Executable of the `doc` Tool; `at-template render` reads a template from stdin and overrides `task.*`, `group.*` and `inputs.*`.
+
 ## Done when
 
 1. `at-spec` and `at-doc` exist as Executables of the `doc` Tool and pass the startup contract checks; each refuses writes of the other's types.
@@ -35,4 +37,5 @@ Detailed by [Spec/ADR tool and document store](tickets/023-spec-adr-tool-and-doc
 7. The ADRs live in `docs/adr/`, created and changed from now on only through `at-spec`.
 8. The framework's Brief and Transformation Plan are approved in `docs/`.
 9. Every timestamp the Tools write has nine fractional digits, and old timestamps are still read.
-10. `mvn verify` is green; README's Tools table lists the `doc` Tool with both Executables.
+10. Filter expressions, `--format fields:`/`print:`, both `graph` commands, `at-review` and the `at-template render` additions work as their Detail tickets decide; the old filter flags are gone.
+11. `mvn verify` is green; README's Tools table lists the `doc` Tool with its Executables.

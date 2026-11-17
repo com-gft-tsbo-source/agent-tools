@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-17** a nineteenth time before T-0008: [Query, output and graph enhancements in P2](tickets/048-query-output-and-graph-enhancements.md), resolved the same day; it moves the decision on [A review Executable](tickets/046-a-review-executable.md) into P2 (T-0025). 046 and 047 stay **open**.
+
 > **Reopened 2026-11-17** an eighteenth time after T-0007's review: [A review Executable](tickets/046-a-review-executable.md) (decide with P3's reviewer Prompt Template) and [The Build Roadmap as Documents](tickets/047-the-build-roadmap-as-documents.md) (decide when detailing T-0009). Both are **open**.
 
 > **Reopened 2026-11-17** a seventeenth time while detailing T-0016: [Fixed-width timestamp details](tickets/044-fixed-width-timestamp-details.md). Resolved the same day; the map is **closed again**.
@@ -66,6 +68,8 @@ Done when all three hold:
 ## Decisions so far
 
 <!-- one line per closed ticket -->
+
+- [Query, output and graph enhancements in P2](tickets/048-query-output-and-graph-enhancements.md): before T-0008, six outline Tasks in `p2`: find-like filter expressions over scalar frontmatter fields replacing the filter flags (T-0021), `--format fields:`/`print:` (T-0022), `at-task graph` and `at-doc graph` in Mermaid (T-0023, T-0024), `at-review` (T-0025, resolves 046), stdin templates and `task.*`/`group.*`/`inputs.*` overrides in `at-template render` (T-0026); each detailed in its own ticket.
 
 - [Moving the ADRs into docs/](tickets/045-moving-the-adrs-into-docs.md): `at-spec import architecture/adr`, then `architecture/adr/` is deleted; links in every active file follow the new names, closed tickets, done Tasks and Documents keep theirs; ADRs are written through `at-spec` (the human approves); a convention, not a check; no hand-written specs exist.
 

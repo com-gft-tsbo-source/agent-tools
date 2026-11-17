@@ -9,6 +9,8 @@ blocked_by: [9, 23, 30]
 
 ## Question
 
+> Rescheduled by [Query, output and graph enhancements in P2](048-query-output-and-graph-enhancements.md): decided in P2 when T-0025 is detailed, by the human's choice rather than after P3's reviewer Prompt Template.
+
 Should the `doc` Tool get a third Executable `at-review`, like `at-spec`, that serves the reviewer's task?
 
 Today a reviewer works across two Executables: `at-doc create --type review-report` and `at-doc submit` for the Review Report, then `at-task review submit` to link it and decide done or rework ([Submitting a Review Report](030-submitting-a-review-report.md)). By the principle of [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (item 1), an Executable is named after the task it serves, offers only what that task needs and keeps its context consistent.
