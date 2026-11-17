@@ -3,15 +3,19 @@ id: REVIEW-01M7MF6XS3GT5BGBXQDT6QPRPK
 handle: REVIEW-0013
 type: review-report
 title: 'Review of T-0018: make outputs a contract of named files'
-status: draft
-revision: 1
+status: approved
+revision: 2
 created: 2026-11-17T10:00:32.291554100Z
-updated: 2026-11-17T10:00:32.291554100Z
+updated: 2026-11-17T10:11:46.041872900Z
 author: human:Thomas Brunko
 refs:
   - id: T-0018
     rel: reviews
 verdict: approved
+approved:
+  by: human:Thomas Brunko
+  at: 2026-11-17T10:11:46.041872900Z
+  revision: 2
 ---
 # Review of T-0018: make outputs a contract of named files
 
