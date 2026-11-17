@@ -111,6 +111,14 @@ _Avoid_: parser, scanner, analyzer
 A unit of work assigned to one Agent, with declared input documents, expected output documents and dependencies on other Tasks.
 _Avoid_: job, ticket, issue
 
+**Output**:
+What a Task promises: a named file, a Document deriving from it, or an extended draft, which a person or a follow-up Task relies on; its success test, not a list of everything it touches.
+_Avoid_: deliverable, artifact, write scope
+
+**History**:
+The append-only log at the end of a Task; every line of a transition that changes the Task's status carries that change, `[from → to]`.
+_Avoid_: changelog, audit log
+
 **Blocker**:
 A recorded reason a Task cannot proceed until a human supplies something.
 _Avoid_: question, impediment

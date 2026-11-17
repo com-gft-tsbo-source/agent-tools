@@ -9,7 +9,7 @@ A small agentic framework for source-code **Transformations** (legacy migration,
 1. Read the Task (`dist/bin/at-task show T-NNNN`), the phase file of its Group and the tickets and code it touches. Render its Prompt with `dist/bin/at-template render --task T-NNNN --format text`.
 2. List what the tickets leave open or what contradicts the code. Settle each point with the human (AskUserQuestion, a recommendation first) before writing anything; decide nothing yourself.
 3. Record the decisions as a new closed ticket in `architecture/roadmap/tickets/`, with the "Amended by" notes, the map line and the phase file, as `architecture/CLAUDE.md` describes.
-4. Update the Task with `dist/bin/at-task update` (body as a JSON file): a full description (scope, what to build on, the tests), named `inputs` (the phase file and the tickets by glob, Documents by Handle), and outputs covering every file it will change. A description is rendered as a template, so it must not contain `{{`.
+4. Update the Task with `dist/bin/at-task update` (body as a JSON file): a full description (scope, what to build on, the tests), named `inputs` (the phase file and the tickets by glob, Documents by Handle), and outputs naming what a person or a follow-up Task relies on (files by `path`, Documents, `enrich` targets; see [Outputs as a contract](architecture/roadmap/tickets/041-outputs-as-a-contract.md)). A description is rendered as a template, so it must not contain `{{`.
 5. Render the Prompt again and check that it is complete. Then branch `p2/plan-<short-name>` off main, commit and open the PR. Before working on code, read `tools/CLAUDE.md`: build, module and package layout, adding a Tool, tests.
 
 ## Vocabulary

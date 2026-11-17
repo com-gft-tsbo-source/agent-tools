@@ -26,6 +26,8 @@ The human proposes a **Set**: a defined collection of iterable objects, produced
 
 ## Resolution
 
+> Amended by [Outputs as a contract](041-outputs-as-a-contract.md): instances overlap when they name the same file or Document; output globs no longer exist.
+
 > Amended by [Structured Findings](019-structured-findings.md): a `finding` has a required `kind` (Finding Kind, declared in `finding.kind-<name>.schema.json`) and carries its claims as frontmatter `items` with `key`, `confidence` and evidence names; outputs name the kind (`{type: finding, kind: …}`); built-in kind `note` for prose only.
 
 Terms added to `CONTEXT.md`: Set, Generator, Loop, Instance Task, Command Task, Update Task, Finding. Research behind the engine choice: [Jinja2-compatible template engine for Java](015-jinja2-compatible-engine.md). **Template language switched to Go templates** — [ADR 0004](../../adr/0004-go-templates.md).

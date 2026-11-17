@@ -4,9 +4,9 @@ handle: T-0014
 type: task
 title: Name the Finding Kind's schema in Prompts
 status: open
-revision: 1
+revision: 2
 created: 2026-11-12T14:26:41.332120800Z
-updated: 2026-11-12T14:26:41.332120800Z
+updated: 2026-11-17T09:25:36.432855300Z
 author: agent:meta
 refs:
   - id: T-01M75EDAYBT38V6RZFWDBQE0NS
@@ -16,7 +16,7 @@ role: coder
 template: work-on-task
 review: human
 outputs:
-  - glob: prompts/**
+  - glob: prompts/work-on-task.md
 rework: 0
 attempts: 0
 blockers: []
@@ -26,3 +26,4 @@ Prompt Templates whose output is a Finding of a kind tell the Agent to read that
 ## History
 
 - 2026-11-12T14:26:41.315505200Z agent:meta — created
+- 2026-11-17T09:25:36.432855300Z agent:meta — updated outputs
