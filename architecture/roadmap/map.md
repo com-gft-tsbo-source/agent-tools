@@ -1,7 +1,9 @@
 ---
 labels: [wayfinder:map]
-status: closed
+status: open
 ---
+
+> **Reopened 2026-11-17** an eighteenth time after T-0007's review: [A review Executable](tickets/046-a-review-executable.md) (decide with P3's reviewer Prompt Template) and [The Build Roadmap as Documents](tickets/047-the-build-roadmap-as-documents.md) (decide when detailing T-0009). Both are **open**.
 
 > **Reopened 2026-11-17** a seventeenth time while detailing T-0016: [Fixed-width timestamp details](tickets/044-fixed-width-timestamp-details.md). Resolved the same day; the map is **closed again**.
 
