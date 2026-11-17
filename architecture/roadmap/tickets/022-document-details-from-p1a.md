@@ -13,6 +13,8 @@ Writing the Document handling and the built-in type schemas (`types/`) showed de
 
 ## Resolution
 
+> Amended by [Outputs as a contract](041-outputs-as-a-contract.md): the third output shape is `{path}`, a named file, not `{glob}`.
+
 > Amended by [Managing Groups](024-managing-groups.md): a Group's `status` is `enabled | disabled` (item 7).
 
 Proposed by the agent, confirmed by the human.

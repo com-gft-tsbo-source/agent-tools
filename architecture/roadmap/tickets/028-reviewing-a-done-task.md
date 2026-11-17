@@ -29,6 +29,8 @@ Open details:
 
 ## Resolution
 
+> Amended by [Outputs as a contract](041-outputs-as-a-contract.md): a Run after the Task's first successful `finish` only requires its outputs to exist (item 5).
+
 Proposed by the agent, decided by the human. Amends [Task model](007-task-model.md) (a new transition). No new term, no ADR.
 
 1. **`at-task review request <task> --revision n --review <human|agent|agent+human> [--reason]`**: puts the Task `in-review` and records the kind of review in its `review` field. A human command, not an Agent Command.

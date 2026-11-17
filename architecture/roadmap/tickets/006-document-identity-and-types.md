@@ -13,6 +13,8 @@ How is a document identified and typed inside a Workspace: id scheme, path conve
 
 ## Resolution
 
+> Amended by [Outputs as a contract](041-outputs-as-a-contract.md): Task outputs name files by `path`, not by glob; inputs keep their globs.
+
 > Amended by [Refreshing every index](037-refreshing-every-index.md): every index, `tasks.json` included, is refreshed incrementally (size and mtime) on the first access of each invocation, before it is read or a Handle is allocated (item 3).
 
 > Amended by [Document lifecycle details](031-document-lifecycle-details.md): `approve` also from `draft`; a `draft` or `review` can be superseded too (one open successor, the predecessor frozen until it flips); transition fields `submitted`, `reworked`, `approved`, `superseded`; `author` stays the creator.

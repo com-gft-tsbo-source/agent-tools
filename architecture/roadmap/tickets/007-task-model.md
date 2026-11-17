@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Outputs as a contract](041-outputs-as-a-contract.md): outputs are a contract of named files (`path`), Documents and `enrich` targets, no globs. Until the first successful `finish` each must be produced since the Task's first `start`; afterwards each only has to exist. Transitions mark their state change in the History.
+
 > Amended by [Preflight and Quality check](033-preflight-and-quality-check.md): a Task is worked on in up to three Stages (Preflight, Execute, Quality check), each its own Run, tracked in a field `stage`; new status `awaiting-approval` with the human command `approve`; Quality-check errors raise `rework`; a successful Stage resets `attempts`; human commands `preflight` and `quality-check`, Agent Command `refine`.
 
 > Amended by [Submitting a Review Report](030-submitting-a-review-report.md): `review submit` refuses a Review Report in `draft` (exit 5); `at-task` reads its status through `at-doc` and never changes it.
