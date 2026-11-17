@@ -4,9 +4,9 @@ handle: T-0015
 type: task
 title: Refuse a draft Review Report in review submit
 status: done
-revision: 10
+revision: 11
 created: 2026-11-12T17:06:23.066309800Z
-updated: 2026-11-17T10:52:56.291477200Z
+updated: 2026-11-17T10:54:35.391967300Z
 author: agent:meta
 refs:
   - rel: depends-on
@@ -53,7 +53,7 @@ at-task review submit links a Review Report only when it has been submitted: its
 Scope:
 
 - Transitions.submitReview in tools/task: after the existing checks (the Task is in-review, the Report exists, is a review-report and has a 'reviews' reference to the Task) and before the verdict is read, check the Report's status. Take it from the entry the port Documents already returns (Documents.Item.status, from the invocation's one at-doc find); add no show call and change neither the port nor its adapter AtDocDocuments. at-task never writes the Review Report.
-- A draft is refused with Problem.rejected and a message naming the real Handle and revision, in the form 'REVIEW-0003 is a draft; submit it first: at-doc submit REVIEW-0003 --revision 2'. A superseded Report is refused with a message saying its verdict has been replaced and its successor is to be linked instead. Both problems carry the field status.
+- A draft is refused with Problem.rejected and a message naming the real Handle and revision, in the form 'REVIEW-0003 is a draft; submit it first: at-doc submit REVIEW-0003 --revision 2'. A superseded Report is refused with a message saying its verdict has been replaced and its successor is to be linked instead. Neither problem carries an extra field; its status stays the RFC 9457 code ('No status field in the review submit refusal').
 - The description of review.submit in tools/task/src/main/resources/openapi.yaml names the precondition: the Report must be in review or approved; the reviewer runs at-doc submit first.
 
 Tests, test-first, in TaskCliTest through CliHarness with the real at-doc (doc is already a test dependency of tools/task):
@@ -80,3 +80,4 @@ The existing fixtures (the review helper in TaskCliTest) write Reports as approv
 - 2026-11-17T10:45:53.231914900Z agent:coder — B1 answered: the refusal carries no extra field (ticket 043); the tests check that the problem's status stays the integer code; mvn verify green; md refusal checked by hand.
 - 2026-11-17T10:45:54.927401800Z agent:coder [in-progress → in-review] — finished: review submit refuses a draft or superseded Review Report (exit 5) after the type and reviews checks, naming at-doc submit with the real Handle and revision; beyond the contract, look at Transitions.checkSubmitted, the ReviewSubmit tests in TaskCliTest, the new ticket 043 with its notes in 042 and the map, and the Task description's stale line 'Both problems carry the field status', superseded by 043.; waiting for review
 - 2026-11-17T10:52:56.283964400Z human:tsbo [in-review → done] — approved in REVIEW-0014
+- 2026-11-17T10:54:35.391967300Z agent:meta — updated description
