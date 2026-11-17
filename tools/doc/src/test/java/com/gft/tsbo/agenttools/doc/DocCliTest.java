@@ -224,6 +224,31 @@ class DocCliTest {
     }
 
     @Nested
+    class TimestampsWrittenBefore {
+
+        @Test
+        void areReadAndKeptUntilAToolWritesTheField() {
+            assertEquals(List.of(), lintIssues("SPEC-0003"));
+
+            ok("at-spec", "submit", "SPEC-0003", "--revision", "1");
+
+            @SuppressWarnings("unchecked")
+            var fm = (Map<String, Object>) ok("at-doc", "show", "SPEC-0003").jsonObject().get("frontmatter");
+            assertEquals("2026-11-10T09:00:00Z", fm.get("created"));
+            assertEquals("2026-11-10T09:00:00.000000000Z", fm.get("updated"));
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<Object> lintIssues(String handle) {
+            var run = run("at-doc", "lint", handle);
+            var tree = run.exit() == 0 ? run.jsonObject() : (Map<String, Object>) run.problem();
+            var issues = (List<Map<String, Object>>) tree.get("issues");
+            return issues == null ? List.of() : issues.stream().filter(i -> "error".equals(i.get("severity")))
+                    .map(i -> i.get("message")).toList();
+        }
+    }
+
+    @Nested
     class Index {
 
         @Test
@@ -801,7 +826,7 @@ class DocCliTest {
             assertEquals(1L, fm.get("revision"));
             assertEquals("approved", fm.get("status"));
             assertEquals("human:Thomas Brunko", fm.get("author"));
-            assertEquals("2026-11-10T00:00:00Z", fm.get("created"));
+            assertEquals("2026-11-10T00:00:00.000000000Z", fm.get("created"));
             assertEquals(List.of(Map.of("id", listed.get(0).get("id"), "rel", "depends-on")), fm.get("refs"));
             assertTrue(body("ADR-0005").contains("([ADR 0002](ADR-0002-the-cli-is-derived-from-openapi.md))"),
                     body("ADR-0005"));
@@ -856,7 +881,7 @@ class DocCliTest {
             assertEquals("BRIEF-0002", listed.get(0).get("handle"));
             assertEquals("BRIEF-0001", listed.get(0).get("renumbered"));
             var fm = frontmatter("BRIEF-0002");
-            assertEquals("2026-11-09T08:00:00Z", fm.get("created"));
+            assertEquals("2026-11-09T08:00:00.000000000Z", fm.get("created"));
             assertEquals("migration", fm.get("kind"));
             assertEquals(List.of(Map.of("id", "SPEC-" + ULID + "A1", "rel", "derives-from")), fm.get("refs"));
             passesLintAndValidate("BRIEF-0002");

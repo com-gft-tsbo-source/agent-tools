@@ -3,6 +3,7 @@ package com.gft.tsbo.agenttools.task.usecase;
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.task.domain.Entry;
@@ -194,8 +195,8 @@ final class Transitions {
                 fm.put("enriched", enriched);
             }
             fm.put("started", context.now());
-            fm.put("lease-until", context.clock().instant()
-                    .plus(Duration.ofMinutes(context.settings().leaseMinutes())).toString());
+            fm.put("lease-until", Timestamps.format(context.clock().instant()
+                    .plus(Duration.ofMinutes(context.settings().leaseMinutes()))));
             if (run != null) {
                 fm.put("run", run);
             } else {

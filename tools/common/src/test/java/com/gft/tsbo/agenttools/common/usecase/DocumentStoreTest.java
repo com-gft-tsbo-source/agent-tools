@@ -89,7 +89,7 @@ class DocumentStoreTest {
             assertEquals("NOTE-0001", fm.get("handle"));
             assertTrue(String.valueOf(fm.get("id")).matches("NOTE-[0-9A-Z]{26}"));
             assertEquals(1L, fm.get("revision"));
-            assertEquals("2026-11-11T09:00:00Z", fm.get("created"));
+            assertEquals("2026-11-11T09:00:00.000000000Z", fm.get("created"));
             assertEquals("notes/NOTE-0001-first-note.md", stored.entry().path());
             var onDisk = codec.parse(Files.readString(workspace.root().resolve(stored.entry().path())));
             assertEquals(List.of("id", "handle", "type", "title", "status", "revision", "created", "updated",
@@ -204,7 +204,7 @@ class DocumentStoreTest {
                     .map(s -> s.entry().handle().toString()).toList());
             var second = written.get(0).document().frontmatter();
             assertEquals("2026-11-10T00:00:00Z", second.get("created"));
-            assertEquals("2026-11-11T09:00:00Z", second.get("updated"));
+            assertEquals("2026-11-11T09:00:00.000000000Z", second.get("updated"));
             assertEquals("approved", second.get("status"));
             assertEquals(1L, second.get("revision"));
             var ref = (Map<?, ?>) ((List<?>) second.get("refs")).get(0);

@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.common.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
@@ -204,7 +205,7 @@ public final class DocumentStore {
             var known = byPath.get(relative);
             var stamp = files.stamp(path);
             if (known != null && stamp.isPresent() && known.size() == stamp.get().size()
-                    && stamp.get().modified().toString().equals(known.modified())) {
+                    && Timestamps.format(stamp.get().modified()).equals(known.modified())) {
                 continue;
             }
             changed = true;
@@ -268,7 +269,7 @@ public final class DocumentStore {
             throw new IllegalArgumentException("no valid id, handle and type in the frontmatter.");
         }
         return new Entry(id.get(), handle.get(), type, workspace.relativize(path), fm,
-                stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> s.modified().toString()).orElse(null));
+                stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> Timestamps.format(s.modified())).orElse(null));
     }
 
     /**
@@ -426,7 +427,7 @@ public final class DocumentStore {
 
     /** The new Document's frontmatter in its fixed order, with the body as given. */
     private Document initial(DocumentId id, Handle handle, NewDocument spec) {
-        String now = clock.instant().toString();
+        String now = Timestamps.format(clock.instant());
         var fm = new LinkedHashMap<String, Object>();
         fm.put("id", id.toString());
         fm.put("handle", handle.toString());
@@ -466,7 +467,7 @@ public final class DocumentStore {
         fm.put("id", stored.entry().id().toString());
         fm.put("handle", stored.entry().handle().toString());
         fm.put("revision", stored.revision() + 1);
-        fm.put("updated", clock.instant().toString());
+        fm.put("updated", Timestamps.format(clock.instant()));
         var path = workspace.root().resolve(stored.entry().path());
         return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, changed.body()));
     }
@@ -514,7 +515,7 @@ public final class DocumentStore {
         var toolFields = new LinkedHashMap<String, Object>();
         TOOL_FIELDS.stream().filter(fm::containsKey).forEach(f -> toolFields.put(f, fm.get(f)));
         var entry = new Entry(id, handle, String.valueOf(fm.get("type")), workspace.relativize(path), fm,
-                stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> s.modified().toString()).orElse(null),
+                stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> Timestamps.format(s.modified())).orElse(null),
                 new Written(hash(text), toolFields));
         index().put(entry);
         return new Stored(entry, document);
@@ -576,7 +577,7 @@ public final class DocumentStore {
         line.put("handle", entry.handle().toString());
         line.put("id", entry.id().toString());
         line.put("path", entry.path());
-        line.put("deleted", clock.instant().toString());
+        line.put("deleted", Timestamps.format(clock.instant()));
         line.put("by", author);
         var file = workspace.retired(indexName);
         files.write(file, files.read(file).orElse("") + json.write(line) + "\n");

@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.doc.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
@@ -229,7 +230,7 @@ public final class Lifecycle {
     private LinkedHashMap<String, Object> record(long revision) {
         var record = new LinkedHashMap<String, Object>();
         record.put("by", author);
-        record.put("at", clock.instant().toString());
+        record.put("at", Timestamps.format(clock.instant()));
         record.put("revision", revision);
         return record;
     }

@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.contract.Contract;
@@ -286,7 +287,7 @@ public final class Cli {
 
         private void write(String event, String reason, Object data) {
             var line = new LinkedHashMap<String, Object>();
-            line.put("ts", services.clock().instant().toString());
+            line.put("ts", Timestamps.format(services.clock().instant()));
             line.put("event", event);
             if (reason != null) {
                 line.put("reason", reason);

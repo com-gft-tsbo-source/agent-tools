@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
 import java.io.IOException;
@@ -24,7 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class LifecycleCliTest {
 
-    private static final String NOW = CliHarness.NOW.toString();
+    private static final String NOW = Timestamps.format(CliHarness.NOW);
 
     @TempDir
     Path dir;
@@ -406,6 +407,21 @@ class LifecycleCliTest {
             assertEquals(1L, fm(c).get("revision"));
             assertEquals("draft", fm(b).get("status"));
             assertFalse(fm(b).containsKey("superseded"));
+        }
+    }
+
+    @Nested
+    class FixedWidthTimestamps {
+
+        @Test
+        void writtenTimestampsHaveNineFractionalDigits() {
+            var adr = adr("Use records");
+            assertEquals("2026-11-10T09:00:00.000000000Z", fm(adr).get("created"));
+            assertEquals("2026-11-10T09:00:00.000000000Z", fm(adr).get("updated"));
+
+            ok("at-spec", "submit", adr, "--revision", "1");
+
+            assertEquals("2026-11-10T09:00:00.000000000Z", ((Map<?, ?>) fm(adr).get("submitted")).get("at"));
         }
     }
 }
