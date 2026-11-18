@@ -13,6 +13,8 @@ blocked_by: [4, 5, 7, 12, 21, 41, 48, 49, 50]
 
 ## Resolution
 
+> Amended by [The Document graph](052-the-document-graph.md): the style classes and their defaults form one catalogue in `common`, shared by both graphs; `common.graph.styles.<class>` is checked against the whole catalogue (item 10), so a class only `at-doc graph` draws is no exit 2 in `at-task graph`.
+
 Grilled with the human while detailing T-0023. Amends [OpenAPI to CLI mapping](004-openapi-cli-mapping.md), [CLI conventions](005-cli-conventions.md) and [Raw text output of one response field](021-raw-text-output.md). No new terms in `CONTEXT.md`: the owner of an output is a drawing rule of `graph`, not a domain term. No ADR.
 
 1. **Command**: `at-task graph [--filter '<expr>']… [--inputs] [--outputs]` writes a `flowchart LR`. `--filter` works as in `at-task list` (repeatable, AND-combined, same fields); without it every Task, Set and Loop is drawn, `done` and `cancelled` included, as `list` shows them. No `--limit`, `--offset` or direction flag. The command is not marked `x-cli-objects`, so `--format fields:` and `print:` are refused (exit 2).
