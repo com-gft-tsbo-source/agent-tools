@@ -21,6 +21,8 @@ Driven by the P2 Task T-0001 in the repo Workspace.
 
 ## Resolution
 
+> Amended by [The review Executable](053-the-review-executable.md): the `doc` Tool has a third Executable `at-review`, which writes `review-report`; `at-doc` no longer writes it (items 2 and 3).
+
 > Amended by [Moving the ADRs into docs/](045-moving-the-adrs-into-docs.md): `import` copies, so `architecture/adr/` is deleted after a clean import; every active file's links are updated, closed tickets, done Tasks and Documents keep theirs; there are no hand-written specs (item 10).
 
 > Amended by [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md): the port `Documents` runs one lazy `at-doc find` per invocation and filters it in `at-task`, `show` for bodies; `at-doc` is started as a child `java` process through a mechanism in `tools/common`; `finish` lints the Run's Findings with `at-doc lint`, approves them with `at-doc approve`, and writes the Task last (item 11).

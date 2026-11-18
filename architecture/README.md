@@ -29,7 +29,7 @@ agent-tools/
 ├── .agent-tools/           marks the repo root as the framework's own Workspace (from end of P1)
 │   ├── config.yaml         committed
 │   ├── index/ · logs/      gitignored
-├── docs/<type>/            the framework's Documents (from P2, via `at-spec`/`at-doc`) — committed
+├── docs/<type>/            the framework's Documents (from P2, via `at-spec`/`at-doc`/`at-review`) — committed
 │   └── adr/                framework ADRs, ADR-NNNN-slug.md, written through `at-spec`
 ├── tasks/                  the framework's Tasks (from end of P1) — committed
 ├── runs/                   Run records — gitignored
@@ -57,11 +57,12 @@ agent-tools/
 | template | `at-template` | Renders Prompt Templates into Prompts | P1 |
 | doc | `at-spec` | Writing specs and ADRs: `create`, `revise`, lifecycle (`submit`, `approve`, `rework`, `supersede`), `reanchor`, `import`; `show`/`list`/`lint` of its own types | P2 |
 | | `at-doc` | Writing all other Documents (same write commands), plus store-wide reading and checking: `find`/`show`/`list` by any frontmatter field, link and evidence, `lint`/`validate`/`schema`, `reindex` | P2 |
+| | `at-review` | Writing Review Reports: `create --task --verdict`, `revise`, lifecycle, `reanchor`; `submit` also links the report to its Task through `at-task review submit`; `show`/`list`/`lint` of its own type | P2 |
 | prompt-runner | `at-prompt-runner` | Runs one Agent (or the Orchestrator loop) via a pluggable AI-CLI adapter; records each Run | P3 |
 | workspace | `at-workspace` | `init` / `status` of a Transformation Workspace | P3 |
 | facts | `at-source-inventory` | Scans of source trees into Facts (files, languages, sizes, build units, module graph); drift, summary, `find` | P3 |
 | | `at-facts` | Questions about the Fact Base: `find`, `show`, relation traversal, diff between Scans | P7 |
 
-The `facts` Tool owns the Fact Base (`<ws>/facts/`, format per [Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)) and is exposed through two executables, each a tag-selected subset of one contract ([ADR 0005](../docs/adr/ADR-0005-a-tool-may-expose-several-executables-ea.md)). The `doc` Tool does the same for the Document store in `docs/`; its two executables split the writes by Document Type ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md)).
+The `facts` Tool owns the Fact Base (`<ws>/facts/`, format per [Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)) and is exposed through two executables, each a tag-selected subset of one contract ([ADR 0005](../docs/adr/ADR-0005-a-tool-may-expose-several-executables-ea.md)). The `doc` Tool does the same for the Document store in `docs/`; its three executables split the writes by Document Type ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md), [The review Executable](roadmap/tickets/053-the-review-executable.md)).
 
 Every Tool: one or more executables, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](roadmap/tickets/004-openapi-cli-mapping.md)), shared behaviour per [CLI conventions](roadmap/tickets/005-cli-conventions.md).
