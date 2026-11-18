@@ -13,6 +13,8 @@ blocked_by: [4, 8]
 
 ## Resolution
 
+> Amended by [The Task graph](051-the-task-graph.md): `x-cli-fence: <language>` next to `x-cli-text` fences the raw output with `--format md` (`at-task graph` prints ```` ```mermaid ````); `--format text` stays bare.
+
 Found while building P1a. Decided by the human.
 
 1. **New operation extension `x-cli-text: <property>`**: with `--format text` or `--format md`, the CLI prints only that top-level property of the response body, raw, followed by a newline when it lacks one. JSON output is unchanged.
