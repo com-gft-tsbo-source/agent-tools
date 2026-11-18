@@ -86,6 +86,12 @@ public final class Documents {
         return new Found(result, new FieldObjects(types, shown.stream().map(Match::fields).toList()));
     }
 
+    /** The entries {@code find} selects for {@code filters}, all of them, in Handle order ({@code graph}). */
+    List<Entry> select(Scope scope, Filters filters) {
+        return matches(scope, filters, filterTypes(schemas(scope, types(scope, filters.types())))).stream()
+                .map(Match::entry).toList();
+    }
+
     /**
      * {@code {handle, path, frontmatter, body}} of one Document.
      *

@@ -260,9 +260,12 @@ class GraphCliTest {
         void theConfigOverridesAStyleAndAnUnknownClassIsAUsageError() throws IOException {
             twoGroups();
             var config = ws.resolve(".agent-tools/config.yaml");
-            Files.writeString(config, "common:\n  graph:\n    styles:\n      ready: 'fill:#000'\n");
+            Files.writeString(config, "common:\n  graph:\n    styles:\n      ready: 'fill:#000'\n"
+                    + "      approved: 'fill:#111'\n");
 
-            assertTrue(graph().contains("  classDef ready fill:#000\n"));
+            var graph = graph();
+            assertTrue(graph.contains("  classDef ready fill:#000\n"), graph);
+            assertFalse(graph.contains("approved"), graph);
 
             Files.writeString(config, "common:\n  graph:\n    styles:\n      shiny: 'fill:#000'\n");
             var run = cli.run("at-task", "graph");

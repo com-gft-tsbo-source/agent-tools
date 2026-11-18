@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
+import com.gft.tsbo.agenttools.common.domain.graph.GraphStyles;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
 import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
@@ -16,6 +17,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
 import com.gft.tsbo.agenttools.doc.usecase.Checks;
+import com.gft.tsbo.agenttools.doc.usecase.DocumentGraph;
 import com.gft.tsbo.agenttools.doc.usecase.Documents;
 import com.gft.tsbo.agenttools.doc.usecase.Drafts;
 import com.gft.tsbo.agenttools.doc.usecase.Imports;
@@ -53,6 +55,8 @@ public final class DocModule implements ToolModule {
         h.put("find", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
         h.put("list", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
         h.put("show", found((docs, r) -> docs.show(Scope.DOC, document(r))));
+        h.put("graph", (r, context) -> Result.ok(new DocumentGraph(store(context), context.clock())
+                .graph(filters(r), GraphStyles.of(context.config()))));
         h.put("reindex", ok((docs, r) -> docs.reindex()));
         h.put("lint", checked((checks, r) -> checks.lint(Scope.DOC, strings(r, "documents"))));
         h.put("validate", checked((checks, r) -> checks.validate(strings(r, "documents"))));
