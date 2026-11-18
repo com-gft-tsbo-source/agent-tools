@@ -62,3 +62,19 @@ paths:
           content:
             application/problem+json:
               schema: {type: object}
+  /other:
+    get:
+      operationId: other
+      tags: [at-broken]
+      x-cli-fence: mermaid
+      responses:
+        '200':
+          description: Something without a text property.
+          content:
+            application/json:
+              schema: {type: object}
+        default:
+          description: Problem.
+          content:
+            application/problem+json:
+              schema: {type: object}

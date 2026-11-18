@@ -27,7 +27,7 @@ class LauncherTest {
         assertEquals("", run.stdout());
         var problem = run.problem();
         assertTrue(problem.get("detail").toString().contains("broken.yaml is invalid"), problem.toString());
-        assertEquals(10, ((List<?>) problem.get("violations")).size());
+        assertEquals(11, ((List<?>) problem.get("violations")).size());
     }
 
     @Test

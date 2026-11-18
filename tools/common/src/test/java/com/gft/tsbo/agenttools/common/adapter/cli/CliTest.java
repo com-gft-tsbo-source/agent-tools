@@ -293,6 +293,14 @@ class CliTest {
         }
 
         @Test
+        void xCliFenceWrapsTheRawFieldInACodeBlockInMarkdownOnly() {
+            assertEquals("```mermaid\nflowchart LR\n  a --> b\n```\n",
+                    cli.run("at-sample", "sketch", "--format", "md").stdout());
+            assertEquals("flowchart LR\n  a --> b\n", cli.run("at-sample", "sketch", "--format", "text").stdout());
+            assertEquals("flowchart LR\n  a --> b", cli.run("at-sample", "sketch").jsonObject().get("diagram"));
+        }
+
+        @Test
         void anOperationThatDoesNotStreamMayStopInsteadOfAnswering() {
             var run = cli.run("at-sample", "note", "--busy");
 

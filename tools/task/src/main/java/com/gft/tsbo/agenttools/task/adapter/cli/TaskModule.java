@@ -76,6 +76,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.string("reason").orElse(null))));
         h.put("group.enable", ok((list, r) -> list.enableGroup(group(r), revision(r))));
         h.put("group.delete", ok((list, r) -> list.deleteGroup(group(r), r.flag("cleanup"), r.flag("dry-run"))));
+        h.put("graph", (r, c) -> Result.ok(taskList(c).graph(strings(r.parameter("filter").orElse(List.of())),
+                r.flag("inputs"), r.flag("outputs"), c.config())));
         h.put("progress", ok((list, r) -> list.progress()));
         h.put("reindex", ok((list, r) -> list.reindex()));
         h.put("lint", ok((list, r) -> list.lint()));

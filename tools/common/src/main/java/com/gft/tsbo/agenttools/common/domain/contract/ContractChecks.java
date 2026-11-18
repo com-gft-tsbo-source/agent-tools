@@ -153,6 +153,9 @@ public final class ContractChecks {
             violations.add(where + ": x-cli-text '" + op.text() + "' must name a property of the 200 JSON "
                     + "response of an operation that does not stream.");
         }
+        if (op.fence() != null && op.text() == null) {
+            violations.add(where + ": x-cli-fence '" + op.fence() + "' needs an x-cli-text.");
+        }
         if (op.objects() && op.stream() != null) {
             violations.add(where + ": " + OBJECTS);
         }

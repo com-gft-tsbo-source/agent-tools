@@ -135,7 +135,8 @@ public final class LoadContract {
             }
             return new Operation(id, method, path, string(op.get("summary")), string(op.get("description")), tags,
                     List.copyOf(parameters.values()), body, bodyRequired, responses, string(op.get("x-cli-stream")),
-                    result, string(op.get("x-cli-text")), Boolean.TRUE.equals(op.get("x-cli-objects")),
+                    result, string(op.get("x-cli-text")), string(op.get("x-cli-fence")),
+                    Boolean.TRUE.equals(op.get("x-cli-objects")),
                     Boolean.TRUE.equals(op.get("x-agent")), null);
         }
 

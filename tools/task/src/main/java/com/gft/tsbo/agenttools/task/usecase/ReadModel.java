@@ -77,7 +77,7 @@ final class ReadModel {
         }
     }
 
-    private String derived(Entry e, Map<String, Entry> byId, PlannedOrder order) {
+    String derived(Entry e, Map<String, Entry> byId, PlannedOrder order) {
         if (!e.openBlockers().isEmpty()) {
             return "blocked";
         }
@@ -179,7 +179,7 @@ final class ReadModel {
         return out;
     }
 
-    private FilterExpression filter(List<String> expressions, List<String> types) {
+    FilterExpression filter(List<String> expressions, List<String> types) {
         return FilterExpression.of(expressions, filterTypes(context.tasks().types(), types), context.clock());
     }
 
