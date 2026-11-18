@@ -3,10 +3,10 @@ id: T-01M7MWR2BA5AAF4ZFV9R4MQZ5K
 handle: T-0024
 type: task
 title: Draw the Document graph with at-doc graph
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-17T13:57:05.532622900Z
-updated: 2026-11-18T13:31:05.689061600Z
+updated: 2026-11-18T15:20:50.527600600Z
 author: agent:meta
 refs:
   - id: T-01M7MWQPEEKFPXQWQF9ABTQ3SR
@@ -75,3 +75,7 @@ Test-first. Unit tests in common for the catalogue: an override of a class only 
 
 - 2026-11-17T13:57:05.511534800Z agent:meta — created
 - 2026-11-18T13:31:05.689061600Z agent:meta — updated description, inputs, outputs
+- 2026-11-18T14:46:34.791534600Z agent:coder [open → in-progress] — started
+- 2026-11-18T14:50:41.815130800Z agent:coder — GraphStyles catalogue in common (TaskGraph.STYLES moved, overrides checked against both graphs' classes); at-doc graph: contract, DocumentGraph (status classes, type subgraphs, rel edges, stubs, missing, rel class for x-rels), Documents.select; GraphCliTest (13 cases), GraphStylesTest; tools/CLAUDE.md; tests green.
+- 2026-11-18T14:51:41.199118800Z agent:coder [in-progress → in-review] — finished: at-doc graph draws the Documents and their refs as Mermaid per ticket 052 (DocumentGraph in at-doc, one GraphStyles catalogue in common for both graphs); reviewer: Documents.select is a new package-private hook reusing list's selection, TaskGraph.STYLES moved unchanged into GraphStyles so at-task graph output is identical, Task stubs keep long ID labels on the six old REVIEWs, and the branch p2/doc-graph sits on p2/plan-doc-graph (PR 48 not yet merged).; waiting for review
+- 2026-11-18T15:20:50.527600600Z human:tsbo [in-review → done] — approved in REVIEW-0020
