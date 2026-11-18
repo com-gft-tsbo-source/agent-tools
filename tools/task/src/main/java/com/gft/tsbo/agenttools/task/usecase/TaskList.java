@@ -5,7 +5,7 @@ import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterHelp;
-import com.gft.tsbo.agenttools.common.domain.graph.Mermaid;
+import com.gft.tsbo.agenttools.common.domain.graph.GraphStyles;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
@@ -183,9 +183,9 @@ public final class TaskList {
         return read.list(filter, page);
     }
 
-    /** The Task graph as Mermaid, styled by the built-in styles and {@code common.graph.styles} of {@code config}. */
+    /** The Task graph as Mermaid, styled by the style catalogue and {@code common.graph.styles} of {@code config}. */
     public Map<String, Object> graph(List<String> filter, boolean inputs, boolean outputs, Config config) {
-        return graph.graph(filter, inputs, outputs, Mermaid.styles(TaskGraph.STYLES, config));
+        return graph.graph(filter, inputs, outputs, GraphStyles.of(config));
     }
 
     public Map<String, Object> progress() {

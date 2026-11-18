@@ -24,35 +24,6 @@ import java.util.Set;
  */
 final class TaskGraph {
 
-    /** The built-in style of every class the Task graph uses, overridable by {@code common.graph.styles}. */
-    static final Map<String, String> STYLES = styles();
-
-    private static Map<String, String> styles() {
-        var styles = new LinkedHashMap<String, String>();
-        styles.put("ready", "fill:#dbeafe,stroke:#2563eb,color:#1e3a8a");
-        styles.put("waiting", "fill:#f3f4f6,stroke:#6b7280,color:#111827");
-        styles.put("blocked", "fill:#fee2e2,stroke:#dc2626,color:#7f1d1d");
-        styles.put("in-progress", "fill:#fef3c7,stroke:#d97706,color:#78350f");
-        styles.put("in-review", "fill:#ede9fe,stroke:#7c3aed,color:#4c1d95");
-        styles.put("done", "fill:#dcfce7,stroke:#16a34a,color:#14532d");
-        styles.put("cancelled", "fill:#f3f4f6,stroke:#9ca3af,color:#6b7280,stroke-dasharray:4 2");
-        styles.put("stub", "fill:#ffffff,stroke:#9ca3af,color:#6b7280,stroke-dasharray:3 3");
-        styles.put("set", "stroke-width:3px");
-        styles.put("loop", "stroke-width:3px");
-        styles.put("file", "fill:#f9fafb,stroke:#6b7280,color:#111827");
-        styles.put("document", "fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e");
-        styles.put("placeholder", "fill:#ffffff,stroke:#0284c7,color:#0c4a6e,stroke-dasharray:4 2");
-        styles.put("shared", "fill:#ffedd5,stroke:#ea580c,stroke-width:2px");
-        styles.put("depends-on", "stroke:#374151,stroke-width:1.5px");
-        styles.put("owns", "stroke:#374151,stroke-width:3px");
-        styles.put("writes", "stroke:#374151,stroke-width:1.5px");
-        styles.put("reads", "stroke:#9ca3af,stroke-width:1px");
-        styles.put("derived", "stroke:#9ca3af,stroke-width:1px");
-        styles.put("against-order", "stroke:#dc2626,stroke-width:2px");
-        styles.put("structural", "stroke:#9ca3af,stroke-width:1px");
-        return styles;
-    }
-
     private final TaskListContext context;
     private final ReadModel read;
 

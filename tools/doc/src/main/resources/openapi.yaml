@@ -81,6 +81,28 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Created'}
         default: {$ref: '#/components/responses/Problem'}
+  /graph:
+    get:
+      operationId: graph
+      tags: [at-doc]
+      x-cli-text: mermaid
+      x-cli-fence: mermaid
+      summary: Draw the Documents and their refs as a Mermaid flowchart.
+      description: Document Types are subgraphs, nodes are styled by status, edges are labelled with the rel; ref targets not drawn are stubs. Styles are overridden per class by common.graph.styles.<class> in the config.
+      parameters:
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/Filter'
+        - $ref: '#/components/parameters/All'
+      responses:
+        '200':
+          description: The graph; --format text prints it bare, --format md fenced as mermaid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mermaid: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
   /documents/{document}:
     get:
       operationId: show
