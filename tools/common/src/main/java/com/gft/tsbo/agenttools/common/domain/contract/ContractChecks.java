@@ -21,6 +21,9 @@ public final class ContractChecks {
     private static final Pattern PATH_TEMPLATE = Pattern.compile("\\{([^}]+)}");
     private static final Set<String> JSON_MEDIA_TYPES = Set.of("application/json", "application/problem+json");
 
+    /** The violation of a wrong {@code x-cli-objects}. */
+    public static final String OBJECTS = "x-cli-objects must be true, on an operation that does not stream.";
+
     private ContractChecks() {
     }
 
@@ -149,6 +152,9 @@ public final class ContractChecks {
                 || !op.result().properties().containsKey(op.text()))) {
             violations.add(where + ": x-cli-text '" + op.text() + "' must name a property of the 200 JSON "
                     + "response of an operation that does not stream.");
+        }
+        if (op.objects() && op.stream() != null) {
+            violations.add(where + ": " + OBJECTS);
         }
         if (!op.responses().containsKey("default")) {
             violations.add(where + ": has no 'default' (problem details) error response.");

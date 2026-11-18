@@ -5,6 +5,7 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
@@ -64,7 +65,10 @@ final class Transitions {
         var byId = context.byIdOrHandle(entries);
         for (var t : order.tasks()) {
             if (selectable(t) && readiness.ready(t, byId, order)) {
-                return Result.ok(claim ? start(t.id(), t.revision(), run) : read.detail(t.id()));
+                if (claim) {
+                    start(t.id(), t.revision(), run);
+                }
+                return read.shown(t.id());
             }
         }
         return stopped(false).orElseGet(() -> nothingReady(order));
@@ -80,6 +84,7 @@ final class Transitions {
         var byId = context.byIdOrHandle(entries);
         // In Planned Order, a set that is conflict-free among itself; skipped Tasks stay ready.
         var ready = new ArrayList<Object>();
+        var fields = new ArrayList<FieldData>();
         var claimedOutputs = new ArrayList<Map<String, Object>>();
         for (var t : order.tasks()) {
             if (selectable(t) && readiness.ready(t, byId, order)) {
@@ -88,11 +93,13 @@ final class Transitions {
                     continue;
                 }
                 claimedOutputs.addAll(outputs);
-                ready.add(read.summary(t, byId, order));
+                var view = read.summary(t, byId, order);
+                ready.add(view);
+                fields.add(read.fields(t, () -> view.get("state")));
             }
         }
         if (!ready.isEmpty()) {
-            return Result.ok(ready);
+            return Result.ok(ready, read.objects(ReadModel.LISTED, fields));
         }
         var running = order.tasks().stream().filter(t -> t.isTask() && t.state() == TaskState.IN_PROGRESS).toList();
         if (!running.isEmpty()) {

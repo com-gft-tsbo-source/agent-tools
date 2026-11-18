@@ -79,11 +79,11 @@ public final class TaskList {
         return planning.createGroup(body);
     }
 
-    public List<Object> groups(List<String> filter, Page page) {
-        return page.apply(read.groups(filter));
+    public Result groups(List<String> filter, Page page) {
+        return read.groups(filter, page);
     }
 
-    public Map<String, Object> showGroup(String ref) {
+    public Result showGroup(String ref) {
         return read.showGroup(ref);
     }
 
@@ -166,7 +166,7 @@ public final class TaskList {
         return read.promptData(ref);
     }
 
-    public Map<String, Object> show(String ref) {
+    public Result show(String ref) {
         return read.show(ref);
     }
 
@@ -175,7 +175,7 @@ public final class TaskList {
         return FilterHelp.lines(ReadModel.filterTypes(types, groups ? ReadModel.GROUPS : ReadModel.LISTED));
     }
 
-    public Map<String, Object> list(List<String> filter, Page page) {
+    public Result list(List<String> filter, Page page) {
         return read.list(filter, page);
     }
 

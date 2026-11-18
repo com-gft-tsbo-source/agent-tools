@@ -50,8 +50,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     public Map<String, OperationHandler> handlers() {
         var h = new LinkedHashMap<String, OperationHandler>();
         h.put("create", ok((list, r) -> list.create(r.bodyObject())));
-        h.put("list", ok((list, r) -> list.list(strings(r.parameter("filter").orElse(List.of())), r.page())));
-        h.put("show", ok((list, r) -> list.show(task(r))));
+        h.put("list", (r, c) -> taskList(c).list(strings(r.parameter("filter").orElse(List.of())), r.page()));
+        h.put("show", (r, c) -> taskList(c).show(task(r)));
         h.put("update", ok((list, r) -> list.update(task(r), revision(r), r.bodyObject())));
         h.put("cancel", ok((list, r) -> list.cancel(task(r), revision(r), r.string("reason").orElse(null))));
         h.put("reorder", ok((list, r) -> list.reorder(task(r), r.string("before").orElse(null),
@@ -68,9 +68,9 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null)));
         h.put("ready", (r, c) -> taskList(c).ready());
         h.put("group.create", ok((list, r) -> list.createGroup(r.bodyObject())));
-        h.put("group.list", ok((list, r) -> list.groups(strings(r.parameter("filter").orElse(List.of())),
-                r.page())));
-        h.put("group.show", ok((list, r) -> list.showGroup(group(r))));
+        h.put("group.list", (r, c) -> taskList(c).groups(strings(r.parameter("filter").orElse(List.of())),
+                r.page()));
+        h.put("group.show", (r, c) -> taskList(c).showGroup(group(r)));
         h.put("group.update", ok((list, r) -> list.updateGroup(group(r), revision(r), r.bodyObject())));
         h.put("group.disable", ok((list, r) -> list.disableGroup(group(r), revision(r),
                 r.string("reason").orElse(null))));

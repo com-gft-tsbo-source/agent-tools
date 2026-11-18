@@ -408,4 +408,127 @@ class CliTest {
             assertEquals("item.list", json.jsonObject().get("operation"));
         }
     }
+
+    @Nested
+    class ObjectFormats {
+
+        @Test
+        void fieldsPrintsAMarkdownTableOfTheChosenFields() {
+            var run = cli.run("at-sample", "item", "find", "--format", "fields:handle,labels,notes,owner.name,path");
+
+            assertEquals(0, run.exit(), run.stderr());
+            assertEquals("""
+                    | handle | labels | notes                  | owner.name | path         |
+                    | ------ | ------ | ---------------------- | ---------- | ------------ |
+                    | I-1    | a, b   | Line one.<br>Line two. | Ada        | items/I-1.md |
+                    | I-2    |        |                        |            | items/I-2.md |
+                    """, run.stdout());
+        }
+
+        @Test
+        void fieldsRefusesAnUnknownOrAnObjectField() {
+            var unknown = cli.run("at-sample", "item", "find", "--format", "fields:handle,titel");
+            var object = cli.run("at-sample", "item", "find", "--format=fields:owner");
+            var empty = cli.run("at-sample", "item", "find", "--format", "fields:");
+
+            assertEquals(2, unknown.exit(), unknown.stderr());
+            assertTrue(unknown.stderr().contains("titel"), unknown.stderr());
+            assertEquals(2, object.exit(), object.stderr());
+            assertTrue(object.stderr().contains("dot path"), object.stderr());
+            assertEquals(2, empty.exit(), empty.stderr());
+            assertEquals("", unknown.stdout());
+        }
+
+        @Test
+        void printRendersTheTemplateOncePerObject() {
+            var run = cli.run("at-sample", "item", "find", "--format", "print:{{.handle}}={{.title}} {{index . \"lease-until\"}}");
+
+            assertEquals(0, run.exit(), run.stderr());
+            assertEquals("I-1=First 2026-11-10T10:00:00Z\nI-2=Second <no value>\n", run.stdout());
+        }
+
+        @Test
+        void printAddsNoNewlineToARenderingEndingInOneAndPrintsNothingForAnEmptyOne() {
+            var run = cli.run("at-sample", "item", "find", "--format", "print:{{if .labels}}{{.handle}}\n{{end}}");
+
+            assertEquals(0, run.exit(), run.stderr());
+            assertEquals("I-1\n", run.stdout());
+        }
+
+        @Test
+        void printReadsTheTemplateFromAFileOrStdin() throws IOException {
+            Files.writeString(dir.resolve("cwd/item.tmpl"), "{{.handle}}: {{.path}}");
+
+            var file = cli.run("at-sample", "item", "find", "--format", "print:@item.tmpl");
+            var stdin = cli.stdin("{{.title}}").run("at-sample", "item", "find", "--format", "print:-");
+            var missing = cli.run("at-sample", "item", "find", "--format", "print:@nope.tmpl");
+
+            assertEquals("I-1: items/I-1.md\nI-2: items/I-2.md\n", file.stdout(), file.stderr());
+            assertEquals("First\nSecond\n", stdin.stdout(), stdin.stderr());
+            assertEquals(2, missing.exit(), missing.stderr());
+        }
+
+        @Test
+        void aParseErrorIsAUsageErrorNamingThePosition() {
+            var run = cli.run("at-sample", "item", "find", "--format", "print:{{.handle}");
+
+            assertEquals(2, run.exit(), run.stderr());
+            assertTrue(run.problem().get("detail").toString().contains("print:1"), run.stderr());
+            assertEquals("", run.stdout());
+        }
+
+        @Test
+        void anExecutionErrorNamesTheObjectAfterTheRenderingsAlreadyPrinted() {
+            var run = cli.run("at-sample", "item", "find", "--format",
+                    "print:{{if eq .handle \"I-2\"}}{{.titel}}{{end}}{{.handle}}");
+
+            assertEquals(2, run.exit(), run.stderr());
+            assertEquals("I-1\n", run.stdout());
+            assertTrue(run.problem().get("detail").toString().contains("I-2"), run.stderr());
+        }
+
+        @Test
+        void otherFormatsShowTheBodyAsBefore() {
+            var run = cli.run("at-sample", "item", "find");
+
+            assertEquals(Map.of("items", List.of(Map.of("handle", "I-1"), Map.of("handle", "I-2"))), run.json());
+        }
+
+        @Test
+        void aStopPrintsNothingAndKeepsItsExitCode() {
+            var run = cli.run("at-sample", "item", "find", "--none", "--format", "fields:handle");
+
+            assertEquals(14, run.exit(), run.stderr());
+            assertEquals("", run.stdout());
+        }
+
+        @Test
+        void aCommandWithoutObjectsRefusesThem() {
+            var run = cli.run("at-sample", "item", "list", "--format", "fields:handle");
+
+            assertEquals(2, run.exit(), run.stderr());
+            assertTrue(run.stderr().contains("fields:"), run.stderr());
+        }
+
+        @Test
+        void theConfigurationCannotSetThem() throws IOException {
+            Files.createDirectories(dir.resolve("home/.agent-tools"));
+            Files.writeString(dir.resolve("home/.agent-tools/config.yaml"), "common:\n  format: fields:handle\n");
+
+            var run = cli.run("at-sample", "item", "find");
+
+            assertEquals(2, run.exit(), run.stderr());
+            assertTrue(run.stderr().contains("command line"), run.stderr());
+        }
+
+        @Test
+        void onlyTheHelpOfACommandWithObjectsNamesThem() {
+            var find = cli.run("at-sample", "item", "find", "--help");
+            var list = cli.run("at-sample", "item", "list", "--help");
+
+            assertTrue(find.stdout().contains("--format fields:"), find.stdout());
+            assertTrue(find.stdout().contains("print:"), find.stdout());
+            assertTrue(!list.stdout().contains("fields:"), list.stdout());
+        }
+    }
 }

@@ -7,8 +7,10 @@ import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldKind;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Entry;
@@ -130,12 +132,27 @@ final class ReadModel {
         return view;
     }
 
-    Map<String, Object> show(String ref) {
-        return detail(context.entry(ref).id());
+    Result show(String ref) {
+        return shown(context.entry(ref).id());
     }
 
-    Map<String, Object> showGroup(String ref) {
-        return detail(context.group(ref).id());
+    Result showGroup(String ref) {
+        return shown(context.group(ref).id());
+    }
+
+    /** The detail of one Task or Group, with its fields for {@code --format fields:} and {@code print:}. */
+    Result shown(String id) {
+        return Result.ok(detail(id), objectOf(id));
+    }
+
+    /** The fields of one Task or Group, its {@code state} derived as in {@link #summary}. */
+    private FieldObjects objectOf(String id) {
+        var e = new Entry(context.tasks().read(id).entry());
+        var entries = context.entries();
+        var order = new PlannedOrder(entries);
+        var byId = context.byIdOrHandle(entries);
+        return new FieldObjects(filterTypes(context.tasks().types(), List.of(e.index().type())),
+                List.of(fields(e, e.isGroup() ? null : () -> derived(e, byId, order))));
     }
 
     /** The entry types {@code list} filters: Tasks, Sets and Loops. */
@@ -167,7 +184,7 @@ final class ReadModel {
     }
 
     /** The fields of an entry; {@code state} and {@code description} are computed only when tested. */
-    private FieldData fields(Entry e, Supplier<Object> state) {
+    FieldData fields(Entry e, Supplier<Object> state) {
         var index = e.index();
         var virtuals = FieldData.common(e.fm(), index.path(), index.modified());
         virtuals.put(FieldData.DESCRIPTION, () -> History.description(context.tasks().read(e.id()).document()
@@ -182,12 +199,13 @@ final class ReadModel {
      * The matching Tasks, Sets and Loops under their Groups, both in Planned Order. The page counts them across
      * Groups; a Group's {@code total} counts all its matches. A Group without matches on the page is left out.
      */
-    Map<String, Object> list(List<String> expressions, Page page) {
+    Result list(List<String> expressions, Page page) {
         var filter = filter(expressions, LISTED);
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         var groups = new ArrayList<Object>();
+        var shown = new ArrayList<FieldData>();
         long index = 0;
         for (var g : order.groups()) {
             long total = 0;
@@ -197,10 +215,12 @@ final class ReadModel {
                     continue;
                 }
                 var view = summary(t, byId, order);
-                if (filter.matches(fields(t, () -> view.get("state")))) {
+                var fields = fields(t, () -> view.get("state"));
+                if (filter.matches(fields)) {
                     total++;
                     if (page.includes(index++)) {
                         tasks.add(view);
+                        shown.add(fields);
                     }
                 }
             }
@@ -211,20 +231,31 @@ final class ReadModel {
                 groups.add(view);
             }
         }
-        return Map.of("groups", groups);
+        return Result.ok(Map.of("groups", groups), objects(LISTED, shown));
     }
 
-    /** The matching Groups in Planned Order with their counts per derived state. */
-    List<Object> groups(List<String> expressions) {
+    /** The objects of a response, checked against the types {@code names}. */
+    FieldObjects objects(List<String> names, List<FieldData> items) {
+        return new FieldObjects(filterTypes(context.tasks().types(), names), items);
+    }
+
+    /**
+     * The matching Groups in Planned Order with their counts per derived state, limited to {@code page}, with their
+     * fields.
+     */
+    Result groups(List<String> expressions, Page page) {
         var filter = filter(expressions, GROUPS);
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         var out = new ArrayList<Object>();
+        var matched = new ArrayList<FieldData>();
         for (var g : order.groups()) {
-            if (!filter.matches(fields(g, null))) {
+            var fields = fields(g, null);
+            if (!filter.matches(fields)) {
                 continue;
             }
+            matched.add(fields);
             var counts = new LinkedHashMap<String, Long>();
             order.tasks().stream().filter(t -> t.group().equals(g.group()))
                     .forEach(t -> counts.merge(derived(t, byId, order), 1L, Long::sum));
@@ -233,7 +264,7 @@ final class ReadModel {
             view.put("states", counts);
             out.add(view);
         }
-        return out;
+        return Result.ok(page.apply(out), objects(GROUPS, page.apply(matched)));
     }
 
     private static Map<String, Object> groupHeader(Entry g) {

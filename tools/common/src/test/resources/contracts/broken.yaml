@@ -50,6 +50,7 @@ paths:
       operationId: thing.export
       tags: [at-broken]
       x-cli-text: csv
+      x-cli-objects: maybe
       responses:
         '200':
           description: A CSV export.

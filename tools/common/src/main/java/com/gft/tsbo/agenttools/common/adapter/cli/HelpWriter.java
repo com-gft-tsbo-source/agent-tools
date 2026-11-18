@@ -125,6 +125,11 @@ public final class HelpWriter {
             out.append("Exit codes: ").append(STREAM_EXIT_CODES).append("\n");
         } else {
             out.append("JSON on stdout; errors as problem details (RFC 9457) on stderr.\n");
+            if (op.objects()) {
+                out.append("  --format fields:<f1>,<f2>,...         A Markdown table of these fields, one row per object.\n");
+                out.append("  --format print:<template>|@<file>|-   A Print Template (Go text/template) rendered per object.\n");
+                out.append("  Fields are named as in Filter Expressions: stored fields, dot paths, Virtual Fields.\n");
+            }
             out.append("Exit codes: ").append(EXIT_CODES).append("\n");
         }
         return out.toString();

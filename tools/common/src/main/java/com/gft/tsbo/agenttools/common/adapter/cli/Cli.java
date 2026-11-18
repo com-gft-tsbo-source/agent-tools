@@ -15,6 +15,10 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.contract.Contract;
 import com.gft.tsbo.agenttools.common.domain.contract.Operation;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldSelection;
+import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
+import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.port.Environment;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
@@ -22,8 +26,11 @@ import com.gft.tsbo.agenttools.common.port.YamlCodec;
 import com.gft.tsbo.agenttools.common.usecase.DiscoverWorkspace;
 import com.gft.tsbo.agenttools.common.usecase.LoadConfig;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -99,6 +106,12 @@ public final class Cli {
                 return 0;
             }
             var command = executable + " " + String.join(" ", op.words());
+            if (line.objects().isPresent() && !op.objects()) {
+                throw ToolException.usage("'" + command + "' takes no --format fields: or print:; only the commands "
+                        + "that list or show Tasks, Groups or Documents do.");
+            }
+            var print = line.objects().filter(o -> o instanceof ObjectFormat.Print)
+                    .map(o -> printTemplate((ObjectFormat.Print) o));
             var request = new OperationArguments(services.json(), services.files(), services.environment(),
                     services::stdin).parse(command, op, line.rest());
             logger.fine(() -> "Running " + op.id() + " with " + request.parameters());
@@ -108,10 +121,25 @@ public final class Cli {
             }
             var result = handler.handle(request, context);
             if (result instanceof Result.Stopped stopped) {
-                context.stop(stopped.reason().slug(), stopped.data());
+                if (line.objects().isEmpty()) {
+                    context.stop(stopped.reason().slug(), stopped.data());
+                }
                 return stopped.reason().exit().code();
             }
-            var body = ((Result.Ok) result).body();
+            var ok = (Result.Ok) result;
+            if (line.objects().isPresent()) {
+                if (ok.objects() == null) {
+                    throw new IllegalStateException("Handler of '" + op.id() + "' (x-cli-objects) returned no objects.");
+                }
+                if (line.objects().get() instanceof ObjectFormat.Fields(var names)) {
+                    var selection = FieldSelection.of(names, ok.objects().types());
+                    services.stdout().print(renderer.fields(selection, ok.objects()));
+                } else {
+                    print(print.orElseThrow(), ok.objects());
+                }
+                return 0;
+            }
+            var body = ok.body();
             if (op.text() != null && (format == OutputFormat.TEXT || format == OutputFormat.MD)) {
                 services.stdout().print(renderer.raw(body, op.text()));
             } else {
@@ -132,6 +160,50 @@ public final class Cli {
             services.stdout().flush();
             if (logging != null) {
                 logging.close();
+            }
+        }
+    }
+
+    private static final String PRINT = "print";
+
+    /**
+     * The Print Template of {@code --format print:}, parsed: inline, {@code @<file>} relative to the working
+     * directory, or {@code -} for stdin.
+     *
+     * @throws ToolException usage (exit 2) when the file does not exist or the template does not parse
+     */
+    private Templates printTemplate(ObjectFormat.Print print) {
+        var source = print.source();
+        String text;
+        if (source.equals("-")) {
+            try {
+                text = new String(services.stdin().readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Cannot read stdin", e);
+            }
+        } else if (source.startsWith("@")) {
+            var path = services.environment().workingDirectory().resolve(source.substring(1)).normalize();
+            text = services.files().read(path).orElseThrow(() -> ToolException.usage("--format print: names '"
+                    + path + "', which does not exist."));
+        } else {
+            text = source;
+        }
+        try {
+            return Templates.builder().build().parse(PRINT, text);
+        } catch (TemplateException e) {
+            throw ToolException.usage("--format print: the template does not parse: " + e.getMessage());
+        }
+    }
+
+    /** Renders the Print Template once per object, printing each rendering before the next one runs. */
+    private void print(Templates templates, FieldObjects objects) {
+        for (var item : objects.items()) {
+            var data = objects.typeOf(item).map(item::data).orElseGet(item::data);
+            try {
+                services.stdout().print(Renderer.printed(templates.execute(PRINT, data)));
+            } catch (TemplateException e) {
+                throw ToolException.usage("--format print: " + item.frontmatter().get("handle") + ": "
+                        + e.getMessage());
             }
         }
     }

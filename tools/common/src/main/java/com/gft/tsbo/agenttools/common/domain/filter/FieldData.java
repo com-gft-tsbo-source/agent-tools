@@ -1,10 +1,13 @@
 package com.gft.tsbo.agenttools.common.domain.filter;
 
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -75,5 +78,35 @@ public record FieldData(String type, Map<String, Object> frontmatter, Map<String
             }
         });
         return data;
+    }
+
+    /**
+     * The map a Print Template reads: every field {@code type} declares ({@code null} when absent), the other stored
+     * fields and the Virtual Fields, each computed only when read. A name not among them is missing, so the
+     * template engine's {@code missingkey=error} catches a typo.
+     */
+    public Map<String, Object> data(FilterType type) {
+        var keys = new LinkedHashSet<>(type.schema().properties().keySet());
+        keys.addAll(frontmatter.keySet());
+        keys.addAll(virtuals.keySet());
+        return new AbstractMap<>() {
+            @Override
+            public boolean containsKey(Object key) {
+                return keys.contains(key);
+            }
+
+            @Override
+            public Object get(Object key) {
+                var virtual = virtuals.get(key);
+                return virtual != null ? virtual.get() : frontmatter.get(key);
+            }
+
+            @Override
+            public Set<Entry<String, Object>> entrySet() {
+                var entries = new LinkedHashSet<Entry<String, Object>>();
+                keys.forEach(key -> entries.add(new SimpleImmutableEntry<>(key, get(key))));
+                return entries;
+            }
+        };
     }
 }

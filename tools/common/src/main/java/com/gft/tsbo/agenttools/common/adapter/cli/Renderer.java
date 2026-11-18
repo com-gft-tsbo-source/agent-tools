@@ -1,5 +1,7 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldSelection;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 
 import java.util.ArrayList;
@@ -69,6 +71,26 @@ public final class Renderer {
         // One level only: the sections of a grouped response, never the lists inside its items.
         var key = keys.iterator().next();
         return items.stream().flatMap(item -> ((List<?>) ((Map<?, ?>) item).get(key)).stream()).toList();
+    }
+
+    /**
+     * {@code --format fields:}: a Markdown table with one column per field, as given, and one row per object; lists
+     * are comma-separated, line breaks within a text become {@code <br>} (trailing ones are dropped), an absent field
+     * is an empty cell.
+     */
+    public String fields(FieldSelection selection, FieldObjects objects) {
+        var out = new StringBuilder();
+        var rows = objects.items().stream().map(item -> selection.row(item).stream()
+                .map(values -> values == null ? "" : cell(((List<?>) values).stream()
+                        .map(v -> v instanceof String s ? s.stripTrailing() : v).toList()))
+                .toList()).toList();
+        aligned(out, selection.names(), rows);
+        return out.toString();
+    }
+
+    /** One rendering of {@code --format print:}: nothing when empty, else ending in a newline. */
+    public static String printed(String rendering) {
+        return rendering.isEmpty() || rendering.endsWith("\n") ? rendering : rendering + "\n";
     }
 
     /** One top-level property of the body, unformatted ({@code x-cli-text}), ending in a newline. */
