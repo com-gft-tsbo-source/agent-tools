@@ -31,6 +31,7 @@ paths:
     get:
       operationId: list
       tags: [at-task]
+      x-cli-objects: true
       summary: List Tasks, Sets and Loops in Planned Order, under their Groups.
       parameters:
         - name: filter
@@ -55,6 +56,7 @@ paths:
     get:
       operationId: show
       tags: [at-task]
+      x-cli-objects: true
       summary: Show a Task with its fields rendered.
       responses:
         '200': {$ref: '#/components/responses/Task'}
@@ -315,6 +317,7 @@ paths:
     get:
       operationId: next
       tags: [at-task]
+      x-cli-objects: true
       x-agent: true
       summary: The first Ready Task in Planned Order.
       description: |
@@ -333,6 +336,7 @@ paths:
     get:
       operationId: ready
       tags: [at-task]
+      x-cli-objects: true
       x-agent: true
       summary: All Ready Tasks in Planned Order (Parallel Mode).
       description: Stops like next when none is ready.
@@ -360,6 +364,7 @@ paths:
     get:
       operationId: group.list
       tags: [at-task]
+      x-cli-objects: true
       x-agent: true
       summary: List the Groups in Planned Order with their Task counts per state.
       parameters:
@@ -385,6 +390,7 @@ paths:
     get:
       operationId: group.show
       tags: [at-task]
+      x-cli-objects: true
       x-agent: true
       summary: Show a Group with its vars, defaults and the Handles of its Tasks.
       responses:

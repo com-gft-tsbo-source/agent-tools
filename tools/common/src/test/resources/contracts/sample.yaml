@@ -139,6 +139,23 @@ paths:
                   text: {type: string}
                   words: {type: integer}
         default: {$ref: '#/components/responses/Problem'}
+  /found:
+    get:
+      operationId: item.find
+      tags: [at-sample]
+      summary: 'Find items; their fields can be chosen with --format fields: or print:.'
+      x-cli-objects: true
+      parameters:
+        - name: none
+          in: query
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: The items.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
   /runs:
     post:
       operationId: run

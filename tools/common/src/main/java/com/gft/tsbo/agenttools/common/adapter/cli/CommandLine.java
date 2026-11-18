@@ -13,11 +13,12 @@ import java.util.Optional;
  *
  * @param words     the command words given, matched or not
  * @param operation the matched operation, or empty when the words name a group, nothing, or no command
+ * @param objects   {@code --format fields:} or {@code print:}, which leaves {@code format} empty
  * @param rest      the remaining tokens for the operation: positionals and operation flags
  */
 public record CommandLine(boolean help, boolean version, Optional<String> workspace, Optional<String> config,
-                          Optional<OutputFormat> format, Verbosity verbosity, List<String> words,
-                          Optional<Operation> operation, List<String> rest) {
+                          Optional<OutputFormat> format, Optional<ObjectFormat> objects, Verbosity verbosity,
+                          List<String> words, Optional<Operation> operation, List<String> rest) {
 
     public enum Verbosity {
         QUIET, NORMAL, VERBOSE
@@ -29,6 +30,7 @@ public record CommandLine(boolean help, boolean version, Optional<String> worksp
         String workspace = null;
         String config = null;
         OutputFormat format = null;
+        ObjectFormat objects = null;
         var verbosity = Verbosity.NORMAL;
         var tokens = new ArrayList<String>();
 
@@ -56,7 +58,10 @@ public record CommandLine(boolean help, boolean version, Optional<String> worksp
                     switch (name) {
                         case "--workspace" -> workspace = value;
                         case "--config" -> config = value;
-                        default -> format = OutputFormat.parse(value);
+                        default -> {
+                            objects = ObjectFormat.parse(value).orElse(null);
+                            format = objects == null ? OutputFormat.parse(value) : null;
+                        }
                     }
                 }
                 default -> tokens.add(token);
@@ -81,6 +86,6 @@ public record CommandLine(boolean help, boolean version, Optional<String> worksp
         var consumed = match == null ? 0 : match.words().size();
         var rest = List.copyOf(tokens.subList(consumed, tokens.size()));
         return new CommandLine(help, version, Optional.ofNullable(workspace), Optional.ofNullable(config),
-                Optional.ofNullable(format), verbosity, List.copyOf(words), Optional.ofNullable(match), rest);
+                Optional.ofNullable(format), Optional.ofNullable(objects), verbosity, List.copyOf(words), Optional.ofNullable(match), rest);
     }
 }

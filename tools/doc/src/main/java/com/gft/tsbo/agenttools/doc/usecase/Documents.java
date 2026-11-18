@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldPath;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterHelp;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import java.util.stream.Collectors;
 
 /**
  * Reading the Documents of a Workspace (Document queries): {@code find}, {@code list}, {@code show} and
@@ -38,10 +40,17 @@ public final class Documents {
      *
      * @param filter the Filter Expressions, combined with AND
      * @param all    whether {@code superseded} Documents are included
-     * @param fields frontmatter fields added to each summary
+     * @param fields fields added to each summary: stored fields, dot paths and Virtual Fields
      */
     public record Filters(List<String> types, List<String> filter, boolean all, String refTo, String rel,
                           String refFrom, String covers, String grep, List<String> fields) {
+    }
+
+    /** A response body and the Documents it shows, for {@code --format fields:} and {@code print:}. */
+    public record Found(Map<String, Object> body, FieldObjects objects) {
+    }
+
+    private record Match(Entry entry, FieldData fields) {
     }
 
     private final DocumentStore store;
@@ -67,12 +76,14 @@ public final class Documents {
      * {@code {total, documents}}: the matching summaries in Handle order, limited to {@code page}; {@code total}
      * counts all matches. {@code find} and {@code list} share it; only {@code find} is an Agent Command.
      */
-    public Map<String, Object> find(Scope scope, Filters filters, Page page) {
-        var matches = matches(scope, filters);
+    public Found find(Scope scope, Filters filters, Page page) {
+        var types = filterTypes(schemas(scope, types(scope, filters.types())));
+        var matches = matches(scope, filters, types);
+        var shown = page.apply(matches);
         var result = new LinkedHashMap<String, Object>();
         result.put("total", (long) matches.size());
-        result.put("documents", summaries(page.apply(matches), filters.fields()));
-        return result;
+        result.put("documents", summaries(shown, filters.fields()));
+        return new Found(result, new FieldObjects(types, shown.stream().map(Match::fields).toList()));
     }
 
     /**
@@ -80,7 +91,7 @@ public final class Documents {
      *
      * @throws ToolException not found (exit 3); usage (exit 2) when it lies outside the scope
      */
-    public Map<String, Object> show(Scope scope, String idOrHandle) {
+    public Found show(Scope scope, String idOrHandle) {
         var stored = store.read(idOrHandle);
         var entry = stored.entry();
         if (!scope.includes(entry.type())) {
@@ -92,7 +103,10 @@ public final class Documents {
         result.put("path", entry.path());
         result.put("frontmatter", stored.document().frontmatter());
         result.put("body", stored.document().body());
-        return result;
+        var fm = stored.document().frontmatter();
+        var type = store.types().type(entry.type()).orElseThrow();
+        return new Found(result, new FieldObjects(filterTypes(List.of(type)), List.of(new FieldData(entry.type(), fm,
+                FieldData.common(fm, entry.path(), entry.modified())))));
     }
 
     /** {@code {documents, skipped}}: rebuilds the index from the files. */
@@ -106,15 +120,14 @@ public final class Documents {
 
     // --- querying
 
-    private List<Entry> matches(Scope scope, Filters filters) {
+    private List<Match> matches(Scope scope, Filters filters, List<FilterType> filterTypes) {
         var index = store.index();
-        var types = types(scope, filters.types());
-        var schemas = schemas(scope, types);
-        var filter = FilterExpression.of(filters.filter(), filterTypes(schemas), clock);
+        var types = filters.types();
+        var filter = FilterExpression.of(filters.filter(), filterTypes, clock);
         for (var field : filters.fields()) {
-            if (schemas.stream().noneMatch(t -> FieldPath.declared(t.schema(), field))) {
-                throw ToolException.usage("No Document Type " + (types.isEmpty() ? "" : "among "
-                        + String.join(", ", types) + " ") + "declares the field '" + field + "'.");
+            if (filterTypes.stream().noneMatch(t -> t.kind(field).isPresent())) {
+                throw ToolException.usage("--fields: no type among " + filterTypes.stream().map(FilterType::name)
+                        .collect(Collectors.joining(", ")) + " has the field '" + field + "'.");
             }
         }
         if (filters.rel() != null && filters.refTo() == null && filters.refFrom() == null) {
@@ -145,13 +158,13 @@ public final class Documents {
         }
         var query = new DocumentQuery(allowed, filter, filters.all(), refTo, filters.rel(), refFrom, covers);
         var grep = grep(filters.grep());
-        var out = new ArrayList<Entry>();
+        var out = new ArrayList<Match>();
         for (var e : index.entries()) {
             var fields = new FieldData(e.type(), e.frontmatter(), FieldData.common(e.frontmatter(), e.path(),
                     e.modified()));
             if (query.matches(e.id().toString(), e.handle().toString(), fields)
                     && (grep == null || grep.matcher(store.read(e.id().toString()).document().body()).find())) {
-                out.add(e);
+                out.add(new Match(e, fields));
             }
         }
         return out;
@@ -201,10 +214,14 @@ public final class Documents {
         }
     }
 
-    /** Per match {@code id, handle, type, title, status, path}, then the requested fields. */
-    private static List<Map<String, Object>> summaries(Collection<Entry> entries, List<String> fields) {
+    /**
+     * Per match {@code id, handle, type, title, status, path}, then the requested fields: a Virtual Field's value, a
+     * dot path's values, a stored field as stored.
+     */
+    private static List<Map<String, Object>> summaries(Collection<Match> matches, List<String> fields) {
         var out = new ArrayList<Map<String, Object>>();
-        for (var e : entries) {
+        for (var match : matches) {
+            var e = match.entry();
             var summary = new LinkedHashMap<String, Object>();
             summary.put("id", e.id().toString());
             summary.put("handle", e.handle().toString());
@@ -213,8 +230,9 @@ public final class Documents {
             summary.put("status", e.frontmatter().get("status"));
             summary.put("path", e.path());
             for (var field : fields) {
-                summary.putIfAbsent(field, field.contains(".") ? FieldPath.values(e.frontmatter(), field)
-                        : e.frontmatter().get(field));
+                var virtual = match.fields().virtuals().get(field);
+                summary.putIfAbsent(field, virtual != null ? virtual.get() : field.contains(".")
+                        ? FieldPath.values(e.frontmatter(), field) : e.frontmatter().get(field));
             }
             out.add(summary);
         }

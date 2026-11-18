@@ -9,6 +9,10 @@ public enum OutputFormat {
     JSON, JSONL, TEXT, MD;
 
     public static OutputFormat parse(String value) {
+        if (ObjectFormat.names(value)) {
+            throw ToolException.usage("--format " + value.substring(0, value.indexOf(':') + 1) + " is accepted only on "
+                    + "the command line, not from the configuration; set json, jsonl, text or md there.");
+        }
         try {
             return valueOf(value.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {

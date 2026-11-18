@@ -19,6 +19,7 @@ paths:
       operationId: find
       tags: [at-doc]
       x-agent: true
+      x-cli-objects: true
       summary: Find the Documents matching all filters, in Handle order.
       description: |
         Without --all, every status except superseded. Per match id, handle, type, title, status and path,
@@ -42,6 +43,7 @@ paths:
     get:
       operationId: list
       tags: [at-doc]
+      x-cli-objects: true
       summary: List the Documents in Handle order, with the filters of find.
       description: Like find, for humans; without --all, every status except superseded.
       parameters:
@@ -84,6 +86,7 @@ paths:
       operationId: show
       tags: [at-doc]
       x-agent: true
+      x-cli-objects: true
       summary: Show one Document with its frontmatter and body.
       parameters:
         - $ref: '#/components/parameters/Document'
@@ -283,6 +286,7 @@ paths:
     get:
       operationId: spec.list
       tags: [at-spec]
+      x-cli-objects: true
       summary: List the specs and ADRs in Handle order.
       description: Without --all, every status except superseded.
       parameters:
@@ -300,6 +304,7 @@ paths:
             type: array
             items: {type: string}
         - $ref: '#/components/parameters/All'
+        - $ref: '#/components/parameters/Fields'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
       responses:
@@ -325,6 +330,7 @@ paths:
     get:
       operationId: spec.show
       tags: [at-spec]
+      x-cli-objects: true
       summary: Show one spec or ADR with its frontmatter and body.
       description: Another type is refused (exit 2) with a hint to at-doc show.
       parameters:
@@ -530,7 +536,7 @@ components:
     Fields:
       name: fields
       in: query
-      description: 'Frontmatter fields added to each match, comma-separated: kind,goals.'
+      description: 'Fields added to each match, comma-separated, named as in --filter (stored fields, dot paths, Virtual Fields): kind,refs.rel,mtime.'
       schema: {type: string}
     Limit:
       name: limit

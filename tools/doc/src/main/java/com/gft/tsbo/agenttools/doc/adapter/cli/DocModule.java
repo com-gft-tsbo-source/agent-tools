@@ -50,9 +50,9 @@ public final class DocModule implements ToolModule {
     @Override
     public Map<String, OperationHandler> handlers() {
         var h = new LinkedHashMap<String, OperationHandler>();
-        h.put("find", ok((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
-        h.put("list", ok((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
-        h.put("show", ok((docs, r) -> docs.show(Scope.DOC, document(r))));
+        h.put("find", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
+        h.put("list", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
+        h.put("show", found((docs, r) -> docs.show(Scope.DOC, document(r))));
         h.put("reindex", ok((docs, r) -> docs.reindex()));
         h.put("lint", checked((checks, r) -> checks.lint(Scope.DOC, strings(r, "documents"))));
         h.put("validate", checked((checks, r) -> checks.validate(strings(r, "documents"))));
@@ -61,8 +61,8 @@ public final class DocModule implements ToolModule {
         h.put("reanchor", (r, context) -> Result.ok(drafts(context).reanchor(Scope.DOC, document(r), revision(r))));
         h.put("import", (r, context) -> Result.ok(imports(context).importFrom(Scope.DOC, source(r))));
         lifecycle(h, "", Scope.DOC);
-        h.put("spec.list", ok((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page())));
-        h.put("spec.show", ok((docs, r) -> docs.show(Scope.SPEC, document(r))));
+        h.put("spec.list", found((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page())));
+        h.put("spec.show", found((docs, r) -> docs.show(Scope.SPEC, document(r))));
         h.put("spec.lint", checked((checks, r) -> checks.lint(Scope.SPEC, strings(r, "documents"))));
         h.put("spec.create", (r, context) -> Result.ok(drafts(context).create(Scope.SPEC, newDraft(r))));
         lifecycle(h, "spec.", Scope.SPEC);
@@ -99,6 +99,14 @@ public final class DocModule implements ToolModule {
 
     private OperationHandler ok(BiFunction<Documents, OperationRequest, Object> call) {
         return (request, context) -> Result.ok(call.apply(new Documents(store(context), context.clock()), request));
+    }
+
+    /** A body with the Documents it shows ({@code x-cli-objects}). */
+    private OperationHandler found(BiFunction<Documents, OperationRequest, Documents.Found> call) {
+        return (request, context) -> {
+            var found = call.apply(new Documents(store(context), context.clock()), request);
+            return Result.ok(found.body(), found.objects());
+        };
     }
 
     private OperationHandler checked(BiFunction<Checks, OperationRequest, Object> call) {

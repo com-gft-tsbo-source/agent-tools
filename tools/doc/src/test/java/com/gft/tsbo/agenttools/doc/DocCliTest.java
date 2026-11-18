@@ -281,6 +281,67 @@ class DocCliTest {
     }
 
     @Nested
+    class ObjectFormats {
+
+        @Test
+        void findShowsTheChosenFieldsAsATable() {
+            var run = ok("at-doc", "find", "--type", "spec", "--format", "fields:handle,status,mtime,refs.rel");
+
+            assertEquals("""
+                    | handle    | status   | mtime                | refs.rel   |
+                    | --------- | -------- | -------------------- | ---------- |
+                    | SPEC-0001 | approved | 2026-11-10T09:00:00Z |            |
+                    | SPEC-0003 | draft    | 2026-11-10T09:00:00Z | supersedes |
+                    """, run.stdout());
+        }
+
+        @Test
+        void listsRenderAPrintTemplatePerDocumentAfterTheLimit() {
+            assertEquals("ADR-0001 Use a hand-written parser\nSPEC-0001 Parser\nSPEC-0003 Lexer\n",
+                    ok("at-spec", "list", "--format", "print:{{.handle}} {{.title}}").stdout());
+            assertEquals("ADR-0001\n", ok("at-doc", "list", "--limit", "1", "--format", "print:{{.handle}}").stdout());
+        }
+
+        @Test
+        void showGivesOneRowOrOneRenderingOverTheDocumentsOwnType() {
+            assertEquals("""
+                    | handle     | kind      | goals                         | path                     |
+                    | ---------- | --------- | ----------------------------- | ------------------------ |
+                    | BRIEF-0001 | migration | keep behaviour, faster builds | docs/brief/BRIEF-0001.md |
+                    """, ok("at-doc", "show", "BRIEF-0001", "--format", "fields:handle,kind,goals,path").stdout());
+            assertEquals("approved docs/spec/SPEC-0001.md\n",
+                    ok("at-spec", "show", "SPEC-0001", "--format", "print:{{.status}} {{.path}}").stdout());
+            fails(2, "'kind'", "at-spec", "show", "SPEC-0001", "--format", "fields:kind");
+        }
+
+        @Test
+        void anUnknownFieldOrATemplateErrorIsAUsageError() {
+            fails(2, "'titel'", "at-doc", "find", "--format", "fields:titel");
+            fails(2, "ADR-0001", "at-doc", "find", "--format", "print:{{.titel}}");
+            fails(2, "does not parse", "at-doc", "find", "--format", "print:{{.title");
+        }
+
+        @Test
+        void fieldsInJsonTakeVirtualFieldsAndDotPathsAlsoInSpecList() {
+            @SuppressWarnings("unchecked")
+            var documents = (List<Map<String, Object>>) ok("at-spec", "list", "--type", "spec", "--fields",
+                    "mtime,refs.rel").jsonObject().get("documents");
+
+            assertEquals("2026-11-10T09:00:00Z", documents.get(1).get("mtime"));
+            assertEquals(List.of("supersedes"), documents.get(1).get("refs.rel"));
+            fails(2, "'nope'", "at-spec", "list", "--fields", "nope");
+        }
+
+        @Test
+        void onlyTheReadingCommandsTakeThem() {
+            assertTrue(ok("at-doc", "find", "--help").stdout().contains("--format fields:"));
+            assertTrue(ok("at-spec", "show", "--help").stdout().contains("--format print:"));
+            assertTrue(!ok("at-doc", "lint", "--help").stdout().contains("fields:"));
+            fails(2, "takes no --format fields:", "at-doc", "lint", "--format", "fields:handle");
+        }
+    }
+
+    @Nested
     class TimestampsWrittenBefore {
 
         @Test

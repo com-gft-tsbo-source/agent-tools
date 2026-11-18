@@ -9,6 +9,11 @@ import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.contract.Schema;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldKind;
+import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
+import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -78,7 +83,40 @@ public class SampleModule implements ToolModule {
                 "run", SampleModule::run,
                 "note", (request, context) -> request.flag("busy")
                         ? Result.stopped(StopReason.BUSY, Map.of("running", "T-0001"))
-                        : Result.ok(Map.of("text", "Line one.\nLine two.", "words", 4L)));
+                        : Result.ok(Map.of("text", "Line one.\nLine two.", "words", 4L)),
+                "item.find", (request, context) -> request.flag("none")
+                        ? Result.stopped(StopReason.BUSY, Map.of("running", "T-0001"))
+                        : Result.ok(Map.of("items", List.of(Map.of("handle", "I-1"), Map.of("handle", "I-2"))), ITEMS));
+    }
+
+    private static Schema object(Map<String, Schema> properties) {
+        return new Schema("object", null, properties, List.of(), null, List.of(), null, null, false);
+    }
+
+    /** Two items of type {@code item}, with the Virtual Field {@code path}. */
+    static final FieldObjects ITEMS = items();
+
+    private static FieldObjects items() {
+        var schema = object(Map.of(
+                "handle", Schema.ofType("string"),
+                "title", Schema.ofType("string"),
+                "notes", Schema.ofType("string"),
+                "lease-until", Schema.ofType("string"),
+                "labels", new Schema("array", null, Map.of(), List.of(), Schema.ofType("string"), List.of(), null,
+                        null, false),
+                "owner", object(Map.of("name", Schema.ofType("string")))));
+        var type = new FilterType("item", schema, Map.of(FieldData.PATH, FieldKind.TEXT));
+        var first = new LinkedHashMap<String, Object>();
+        first.put("handle", "I-1");
+        first.put("title", "First");
+        first.put("labels", List.of("a", "b"));
+        first.put("notes", "Line one.\nLine two.");
+        first.put("lease-until", "2026-11-10T10:00:00Z");
+        first.put("owner", Map.of("name", "Ada"));
+        var second = Map.<String, Object>of("handle", "I-2", "title", "Second");
+        return new FieldObjects(List.of(type), List.of(
+                new FieldData("item", first, Map.of(FieldData.PATH, () -> "items/I-1.md")),
+                new FieldData("item", second, Map.of(FieldData.PATH, () -> "items/I-2.md"))));
     }
 
     private static Result echo(OperationRequest request, InvocationContext context) {

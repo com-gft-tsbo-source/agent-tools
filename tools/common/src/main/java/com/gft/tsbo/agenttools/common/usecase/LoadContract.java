@@ -130,9 +130,13 @@ public final class LoadContract {
             var result = okContent.get("application/json") instanceof Map<?, ?> json
                     ? schema(map(json).get("schema")) : null;
             var tags = list(op.get("tags")).stream().map(String::valueOf).toList();
+            if (op.containsKey("x-cli-objects") && !Boolean.TRUE.equals(op.get("x-cli-objects"))) {
+                violations.add(where + ": " + ContractChecks.OBJECTS);
+            }
             return new Operation(id, method, path, string(op.get("summary")), string(op.get("description")), tags,
                     List.copyOf(parameters.values()), body, bodyRequired, responses, string(op.get("x-cli-stream")),
-                    result, string(op.get("x-cli-text")), Boolean.TRUE.equals(op.get("x-agent")), null);
+                    result, string(op.get("x-cli-text")), Boolean.TRUE.equals(op.get("x-cli-objects")),
+                    Boolean.TRUE.equals(op.get("x-agent")), null);
         }
 
         private Parameter parameter(Map<String, Object> p, String where) {
