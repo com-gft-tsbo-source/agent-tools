@@ -3,10 +3,10 @@ id: T-01M7MWR0BWYXGEFSW6KXAKXCJA
 handle: T-0022
 type: task
 title: Select output fields and print templates with --format
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-17T13:57:03.503794400Z
-updated: 2026-11-17T16:17:02.676030100Z
+updated: 2026-11-18T08:29:46.170199700Z
 author: agent:meta
 refs:
   - id: T-01M7MWQPEEKFPXQWQF9ABTQ3SR
@@ -82,3 +82,8 @@ Test-first. Unit tests in common: parsing the two format values (inline, `@file`
 
 - 2026-11-17T13:57:03.481456400Z agent:meta — created
 - 2026-11-17T16:17:02.676030100Z agent:meta — updated description, inputs, outputs
+- 2026-11-18T07:55:38.336852900Z agent:coder [open → in-progress] — started
+- 2026-11-18T08:02:11.849593600Z agent:coder — common: --format fields:/print: (ObjectFormat), FieldObjects next to the body in Result.Ok, FieldSelection checks, lazy Print Template data map (FieldData.data(type)), x-cli-objects in the contract model, checks and help; refused from config; common tests green.
+- 2026-11-18T08:08:30.883507200Z agent:coder — at-doc/at-spec (find, list, show; --fields with Virtual Fields and dot paths, also on at-spec list) and at-task (list, ready, next, show, group list, group show) marked x-cli-objects and return their FieldObjects; tools/CLAUDE.md documents x-cli-objects; mvn verify green; md output unchanged.
+- 2026-11-18T08:08:33.811899700Z agent:coder [in-progress → in-review] — finished: --format fields: and print: on the reading commands of at-task, at-doc and at-spec via x-cli-objects and FieldObjects; reviewer: Result.Ok's new objects component, the lazy FieldData.data(type) map, Transitions.next now re-reading the Task after --claim, and that a Task's group field holds the Group key, not its Handle as ticket 050 item 8 says.; waiting for review
+- 2026-11-18T08:29:46.170199700Z human:tsbo [in-review → done] — approved in REVIEW-0018
