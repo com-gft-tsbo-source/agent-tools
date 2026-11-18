@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-18** a twenty-third time while detailing T-0024: [The Document graph](tickets/052-the-document-graph.md), resolved the same day. 046 and 047 stay **open**.
+
 > **Reopened 2026-11-18** a twenty-second time while detailing T-0023: [The Task graph](tickets/051-the-task-graph.md), resolved the same day. 046 and 047 stay **open**.
 
 > **Reopened 2026-11-17** a twenty-first time while detailing T-0022: [Output fields and Print Templates](tickets/050-output-fields-and-print-templates.md), resolved the same day. 046 and 047 stay **open**.
@@ -75,6 +77,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [The Document graph](tickets/052-the-document-graph.md): `at-doc graph [--type …] [--filter …] [--all]` writes a Mermaid `flowchart LR` like `at-task graph`: Documents by lifecycle status in Document Type subgraphs, stubs (labelled as the ref stores them, `missing` when absent from the store) for ref targets not drawn, one edge per ref labelled with its rel; one catalogue of graph classes in `common` for both graphs, against which `common.graph.styles` is checked (T-0024).
 - [The Task graph](tickets/051-the-task-graph.md): `at-task graph [--filter …] [--inputs] [--outputs]` writes a Mermaid `flowchart LR` (`x-cli-text`, fenced in md by the new `x-cli-fence`): Tasks, Sets, Loops by state in Group subgraphs, stubs for edges leaving the filter; `depends-on` solid; files and Documents with an owner (first writer in Planned Order, thick edge) and numbered co-writers; dotted derived dependencies from inputs, flagged when against Planned Order; one style line per class, overridable by `common.graph.styles.<class>` (T-0023).
 - [Output fields and Print Templates](tickets/050-output-fields-and-print-templates.md): `--format fields:<f>,…` (Markdown table) and `--format print:<template>` (a Print Template per object; inline, `@file` or `-`) over the fields of Filter Expressions, on the list and show commands of `at-task`, `at-doc`, `at-spec` marked `x-cli-objects`; only on the command line; `--fields` stays for JSON (T-0022).
 - [Filter Expressions](tickets/049-filter-expressions.md): `--filter '<expr>'` (and, or, not, parentheses; `= != ~ < <= > >=`, `exists()`; durations compare age, enums their schema order) over scalar fields, lists of scalars and dot paths, plus the Virtual Fields `description`, `state`, `path`, `mtime`, `ctime`, `ftime`; replaces `--status`, `--group`, `--label`, `--where`; `--type` repeatable; `superseded` only with `--all`; `x-cli-values` lists runtime values in `--help` (T-0021).
