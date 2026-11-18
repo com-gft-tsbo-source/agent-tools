@@ -268,6 +268,10 @@ _Avoid_: QA-Agent, checker
 
 ## Prompts
 
+**Print Template**:
+A Go `text/template` given in `--format print:` that renders one object (a Task, Group or Document) over its fields and Virtual Fields, once per object a command returns.
+_Avoid_: output template, format string
+
 **Prompt Template**:
 The source text from which the template Tool renders a prompt.
 

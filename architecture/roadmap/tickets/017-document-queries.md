@@ -22,6 +22,8 @@ Part of the map's "Spec/ADR tool and document store (P2)" area; the rest of that
 
 ## Resolution
 
+> Amended by [Output fields and Print Templates](050-output-fields-and-print-templates.md): `--fields` stays for JSON, takes Virtual Fields and dot paths, is checked like a filter field and comes to `at-spec list`; `find`, `list` and `show` take `--format fields:` and `--format print:`.
+
 > Amended by [Filter Expressions](049-filter-expressions.md): `--filter '<expr>'` (and, or, not, parentheses; `= != ~ < <= > >=`, `exists()`) replaces `--status` and `--where`; `--type` becomes repeatable; `superseded` is shown only with `--all`. `--ref-to`, `--ref-from`, `--rel`, `--covers`, `--grep`, `--fields` stay.
 
 > Amended by [Limiting list output](027-limiting-list-output.md): `list` has no default page size; both `find` and `list` return all matches unless `--limit n` is given, and `--offset m` (only with `--limit`) skips the first `m`.
