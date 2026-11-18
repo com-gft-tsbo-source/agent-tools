@@ -141,7 +141,9 @@ public final class Cli {
             }
             var body = ok.body();
             if (op.text() != null && (format == OutputFormat.TEXT || format == OutputFormat.MD)) {
-                services.stdout().print(renderer.raw(body, op.text()));
+                var raw = renderer.raw(body, op.text());
+                services.stdout().print(op.fence() != null && format == OutputFormat.MD
+                        ? "```" + op.fence() + "\n" + raw + "```\n" : raw);
             } else {
                 services.stdout().print(renderer.render(body, format));
             }

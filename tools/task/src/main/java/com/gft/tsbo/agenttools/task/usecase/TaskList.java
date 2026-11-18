@@ -1,9 +1,11 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterHelp;
+import com.gft.tsbo.agenttools.common.domain.graph.Mermaid;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
@@ -43,6 +45,7 @@ public final class TaskList {
     private final Transitions transitions;
     private final Recovery recovery;
     private final Redo redo;
+    private final TaskGraph graph;
 
     public TaskList(Workspace workspace, DocumentStore tasks, Documents documents, TextFiles files, Clock clock,
             Settings settings, TemplateSearchPath searchPath, DocumentCodec codec, JsonCodec json, Shell shell) {
@@ -53,6 +56,7 @@ public final class TaskList {
         this.planning = new Planning(context, read);
         this.recovery = new Recovery(context, read);
         this.redo = new Redo(context, recovery);
+        this.graph = new TaskGraph(context, read);
         var iteration = new Iteration(context, readiness);
         this.transitions = new Transitions(context, readiness, read, recovery, iteration);
     }
@@ -177,6 +181,11 @@ public final class TaskList {
 
     public Result list(List<String> filter, Page page) {
         return read.list(filter, page);
+    }
+
+    /** The Task graph as Mermaid, styled by the built-in styles and {@code common.graph.styles} of {@code config}. */
+    public Map<String, Object> graph(List<String> filter, boolean inputs, boolean outputs, Config config) {
+        return graph.graph(filter, inputs, outputs, Mermaid.styles(TaskGraph.STYLES, config));
     }
 
     public Map<String, Object> progress() {

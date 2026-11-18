@@ -3,10 +3,10 @@ id: T-01M7MWR1AEJ2NP9PHBE6BM18TS
 handle: T-0023
 type: task
 title: Draw the Task graph with at-task graph
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-17T13:57:04.482917000Z
-updated: 2026-11-18T10:38:11.787442500Z
+updated: 2026-11-18T12:04:54.499761300Z
 author: agent:meta
 refs:
   - rel: depends-on
@@ -82,3 +82,8 @@ Test-first. Unit tests in common for the Mermaid writer (label escaping, subgrap
 
 - 2026-11-17T13:57:04.459317200Z agent:meta — created
 - 2026-11-18T10:38:11.786345500Z agent:meta — updated description, inputs, outputs
+- 2026-11-18T10:46:26.502944500Z agent:coder [open → in-progress] — started
+- 2026-11-18T10:51:09.297439200Z agent:coder — common: x-cli-fence (Operation, LoadContract, ContractChecks, Cli fences x-cli-text in md); domain.graph.Graph and Mermaid (subgraphs, shapes, one style line per class, linkStyle positions, common.graph.styles overrides, unknown class exit 2); tests green.
+- 2026-11-18T10:57:48.554308800Z agent:coder — at-task graph: contract (x-cli-text/x-cli-fence mermaid, --filter, --inputs, --outputs), usecase.TaskGraph (work nodes by state in Group subgraphs, stubs, depends-on and structural edges, owners and numbered co-writers, glob/id/from inputs, derived and against-order dependencies, rendered inputs/outputs with raw fallback), TaskList.graph with Mermaid.styles; GraphCliTest (12 cases); tools/CLAUDE.md; mvn verify green; md output checked on the repo's Task List.
+- 2026-11-18T10:57:51.171129800Z agent:coder [in-progress → in-review] — finished: at-task graph draws the Task graph as Mermaid per ticket 051 (x-cli-fence in common, Graph and Mermaid in common.domain.graph, TaskGraph in at-task); reviewer: ReadModel.derived and filter are now package-private, a drawn output always pulls in its owner (as a stub if unselected), structural edges point in the rel's direction (Loop for-each Set, Instance derives-from Loop) while depends-on points from dependency to dependent, hyphenated classes are written as in_progress etc. in Mermaid, and on the repo's own list done Tasks reading tools/CLAUDE.md by glob show many against-order edges.; waiting for review
+- 2026-11-18T12:04:54.499761300Z human:tsbo [in-review → done] — approved in REVIEW-0019

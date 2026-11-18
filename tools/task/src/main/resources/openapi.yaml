@@ -463,6 +463,40 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
+  /graph:
+    get:
+      operationId: graph
+      tags: [at-task]
+      x-cli-text: mermaid
+      x-cli-fence: mermaid
+      summary: Draw Tasks, Sets and Loops, their dependencies and, on request, their inputs and outputs as a Mermaid flowchart.
+      description: Groups are subgraphs, nodes are styled by state; entries outside the filter that an edge needs are stubs. Styles are overridden per class by common.graph.styles.<class> in the config.
+      parameters:
+        - name: filter
+          in: query
+          description: A Filter Expression selecting the Tasks, Sets and Loops to draw (repeatable, combined with and), as in list.
+          x-cli-values: task-filter
+          schema:
+            type: array
+            items: {type: string}
+        - name: inputs
+          in: query
+          description: Also draw the inputs (Documents, globs, Loop outputs) and what they read.
+          schema: {type: boolean}
+        - name: outputs
+          in: query
+          description: Also draw the outputs (files, Documents) with their owner and co-writers.
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: The graph; --format text prints it bare, --format md fenced as mermaid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mermaid: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
   /progress:
     get:
       operationId: progress

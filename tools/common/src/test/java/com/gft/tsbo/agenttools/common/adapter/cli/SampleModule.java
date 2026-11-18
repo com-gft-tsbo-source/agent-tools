@@ -84,6 +84,7 @@ public class SampleModule implements ToolModule {
                 "note", (request, context) -> request.flag("busy")
                         ? Result.stopped(StopReason.BUSY, Map.of("running", "T-0001"))
                         : Result.ok(Map.of("text", "Line one.\nLine two.", "words", 4L)),
+                "sketch", (request, context) -> Result.ok(Map.of("diagram", "flowchart LR\n  a --> b")),
                 "item.find", (request, context) -> request.flag("none")
                         ? Result.stopped(StopReason.BUSY, Map.of("running", "T-0001"))
                         : Result.ok(Map.of("items", List.of(Map.of("handle", "I-1"), Map.of("handle", "I-2"))), ITEMS));

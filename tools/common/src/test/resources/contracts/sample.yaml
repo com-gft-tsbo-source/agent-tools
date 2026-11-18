@@ -139,6 +139,23 @@ paths:
                   text: {type: string}
                   words: {type: integer}
         default: {$ref: '#/components/responses/Problem'}
+  /sketch:
+    get:
+      operationId: sketch
+      tags: [at-sample]
+      summary: A diagram, printed raw with --format text and fenced with --format md.
+      x-cli-text: diagram
+      x-cli-fence: mermaid
+      responses:
+        '200':
+          description: The diagram.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  diagram: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
   /found:
     get:
       operationId: item.find
