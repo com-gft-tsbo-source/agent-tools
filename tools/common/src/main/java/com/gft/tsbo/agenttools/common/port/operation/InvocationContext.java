@@ -32,6 +32,14 @@ public interface InvocationContext {
     TextFiles files();
 
     /**
+     * The whole of stdin as text, read on the first call. Only for a parameter whose value is {@code -}; never read
+     * implicitly.
+     *
+     * @throws ToolException (usage, exit 2) in an operation called by another Tool, which has no stdin
+     */
+    String stdin();
+
+    /**
      * Writes one event of a streaming operation ({@code x-cli-stream: ndjson}) to stdout.
      *
      * @throws IllegalStateException for an operation that does not stream

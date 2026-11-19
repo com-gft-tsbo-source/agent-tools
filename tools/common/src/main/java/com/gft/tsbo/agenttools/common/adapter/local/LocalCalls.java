@@ -210,6 +210,11 @@ public final class LocalCalls {
         }
 
         @Override
+        public String stdin() {
+            throw ToolException.usage("An operation called by another Tool has no stdin.");
+        }
+
+        @Override
         public void emit(String event, Object data) {
             throw new IllegalStateException("An operation called by another Tool does not stream.");
         }

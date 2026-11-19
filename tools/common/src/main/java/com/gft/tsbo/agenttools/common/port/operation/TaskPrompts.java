@@ -22,9 +22,20 @@ public interface TaskPrompts {
                       String role) {
     }
 
+    /** The {@code vars} and the source of each, by key. */
+    record Vars(Map<String, Object> values, Map<String, String> sources) {
+    }
+
     /**
      * @param task the Task's ID or Handle
      * @throws ToolException when there is no Workspace or no such Task, or the Task does not render
      */
     PromptData promptData(InvocationContext context, String task);
+
+    /**
+     * The {@code vars} of a render without a Task: the Workspace config and the approved Brief above it.
+     *
+     * @throws ToolException when there is no Workspace
+     */
+    Vars workspaceVars(InvocationContext context);
 }

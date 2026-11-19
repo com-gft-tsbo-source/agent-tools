@@ -51,6 +51,7 @@ class CallsModule implements ToolModule {
                     throw new ToolException(Problem.of(code, "Failed as asked.").with("revision", 3L));
                 },
                 "back", (request, context) -> Result.ok(context.call("at-calls", "back", Map.of(), null)),
+                "stdin", (request, context) -> Result.ok(Map.of("stdin", context.stdin())),
                 "context", (request, context) -> Result.ok(Map.of(
                         "logger", context.logger().getName(),
                         "colour", context.config().getString("calls", "colour").orElse(""),

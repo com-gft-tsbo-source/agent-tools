@@ -47,6 +47,18 @@ paths:
             application/json:
               schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
+  /stdin:
+    get:
+      operationId: stdin
+      tags: [at-calls]
+      summary: Read stdin.
+      responses:
+        '200':
+          description: Never; a called operation has no stdin.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   schemas:
     Problem:

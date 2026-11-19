@@ -12,6 +12,7 @@ import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
@@ -406,5 +407,10 @@ final class ReadModel {
         data.put("inputs", context.inputData(rendered.maps("inputs")));
         String template = rendered.fields().get("template") instanceof String s ? s : null;
         return new PromptData(data, rendered.sources(), template, t.group(), t.string("role").orElse(null));
+    }
+
+    /** What {@code at-template render} without a Task needs (see {@link Vars}). */
+    Vars workspaceVars() {
+        return context.renderer().workspaceVars();
     }
 }

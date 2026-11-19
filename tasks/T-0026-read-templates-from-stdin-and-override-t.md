@@ -3,10 +3,10 @@ id: T-01M7MWR48G04BABJF8XPP8TQKY
 handle: T-0026
 type: task
 title: Read templates from stdin and override template variables in at-template
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-17T13:57:07.490774300Z
-updated: 2026-11-19T15:08:49.651235200Z
+updated: 2026-11-19T15:24:46.456736000Z
 author: agent:meta
 refs: []
 group: p2
@@ -74,3 +74,7 @@ Test-first, end to end through CliHarness in TemplateCliTest (it has `.stdin(tex
 
 - 2026-11-17T13:57:07.468798700Z agent:meta — created
 - 2026-11-19T15:08:49.651235200Z agent:meta — updated description, inputs, outputs
+- 2026-11-19T15:12:29.011008300Z agent:coder [open → in-progress] — started
+- 2026-11-19T15:20:05.007837700Z agent:coder — InvocationContext.stdin() (Cli reads once on demand, LocalCalls exit 2); render --template - via PromptTemplates.renderText, template reports -; which --template - exit 2; --set via template.domain.Overrides (copy-on-path, strings, maps only) after --var, before requires, source --set in variables-used; TaskPrompts.workspaceVars gives config+Brief without --task; contract and tools/CLAUDE.md updated; tests in TemplateCliTest, OverridesTest, LocalCallsTest; mvn verify green.
+- 2026-11-19T15:20:07.692342200Z agent:coder [in-progress → in-review] — finished: at-template render reads a template from stdin with --template -, overrides any data path with --set after --var, and gives vars without --task the Brief; reviewer: the new abstract InvocationContext.stdin(), the new TaskPrompts.workspaceVars port method (fetches the Brief via at-doc on every render without --task), and that the in-process exit-2 case is tested in common's LocalCallsTest with a stand-in operation rather than through a real caller of render.; waiting for review
+- 2026-11-19T15:24:46.456736000Z human:tsbo [in-review → done] — approved in REVIEW-0024

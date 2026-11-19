@@ -27,9 +27,14 @@ public final class PromptTemplates {
     private static final Pattern COMMAND = Pattern.compile("\\b(at-[a-z][a-z0-9-]*)((?:[ \\t]+[a-z][a-z0-9.-]*)+)");
     private static final Pattern PARTIAL = Pattern.compile("\\{\\{-?\\s*(?:template|block)\\s+\"([^\"]+)\"");
 
-    /** The data to render with, and where each variable came from (by dotted name). */
-    public record Input(Map<String, Object> data, Map<String, String> sources) {
+    /**
+     * The data to render with, where each {@code vars} key came from, and the dotted paths {@code --set} overrode.
+     */
+    public record Input(Map<String, Object> data, Map<String, String> sources, Set<String> overridden) {
     }
+
+    /** The name a template from stdin goes by. */
+    public static final String STDIN = "-";
 
     private final TextFiles files;
     private final DocumentCodec codec;
@@ -82,7 +87,26 @@ public final class PromptTemplates {
     /** @throws ToolException usage (exit 2) for a missing variable or unmet {@code requires} */
     public Map<String, Object> render(String name, Map<String, String> fields, Input input) {
         var file = find(name, fields);
-        var template = read(file);
+        return render(name, read(file), file.toString(), fields, input);
+    }
+
+    /**
+     * Renders a template given as text, e.g. from stdin; it reports as {@link #STDIN}.
+     *
+     * @throws ToolException usage (exit 2) for a missing variable or unmet {@code requires}
+     */
+    public Map<String, Object> renderText(String text, Map<String, String> fields, Input input) {
+        PromptTemplate template;
+        try {
+            template = PromptTemplate.of(codec.parse(text));
+        } catch (IllegalArgumentException e) {
+            throw ToolException.usage("The template from stdin has broken frontmatter: " + e.getMessage());
+        }
+        return render(STDIN, template, STDIN, fields, input);
+    }
+
+    private Map<String, Object> render(String name, PromptTemplate template, String reported,
+            Map<String, String> fields, Input input) {
         var missing = template.requires().stream().filter(path -> resolve(input.data(), path).isEmpty()).toList();
         if (!missing.isEmpty()) {
             throw ToolException.usage("Template " + name + " requires " + missing + ", which the data lacks.");
@@ -101,7 +125,7 @@ public final class PromptTemplates {
         }
         var variables = new ArrayList<Object>();
         for (var path : used) {
-            variables.add(Map.of("name", path, "source", source(path, input.sources())));
+            variables.add(Map.of("name", path, "source", source(path, input)));
         }
         var warnings = new ArrayList<String>();
         String kind = input.data().get("vars") instanceof Map<?, ?> v && v.get("kind") instanceof String k ? k : null;
@@ -110,16 +134,24 @@ public final class PromptTemplates {
         }
         var result = new LinkedHashMap<String, Object>();
         result.put("prompt", prompt);
-        result.put("template", file.toString());
+        result.put("template", reported);
         result.put("variables-used", variables);
         result.put("warnings", warnings);
         return result;
     }
 
-    private static String source(String path, Map<String, String> sources) {
+    private static String source(String path, Input input) {
+        // the path, or a path above it, that --set overrode
+        for (var prefix = path; prefix != null; ) {
+            if (input.overridden().contains(prefix)) {
+                return "--set";
+            }
+            int dot = prefix.lastIndexOf('.');
+            prefix = dot < 0 ? null : prefix.substring(0, dot);
+        }
         String[] parts = path.split("\\.");
         if (parts.length > 1 && parts[0].equals("vars")) {
-            return sources.getOrDefault(parts[1], "unknown");
+            return input.sources().getOrDefault(parts[1], "unknown");
         }
         return parts[0].equals("task") || parts[0].equals("inputs") || parts[0].equals("group") ? "task" : "unknown";
     }
