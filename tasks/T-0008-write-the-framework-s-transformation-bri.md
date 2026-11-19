@@ -3,10 +3,10 @@ id: T-01M75EDDC986HWTK6YR9P9DBHG
 handle: T-0008
 type: task
 title: Write the framework's Transformation Brief
-status: open
-revision: 8
+status: done
+revision: 11
 created: 2026-11-11T13:57:59.837409200Z
-updated: 2026-11-19T17:45:32.254307100Z
+updated: 2026-11-19T17:57:14.277641000Z
 author: agent:meta
 refs:
   - id: T-01M75EDBCCSNPX4FMGYVZZPX23
@@ -108,3 +108,7 @@ Do not approve the Brief. After the finish the human reviews the Task with a Rev
 - 2026-11-17T13:57:14.381948700Z agent:meta — updated depends-on
 - 2026-11-19T09:45:25.964870600Z agent:meta — updated depends-on
 - 2026-11-19T17:45:32.254307100Z agent:meta — updated outputs, inputs, description
+- 2026-11-19T17:50:27.831745900Z agent:author [open → in-progress] — started
+- 2026-11-19T17:51:39.826872100Z agent:author — BRIEF-0001 created (kind creation, target architecture given, goals/constraints/target-stack per ticket 068, refs derives-from T-0008 and depends-on ADR-0001..0006 as adr1..adr6), body with Purpose, Target architecture, Principles, Out of scope; revised, lint clean, submitted to review.
+- 2026-11-19T17:51:42.402168500Z agent:author [in-progress → in-review] — finished: BRIEF-0001 (agent-tools framework) is written, lint-clean and in review; next the human reviews T-0008 with a Review Report and then approves the Brief with at-doc approve BRIEF-0001 --revision 3 (P2 done-when 8); beyond the output, check that the Principles section covers VISION and that Target architecture lists at-roadmap with the P2b roadmap Tool.; waiting for review
+- 2026-11-19T17:57:14.277641000Z human:tsbo [in-review → done] — approved in REVIEW-0028
