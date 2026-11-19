@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-18** a twenty-fourth time while detailing T-0025: [The review Executable](tickets/053-the-review-executable.md), resolved the same day; it closes [A review Executable](tickets/046-a-review-executable.md). 047 stays **open**.
+
 > **Reopened 2026-11-18** a twenty-third time while detailing T-0024: [The Document graph](tickets/052-the-document-graph.md), resolved the same day. 046 and 047 stay **open**.
 
 > **Reopened 2026-11-18** a twenty-second time while detailing T-0023: [The Task graph](tickets/051-the-task-graph.md), resolved the same day. 046 and 047 stay **open**.
@@ -77,6 +79,7 @@ Done when all three hold:
 
 <!-- one line per closed ticket -->
 
+- [The review Executable](tickets/053-the-review-executable.md): `at-review`, a third Executable of the `doc` Tool, writes `review-report` (`at-doc` refuses it): Agent Commands `create --task --verdict` (only for a Task `in-review`, one open report per Task), `revise`, `submit` (submits the report, then calls `at-task review submit` in-process; on `review`/`approved` only the call), `lint`, `show`, `reanchor`; human `list`, `approve`, `rework`, `supersede`; lint requires exactly one `reviews` ref to a Task; severity checks wait for P3 (T-0025). Resolves [A review Executable](tickets/046-a-review-executable.md).
 - [The Document graph](tickets/052-the-document-graph.md): `at-doc graph [--type …] [--filter …] [--all]` writes a Mermaid `flowchart LR` like `at-task graph`: Documents by lifecycle status in Document Type subgraphs, stubs (labelled as the ref stores them, `missing` when absent from the store) for ref targets not drawn, one edge per ref labelled with its rel; one catalogue of graph classes in `common` for both graphs, against which `common.graph.styles` is checked (T-0024).
 - [The Task graph](tickets/051-the-task-graph.md): `at-task graph [--filter …] [--inputs] [--outputs]` writes a Mermaid `flowchart LR` (`x-cli-text`, fenced in md by the new `x-cli-fence`): Tasks, Sets, Loops by state in Group subgraphs, stubs for edges leaving the filter; `depends-on` solid; files and Documents with an owner (first writer in Planned Order, thick edge) and numbered co-writers; dotted derived dependencies from inputs, flagged when against Planned Order; one style line per class, overridable by `common.graph.styles.<class>` (T-0023).
 - [Output fields and Print Templates](tickets/050-output-fields-and-print-templates.md): `--format fields:<f>,…` (Markdown table) and `--format print:<template>` (a Print Template per object; inline, `@file` or `-`) over the fields of Filter Expressions, on the list and show commands of `at-task`, `at-doc`, `at-spec` marked `x-cli-objects`; only on the command line; `--fields` stays for JSON (T-0022).

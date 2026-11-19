@@ -5,14 +5,17 @@ info:
   x-tool: doc
   description: |
     The Documents of a Workspace in <ws>/docs/<type>/, with the index .agent-tools/index/documents.json
-    (Spec/ADR tool and document store, Document queries). at-spec works on specs and ADRs, at-doc on all other
-    Documents and reads the whole store. Every call refreshes the index from the files that changed.
+    (Spec/ADR tool and document store, Document queries, The review Executable). at-spec works on specs and ADRs,
+    at-review on Review Reports, at-doc on all other Documents and reads the whole store. Every call refreshes the
+    index from the files that changed.
     Operations marked x-agent are Agent Commands. Documents are named by Handle (SPEC-0007) or Document ID.
 tags:
   - name: at-doc
     description: Read and write the Documents of a Transformation.
   - name: at-spec
     description: Write and read the specs and ADRs of a Transformation.
+  - name: at-review
+    description: Write the Review Reports of a Transformation and hand their verdicts to at-task.
 paths:
   /document-queries:
     get:
@@ -67,7 +70,7 @@ paths:
       x-agent: true
       summary: Create a draft of one of at-doc's types with its body skeleton and return its path.
       description: |
-        For brief, analysis, transformation-plan, review-report and finding; another type is refused (exit 2)
+        For brief, analysis, transformation-plan and finding; another type is refused (exit 2)
         with the Executable that writes it. The body is the type's skeleton (<ws>/.agent-tools/types/<type>.body.md,
         else the built-in one; empty without one) with {{.title}} filled in; edit the draft in the file. Refs by
         Handle are stored as Document IDs, refs to Tasks keep the Handle. A ref to a Document missing from the
@@ -199,7 +202,7 @@ paths:
       x-agent: true
       summary: Re-hash the Evidence Anchors of a draft after checking that they still exist.
       description: |
-        Only for drafts of at-doc's types (brief, analysis, transformation-plan, review-report, finding); an
+        Only for drafts of at-doc's types (brief, analysis, transformation-plan, finding); an
         approved Document stays frozen and is superseded instead. Counts as a draft edit: revision + 1, and
         hand edits are folded in.
       parameters:
@@ -481,6 +484,172 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Imported'}
         default: {$ref: '#/components/responses/Problem'}
+  /reviews:
+    get:
+      operationId: review.list
+      tags: [at-review]
+      x-cli-objects: true
+      summary: List the Review Reports in Handle order.
+      description: Without --all, every status except superseded.
+      parameters:
+        - name: filter
+          in: query
+          description: A Filter Expression over the fields of Review Reports (repeatable, combined with and), e.g. "verdict = changes-requested and status = review".
+          x-cli-values: review-filter
+          schema:
+            type: array
+            items: {type: string}
+        - $ref: '#/components/parameters/All'
+        - $ref: '#/components/parameters/Fields'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200': {$ref: '#/components/responses/Summaries'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: review.create
+      tags: [at-review]
+      x-agent: true
+      summary: Create a draft Review Report for a Task under review and return its path.
+      description: |
+        Writes a reviews ref to the Task (as given) and the verdict; the title defaults to "Review of <Handle>".
+        The body is the review-report skeleton with {{.title}} filled in; edit the draft in the file, then revise it.
+        Asks at-task for the Task first: refused (exit 5) unless it is in-review, and (exit 4) when it already has
+        a Review Report in draft or review, which the message names. A ref to a Document missing from the store or
+        a break of the type's schema is rejected (exit 5). Nothing is written then.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewReview'}
+      responses:
+        '200': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /reviews/{document}:
+    get:
+      operationId: review.show
+      tags: [at-review]
+      x-agent: true
+      x-cli-objects: true
+      summary: Show one Review Report with its frontmatter and body.
+      description: Another type is refused (exit 2) with a hint to at-doc show.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+      responses:
+        '200': {$ref: '#/components/responses/Document'}
+        default: {$ref: '#/components/responses/Problem'}
+  /review-checks:
+    get:
+      operationId: review.lint
+      tags: [at-review]
+      x-agent: true
+      summary: Check Review Reports against every rule; each issue has a severity, errors exit 5.
+      description: |
+        The checks of at-doc lint, for Review Reports only; without arguments all of them. A Review Report has
+        exactly one reviews ref, to a Task. Another type is refused (exit 2) with a hint to at-doc lint.
+      parameters:
+        - $ref: '#/components/parameters/Documents'
+      responses:
+        '200': {$ref: '#/components/responses/Issues'}
+        default: {$ref: '#/components/responses/Problem'}
+  /reviews/{document}/evidence:
+    post:
+      operationId: review.reanchor
+      tags: [at-review]
+      x-agent: true
+      summary: Re-hash the Evidence Anchors of a draft Review Report after checking that they still exist.
+      description: |
+        Only for drafts; an approved one stays frozen and is superseded instead. Counts as a draft edit:
+        revision + 1, and hand edits are folded in. Another type is refused (exit 2) with the Executable that
+        writes it.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Reanchored'}
+        default: {$ref: '#/components/responses/Problem'}
+  /reviews/{document}/revisions:
+    post:
+      operationId: review.revise
+      tags: [at-review]
+      x-agent: true
+      summary: Record the hand edits of a draft Review Report as a new revision; without one nothing changes.
+      description: |
+        Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
+        revision + 1; a changed verdict is recorded this way. Only for a draft without an open successor; a frozen one is refused (exit 5). Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with the Executable that writes it.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Revised'}
+        default: {$ref: '#/components/responses/Problem'}
+  /reviews/{document}/submissions:
+    post:
+      operationId: review.submit
+      tags: [at-review]
+      x-agent: true
+      summary: Submit a Review Report and link it to the Task it reviews; its verdict decides done or rework.
+      description: |
+        Asks at-task first whether the Task of the report's one reviews ref is in-review (exit 5 otherwise, nothing
+        written). A draft is then submitted (draft to review, refused on lint errors), a report in review or
+        approved only linked, through at-task review submit, called in-process. A superseded one is refused
+        (exit 5), naming its successor. Not atomic: when at-task refuses, its exit code is kept and the report
+        stays in review; submit it again to link it. Fails with exit 4 on a stale revision; another type is
+        refused (exit 2) with the Executable that writes it.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200':
+          description: '{report: {handle, id, type, status, revision, path}, task}: the report, and the Task as at-task review submit returns it.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /reviews/{document}/approvals:
+    post:
+      operationId: review.approve
+      tags: [at-review]
+      summary: Approve a draft or reviewed Review Report, recorded in approved; it is not linked to its Task.
+      description: |
+        Refused (exit 5) on the errors lint reports for the Document. Every Review Report behind it in its
+        supersedes chain that is not superseded yet becomes superseded. Link the approved report with at-review
+        submit. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with the Executable that writes it.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Approved'}
+        default: {$ref: '#/components/responses/Problem'}
+  /reviews/{document}/reworks:
+    post:
+      operationId: review.rework
+      tags: [at-review]
+      summary: Send a reviewed Review Report back to draft, recorded in reworked.
+      description: |
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with the Executable that writes it.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Transitioned'}
+        default: {$ref: '#/components/responses/Problem'}
+  /reviews/{document}/successors:
+    post:
+      operationId: review.supersede
+      tags: [at-review]
+      summary: Start a new draft that supersedes a draft, reviewed or approved Review Report.
+      description: |
+        The new draft gets a new Handle and copies title, refs, evidence, the verdict and the body, plus a
+        supersedes ref; its author is the caller. The old one stays as it is, frozen, and becomes superseded only
+        when the new one is approved. One open successor at a time: a second one is refused (exit 5, naming it).
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with the Executable that writes it.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Superseding'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     Source:
@@ -575,12 +744,12 @@ components:
       type: object
       required: [type, title]
       properties:
-        type: {type: string, description: 'The Document Type, e.g. review-report.'}
+        type: {type: string, description: 'The Document Type, e.g. analysis.'}
         title: {type: string}
         ref:
           type: array
           items: {type: string}
-          description: '<rel>=<Handle>[:<name>], e.g. reviews=T-0013; a name lets the body cite it as [text][name].'
+          description: '<rel>=<Handle>[:<name>], e.g. derives-from=SPEC-0003; a name lets the body cite it as [text][name].'
         refs:
           type: array
           description: 'References as {id, rel, name}, besides --ref.'
@@ -593,7 +762,31 @@ components:
           type: object
           x-cli-map: true
           x-cli-name: field
-          description: 'The type''s own fields, e.g. verdict=approved; a flag gives text, lists and numbers go in --body.'
+          description: 'The type''s own fields, e.g. kind=creation; a flag gives text, lists and numbers go in --body.'
+    NewReview:
+      type: object
+      required: [task, verdict]
+      properties:
+        task: {type: string, description: 'The Task under review, by Handle or Document ID; the reviews ref names it as given.'}
+        verdict: {type: string, enum: [approved, changes-requested]}
+        title: {type: string, description: 'Defaults to "Review of <Handle>".'}
+        ref:
+          type: array
+          items: {type: string}
+          description: '<rel>=<Handle>[:<name>], refs besides reviews, e.g. depends-on=SPEC-0003.'
+        refs:
+          type: array
+          description: 'References as {id, rel, name}, besides --ref.'
+          items: {type: object}
+        evidence:
+          type: array
+          description: 'Evidence Anchors {name, path, lines}; the hash is filled in.'
+          items: {type: object}
+        fields:
+          type: object
+          x-cli-map: true
+          x-cli-name: field
+          description: 'Fields a Workspace Type Extension adds to review-report; not the verdict.'
     Problem:
       type: object
       description: RFC 9457 problem details, plus the exit code.

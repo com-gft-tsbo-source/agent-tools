@@ -93,11 +93,15 @@ class TaskCliTest {
                 + ", rel: reviews}\nverdict: " + verdict);
     }
 
-    /** Submitting a Review Report: only one in review or approved is linked; at-task never changes it. */
+    /**
+     * Submitting a Review Report: only one in review or approved is linked; at-task never changes it. The reports
+     * are written as files, in the status each case needs; ReviewExecutableCliTest goes through at-review.
+     */
     @Nested
     class ReviewSubmit {
 
         private CliHarness doc;
+        private int reports;
 
         @BeforeEach
         void setUp() {
@@ -114,10 +118,21 @@ class TaskCliTest {
             return run.jsonObject();
         }
 
-        /** A draft Review Report of T-0001, written by at-doc create. */
+        /** A Review Report of {@code task} by the human, in {@code status}, with more refs after its reviews ref. */
+        private String report(String task, String status, String verdict, String refs) {
+            reports++;
+            String handle = "REVIEW-%04d".formatted(reports);
+            try {
+                document("review-report", handle, "R" + reports, status, "author: human:tester\nrefs:\n- {id: "
+                        + task + ", rel: reviews}" + refs + "\nverdict: " + verdict);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return handle;
+        }
+
         private String draft(String verdict) {
-            return (String) atDoc("create", "--type", "review-report", "--title", "Review of T-0001",
-                    "--ref", "reviews=T-0001", "--field", "verdict=" + verdict).get("handle");
+            return report("T-0001", "draft", verdict, "");
         }
 
         private Map<?, ?> frontmatter(String handle) {
@@ -145,7 +160,7 @@ class TaskCliTest {
                 long task = revision("T-0001");
                 var run = submit(report);
                 assertEquals(5, run.exit(), run.stderr());
-                assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-doc submit " + report
+                assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-review submit " + report
                         + " --revision 1"), run.stderr());
                 assertTrue(run.problem().get("status") instanceof Long, run.stderr());
                 assertEquals("in-review", json("show", "T-0001").get("status"));
@@ -157,8 +172,7 @@ class TaskCliTest {
 
         @Test
         void linksASubmittedReport() {
-            String report = draft("changes-requested");
-            atDoc("submit", report, "--revision", "1");
+            String report = report("T-0001", "review", "changes-requested", "");
             var reworked = submit(report);
             assertEquals(0, reworked.exit(), reworked.stderr());
             assertEquals("open", reworked.jsonObject().get("status"));
@@ -168,19 +182,14 @@ class TaskCliTest {
 
         @Test
         void linksAReportApprovedWithoutASubmit() {
-            String report = draft("approved");
-            atDoc("approve", report, "--revision", "1");
+            String report = report("T-0001", "approved", "approved", "");
             assertEquals("done", submit(report).jsonObject().get("status"));
         }
 
         @Test
         void refusesASupersededReportAndLinksItsSuccessor() {
-            String old = draft("approved");
-            atDoc("submit", old, "--revision", "1");
-            String successor = (String) atDoc("supersede", old, "--revision", String.valueOf(docRevision(old)))
-                    .get("handle");
-            atDoc("approve", successor, "--revision", String.valueOf(docRevision(successor)));
-            assertEquals("superseded", docStatus(old));
+            String old = report("T-0001", "superseded", "approved", "");
+            String successor = report("T-0001", "approved", "approved", "\n- {id: " + old + ", rel: supersedes}");
 
             var run = submit(old);
             assertEquals(5, run.exit(), run.stderr());
@@ -191,8 +200,7 @@ class TaskCliTest {
 
         @Test
         void refusesTheWrongTypeOrTaskBeforeTheStatus() {
-            String other = (String) atDoc("create", "--type", "review-report", "--title", "Review of T-0002",
-                    "--ref", "reviews=T-0002", "--field", "verdict=approved").get("handle");
+            String other = report("T-0002", "approved", "approved", "");
             var run = submit(other);
             assertEquals(5, run.exit(), run.stderr());
             assertTrue(run.stderr().contains("no 'reviews' reference to T-0001"), run.stderr());
@@ -208,7 +216,7 @@ class TaskCliTest {
             String report = draft("approved");
             var run = submit(report, "--format", "md");
             assertEquals(5, run.exit(), run.stderr());
-            assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-doc submit " + report
+            assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-review submit " + report
                     + " --revision 1"), run.stderr());
         }
     }

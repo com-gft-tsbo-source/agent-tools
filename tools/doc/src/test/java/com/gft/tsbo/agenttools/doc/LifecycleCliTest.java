@@ -121,7 +121,8 @@ class LifecycleCliTest {
 
         @Test
         void eachExecutableRefusesTheOthersTypes() {
-            fails(2, "Use at-doc create", "at-spec", "create", "--type", "review-report", "--title", "R");
+            fails(2, "Use at-doc create", "at-spec", "create", "--type", "analysis", "--title", "A");
+            fails(2, "Use at-review create", "at-spec", "create", "--type", "review-report", "--title", "R");
             fails(2, "Use at-spec create", "at-doc", "create", "--type", "adr", "--title", "A");
         }
     }
@@ -210,23 +211,23 @@ class LifecycleCliTest {
         }
 
         @Test
-        void aReviewReportIsCreatedAndSubmittedWithAtDoc() {
-            var report = (String) ok("at-doc", "create", "--type", "review-report", "--title", "Review of T-0013",
-                    "--ref", "reviews=T-0013", "--field", "verdict=approved").get("handle");
+        void anAnalysisIsCreatedAndSubmittedWithAtDoc() {
+            var analysis = (String) ok("at-doc", "create", "--type", "analysis", "--title", "Parser",
+                    "--ref", "derives-from=T-0013").get("handle");
 
-            assertEquals("review", ok("at-doc", "submit", report, "--revision", "1").get("status"));
-            passesLintAndValidate(report);
+            assertEquals("review", ok("at-doc", "submit", analysis, "--revision", "1").get("status"));
+            passesLintAndValidate(analysis);
         }
 
         @Test
         void eachExecutableRefusesTheOthersDocuments() {
             var adr = adr("Use records");
-            var report = (String) ok("at-doc", "create", "--type", "review-report", "--title", "Review",
-                    "--ref", "reviews=T-0013", "--field", "verdict=approved").get("handle");
+            var analysis = (String) ok("at-doc", "create", "--type", "analysis", "--title", "Parser")
+                    .get("handle");
 
             for (var command : List.of("revise", "submit", "approve", "rework", "supersede")) {
                 fails(2, "at-spec " + command + " " + adr, "at-doc", command, adr, "--revision", "1");
-                fails(2, "at-doc " + command + " " + report, "at-spec", command, report, "--revision", "1");
+                fails(2, "at-doc " + command + " " + analysis, "at-spec", command, analysis, "--revision", "1");
             }
         }
 

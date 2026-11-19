@@ -1,0 +1,105 @@
+package com.gft.tsbo.agenttools.doc;
+
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * A stand-in for {@code at-task} in the doc Tool's tests, found by the {@code ServiceLoader} like a real Tool: the
+ * Tasks it knows and their states, the calls it got, and a refusal {@code review submit} throws once. The doc Tool
+ * cannot depend on the task Tool, not even in its tests; the real crossing is tested in the task Tool.
+ */
+public final class FakeTaskModule implements ToolModule {
+
+    private static final Map<String, Map<String, Object>> TASKS = new LinkedHashMap<>();
+    private static final List<String> CALLS = new ArrayList<>();
+    private static ToolException refusal;
+
+    /** Forgets every Task, call and refusal. */
+    public static void reset() {
+        TASKS.clear();
+        CALLS.clear();
+        refusal = null;
+    }
+
+    /** Knows the Task by its Handle and Document ID, in this state. */
+    public static void task(String handle, String id, String state) {
+        var task = new LinkedHashMap<String, Object>();
+        task.put("handle", handle);
+        task.put("id", id);
+        task.put("state", state);
+        TASKS.put(handle, task);
+        TASKS.put(id, task);
+    }
+
+    /** The next {@code review submit} fails with this. */
+    public static void refuseNextReview(ToolException e) {
+        refusal = e;
+    }
+
+    /** The calls so far, e.g. {@code show T-0013} and {@code review.submit T-0013 REVIEW-0001}. */
+    public static List<String> calls() {
+        return List.copyOf(CALLS);
+    }
+
+    @Override
+    public String name() {
+        return "fake-task";
+    }
+
+    @Override
+    public Map<String, OperationHandler> handlers() {
+        return Map.of(
+                "show", (request, context) -> {
+                    var task = request.string("task").orElseThrow();
+                    CALLS.add("show " + task);
+                    return Result.ok(known(task));
+                },
+                "review.submit", (request, context) -> {
+                    var task = request.string("task").orElseThrow();
+                    var report = request.string("report").orElseThrow();
+                    CALLS.add("review.submit " + task + " " + report);
+                    if (refusal != null) {
+                        var e = refusal;
+                        refusal = null;
+                        throw e;
+                    }
+                    var done = new LinkedHashMap<>(known(task));
+                    done.put("state", "done");
+                    return Result.ok(done);
+                });
+    }
+
+    private static Map<String, Object> known(String task) {
+        var found = TASKS.get(task);
+        if (found == null) {
+            throw new ToolException(Problem.notFound("No Task " + task + "."));
+        }
+        return found;
+    }
+
+    @Override
+    public String contract() {
+        try (var in = Objects.requireNonNull(contractLocation()).openStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public URL contractLocation() {
+        return FakeTaskModule.class.getResource("/fake-at-task.yaml");
+    }
+}

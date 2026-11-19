@@ -1,0 +1,62 @@
+openapi: 3.1.0
+info:
+  title: Fake Task Tool
+  version: 0.1.0
+  x-tool: fake-task
+  description: The two at-task operations at-review calls, answered by FakeTaskModule in the doc Tool's tests.
+tags:
+  - name: at-task
+    description: A stand-in for the Task List.
+paths:
+  /tasks/{task}:
+    get:
+      operationId: show
+      tags: [at-task]
+      summary: Show a Task.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/reviews:
+    post:
+      operationId: review.submit
+      tags: [at-task]
+      summary: Link a Review Report.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - name: report
+          in: query
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  parameters:
+    Task:
+      name: task
+      in: path
+      required: true
+      schema: {type: string}
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, exit]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Task:
+      description: A Task.
+      content:
+        application/json:
+          schema: {type: object}
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

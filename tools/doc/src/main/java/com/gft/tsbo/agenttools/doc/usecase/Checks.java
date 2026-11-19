@@ -91,6 +91,9 @@ public final class Checks {
         var handle = stored.entry().handle().toString();
         var issues = new ArrayList<>(store.lint(stored));
         issues.addAll(unresolvedRefs(handle, stored.document().frontmatter(), index));
+        if (Reviews.TYPE.equals(stored.entry().type())) {
+            issues.addAll(reviewedTask(handle, stored.document().frontmatter()));
+        }
         var edit = store.handEdit(stored).filter(DocumentStore.HandEdit::edited);
         if (edit.isPresent() && !edit.get().toolFields().isEmpty()) {
             issues.add(DocumentIssue.error(handle, "hand edit of Tool fields: " + Writes.describe(edit.get()
@@ -227,6 +230,24 @@ public final class Checks {
      * Refs to a type kept in the doc Tool's store must name a Document there; refs to another Tool's types (Tasks,
      * Runs) are checked by form only, by {@link DocumentStore#lint}.
      */
+    /** A Review Report reviews exactly one Task, named by its Handle or Document ID (The review Executable). */
+    private List<DocumentIssue> reviewedTask(String handle, Map<String, Object> fm) {
+        var reviewed = Reviews.reviewed(fm);
+        if (reviewed.isEmpty()) {
+            return List.of(DocumentIssue.error(handle, "has no 'reviews' reference to a Task."));
+        }
+        if (reviewed.size() > 1) {
+            return List.of(DocumentIssue.error(handle, "has " + reviewed.size() + " 'reviews' references; a Review "
+                    + "Report reviews one Task."));
+        }
+        var id = reviewed.get(0);
+        var prefix = DocumentId.parse(id).map(DocumentId::prefix).or(() -> Handle.parse(id).map(Handle::prefix));
+        if (prefix.flatMap(p -> store.types().byPrefix(p)).filter(t -> t.name().equals("task")).isEmpty()) {
+            return List.of(DocumentIssue.error(handle, "its 'reviews' reference names " + id + ", which is no Task."));
+        }
+        return List.of();
+    }
+
     private List<DocumentIssue> unresolvedRefs(String handle, Map<String, Object> fm, DocumentIndex index) {
         var issues = new ArrayList<DocumentIssue>();
         if (!(fm.get("refs") instanceof List<?> refs)) {

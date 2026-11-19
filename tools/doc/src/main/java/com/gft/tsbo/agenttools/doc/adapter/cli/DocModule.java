@@ -15,6 +15,7 @@ import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
+import com.gft.tsbo.agenttools.doc.adapter.task.AtTaskTasks;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
 import com.gft.tsbo.agenttools.doc.usecase.Checks;
 import com.gft.tsbo.agenttools.doc.usecase.DocumentGraph;
@@ -22,6 +23,7 @@ import com.gft.tsbo.agenttools.doc.usecase.Documents;
 import com.gft.tsbo.agenttools.doc.usecase.Drafts;
 import com.gft.tsbo.agenttools.doc.usecase.Imports;
 import com.gft.tsbo.agenttools.doc.usecase.Lifecycle;
+import com.gft.tsbo.agenttools.doc.usecase.Reviews;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -32,9 +34,10 @@ import java.util.Map;
 import java.util.function.BiFunction;
 
 /**
- * Composition root of the doc Tool ({@code at-doc}, {@code at-spec}): wires the Workspace's Document store, one
- * handler per operation. {@code spec.*} operations work within {@link Scope#SPEC}, the others within
- * {@link Scope#DOC}: reading and checking the whole store, writing only at-doc's types.
+ * Composition root of the doc Tool ({@code at-doc}, {@code at-spec}, {@code at-review}): wires the Workspace's
+ * Document store, one handler per operation. {@code spec.*} operations work within {@link Scope#SPEC},
+ * {@code review.*} within {@link Scope#REVIEW} and reach {@code at-task} through {@link AtTaskTasks}, the others
+ * within {@link Scope#DOC}: reading and checking the whole store, writing only at-doc's types.
  */
 public final class DocModule implements ToolModule {
 
@@ -73,6 +76,15 @@ public final class DocModule implements ToolModule {
         h.put("spec.reanchor", (r, context) -> Result.ok(drafts(context)
                 .reanchor(Scope.SPEC, document(r), revision(r))));
         h.put("spec.import", (r, context) -> Result.ok(imports(context).importFrom(Scope.SPEC, source(r))));
+        h.put("review.list", found((docs, r) -> docs.find(Scope.REVIEW, filters(r), r.page())));
+        h.put("review.show", found((docs, r) -> docs.show(Scope.REVIEW, document(r))));
+        h.put("review.lint", checked((checks, r) -> checks.lint(Scope.REVIEW, strings(r, "documents"))));
+        h.put("review.create", (r, context) -> Result.ok(reviews(context).create(newReview(r))));
+        lifecycle(h, "review.", Scope.REVIEW);
+        // at-review's submit also links the Review Report to its Task, so it replaces the plain one.
+        h.put("review.submit", (r, context) -> Result.ok(reviews(context).submit(document(r), revision(r))));
+        h.put("review.reanchor", (r, context) -> Result.ok(drafts(context)
+                .reanchor(Scope.REVIEW, document(r), revision(r))));
         return h;
     }
 
@@ -90,6 +102,10 @@ public final class DocModule implements ToolModule {
         return new Lifecycle(store, new Checks(store, context.files(), codec, context.environment()
                 .workingDirectory()), context.requireWorkspace().root().resolve("docs"), author(context),
                 context.clock());
+    }
+
+    private Reviews reviews(InvocationContext context) {
+        return new Reviews(store(context), drafts(context), lifecycle(context), new AtTaskTasks(context));
     }
 
     private Imports imports(InvocationContext context) {
@@ -119,8 +135,8 @@ public final class DocModule implements ToolModule {
     }
 
     /**
-     * {@code doc-types}, {@code doc-filter} and {@code spec-filter}: the built-in types, and those of the Workspace
-     * when one is found.
+     * {@code doc-types}, {@code doc-filter}, {@code spec-filter} and {@code review-filter}: the built-in types, and
+     * those of the Workspace when one is found.
      */
     @Override
     public List<String> values(String name, InvocationContext context) {
@@ -130,6 +146,7 @@ public final class DocModule implements ToolModule {
             case "doc-types" -> Documents.typeNames(Scope.DOC, types);
             case "doc-filter" -> Documents.filterHelp(Scope.DOC, types);
             case "spec-filter" -> Documents.filterHelp(Scope.SPEC, types);
+            case "review-filter" -> Documents.filterHelp(Scope.REVIEW, types);
             default -> List.of();
         };
     }
@@ -166,6 +183,14 @@ public final class DocModule implements ToolModule {
         var body = r.bodyObject();
         return new Drafts.NewDraft((String) body.get("type"), (String) body.get("title"),
                 (List<String>) body.get("ref"), (List<Map<String, Object>>) body.get("refs"),
+                (List<Object>) body.get("evidence"), (Map<String, Object>) body.get("fields"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Reviews.NewReview newReview(OperationRequest r) {
+        var body = r.bodyObject();
+        return new Reviews.NewReview((String) body.get("task"), (String) body.get("verdict"),
+                (String) body.get("title"), (List<String>) body.get("ref"), (List<Map<String, Object>>) body.get("refs"),
                 (List<Object>) body.get("evidence"), (Map<String, Object>) body.get("fields"));
     }
 

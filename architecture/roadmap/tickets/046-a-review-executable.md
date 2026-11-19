@@ -2,7 +2,7 @@
 id: 046
 title: A review Executable
 labels: [wayfinder:grilling]
-status: open
+status: closed
 assignee: Thomas Brunko
 blocked_by: [9, 23, 30]
 ---
@@ -21,3 +21,7 @@ Points to settle:
 - **Crossing Tools**: `review submit` changes a Task's state and belongs to `at-task`. Does `at-review submit` call it in-process ([ADR 0006](../../../docs/adr/ADR-0006-tools-call-each-other-in-process-through.md)) so the reviewer needs one Executable, or do the two steps stay separate?
 - **Checks it could enforce**: one Review Report per reviewed Task and review, a verdict consistent with the severities of its Findings.
 - **Whether it pays off**: the reviewer's own write commands are few, and reading stays store-wide in `at-doc`. Decide with the P3 Prompt Template `reviewer/review-document` ([Prompt inventory](009-prompt-inventory.md)), when its Prompt shows whether two Executables are a real burden.
+
+## Resolution
+
+Resolved by [The review Executable](053-the-review-executable.md) while detailing T-0025: yes, `at-review` is built in P2. It writes `review-report` only, and its `submit` submits the Review Report and calls `at-task review submit` in-process. It enforces one open Review Report per Task under review and exactly one `reviews` ref. The severity check waits for P3.
