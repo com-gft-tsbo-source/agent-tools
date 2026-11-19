@@ -3,10 +3,10 @@ id: T-01M7MWR38D51HJ8HJSTTEJ3Q77
 handle: T-0025
 type: task
 title: Build at-review
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-17T13:57:06.464811000Z
-updated: 2026-11-18T16:11:03.362292200Z
+updated: 2026-11-19T08:42:00.792501500Z
 author: agent:meta
 refs:
   - id: T-01M7MWQPEEKFPXQWQF9ABTQ3SR
@@ -90,3 +90,9 @@ Test-first. In the doc Tool, end to end through CliHarness in a scratch Workspac
 
 - 2026-11-17T13:57:06.443774000Z agent:meta — created
 - 2026-11-18T16:11:03.361287400Z agent:meta — updated description, inputs, outputs
+- 2026-11-19T08:19:16.674715900Z agent:coder [open → in-progress] — started
+- 2026-11-19T08:20:32.386761300Z agent:coder — Read ticket 053 and the doc Tool; plan: Scope.REVIEW, port Tasks (at-task show, review.submit) with adapter AtTaskTasks, use case Reviews, review.* operations, lint rule in Checks, stub at-task module in doc tests via test ServiceLoader file.
+- 2026-11-19T08:27:40.762483300Z agent:coder — at-review in the doc Tool: Scope.REVIEW, port Tasks + AtTaskTasks, use case Reviews (create, submit), review.* contract, reviews lint rule in Checks; ReviewCliTest with FakeTaskModule; at-doc tests moved off review-report; doc tests green.
+- 2026-11-19T08:33:59.035278600Z agent:coder — task side: draft hint and review.submit description name at-review submit; TaskCliTest review cases write their reports as files; ReviewExecutableCliTest runs at-review against the real at-task (both verdicts, human review, human path, hint, unknown Task); tools/CLAUDE.md; at-doc lint on the repo: 26 Documents, 0 issues; mvn verify green.
+- 2026-11-19T08:34:03.079811600Z agent:coder [in-progress → in-review] — finished: at-review is the doc Tool's third Executable: it writes review-report only (at-doc and at-spec refuse it), create binds a draft to a Task in review (one open report per Task), submit submits and links it through at-task review submit in-process, and lint requires one reviews ref to a Task; reviewer: FakeTaskModule in doc's test ServiceLoader file stands in for at-task (the real crossing is tested in task's ReviewExecutableCliTest), review.submit is registered by lifecycle() and then replaced in DocModule, TaskCliTest's ReviewSubmit cases now write reports as files, and the branch p2/review sits on p2/plan-review (PR 50 not yet merged).; waiting for review
+- 2026-11-19T08:42:00.792501500Z human:tsbo [in-review → done] — approved in REVIEW-0021
