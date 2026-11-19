@@ -3,10 +3,10 @@ id: T-01M7SK4NQKRMNQ088M4F9TGZW7
 handle: T-0027
 type: task
 title: Make the doc Tool's Frontends human-only over a generic at-doc
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-19T09:45:24.998662900Z
-updated: 2026-11-19T15:48:59.852738800Z
+updated: 2026-11-19T16:09:17.584358500Z
 author: agent:meta
 refs:
   - id: T-01M7MWR38D51HJ8HJSTTEJ3Q77
@@ -84,3 +84,7 @@ Test-first, end to end through CliHarness. Rewrite the tests that assert the old
 
 - 2026-11-19T09:45:24.979572900Z agent:meta — created
 - 2026-11-19T15:48:59.852738800Z agent:meta — updated description, inputs, outputs
+- 2026-11-19T15:53:07.266587500Z agent:coder [open → in-progress] — started
+- 2026-11-19T16:07:19.020625400Z agent:coder — Scope covers types (at-doc the whole store, Frontends their subset, other Tools via Scope.writers) and words every refusal (refusal, importRefusal), used by Writes, Drafts, Imports, Documents (show, list --type) and Checks (lint); lint rule 'one open Review Report per Task' in Checks.secondOpenReport (newer by created then Handle, a supersedes chain counts as one, decided by the human and noted in ticket 065); x-agent dropped from the 11 Frontend operations; at-task review submit hint names at-doc submit; contract texts, tools/CLAUDE.md, doc pom and architecture/CLAUDE.md updated; tests rewritten in ScopeTest, ReviewCliTest, LifecycleCliTest, DocCliTest, ReviewExecutableCliTest, TaskCliTest; mvn verify green.
+- 2026-11-19T16:07:22.175394100Z agent:coder [in-progress → in-review] — finished: at-doc writes every type of the store and at-spec and at-review are Frontends without Agent Commands that refuse types outside their subset in one wording built on Scope; one open Review Report per Task is a lint error and at-task review submit names at-doc submit; reviewer: the supersedes-chain exception in the lint rule (amendment note in ticket 065), that the Task in a reviews ref is compared as written (a Handle and a Document ID of the same Task do not match), the import extension files[].executable now naming the first writer (the covering Frontend or at-doc), and that at-doc keeps reading other Tools' types it never stores.; waiting for review
+- 2026-11-19T16:09:17.582843400Z human:tsbo [in-review → done] — approved in REVIEW-0025
