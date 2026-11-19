@@ -109,42 +109,16 @@ public final class History {
         return changes(body).stream().anyMatch(Change::isFinish);
     }
 
-    /** The state changes the History records, oldest first. */
+    /** The state changes the History records, oldest first: its marked lines; an unmarked line is a log or update. */
     public static List<Change> changes(String body) {
         var changes = new ArrayList<Change>();
-        boolean marked = false;
         for (var entry : entries(body)) {
             String[] fromTo = marker(entry);
             if (fromTo != null) {
-                marked = true;
                 changes.add(new Change(instant(entry), fromTo[0], fromTo[1], text(entry)));
-            } else if (!marked) {
-                unmarked(entry).ifPresent(changes::add);
             }
         }
         return changes;
-    }
-
-    /**
-     * Transitional (Outputs as a contract, item 12): a line written before transitions marked their state change
-     * counts by its text, but only before the Task's first marked line; any later unmarked line is a log entry or
-     * an update. Removed by its own Task once no open Task relies on it.
-     */
-    private static Optional<Change> unmarked(String entry) {
-        String text = text(entry);
-        String instant = instant(entry);
-        String inProgress = TaskState.IN_PROGRESS.text();
-        if (text.equals("started")) {
-            return Optional.of(new Change(instant, null, inProgress, text));
-        }
-        if (text.equals("finished") || text.startsWith("finished:") || text.startsWith("finished;")) {
-            String to = text.endsWith("waiting for review") ? TaskState.IN_REVIEW.text() : TaskState.DONE.text();
-            return Optional.of(new Change(instant, inProgress, to, text));
-        }
-        if (text.startsWith("failed run:")) {
-            return Optional.of(new Change(instant, inProgress, TaskState.OPEN.text(), text));
-        }
-        return Optional.empty();
     }
 
     /** {@code [from, to]} of a marked line, else {@code null}. */

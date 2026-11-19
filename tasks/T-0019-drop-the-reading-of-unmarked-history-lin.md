@@ -3,10 +3,10 @@ id: T-01M7MD7YD1MAGXAX5XW46D5RSY
 handle: T-0019
 type: task
 title: Drop the reading of unmarked History lines
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-17T09:26:08.562240Z
-updated: 2026-11-19T17:09:40.682132500Z
+updated: 2026-11-19T17:20:06.178198000Z
 author: agent:meta
 refs:
   - id: T-01M7MAPFZPJ073H3WCTA5QQSF1
@@ -64,3 +64,7 @@ Test-first, in `HistoryTest` (input `history-test`):
 
 - 2026-11-17T09:26:08.541177500Z agent:meta — created
 - 2026-11-19T17:09:40.682132500Z agent:meta — updated description, inputs, outputs, vars
+- 2026-11-19T17:12:49.308549900Z agent:coder [open → in-progress] — started
+- 2026-11-19T17:13:22.569988800Z agent:coder — HistoryTest: unmarked-line test inverted (anUnmarkedLineIsNoStateChange, red), lastRunFailed test rewritten with markers; History.changes reads only marked lines, unmarked() removed; tools/CLAUDE.md no longer mentions the rule. Transitions unchanged. No other test fixture relied on unmarked lines.
+- 2026-11-19T17:14:13.066352800Z agent:coder [in-progress → in-review] — finished: History reads only marked lines (unmarked() and the transitional rule removed, tools/CLAUDE.md updated); beyond the output, review History.java and HistoryTest.java (anUnmarkedLineIsNoStateChange inverted, lastRunFailed test with markers); no other test fixture relied on unmarked lines (TaskCliTest only asserts a logged 'finished:' line), Transitions unchanged, old Histories untouched; mvn verify green.; waiting for review
+- 2026-11-19T17:20:06.170577000Z human:tsbo [in-review → done] — approved in REVIEW-0027

@@ -20,10 +20,11 @@ class HistoryTest {
 
     @Test
     void theLastRunFailedWhenNoStartFollowsTheLastFailedRun() {
-        String failed = "## History\n\n- t1 agent:coder — started\n- t2 agent:coder — failed run: No file matching x."
-                + "\n- t3 agent:meta — updated depends-on\n";
+        String failed = "## History\n\n- t1 agent:coder [open → in-progress] — started\n"
+                + "- t2 agent:coder [in-progress → open] — failed run: No file matching x.\n"
+                + "- t3 agent:meta — updated depends-on\n";
         assertTrue(History.lastRunFailed(failed));
-        assertFalse(History.lastRunFailed(failed + "- t4 agent:coder run RUN-1 — started\n"));
+        assertFalse(History.lastRunFailed(failed + "- t4 agent:coder run RUN-1 [open → in-progress] — started\n"));
         assertFalse(History.lastRunFailed("## History\n\n- t1 a — created\n"));
         assertFalse(History.lastRunFailed("No history.\n"));
     }
@@ -50,15 +51,17 @@ class HistoryTest {
     }
 
     @Test
-    void unmarkedLinesCountByTheirTextOnlyBeforeTheFirstMarkedLine() {
-        String old = "## History\n\n- t1 a — started\n- t2 a — finished: s; waiting for review\n";
-        assertEquals("t1", History.firstStart(old).orElseThrow());
-        assertTrue(History.finishedOnce(old));
+    void anUnmarkedLineIsNoStateChange() {
+        String unmarked = "## History\n\n- t1 a — started\n- t2 a — finished: s; waiting for review\n"
+                + "- t3 a — started\n- t4 a — failed run: x\n";
+        assertEquals(0, History.changes(unmarked).size());
+        assertTrue(History.firstStart(unmarked).isEmpty());
+        assertFalse(History.finishedOnce(unmarked));
+        assertFalse(History.lastRunFailed(unmarked));
 
-        String later = "## History\n\n- t1 a [open → in-progress] — started\n- t2 a — finished: only a log\n"
-                + "- t3 a — failed run: only a log\n";
-        assertFalse(History.finishedOnce(later));
-        assertFalse(History.lastRunFailed(later));
+        String thenMarked = unmarked + "- t5 a [open → in-progress] — started\n";
+        assertEquals("t5", History.firstStart(thenMarked).orElseThrow());
+        assertFalse(History.finishedOnce(thenMarked));
     }
 
     @Test
