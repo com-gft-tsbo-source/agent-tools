@@ -20,7 +20,7 @@
     "rework": {"type": "integer", "default": 0, "description": "Changes-requested Reviews so far; above the limit (default 2) a Blocker is raised."},
     "agent-approval": {"type": "string", "description": "With review agent+human: the Agent's approving Review Report; the human approves after it."},
     "attempts": {"type": "integer", "default": 0, "description": "Failed Runs so far; above the limit (default 2) a Blocker is raised."},
-    "run": {"type": "string", "description": "The current Run, set by start and cleared by release."},
+    "run": {"type": "string", "description": "The current Run, set by start --run and removed whenever the Run ends (finish, Failed Run, Blocker, release); present only while in-progress."},
     "started": {"type": "string", "format": "date-time", "description": "ISO-8601 instant of the current Run's start; the Lease is counted from it."},
     "lease-until": {"type": "string", "format": "date-time", "description": "ISO-8601 instant recorded by start; once expired the Task is released as aborted."},
     "enriched": {"type": "object", "description": "Recorded by the first start: the revision of each enrich output before it, by Document ID; finish checks that it rose until the first successful finish, which removes it."},
