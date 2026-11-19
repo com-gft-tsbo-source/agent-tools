@@ -119,6 +119,14 @@ class LocalCallsTest {
     }
 
     @Test
+    void aCalledOperationHasNoStdin() {
+        var e = failure(calls(), "at-calls", "stdin", Map.of(), null);
+
+        assertEquals(2, e.problem().exit().code());
+        assertTrue(e.problem().detail().contains("no stdin"), e.problem().detail());
+    }
+
+    @Test
     void theCalleeHasItsOwnConfigFromTheCallersConfigFileAndItsOwnLogger() throws IOException {
         var extra = Files.writeString(ws.resolve("extra.yaml"), "calls:\n  colour: red\n");
 

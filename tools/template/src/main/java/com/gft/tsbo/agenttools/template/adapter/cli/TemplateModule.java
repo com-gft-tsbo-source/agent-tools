@@ -18,12 +18,14 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.LoadContract;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.template.domain.Overrides;
 import com.gft.tsbo.agenttools.template.usecase.PromptTemplates;
 import com.gft.tsbo.agenttools.template.usecase.PromptTemplates.Input;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,6 +60,7 @@ public final class TemplateModule implements ToolModule {
         String name = request.string("template").orElse(null);
         Map<String, Object> data = new LinkedHashMap<>();
         Map<String, String> sources = new LinkedHashMap<>();
+        var tasks = ServiceLoader.load(TaskPrompts.class).findFirst();
         if (request.string("task").isPresent()) {
             var prompt = taskPrompts().promptData(context, request.string("task").get());
             data.putAll(prompt.data());
@@ -69,6 +72,10 @@ public final class TemplateModule implements ToolModule {
             if (name == null) {
                 name = prompt.template();
             }
+        } else if (context.workspace().isPresent() && tasks.isPresent()) {
+            var vars = tasks.get().workspaceVars(context);
+            data.put("vars", vars.values());
+            sources.putAll(vars.sources());
         } else {
             data.put("vars", configVars(context.config()));
             configVars(context.config()).keySet().forEach(k -> sources.put(k, "workspace config"));
@@ -100,15 +107,29 @@ public final class TemplateModule implements ToolModule {
             sources.put(text.substring(0, eq), "--var");
         }
         data.put("vars", vars);
-        return new Call(name, fields, new Input(data, sources));
+        var overridden = new LinkedHashSet<String>();
+        for (var assignment : request.parameter("set").map(v -> (List<?>) v).orElse(List.of())) {
+            overridden.add(Overrides.set(data, String.valueOf(assignment)));
+        }
+        return new Call(name, fields, new Input(data, sources, overridden));
+    }
+
+    private static boolean fromStdin(OperationRequest request) {
+        return request.string("template").filter(PromptTemplates.STDIN::equals).isPresent();
     }
 
     private Result render(OperationRequest request, InvocationContext context) {
         var call = call(request, context);
-        return Result.ok(templates(request, context).render(call.name(), call.fields(), call.input()));
+        var templates = templates(request, context);
+        return Result.ok(fromStdin(request)
+                ? templates.renderText(context.stdin(), call.fields(), call.input())
+                : templates.render(call.name(), call.fields(), call.input()));
     }
 
     private Result which(OperationRequest request, InvocationContext context) {
+        if (fromStdin(request)) {
+            throw ToolException.usage("A template from stdin is not looked up; 'which' takes a name.");
+        }
         var call = call(request, context);
         return Result.ok(templates(request, context).which(call.name(), call.fields()));
     }

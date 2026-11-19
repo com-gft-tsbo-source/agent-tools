@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
@@ -168,6 +169,11 @@ public final class TaskList {
     /** What {@code at-template render --task} needs (see {@link PromptData}). */
     public PromptData promptData(String ref) {
         return read.promptData(ref);
+    }
+
+    /** What {@code at-template render} without a Task needs (see {@link Vars}). */
+    public Vars workspaceVars() {
+        return read.workspaceVars();
     }
 
     public Result show(String ref) {

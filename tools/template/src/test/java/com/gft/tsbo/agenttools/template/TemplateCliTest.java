@@ -79,26 +79,7 @@ class TemplateCliTest {
 
     @Test
     void aTasksPromptSeesTheBriefsVarsAboveTheWorkspaceConfig() throws IOException {
-        var brief = ws.resolve("docs/brief/BRIEF-0001.md");
-        Files.createDirectories(brief.getParent());
-        Files.writeString(brief, """
-                ---
-                id: BRIEF-01JDXK3R5Q8MZ7T2V9W4C6B0B1
-                handle: BRIEF-0001
-                type: brief
-                title: Brief
-                status: approved
-                revision: 1
-                created: '2026-11-10T09:00:00Z'
-                updated: '2026-11-10T09:00:00Z'
-                author: human:tester
-                refs: []
-                kind: migration
-                target-architecture: given
-                vars: {project: billing, domain: invoices}
-                ---
-                The Brief.
-                """);
+        brief("{project: billing, domain: invoices}");
         Files.createDirectories(ws.resolve("prompts"));
         Files.writeString(ws.resolve("prompts/work-on-task.md"),
                 "{{ .task.handle }} migrates {{ .vars.domain }} in {{ .vars.project }}.");
@@ -144,6 +125,125 @@ class TemplateCliTest {
         var run = template.run("at-template", "render", "--template", "path:broken.md");
         assertEquals(2, run.exit(), run.stderr());
         assertTrue(run.problem().get("detail").toString().contains("map has no entry for key \"nope\""));
+    }
+
+    private void brief(String vars) throws IOException {
+        var brief = ws.resolve("docs/brief/BRIEF-0001.md");
+        Files.createDirectories(brief.getParent());
+        Files.writeString(brief, """
+                ---
+                id: BRIEF-01JDXK3R5Q8MZ7T2V9W4C6B0B1
+                handle: BRIEF-0001
+                type: brief
+                title: Brief
+                status: approved
+                revision: 1
+                created: '2026-11-10T09:00:00Z'
+                updated: '2026-11-10T09:00:00Z'
+                author: human:tester
+                refs: []
+                kind: migration
+                target-architecture: given
+                vars: %s
+                ---
+                The Brief.
+                """.formatted(vars));
+    }
+
+    private CliHarness.Run fails(String stdin, String... args) {
+        var run = template.stdin(stdin).run("at-template", args);
+        assertEquals(2, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
+        return run;
+    }
+
+    @Test
+    void aTemplateFromStdinRendersWithAndWithoutATask() throws IOException {
+        Files.createDirectories(ws.resolve("prompts/_partials"));
+        Files.writeString(ws.resolve("prompts/_partials/sign.md"), "-- {{ .vars.project }}");
+        ok(task, "at-task", "create", "--title", "Analyse");
+
+        var json = ok(template.stdin("""
+                ---
+                requires: [task.handle]
+                ---
+                {{ .task.handle }}: {{ .task.title }} {{ template "_partials/sign" . }}"""),
+                "at-template", "render", "--template", "-", "--task", "T-0001").jsonObject();
+        assertEquals("T-0001: Analyse -- demo", json.get("prompt"));
+        assertEquals("-", json.get("template"));
+
+        var text = ok(template.stdin("In {{ .vars.project }}."), "at-template", "render", "--template", "-",
+                "--format", "text").stdout();
+        assertEquals("In demo.", text.strip());
+
+        var unmet = fails("---\nrequires: [task.handle]\n---\nx", "render", "--template", "-");
+        assertTrue(unmet.problem().get("detail").toString().contains("requires [task.handle]"), unmet.stderr());
+        fails("x", "which", "--template", "-");
+    }
+
+    @Test
+    void setOverridesAnyPathAfterTheTaskAndTheVars() throws IOException {
+        ok(task, "at-task", "create", "--title", "Analyse", "--labels", "a", "--labels", "b");
+        var vars = Files.writeString(ws.resolve("vars.yaml"), "k: file\n");
+
+        var json = ok(template.stdin("{{ .task.title }}|{{ .task.labels }}|{{ .vars.k }}|{{ .group.key }}"),
+                "at-template", "render", "--template", "-", "--task", "T-0001", "--vars", vars.toString(),
+                "--var", "k=var", "--set", "task.title=First", "--set", "task.title=New=Title",
+                "--set", "task.labels=x", "--set", "vars.k=set", "--set", "group.key=g").jsonObject();
+
+        assertEquals("New=Title|x|set|g", json.get("prompt"));
+        var used = (List<?>) json.get("variables-used");
+        assertTrue(used.contains(Map.of("name", "task.title", "source", "--set")), used.toString());
+        assertTrue(used.contains(Map.of("name", "vars.k", "source", "--set")), used.toString());
+    }
+
+    @Test
+    void setBuildsDataWithoutATaskAndBeforeRequiresIsChecked() {
+        var json = ok(template.stdin("""
+                ---
+                requires: [task.title, inputs.spec.body]
+                ---
+                {{ .task.title }}: {{ .inputs.spec.body }}"""), "at-template", "render", "--template", "-",
+                "--set", "task.title=Draft", "--set", "inputs.spec.body=The spec.").jsonObject();
+
+        assertEquals("Draft: The spec.", json.get("prompt"));
+        var used = (List<?>) json.get("variables-used");
+        assertTrue(used.contains(Map.of("name", "inputs.spec.body", "source", "--set")), used.toString());
+    }
+
+    @Test
+    void setChangesTheDataButNotWhichTemplateIsFound() throws IOException {
+        Files.createDirectories(ws.resolve("prompts/default"));
+        Files.writeString(ws.resolve("prompts/default/work.md"), "default {{ .task.template }} {{ .task.group }}");
+        Files.writeString(ws.resolve("prompts/other.md"), "other");
+        ok(task, "at-task", "create", "--title", "Analyse", "--template", "work");
+
+        var json = ok(template, "at-template", "render", "--task", "T-0001", "--set", "task.template=other",
+                "--set", "task.group=g").jsonObject();
+
+        assertEquals("default other g", json.get("prompt"));
+    }
+
+    @Test
+    void aSetPathThroughAListOrAScalarOrMalformedIsAUsageError() {
+        ok(task, "at-task", "create", "--title", "Analyse", "--labels", "a");
+
+        for (var set : List.of("task.labels.a=x", "task.title.x=y", "x", "=v", "a..b=v", ".a=v", "a.=v")) {
+            var run = fails("x", "render", "--template", "-", "--task", "T-0001", "--set", set);
+            assertTrue(run.problem().get("detail").toString().contains("--set"), run.stderr());
+        }
+    }
+
+    @Test
+    void withoutATaskTheVarsHoldTheBriefAboveTheWorkspaceConfig() throws IOException {
+        brief("{domain: invoices}");
+
+        var json = ok(template.stdin("{{ .vars.domain }} in {{ .vars.project }}"), "at-template", "render",
+                "--template", "-").jsonObject();
+
+        assertEquals("invoices in demo", json.get("prompt"));
+        var used = (List<?>) json.get("variables-used");
+        assertTrue(used.contains(Map.of("name", "vars.domain", "source", "brief")), used.toString());
+        assertTrue(used.contains(Map.of("name", "vars.project", "source", "workspace config")), used.toString());
     }
 
     @Test

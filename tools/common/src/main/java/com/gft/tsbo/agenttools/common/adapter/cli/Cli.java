@@ -178,11 +178,7 @@ public final class Cli {
         var source = print.source();
         String text;
         if (source.equals("-")) {
-            try {
-                text = new String(services.stdin().readAllBytes(), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                throw new UncheckedIOException("Cannot read stdin", e);
-            }
+            text = readStdin();
         } else if (source.startsWith("@")) {
             var path = services.environment().workingDirectory().resolve(source.substring(1)).normalize();
             text = services.files().read(path).orElseThrow(() -> ToolException.usage("--format print: names '"
@@ -194,6 +190,14 @@ public final class Cli {
             return Templates.builder().build().parse(PRINT, text);
         } catch (TemplateException e) {
             throw ToolException.usage("--format print: the template does not parse: " + e.getMessage());
+        }
+    }
+
+    private String readStdin() {
+        try {
+            return new String(services.stdin().readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read stdin", e);
         }
     }
 
@@ -305,6 +309,7 @@ public final class Cli {
         private final OutputFormat format;
         private final LocalCalls calls;
         private boolean stopped;
+        private String stdin;
 
         Context(Config config, Optional<Workspace> workspace, Logger logger, Operation operation,
                 OutputFormat format, LocalCalls calls) {
@@ -354,6 +359,14 @@ public final class Cli {
         @Override
         public TextFiles files() {
             return services.files();
+        }
+
+        @Override
+        public String stdin() {
+            if (stdin == null) {
+                stdin = readStdin();
+            }
+            return stdin;
         }
 
         @Override

@@ -6,8 +6,9 @@ info:
   description: |
     Renders Prompt Templates (Go text/template) into Prompts. Templates are found along the Template Search
     Path (template.search-path in the Workspace config, placeholders {group} and {role}), or given as
-    path:<file>. Variables: task.*, group.*, inputs.* from --task (rendered by at-task), and vars.*
-    merged from Workspace config, Brief, Group, Task, --vars and --var (highest).
+    path:<file>; render also takes it from stdin with --template -. Variables: task.*, group.*, inputs.* from
+    --task (rendered by at-task), and vars.* merged from Workspace config, Brief, Group, Task, --vars and --var;
+    --set <path>=<value> then overrides any path (highest).
 tags:
   - name: at-template
     description: Render Prompt Templates into Prompts.
@@ -31,6 +32,13 @@ paths:
           in: query
           description: A JSON or YAML file of variables, put into vars.*.
           schema: {type: string}
+        - name: set
+          in: query
+          description: >-
+            A value as <path>=<value> at a full dot path of the data (task.title=..., inputs.spec.body=...,
+            vars.k=...), applied after --task, --vars and --var; creates missing maps, replaces what is there,
+            a string.
+          schema: {type: array, items: {type: string}}
         - $ref: '#/components/parameters/TemplatePath'
         - $ref: '#/components/parameters/Group'
         - $ref: '#/components/parameters/Role'
@@ -43,7 +51,7 @@ paths:
                 type: object
                 properties:
                   prompt: {type: string}
-                  template: {type: string, description: The file rendered.}
+                  template: {type: string, description: 'The file rendered, or - for a template from stdin.'}
                   variables-used:
                     type: array
                     items: {type: object, description: '{name, source}'}
@@ -91,7 +99,9 @@ components:
     Template:
       name: template
       in: query
-      description: Template name looked up along the search path, or path:<file>; defaults to the Task's template.
+      description: >-
+        Template name looked up along the search path, or path:<file>, or - for stdin (render only); defaults
+        to the Task's template.
       schema: {type: string}
     Task:
       name: task

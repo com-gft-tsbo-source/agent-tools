@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
 import java.util.ArrayList;
@@ -62,6 +63,13 @@ public final class RenderTask {
     public RenderTask(Map<String, Object> configVars, Supplier<Map<String, Object>> briefVars) {
         this.configVars = configVars;
         this.briefVars = briefVars;
+    }
+
+    /** The {@code vars} without a Task: the Workspace config and the Brief above it, with their sources. */
+    public Vars workspaceVars() {
+        return new Vars(new LayeredVars<>(configVars, briefVars, Map.of()),
+                new LayeredVars<>(sources(configVars, "workspace config"), () -> sources(briefVars.get(), "brief"),
+                        Map.of()));
     }
 
     /**

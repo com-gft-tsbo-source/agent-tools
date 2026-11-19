@@ -98,6 +98,11 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         return taskList(context).promptData(task);
     }
 
+    @Override
+    public Vars workspaceVars(InvocationContext context) {
+        return taskList(context).workspaceVars();
+    }
+
     /** {@code task-filter} and {@code group-filter}: the built-in types, and those of the Workspace when found. */
     @Override
     public List<String> values(String name, InvocationContext context) {
