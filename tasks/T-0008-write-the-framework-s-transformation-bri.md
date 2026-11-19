@@ -4,9 +4,9 @@ handle: T-0008
 type: task
 title: Write the framework's Transformation Brief
 status: open
-revision: 7
+revision: 8
 created: 2026-11-11T13:57:59.837409200Z
-updated: 2026-11-19T09:45:25.966409500Z
+updated: 2026-11-19T17:45:32.254307100Z
 author: agent:meta
 refs:
   - id: T-01M75EDBCCSNPX4FMGYVZZPX23
@@ -35,12 +35,68 @@ attempts: 0
 blockers: []
 template: work-on-task
 inputs:
-  - glob: architecture/VISION.md
-    name: vision
+  - name: decision
+    glob: architecture/roadmap/tickets/068-the-framework-s-transformation-brief.md
+  - name: self-hosting
+    glob: architecture/roadmap/tickets/010-self-hosting-workspace.md
+  - name: prompt-inventory
+    glob: architecture/roadmap/tickets/009-prompt-inventory.md
+  - name: plugins
+    glob: architecture/roadmap/tickets/062-adapted-upstream-skills.md
+  - name: phase
+    glob: architecture/roadmap/phase-2-specs-and-documents.md
+  - name: vision
+    glob: architecture/VISION.md
+  - name: readme
+    glob: architecture/README.md
+  - name: whitelist
+    glob: WHITELIST.md
+  - name: schema
+    glob: dist/types/brief.schema.json
+  - name: adr1
+    id: ADR-0001
+  - name: adr2
+    id: ADR-0002
+  - name: adr3
+    id: ADR-0003
+  - name: adr4
+    id: ADR-0004
+  - name: adr5
+    id: ADR-0005
+  - name: adr6
+    id: ADR-0006
 outputs:
   - type: brief
 ---
-A brief (kind creation) derived from architecture/VISION.md: Java 21, the Whitelist, the GNU motto, Clean Architecture, target stack, target architecture given. See architecture/roadmap/phase-2-specs-and-documents.md and the tickets it links.
+Write the framework's Transformation Brief: a `brief` Document of kind `creation` with a given target architecture, derived from the `vision` input. The decisions are in the `decision` input ([The framework's Transformation Brief](architecture/roadmap/tickets/068-the-framework-s-transformation-brief.md)), which refines item 2 of the `self-hosting` input. The Brief is a working input: from P3 on, the generic prompts read everything project-specific from it, so an Agent that has never read VISION.md must be able to work from it alone. This Task changes no code and no file outside `docs/brief/`.
+
+## Scope
+
+1. **Create** the Brief with `at-doc create --type brief --title "agent-tools framework" --body @<file>`, the JSON request holding `fields` and `refs`. Read the `schema` input first; `kind` and `target-architecture` are required.
+2. **Frontmatter**, exactly as `decision` item 3 lists it:
+   - `kind: creation`, `target-architecture: given`.
+   - `goals`: the seven product-level goals of item 3, worded as there. No phase deliverables: the phases are the Groups of the Transformation Plan (T-0009).
+   - `constraints`: the eight hard rules of item 3. Check each against the `vision`, `whitelist` and ADR inputs; ask with `blocker add` if one contradicts them.
+   - `target-stack`: `Java OpenJDK 21`, `Maven`, `JUnit 5`. Not the Whitelist's libraries.
+   - No `language`, no `vars`.
+3. **Refs**: `derives-from` T-0008 (the output requires it), and `depends-on` ADR-0001 to ADR-0006, named `adr1` to `adr6`.
+4. **Body**, in exactly these four sections, written for an Agent that reads only the Brief:
+   - `## Purpose`: what the framework is and who uses it, in one or two paragraphs.
+   - `## Target architecture`: the Tools and their jobs (from `vision` and `readme`), the layers inside each Tool, the two plugins of the `agent-tools` marketplace (`plugins` input, item 2), the Workspace layout. Link `architecture/README.md` inline instead of copying its tree.
+   - `## Principles`: VISION's other design principles as context (readable output, whole lists, named after the task, Frontends, facts are not Documents, Agent Commands, outputs as a contract, state changes only through transitions, generic prompts, plain files, strict but extensible Documents, cheap to interrupt, large inputs in small Tasks, approved means frozen), each in a sentence or two. Cite ADRs reference-style by the ref names, e.g. `[ADR-0001][adr1]` for two identities and `[ADR-0003][adr3]` for stop the line.
+   - `## Out of scope`: third-party applications, git in the product, anything specific to a Test Project.
+   Cite ADRs only through the named refs; link VISION.md, README.md and WHITELIST.md as plain inline links. Add no Evidence Anchors. Do not add a `brief.body.md` skeleton.
+5. **Record** the body edit with `at-doc revise <BRIEF> --revision <n>`.
+
+## Checks
+
+There are no tests, since no code changes. Run `mvn verify` once, only to build `dist/`. Then:
+
+- `at-doc lint <BRIEF>` reports no errors; fix and `revise` until it does.
+- `at-doc show <BRIEF> --format md` reads well: the lists, the four sections, the resolved refs.
+- `at-doc submit <BRIEF> --revision <n>` moves it to review; then `at-task finish`.
+
+Do not approve the Brief. After the finish the human reviews the Task with a Review Report and then approves the Brief with `at-doc approve`, which meets P2's "done when" 8. Name both steps in the finish summary.
 
 ## History
 
@@ -51,3 +107,4 @@ A brief (kind creation) derived from architecture/VISION.md: Java 21, the Whitel
 - 2026-11-12T11:28:15.346943600Z agent:meta — updated inputs, outputs
 - 2026-11-17T13:57:14.381948700Z agent:meta — updated depends-on
 - 2026-11-19T09:45:25.964870600Z agent:meta — updated depends-on
+- 2026-11-19T17:45:32.254307100Z agent:meta — updated outputs, inputs, description

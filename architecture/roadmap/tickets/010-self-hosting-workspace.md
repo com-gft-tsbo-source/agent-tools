@@ -13,6 +13,8 @@ The framework is developed with its own Tools. Where does the Workspace live tha
 
 ## Resolution
 
+> Amended by [The framework's Transformation Brief](068-the-framework-s-transformation-brief.md): the framework's Brief (item 2) is a working input for P3's generic prompts, drafted by an Agent and approved by the human; its goals, constraints, body and refs are fixed there.
+
 **Reframing from the human**: the framework does **Transformations**, of three kinds — `migration` (something → something), `creation` (nothing → something; building this framework is one), `documentation` (something → documentation). Renamed throughout: Migration Plan → **Transformation Plan** (type key `transformation-plan`, template `meta/transformation-plan`), Migration Brief → **Transformation Brief** (type key `brief`, new field `kind`). Glossary: Transformation, Migration, Creation, Documentation Transformation.
 
 1. **Location**: the framework repository root **is** its Workspace (kind `creation`): `.agent-tools/` at the root, Documents in `docs/<type>/`, Tasks in `tasks/`, Run records in `runs/`; Target Source = `tools/`, `prompts/`. `architecture/` stays the human-curated narrative (VISION, README, Build Roadmap) and holds no Documents.
