@@ -3,10 +3,10 @@ id: T-01M7MFYJF51D6A6G5AQ7PPSVKQ
 handle: T-0020
 type: task
 title: Snapshot enrich targets under the current Run's key
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-17T10:13:27.161381400Z
-updated: 2026-11-19T14:34:35.830577700Z
+updated: 2026-11-19T14:46:16.668026800Z
 author: agent:meta
 refs: []
 group: p2
@@ -61,3 +61,8 @@ Test-first, end to end through CliHarness in a scratch Workspace with an `enrich
 
 - 2026-11-17T10:13:27.139660Z agent:meta — created
 - 2026-11-19T14:34:35.830577700Z agent:meta — updated description, inputs, outputs
+- 2026-11-19T14:39:28.283243500Z agent:coder [open → in-progress] — started
+- 2026-11-19T14:40:45.979993300Z agent:coder — Tests first: CliHarness.at(Instant) for a later clock; RecoveryCliTest checks the key without --run, that a later start and each Run keep their own snapshot, and that run lives only while in progress with the ending History line naming it. All five fail as expected; the R1 test shows the overwrite.
+- 2026-11-19T14:43:20.687962000Z agent:coder — Implemented: start takes one instant for started and the key (Handle plus started without - and :, never the run field); finish, failedRun and raiseBlocker on a running Task remove run; TaskListContext.edited falls back to the run before the transition; schema description of run updated. RecoveryCliTest and mvn verify green.
+- 2026-11-19T14:43:22.563937900Z agent:coder [in-progress → in-review] — finished: Each start keeps its own enrich snapshot (Run key, or Handle plus start instant) and run ends with its Run; beyond the outputs, review the new CliHarness.at(Instant) in common's test-jar.; waiting for review
+- 2026-11-19T14:46:16.668026800Z human:tsbo [in-review → done] — approved in REVIEW-0023

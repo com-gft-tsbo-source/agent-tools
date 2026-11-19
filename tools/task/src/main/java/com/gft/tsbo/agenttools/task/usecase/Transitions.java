@@ -192,7 +192,10 @@ final class Transitions {
         if (!reasons.isEmpty()) {
             throw new ToolException(Problem.rejected(t.handle() + " is not ready.").with("reasons", reasons));
         }
-        var enriched = snapshotEnriched(t, run, order);
+        // One instant for both, so the snapshot's key can be found again from started.
+        String started = context.now();
+        var enriched = snapshotEnriched(t, run != null ? run : t.handle() + "-" + started.replaceAll("[-:]", ""),
+                order);
         // The revisions before the first start; a later Run only needs the targets to exist (Outputs as a contract).
         boolean record = !t.fm().containsKey("enriched") && !enriched.isEmpty()
                 && !History.finishedOnce(context.tasks().read(t.id()).document().body());
@@ -201,7 +204,7 @@ final class Transitions {
             if (record) {
                 fm.put("enriched", enriched);
             }
-            fm.put("started", context.now());
+            fm.put("started", started);
             fm.put("lease-until", Timestamps.format(context.clock().instant()
                     .plus(Duration.ofMinutes(context.settings().leaseMinutes()))));
             if (run != null) {
@@ -254,15 +257,18 @@ final class Transitions {
         String history = "finished" + (summary == null ? "" : ": " + summary) + (review ? "; waiting for review" : "");
         return change(t, t.revision(), history, fm -> {
             fm.put("status", (review ? TaskState.IN_REVIEW : TaskState.DONE).text());
+            fm.remove("run");
             fm.remove("started");
             fm.remove("lease-until");
             fm.remove("enriched");
         });
     }
 
-    /** Where {@code start} keeps the state of each enriched Document before the Run. */
-    private Path before(Entry t, String run, String targetHandle) {
-        String key = run != null ? run : t.string("run").orElse(t.handle().toString());
+    /**
+     * Where {@code start} keeps the state of each enriched Document before the Run: under the Run, or without one
+     * under the Handle and the start, so no start overwrites an earlier one (Snapshot keys and the end of a Run).
+     */
+    private Path before(String key, String targetHandle) {
         return context.workspace().root().resolve("runs").resolve(key).resolve("before").resolve(targetHandle + ".md");
     }
 
@@ -271,14 +277,14 @@ final class Transitions {
      *
      * @return each target's revision before the Run, by Document ID, for {@code enriched}
      */
-    private Map<String, Object> snapshotEnriched(Entry t, String run, PlannedOrder order) {
+    private Map<String, Object> snapshotEnriched(Entry t, String key, PlannedOrder order) {
         var enriched = new LinkedHashMap<String, Object>();
         for (var output : readiness.outputs(t, order)) {
             if (output.get("mode") != null && output.get("id") instanceof String id) {
                 var target = context.documents().find(id).orElseThrow(() -> new ToolException(
                         Problem.rejected("The enrich target " + id + " of " + t.handle() + " does not exist.")));
                 var text = context.files().read(context.workspace().root().resolve(target.path())).orElse("");
-                context.files().write(before(t, run, target.handle()), text);
+                context.files().write(before(key, target.handle()), text);
                 enriched.put(target.id(), target.revision());
             }
         }
@@ -366,6 +372,7 @@ final class Transitions {
                 fm -> {
                     fm.put("status", TaskState.OPEN.text());
                     fm.put("attempts", attempts);
+                    fm.remove("run");
                     fm.remove("started");
                     fm.remove("lease-until");
                     if (attempts > limit) {
@@ -388,6 +395,7 @@ final class Transitions {
             fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), raisedBy, question));
             if (TaskState.IN_PROGRESS.text().equals(fm.get("status"))) {
                 fm.put("status", TaskState.OPEN.text());
+                fm.remove("run");
                 fm.remove("started");
                 fm.remove("lease-until");
             }

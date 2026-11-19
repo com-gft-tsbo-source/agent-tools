@@ -132,7 +132,7 @@ class RecoveryCliTest {
         spec("draft", 1, "");
         ok("create", "--body", "{\"title\": \"Extend\", \"outputs\": [{\"id\": \"SPEC-0001\", \"mode\": \"enrich\"}]}");
         ok("next", "--claim");
-        assertTrue(Files.exists(ws.resolve("runs/T-0001/before/SPEC-0001.md")));
+        assertTrue(Files.exists(ws.resolve("runs/T-0001-20261110T090000.000000000Z/before/SPEC-0001.md")));
         assertTrue(task().contains("enriched:\n  SPEC-01JDXK3R5Q8MZ7T2V9W4C6B0N1: 1\n"), task());
         var failed = cli.run("at-task", "finish", "T-0001");
         assertEquals(5, failed.exit());
@@ -158,6 +158,84 @@ class RecoveryCliTest {
         assertTrue(task().contains("enriched:\n  SPEC-01JDXK3R5Q8MZ7T2V9W4C6B0N1: 1\n"), task());
         assertEquals("done", json("finish", "T-0001").get("status"));
         assertFalse(task().contains("enriched:"), task());
+    }
+
+    @Test
+    void aStartWithoutRunSnapshotsUnderTheHandleAndItsStart() throws IOException {
+        spec("draft", 1, "");
+        ok("create", "--body", "{\"title\": \"Extend\", \"outputs\": [{\"id\": \"SPEC-0001\", \"mode\": \"enrich\"}]}");
+
+        var started = json("next", "--claim");
+
+        assertEquals("2026-11-10T09:00:00.000000000Z", started.get("started"));
+        assertTrue(Files.exists(ws.resolve("runs/T-0001-20261110T090000.000000000Z/before/SPEC-0001.md")));
+        assertFalse(task().contains("\nrun:"), task());
+    }
+
+    @Test
+    void aLaterStartKeepsTheSnapshotTakenBeforeTheFailedRun() throws IOException {
+        spec("draft", 1, "");
+        ok("create", "--body", "{\"title\": \"Extend\", \"outputs\": [{\"id\": \"SPEC-0001\", \"mode\": \"enrich\"}]}");
+        ok("next", "--claim");
+        var first = ws.resolve("runs/T-0001-20261110T090000.000000000Z/before/SPEC-0001.md");
+        String before = Files.readString(first);
+        assertEquals(5, cli.run("at-task", "finish", "T-0001").exit());
+        spec("draft", 2, "");
+
+        cli.at(CliHarness.NOW.plusSeconds(3600));
+        ok("next", "--claim");
+
+        assertEquals(before, Files.readString(first));
+        var second = ws.resolve("runs/T-0001-20261110T100000.000000000Z/before/SPEC-0001.md");
+        assertTrue(Files.readString(second).contains("revision: 2"), Files.readString(second));
+    }
+
+    @Test
+    void eachRunKeepsItsOwnSnapshot() throws IOException {
+        spec("draft", 1, "");
+        ok("create", "--body", "{\"title\": \"Extend\", \"outputs\": [{\"id\": \"SPEC-0001\", \"mode\": \"enrich\"}]}");
+        ok("next", "--claim", "--run", "R1");
+        String before = Files.readString(ws.resolve("runs/R1/before/SPEC-0001.md"));
+        assertEquals(5, cli.run("at-task", "finish", "T-0001").exit());
+        spec("draft", 2, "");
+
+        ok("next", "--claim");
+        ok("release", "T-0001", "--outcome", "aborted");
+        ok("next", "--claim", "--run", "R2");
+
+        assertEquals(before, Files.readString(ws.resolve("runs/R1/before/SPEC-0001.md")));
+        assertTrue(Files.readString(ws.resolve("runs/R2/before/SPEC-0001.md")).contains("revision: 2"));
+    }
+
+    @Test
+    void runExistsOnlyWhileTheTaskIsInProgressAndTheEndingLineNamesIt() {
+        ok("create", "--body", "{\"title\": \"Done\", \"review\": \"none\"}");
+        ok("create", "--body", "{\"title\": \"Reviewed\", \"review\": \"human\"}");
+        ok("create", "--body", "{\"title\": \"Failing\", \"outputs\": [{\"path\": \"out.txt\"}]}");
+        ok("create", "--title", "Blocked");
+        ok("create", "--title", "Released");
+
+        ok("start", "T-0001", "--revision", "1", "--run", "R1");
+        assertEquals("R1", json("show", "T-0001").get("run"));
+        assertEquals("done", json("finish", "T-0001").get("status"));
+        ok("start", "T-0002", "--revision", "1", "--run", "R2");
+        assertEquals("in-review", json("finish", "T-0002").get("status"));
+        ok("start", "T-0003", "--revision", "1", "--run", "R3");
+        assertEquals(5, cli.run("at-task", "finish", "T-0003").exit());
+        ok("start", "T-0004", "--revision", "1", "--run", "R4");
+        ok("blocker", "add", "T-0004", "--question", "Which way?");
+        ok("start", "T-0005", "--revision", "1", "--run", "R5");
+        ok("release", "T-0005", "--run", "R5", "--outcome", "aborted");
+
+        var ends = Map.of("T-0001", "finished", "T-0002", "finished", "T-0003", "failed run",
+                "T-0004", "blocker raised", "T-0005", "released");
+        ends.forEach((handle, text) -> {
+            var task = json("show", handle);
+            assertFalse(task.containsKey("run"), task.toString());
+            String run = "R" + handle.charAt(handle.length() - 1);
+            assertTrue(task.get("history").toString().contains(" run " + run + " [in-progress → "),
+                    handle + " " + text + ": " + task.get("history"));
+        });
     }
 
     private String task() {

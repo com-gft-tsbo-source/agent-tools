@@ -201,7 +201,9 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
             if (testRender && e.isTask()) {
                 testRender(fm, body, order());
             }
-            String run = fm.get("run") instanceof String r ? r : null;
+            // A transition that ends a Run removes run; its line still names that Run.
+            String run = fm.get("run") instanceof String r ? r
+                    : doc.frontmatter().get("run") instanceof String ended ? ended : null;
             String from = doc.frontmatter().get("status") instanceof String s ? s : null;
             String to = fm.get("status") instanceof String s ? s : null;
             return new Document(fm, History.append(body, now(), settings.author(), run, from, to, history));
