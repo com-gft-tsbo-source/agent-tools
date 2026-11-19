@@ -21,6 +21,8 @@ To decide:
 
 ## Resolution
 
+> Amended by [Templates from stdin and overrides in at-template render](064-template-stdin-and-overrides.md): `at-template render --set <path>=<value>` comes after `--var` and overrides any path, `task.*`, `group.*` and `inputs.*` included; without `--task`, `vars` are Workspace config → Brief (item 6).
+
 > Amended by [Managing Groups](024-managing-groups.md): `group.add` is renamed `group create`; `group list`, `show`, `disable`, `enable`, `delete` added; Group status is `enabled | disabled`.
 
 > Amended by [Document and Task List details settled while building P1a](022-document-details-from-p1a.md): a Group's `status` is always `defined`; `order` stores Group order changed by `reorder`.
