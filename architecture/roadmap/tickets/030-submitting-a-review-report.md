@@ -16,6 +16,8 @@ blocked_by: [7, 23]
 
 ## Resolution
 
+> Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): the draft refusal names `at-doc submit <Handle> --revision n` again, the Agent's path (item 1).
+
 > Amended by [The review Executable](053-the-review-executable.md): the draft refusal names `at-review submit <Handle> --revision n`, which submits the Review Report and links it in one command (item 1).
 
 > Amended by [Refusing an unsubmitted Review Report](042-refusing-an-unsubmitted-review-report.md): the status comes from the entry of `at-task`'s one `find`, not from `show`; a `superseded` Review Report is refused too; the refusal names the real Handle and revision; REVIEW-0012 is approved by the human with `at-doc approve`.

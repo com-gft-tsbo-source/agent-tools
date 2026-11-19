@@ -21,6 +21,8 @@ Driven by the P2 Task T-0001 in the repo Workspace.
 
 ## Resolution
 
+> Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): `at-doc` writes every type of the store; `at-spec` (and `at-review`) are Frontends over a subset of its types, without Agent Commands, and refuse types outside their subset naming the covering Frontend and `at-doc` (items 3 and 8).
+
 > Amended by [The review Executable](053-the-review-executable.md): the `doc` Tool has a third Executable `at-review`, which writes `review-report`; `at-doc` no longer writes it (items 2 and 3).
 
 > Amended by [Moving the ADRs into docs/](045-moving-the-adrs-into-docs.md): `import` copies, so `architecture/adr/` is deleted after a clean import; every active file's links are updated, closed tickets, done Tasks and Documents keep theirs; there are no hand-written specs (item 10).

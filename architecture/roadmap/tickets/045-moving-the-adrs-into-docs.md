@@ -13,6 +13,8 @@ blocked_by: [23]
 
 ## Resolution
 
+> Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): Agents write ADRs through `at-doc` (`create --type adr`, `revise`, `submit`); `at-spec` is the humans' Frontend for specs and ADRs.
+
 Proposed by the agent, decided by the human while detailing T-0007. Amends [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (item 10). No new term, no ADR.
 
 1. **The move**: `at-spec import architecture/adr`, and after a clean import the directory `architecture/adr/` is deleted as a whole. No stub stays behind: a stub would invite new hand-written ADRs there.
