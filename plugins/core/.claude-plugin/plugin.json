@@ -1,0 +1,6 @@
+{
+  "name": "agent-tools-core",
+  "version": "0.1.0",
+  "description": "The agent-tools Tools and the skills that work with them: grilling, wayfinder, domain-modeling, research, prototype and setup, adapted from mattpocock/skills.",
+  "author": { "name": "Thomas Brunko" }
+}

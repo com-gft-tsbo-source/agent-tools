@@ -1,0 +1,6 @@
+{
+  "name": "agent-tools-framework",
+  "version": "0.1.0",
+  "description": "The agent-tools migration framework: Prompt Templates, Types, Agents and commands. Builds on agent-tools-core.",
+  "author": { "name": "Thomas Brunko" }
+}

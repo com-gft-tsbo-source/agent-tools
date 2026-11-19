@@ -37,6 +37,10 @@ The ticket or ADR is the single source of truth. Read it before implementing or 
 
 Reopen the Wayfinder map (`/mattpocock-skills:wayfinder architecture/roadmap/map.md`) with a new ticket, rather than editing an existing resolution. Conventions for editing planning docs are in `architecture/CLAUDE.md`.
 
+## Adapted upstream skills
+
+`plugins/core/skills/` holds skills adapted from `mattpocock/skills` ([Adapted upstream skills](architecture/roadmap/tickets/062-adapted-upstream-skills.md)). Edit the adapted skill and record why in its `ADAPTATIONS.md`, then run `scripts/skills/refresh.sh` to regenerate its patch; never edit `upstream/` or `patches/` by hand. A new upstream release comes in with `scripts/skills/update.sh [<tag>]`. Activate the pre-commit hook that runs `scripts/skills/check.sh` once per clone: `git config core.hooksPath scripts/hooks`.
+
 ## Git workflow
 
 Work branch off `main` → commits → PR to `main`. Create the PR with the `gh` CLI at `C:\Users\tsbo\Apps\gh\bin\gh.exe` (not on `PATH`): push the branch, write the body to a file in the scratchpad, then `& "C:\Users\tsbo\Apps\gh\bin\gh.exe" pr create --base main --title '…' --body-file <file>`. Check first with `gh pr list --head <branch>`, since the user may already have opened one.
