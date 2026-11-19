@@ -14,6 +14,7 @@ class ScopeTest {
         assertEquals("at-doc", Scope.owner("finding"));
         assertEquals("at-task", Scope.owner("group"));
         assertEquals("at-prompt-runner", Scope.owner("run"));
+        assertEquals("at-review", Scope.owner("review-report"));
         assertEquals("at-doc", Scope.owner("workspace-defined"), "a Workspace type belongs to the documentation");
     }
 
@@ -25,6 +26,11 @@ class ScopeTest {
         assertFalse(Scope.DOC.writes("adr"));
         assertFalse(Scope.DOC.writes("task"));
         assertTrue(Scope.DOC.includes("adr"));
+        assertTrue(Scope.REVIEW.writes("review-report"));
+        assertFalse(Scope.DOC.writes("review-report"));
+        assertFalse(Scope.REVIEW.writes("finding"));
+        assertFalse(Scope.REVIEW.includes("finding"));
+        assertTrue(Scope.DOC.includes("review-report"));
     }
 
     @Test

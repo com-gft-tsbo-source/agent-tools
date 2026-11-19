@@ -514,7 +514,7 @@ final class Transitions {
 
     /**
      * Only a Review Report in review or approved carries a verdict (Refusing an unsubmitted Review Report); at-task
-     * never changes it, the reviewer submits it with at-doc.
+     * never changes it, the reviewer submits it with at-review, which links it in the same command.
      */
     private void checkSubmitted(Documents.Item report) {
         String status = String.valueOf(report.status());
@@ -522,7 +522,7 @@ final class Transitions {
             return;
         }
         String detail = switch (status) {
-            case "draft" -> report.handle() + " is a draft; submit it first: at-doc submit " + report.handle()
+            case "draft" -> report.handle() + " is a draft; submit it first: at-review submit " + report.handle()
                     + " --revision " + report.revision();
             case "superseded" -> report.handle() + " is superseded; its verdict has been replaced, link its "
                     + "successor instead.";

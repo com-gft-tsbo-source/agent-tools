@@ -1,0 +1,32 @@
+package com.gft.tsbo.agenttools.doc.port;
+
+import java.util.Map;
+
+/**
+ * The Task List, which {@code at-task} owns: {@code at-review} reads the reviewed Task's state and hands the verdict
+ * of a Review Report to it only through this port (The review Executable).
+ */
+public interface Tasks {
+
+    /** One Task as {@code at-task show} gives it. */
+    record Task(String id, String handle, String state) {
+
+        public boolean inReview() {
+            return "in-review".equals(state);
+        }
+    }
+
+    /**
+     * @param ref a Handle or Document ID
+     * @throws com.gft.tsbo.agenttools.common.domain.ToolException when there is no such Task
+     */
+    Task show(String ref);
+
+    /**
+     * Links the Review Report to the Task; its verdict decides done or rework ({@code at-task review submit}).
+     *
+     * @return the Task as {@code at-task} returns it
+     * @throws com.gft.tsbo.agenttools.common.domain.ToolException with {@code at-task}'s exit code when it refuses
+     */
+    Map<String, Object> submitReview(String task, String report);
+}
