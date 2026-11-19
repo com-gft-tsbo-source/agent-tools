@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Writing drafts by an Executable of the doc Tool, each only for its own types (Spec/ADR tool and document store):
+ * Writing drafts by an Executable of the doc Tool, each only for the types it covers (Spec/ADR tool and document store):
  * {@code create} and {@code reanchor} (Extensible frontmatter and references). A draft edit raises
  * {@code revision} and folds in pending hand edits.
  */
@@ -66,7 +66,7 @@ public final class Drafts {
      * {@code {handle, id, type, title, status, revision, path}}: writes a draft with its body skeleton, the title
      * filled in. Refs given by Handle are stored as Document IDs where the store knows them.
      *
-     * @throws ToolException usage (exit 2) for an unknown type, another Executable's type, a malformed
+     * @throws ToolException usage (exit 2) for an unknown type, a type the scope does not cover, a malformed
      *                       {@code ref} or a field the Tool sets; rejected (exit 5) for a ref to a Document that is
      *                       not in the store or a break of the type's rules; nothing is written then
      */
@@ -75,10 +75,8 @@ public final class Drafts {
         var type = types.type(draft.type()).orElseThrow(() -> ToolException.usage("Unknown Document Type '"
                 + draft.type() + "'; known are " + new TreeSet<>(types.types().stream().map(DocumentType::name)
                         .toList()) + "."));
-        if (!scope.writes(type.name())) {
-            String owner = Scope.owner(type.name());
-            throw ToolException.usage(scope.executable() + " does not write " + type.name() + ". "
-                    + (Scope.stored(type.name()) ? "Use " + owner + " create." : owner + " writes it."));
+        if (!scope.covers(type.name())) {
+            throw ToolException.usage(scope.refusal(type.name(), "create"));
         }
         var reserved = new TreeSet<>(draft.fields().keySet());
         reserved.retainAll(RESERVED);
@@ -155,8 +153,8 @@ public final class Drafts {
      * {@code {handle, path, revision, anchors: [{name, path, lines, hash, changed}]}}: re-hashes every Evidence
      * Anchor of a draft after checking that its file and lines still exist.
      *
-     * @throws ToolException usage (exit 2) for another Executable's type, rejected (exit 5) for a frozen Document
-     *                       (no draft, or one with an open successor), a hand edit of a Tool field or an anchor
+     * @throws ToolException usage (exit 2) for a type the scope does not cover, rejected (exit 5) for a frozen
+     *                       Document (no draft, or one with an open successor), a hand edit of a Tool field or an anchor
      *                       that is gone, conflict (exit 4) on a stale revision
      */
     public Map<String, Object> reanchor(Scope scope, String idOrHandle, long revision) {

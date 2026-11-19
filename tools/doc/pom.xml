@@ -13,7 +13,7 @@
 
   <artifactId>doc</artifactId>
   <name>doc</name>
-  <description>The doc Tool (at-doc, at-spec): specs, ADRs and all other Documents of a Workspace.</description>
+  <description>The doc Tool (at-doc, with the Frontends at-spec and at-review): specs, ADRs, Review Reports and all other Documents of a Workspace.</description>
 
   <dependencies>
     <dependency>

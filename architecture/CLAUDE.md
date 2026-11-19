@@ -10,7 +10,7 @@
 
 ## ADRs and specs
 
-They are Documents in `../docs/adr/` and `../docs/spec/`, written only through the doc Tool ([Moving the ADRs into docs/](roadmap/tickets/045-moving-the-adrs-into-docs.md)); never write one by hand. Agents use `at-doc`; `at-spec` is the humans' Frontend for the same commands ([Expressive Executables for humans](roadmap/tickets/054-expressive-executables-for-humans.md)). Until T-0027 is built, `at-doc` still refuses specs and ADRs: use `at-spec` with the same commands.
+They are Documents in `../docs/adr/` and `../docs/spec/`, written only through the doc Tool ([Moving the ADRs into docs/](roadmap/tickets/045-moving-the-adrs-into-docs.md)); never write one by hand. Agents use `at-doc`; `at-spec` is the humans' Frontend for the same commands ([Expressive Executables for humans](roadmap/tickets/054-expressive-executables-for-humans.md)).
 
 1. An Agent runs `at-doc create --type adr --title "…"` (or `--type spec`, refs with `--ref <rel>=<Handle>`). The file gets the house body skeleton.
 2. It edits the body in the file, then records the edit with `at-doc revise <Handle> --revision n`.

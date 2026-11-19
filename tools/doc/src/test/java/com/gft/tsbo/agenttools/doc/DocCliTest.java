@@ -732,8 +732,9 @@ class DocCliTest {
 
             fails(4, "revision 1, not 7", "at-spec", "reanchor", "SPEC-0004", "--revision", "7");
             fails(5, "SPEC-0001 is approved; only a draft", "at-spec", "reanchor", "SPEC-0001", "--revision", "1");
-            fails(2, "at-doc reanchor BRIEF-0001", "at-spec", "reanchor", "BRIEF-0001", "--revision", "1");
-            fails(2, "at-spec reanchor SPEC-0004", "at-doc", "reanchor", "SPEC-0004", "--revision", "1");
+            fails(2, "BRIEF-0001 is a brief, which at-spec does not cover. Use at-doc reanchor BRIEF-0001.", "at-spec",
+                    "reanchor", "BRIEF-0001", "--revision", "1");
+            fails(5, "SPEC-0001 is approved; only a draft", "at-doc", "reanchor", "SPEC-0001", "--revision", "1");
             fails(5, "src/gone.c", "at-doc", "reanchor", "BRIEF-0002", "--revision", "1");
             assertEquals(1L, ((Map<?, ?>) ok("at-doc", "show", "BRIEF-0002").jsonObject().get("frontmatter"))
                     .get("revision"));
@@ -833,10 +834,10 @@ class DocCliTest {
         }
 
         @Test
-        void refusesAnotherExecutablesTypeNamingIt() {
-            fails(2, "at-spec", "at-doc", "create", "--type", "spec", "--title", "Parser");
-            fails(2, "at-task", "at-doc", "create", "--type", "task", "--title", "Work");
-            fails(2, "Use at-review create", "at-doc", "create", "--type", "review-report", "--title", "Review");
+        void refusesAnotherToolsTypeNamingIt() {
+            fails(2, "at-doc does not cover task. at-task writes it.", "at-doc", "create", "--type", "task",
+                    "--title", "Work");
+            fails(2, "at-prompt-runner writes it", "at-doc", "create", "--type", "run", "--title", "Run");
             fails(2, "Unknown Document Type 'memo'", "at-doc", "create", "--type", "memo", "--title", "Memo");
         }
 
@@ -1015,10 +1016,11 @@ class DocCliTest {
 
             assertEquals(2, run.exit(), run.stderr());
             var detail = String.valueOf(run.problem().get("detail"));
-            assertTrue(detail.contains("incoming/adr/brief.md (brief)"), detail);
-            assertTrue(detail.contains("at-doc import"), detail);
+            assertTrue(detail.contains("at-spec imports only the types it covers"), detail);
+            assertTrue(detail.contains("incoming/adr/brief.md (brief): use at-doc import"), detail);
             assertEquals(List.of("ADR-0001"), handles("at-spec", "list", "--type", "adr"));
-            fails(2, "at-spec import", "at-doc", "import", "incoming/adr/0002-cli.md");
+            assertEquals(1L, ok("at-doc", "import", "incoming/adr/0002-cli.md").jsonObject().get("imported"),
+                    "at-doc imports an ADR");
         }
 
         @Test
@@ -1102,7 +1104,9 @@ class DocCliTest {
 
         @Test
         void refusesDocumentsOfAtDocsContext() {
-            fails(2, "at-doc show BRIEF-0001", "at-spec", "show", "BRIEF-0001");
+            fails(2, "BRIEF-0001 is a brief, which at-spec does not cover. Use at-doc show BRIEF-0001.", "at-spec",
+                    "show", "BRIEF-0001");
+            fails(2, "Use at-doc lint BRIEF-0001.", "at-spec", "lint", "BRIEF-0001");
             assertEquals(2, run("at-spec", "list", "--type", "brief").exit());
         }
 

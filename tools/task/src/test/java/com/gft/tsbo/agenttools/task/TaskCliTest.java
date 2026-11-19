@@ -160,7 +160,7 @@ class TaskCliTest {
                 long task = revision("T-0001");
                 var run = submit(report);
                 assertEquals(5, run.exit(), run.stderr());
-                assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-review submit " + report
+                assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-doc submit " + report
                         + " --revision 1"), run.stderr());
                 assertTrue(run.problem().get("status") instanceof Long, run.stderr());
                 assertEquals("in-review", json("show", "T-0001").get("status"));
@@ -216,7 +216,7 @@ class TaskCliTest {
             String report = draft("approved");
             var run = submit(report, "--format", "md");
             assertEquals(5, run.exit(), run.stderr());
-            assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-review submit " + report
+            assertTrue(run.stderr().contains(report + " is a draft; submit it first: at-doc submit " + report
                     + " --revision 1"), run.stderr());
         }
     }

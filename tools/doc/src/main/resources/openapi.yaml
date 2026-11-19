@@ -5,17 +5,21 @@ info:
   x-tool: doc
   description: |
     The Documents of a Workspace in <ws>/docs/<type>/, with the index .agent-tools/index/documents.json
-    (Spec/ADR tool and document store, Document queries, The review Executable). at-spec works on specs and ADRs,
-    at-review on Review Reports, at-doc on all other Documents and reads the whole store. Every call refreshes the
-    index from the files that changed.
-    Operations marked x-agent are Agent Commands. Documents are named by Handle (SPEC-0007) or Document ID.
+    (Spec/ADR tool and document store, Document queries, The review Executable, Expressive Executables for
+    humans). at-doc reads and writes every type of the store, specs, ADRs and Review Reports included; it is the
+    Executable for Agents. at-spec (specs and ADRs) and at-review (Review Reports) are Frontends for humans over
+    the same store and use cases, in the vocabulary of one context; a type outside their subset is refused
+    (exit 2) naming the Frontend that covers it, if any, and at-doc. Tasks, Groups, Sets, Loops and Runs are
+    other Tools' and refused by every Executable here. Every call refreshes the index from the files that changed.
+    Operations marked x-agent are Agent Commands; only at-doc has them. Documents are named by Handle (SPEC-0007)
+    or Document ID.
 tags:
   - name: at-doc
     description: Read and write the Documents of a Transformation.
   - name: at-spec
-    description: Write and read the specs and ADRs of a Transformation.
+    description: The humans' Frontend for the specs and ADRs of a Transformation.
   - name: at-review
-    description: Write the Review Reports of a Transformation and hand their verdicts to at-task.
+    description: The humans' Frontend for the Review Reports of a Transformation; hands their verdicts to at-task.
 paths:
   /document-queries:
     get:
@@ -68,10 +72,11 @@ paths:
       operationId: create
       tags: [at-doc]
       x-agent: true
-      summary: Create a draft of one of at-doc's types with its body skeleton and return its path.
+      summary: Create a draft of any type of the store with its body skeleton and return its path.
       description: |
-        For brief, analysis, transformation-plan and finding; another type is refused (exit 2)
-        with the Executable that writes it. The body is the type's skeleton (<ws>/.agent-tools/types/<type>.body.md,
+        For every type of the store, spec, adr and review-report included (a Review Report takes
+        --ref reviews=<Task> and --field verdict=...; at-review create checks the Task besides); a Task, Group,
+        Set, Loop or Run is refused (exit 2) naming the Executable that writes it. The body is the type's skeleton (<ws>/.agent-tools/types/<type>.body.md,
         else the built-in one; empty without one) with {{.title}} filled in; edit the draft in the file. Refs by
         Handle are stored as Document IDs, refs to Tasks keep the Handle. A ref to a Document missing from the
         store or a break of the type's schema is rejected (exit 5) and nothing is written; at-doc schema <type>
@@ -141,7 +146,10 @@ paths:
         Handle). Checks the effective schema, that refs resolve (refs to Tasks, Groups and Runs only by form),
         declared rels, body link names, Evidence Anchors (stale-evidence; an error on drafts, a warning
         otherwise), unnormalised Handles, evidence pointing at Documents and Finding Kinds (kind-mismatch, the
-        same severities as stale-evidence). With errors, the issues come in the problem details.
+        same severities as stale-evidence). A Review Report has exactly one reviews ref, to a Task, and a Task
+        has one open Review Report (an error on the newer of two in draft or review, by created, then Handle;
+        a supersedes chain counts as one).
+        With errors, the issues come in the problem details.
       parameters:
         - $ref: '#/components/parameters/Documents'
       responses:
@@ -202,8 +210,7 @@ paths:
       x-agent: true
       summary: Re-hash the Evidence Anchors of a draft after checking that they still exist.
       description: |
-        Only for drafts of at-doc's types (brief, analysis, transformation-plan, finding); an
-        approved Document stays frozen and is superseded instead. Counts as a draft edit: revision + 1, and
+        Only for drafts; an approved Document stays frozen and is superseded instead. Counts as a draft edit: revision + 1, and
         hand edits are folded in.
       parameters:
         - $ref: '#/components/parameters/Document'
@@ -216,11 +223,11 @@ paths:
       operationId: revise
       tags: [at-doc]
       x-agent: true
-      summary: Record the hand edits of a draft of at-doc's types as a new revision; without one nothing changes.
+      summary: Record the hand edits of a draft as a new revision; without one nothing changes.
       description: |
         Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
         revision + 1. Only for a draft without an open successor; a frozen one is refused (exit 5). After a
-        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -232,10 +239,10 @@ paths:
       operationId: submit
       tags: [at-doc]
       x-agent: true
-      summary: Submit a draft of at-doc's types for review (draft to review), recorded in submitted.
+      summary: Submit a draft for review (draft to review), recorded in submitted.
       description: |
         Refused (exit 5) on the errors lint reports for the Document, e.g. stale-evidence, with the issues in the
-        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -246,12 +253,12 @@ paths:
     post:
       operationId: approve
       tags: [at-doc]
-      summary: Approve a draft or reviewed Document of at-doc's types, recorded in approved.
+      summary: Approve a draft or reviewed Document, recorded in approved.
       description: |
         Refused (exit 5) on the errors lint reports for the Document, e.g. a hand edit after submit. Every
         Document behind it in its supersedes chain that is not superseded yet becomes superseded, naming its
         direct successor; a hand edit of a Tool field in one of them refuses the approve and nothing is written.
-        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -262,9 +269,9 @@ paths:
     post:
       operationId: rework
       tags: [at-doc]
-      summary: Send a reviewed Document of at-doc's types back to draft, recorded in reworked.
+      summary: Send a reviewed Document back to draft, recorded in reworked.
       description: |
-        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -275,13 +282,13 @@ paths:
     post:
       operationId: supersede
       tags: [at-doc]
-      summary: Start a new draft that supersedes a draft, reviewed or approved Document of at-doc's types.
+      summary: Start a new draft that supersedes a draft, reviewed or approved Document.
       description: |
         The new draft gets a new Handle and copies title, refs, evidence, the type's own fields and the body, plus
         a supersedes ref; its author is the caller. The old Document stays as it is, frozen, and becomes
         superseded only when the new one is approved. One open successor at a time: a second one is refused
         (exit 5, naming it). Evidence Anchors are copied with their hashes, so a stale one rejects the
-        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-spec.
+        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -292,14 +299,14 @@ paths:
     post:
       operationId: import
       tags: [at-doc]
-      summary: Import hand-written Documents of at-doc's types from a file or directory, all or none.
+      summary: Import hand-written Documents of any type of the store from a file or directory, all or none.
       description: |
         A Markdown file, or every *.md directly in a directory. Each file keeps its frontmatter and, when free,
         its Handle, and gets a Document ID and revision 1; a date-only created becomes that day's start in UTC.
         A taken or missing Handle gets the next free one (renumbered names the one given); refs and relative
         body links among the source's files follow, other relative links are rewritten to stay valid from
-        docs/<type>/. The source stays where it is. A source holding another Executable's type is refused as a
-        whole (exit 2, naming each file and its Executable). A file without frontmatter or type, with an id or
+        docs/<type>/. The source stays where it is. A source holding a type of another Tool is refused as a
+        whole (exit 2, naming each file and the Executable that writes it). A file without frontmatter or type, with an id or
         revision of its own, with a ref to a missing Document or breaking its type's schema rejects the import
         (exit 5, every violation per file); nothing is written then.
       parameters:
@@ -338,10 +345,9 @@ paths:
     post:
       operationId: spec.create
       tags: [at-spec]
-      x-agent: true
       summary: Create a draft spec or ADR with its body skeleton and return its path.
       description: |
-        Like at-doc create, for spec and adr; another type is refused (exit 2) with a hint to at-doc create.
+        Like at-doc create, for spec and adr; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
         The body is the type's skeleton with {{.title}} filled in; edit the draft in the file, then revise it.
       requestBody:
         required: true
@@ -357,7 +363,7 @@ paths:
       tags: [at-spec]
       x-cli-objects: true
       summary: Show one spec or ADR with its frontmatter and body.
-      description: Another type is refused (exit 2) with a hint to at-doc show.
+      description: A type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
       responses:
@@ -367,11 +373,10 @@ paths:
     get:
       operationId: spec.lint
       tags: [at-spec]
-      x-agent: true
       summary: Check specs and ADRs against every rule; each issue has a severity, errors exit 5.
       description: |
-        The checks of at-doc lint, for specs and ADRs only; without arguments all of them. Another type is
-        refused (exit 2) with a hint to at-doc lint.
+        The checks of at-doc lint, for specs and ADRs only; without arguments all of them. A type outside its
+        subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Documents'
       responses:
@@ -381,11 +386,11 @@ paths:
     post:
       operationId: spec.reanchor
       tags: [at-spec]
-      x-agent: true
       summary: Re-hash the Evidence Anchors of a draft spec or ADR after checking that they still exist.
       description: |
         Only for drafts; an approved one stays frozen and is superseded instead. Counts as a draft edit:
-        revision + 1, and hand edits are folded in. Another type is refused (exit 2) with a hint to at-doc.
+        revision + 1, and hand edits are folded in. A type outside its subset is refused (exit 2) naming the
+        Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -396,12 +401,11 @@ paths:
     post:
       operationId: spec.revise
       tags: [at-spec]
-      x-agent: true
       summary: Record the hand edits of a draft spec or ADR as a new revision; without one nothing changes.
       description: |
         Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
         revision + 1. Only for a draft without an open successor; a frozen one is refused (exit 5). After a
-        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -412,11 +416,10 @@ paths:
     post:
       operationId: spec.submit
       tags: [at-spec]
-      x-agent: true
       summary: Submit a draft spec or ADR for review (draft to review), recorded in submitted.
       description: |
         Refused (exit 5) on the errors lint reports for the Document, e.g. stale-evidence, with the issues in the
-        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -432,7 +435,7 @@ paths:
         Refused (exit 5) on the errors lint reports for the Document, e.g. a hand edit after submit. Every
         Document behind it in its supersedes chain that is not superseded yet becomes superseded, naming its
         direct successor; a hand edit of a Tool field in one of them refuses the approve and nothing is written.
-        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -445,7 +448,7 @@ paths:
       tags: [at-spec]
       summary: Send a reviewed spec or ADR back to draft, recorded in reworked.
       description: |
-        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -462,7 +465,7 @@ paths:
         a supersedes ref; its author is the caller. The old Document stays as it is, frozen, and becomes
         superseded only when the new one is approved. One open successor at a time: a second one is refused
         (exit 5, naming it). Evidence Anchors are copied with their hashes, so a stale one rejects the
-        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with a hint to at-doc.
+        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -477,8 +480,8 @@ paths:
       description: |
         Like at-doc import, for specs and ADRs: each file keeps its frontmatter and, when free, its Handle, and
         gets a Document ID and revision 1; refs and relative body links follow renumbered files. The source
-        stays where it is. Another type in the source refuses it as a whole (exit 2, with a hint to at-doc
-        import); a file that is no Document or breaks the rules rejects it (exit 5, every violation per file).
+        stays where it is. Another type in the source refuses it as a whole (exit 2, naming per file the Frontend
+        that covers it, if any, and at-doc import); a file that is no Document or breaks the rules rejects it (exit 5, every violation per file).
       parameters:
         - $ref: '#/components/parameters/Source'
       responses:
@@ -509,7 +512,6 @@ paths:
     post:
       operationId: review.create
       tags: [at-review]
-      x-agent: true
       summary: Create a draft Review Report for a Task under review and return its path.
       description: |
         Writes a reviews ref to the Task (as given) and the verdict; the title defaults to "Review of <Handle>".
@@ -529,10 +531,9 @@ paths:
     get:
       operationId: review.show
       tags: [at-review]
-      x-agent: true
       x-cli-objects: true
       summary: Show one Review Report with its frontmatter and body.
-      description: Another type is refused (exit 2) with a hint to at-doc show.
+      description: A type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
       responses:
@@ -542,11 +543,12 @@ paths:
     get:
       operationId: review.lint
       tags: [at-review]
-      x-agent: true
       summary: Check Review Reports against every rule; each issue has a severity, errors exit 5.
       description: |
         The checks of at-doc lint, for Review Reports only; without arguments all of them. A Review Report has
-        exactly one reviews ref, to a Task. Another type is refused (exit 2) with a hint to at-doc lint.
+        exactly one reviews ref, to a Task, and a Task has one open Review Report (an error on the newer of two in
+        draft or review). A type outside its subset is refused (exit 2) naming the Frontend that covers it, if
+        any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Documents'
       responses:
@@ -556,12 +558,11 @@ paths:
     post:
       operationId: review.reanchor
       tags: [at-review]
-      x-agent: true
       summary: Re-hash the Evidence Anchors of a draft Review Report after checking that they still exist.
       description: |
         Only for drafts; an approved one stays frozen and is superseded instead. Counts as a draft edit:
-        revision + 1, and hand edits are folded in. Another type is refused (exit 2) with the Executable that
-        writes it.
+        revision + 1, and hand edits are folded in. A type outside its subset is refused (exit 2) naming the
+        Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -572,11 +573,10 @@ paths:
     post:
       operationId: review.revise
       tags: [at-review]
-      x-agent: true
       summary: Record the hand edits of a draft Review Report as a new revision; without one nothing changes.
       description: |
         Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
-        revision + 1; a changed verdict is recorded this way. Only for a draft without an open successor; a frozen one is refused (exit 5). Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with the Executable that writes it.
+        revision + 1; a changed verdict is recorded this way. Only for a draft without an open successor; a frozen one is refused (exit 5). Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -587,15 +587,14 @@ paths:
     post:
       operationId: review.submit
       tags: [at-review]
-      x-agent: true
       summary: Submit a Review Report and link it to the Task it reviews; its verdict decides done or rework.
       description: |
         Asks at-task first whether the Task of the report's one reviews ref is in-review (exit 5 otherwise, nothing
         written). A draft is then submitted (draft to review, refused on lint errors), a report in review or
         approved only linked, through at-task review submit, called in-process. A superseded one is refused
         (exit 5), naming its successor. Not atomic: when at-task refuses, its exit code is kept and the report
-        stays in review; submit it again to link it. Fails with exit 4 on a stale revision; another type is
-        refused (exit 2) with the Executable that writes it.
+        stays in review; submit it again to link it. Fails with exit 4 on a stale revision; a type outside its
+        subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -614,7 +613,7 @@ paths:
       description: |
         Refused (exit 5) on the errors lint reports for the Document. Every Review Report behind it in its
         supersedes chain that is not superseded yet becomes superseded. Link the approved report with at-review
-        submit. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with the Executable that writes it.
+        submit. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -627,7 +626,7 @@ paths:
       tags: [at-review]
       summary: Send a reviewed Review Report back to draft, recorded in reworked.
       description: |
-        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with the Executable that writes it.
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -643,7 +642,7 @@ paths:
         The new draft gets a new Handle and copies title, refs, evidence, the verdict and the body, plus a
         supersedes ref; its author is the caller. The old one stays as it is, frozen, and becomes superseded only
         when the new one is approved. One open successor at a time: a second one is refused (exit 5, naming it).
-        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; another type is refused (exit 2) with the Executable that writes it.
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'

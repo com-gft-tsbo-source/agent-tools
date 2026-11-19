@@ -30,9 +30,9 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * Importing hand-written Documents into the store by an Executable of the doc Tool, only of its own types (Spec/ADR
- * tool and document store), all or none. A Document keeps its fields and, when free, its Handle; it gets a
- * Document ID and revision 1. The source stays where it is.
+ * Importing hand-written Documents into the store by an Executable of the doc Tool, only of the types it covers
+ * (Spec/ADR tool and document store), all or none. A Document keeps its fields and, when free, its Handle; it gets
+ * a Document ID and revision 1. The source stays where it is.
  */
 public final class Imports {
 
@@ -93,7 +93,7 @@ public final class Imports {
      * A date-only {@code created} becomes the start of that day in UTC.
      *
      * @throws ToolException not found (exit 3) for a missing source; usage (exit 2) for an empty one or one holding
-     *                       a type the Executable does not write, listing those files; rejected (exit 5) with
+     *                       a type the Executable does not cover, listing those files; rejected (exit 5) with
      *                       {@code files: [{source, violations}]} when a file is no Document or breaks its type's
      *                       rules. Nothing is written then.
      */
@@ -103,20 +103,18 @@ public final class Imports {
         var foreign = new ArrayList<Object>();
         var refusals = new ArrayList<String>();
         for (var s : sources) {
-            if (s.type != null && !scope.writes(s.type.name())) {
-                String owner = Scope.owner(s.type.name());
+            if (s.type != null && !scope.covers(s.type.name())) {
                 var view = new LinkedHashMap<String, Object>();
                 view.put("source", s.name);
                 view.put("type", s.type.name());
-                view.put("executable", owner);
+                view.put("executable", Scope.writers(s.type.name()).get(0));
                 foreign.add(view);
-                refusals.add(s.name + " (" + s.type.name() + "): " + (Scope.stored(s.type.name())
-                        ? "use " + owner + " import" : owner + " writes it"));
+                refusals.add(scope.importRefusal(s.name, s.type.name()));
             }
         }
         if (!foreign.isEmpty()) {
-            throw new ToolException(Problem.usage(scope.executable() + " imports only its own types, so the source "
-                    + "is refused as a whole: " + String.join("; ", refusals) + ". Nothing was written.")
+            throw new ToolException(Problem.usage(scope.executable() + " imports only the types it covers, so the "
+                    + "source is refused as a whole: " + String.join("; ", refusals) + ". Nothing was written.")
                     .with("files", foreign));
         }
         var index = store.index();
