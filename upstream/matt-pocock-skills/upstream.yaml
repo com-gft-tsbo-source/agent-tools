@@ -1,0 +1,15 @@
+# Pristine copies of upstream skills; never edit them by hand.
+# The adapted skills live in plugins/core/skills/<name>/, their diffs in patches/<name>.patch.
+# Updated only by scripts/skills/update (ticket 062).
+url: https://github.com/mattpocock/skills.git
+tag: v1.3.2
+commit: d1478fcb140db0b93c0c8df17bcfd311844749d0
+imported: 2026-11-19
+license: MIT
+skills:
+  grilling: skills/productivity/grilling
+  wayfinder: skills/engineering/wayfinder
+  domain-modeling: skills/engineering/domain-modeling
+  research: skills/engineering/research
+  prototype: skills/engineering/prototype
+  setup-matt-pocock-skills: skills/engineering/setup-matt-pocock-skills

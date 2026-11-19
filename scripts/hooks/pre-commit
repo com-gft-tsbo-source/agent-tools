@@ -1,0 +1,6 @@
+#!/bin/sh
+# Activated once per clone with: git config core.hooksPath scripts/hooks
+# Checks the adapted upstream skills when a commit touches them (ticket 062).
+if git diff --cached --name-only | grep -qE '^(upstream/|patches/|plugins/core/skills/|plugins/core/THIRD-PARTY-NOTICES\.md)'; then
+  exec bash "$(git rev-parse --show-toplevel)/scripts/skills/check.sh"
+fi
