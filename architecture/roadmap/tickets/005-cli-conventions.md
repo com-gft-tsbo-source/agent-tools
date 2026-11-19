@@ -15,6 +15,8 @@ Starting point from [OpenAPI to CLI mapping](004-openapi-cli-mapping.md): exit c
 
 ## Resolution
 
+> Amended by [Templates from stdin and overrides in at-template render](064-template-stdin-and-overrides.md): `at-template render --template -` reads the template from stdin (item 9).
+
 > Amended by [The Task graph](051-the-task-graph.md): the config key `common.graph.styles.<class>` overrides the Mermaid style of a graph class for `at-task graph` and `at-doc graph`; an unknown class is exit 2.
 
 > Amended by [Output fields and Print Templates](050-output-fields-and-print-templates.md): `--format fields:<f>,…` (a Markdown table of chosen fields) and `--format print:<template>` (a Print Template per object, inline, `@file` or `-` for stdin) on commands returning Tasks, Groups or Documents; both only on the command line, never from the config.
