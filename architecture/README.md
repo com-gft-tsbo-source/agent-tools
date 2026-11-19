@@ -1,6 +1,6 @@
 # Architecture
 
-See [VISION.md](VISION.md) for the big picture and [roadmap/](roadmap/map.md) for the Build Roadmap.
+See [VISION.md](VISION.md) for the big picture and [roadmap/](roadmap/map.md) for this repository's Roadmap.
 
 ## Repository layout
 
@@ -14,7 +14,7 @@ agent-tools/
 ├── architecture/
 │   ├── VISION.md
 │   ├── README.md           this file
-│   └── roadmap/            Build Roadmap: map, tickets, phase files
+│   └── roadmap/            Roadmap: map, tickets, phase files
 ├── research/               research notes behind tickets and phases, <slug>.md (planning input, not decisions)
 ├── tools/
 │   ├── CLAUDE.md           working notes for agents: build, adding a Tool, tests
