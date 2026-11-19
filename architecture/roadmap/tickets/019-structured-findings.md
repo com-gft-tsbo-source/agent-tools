@@ -20,6 +20,8 @@ Affects P1 deliverable 5 (built-in `finding` schema) and the P3 analyst template
 
 ## Resolution
 
+> Amended by [Naming the Finding Kind's schema in Prompts](066-naming-the-finding-kind-s-schema-in-prompts.md): Agents check a Finding before `finish` with `at-doc lint <Handle>`, the check `finish` runs, not `validate` (item 2); `work-on-task` names the kind's schema and these steps through the partial `_partials/finding-output`, which also takes the `checklists/finding` guidance of item 7 in P3 (items 3 to 7).
+
 > Amended by [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md): `finish` checks the Run's Findings with `at-doc lint` instead of its own kind check (still a Failed Run on errors) and approves them with `at-doc approve` (item 4).
 
 Term added to `CONTEXT.md`: Finding Kind. Amends [Sets and iteration](012-sets-and-iteration.md) (`finding` gains `kind` and `items`) and [Task model](007-task-model.md) (a Finding that violates its kind is a Failed Run, not an automatic Blocker). No ADR.
