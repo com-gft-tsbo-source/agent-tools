@@ -1,7 +1,7 @@
 ---
 kinds: [migration, creation, documentation]
 requires: [task.handle, task.title]
-agent-commands: [at-task start, at-task log, at-task blocker add, at-task finish]
+agent-commands: [at-task start, at-task log, at-task blocker add, at-task finish, at-doc schema, at-doc create, at-doc lint]
 ---
 # {{ .task.handle }}: {{ with index .task "display" }}{{ . }}{{ else }}{{ .task.title }}{{ end }}
 
@@ -35,5 +35,6 @@ What this Task promises to the human and to the Tasks after it; change other fil
 - {{ with index $o "path" }}the file {{ . }}{{ end }}{{ with index $o "type" }}a {{ . }} Document with a derives-from reference to the Task{{ with index $o "kind" }} (kind {{ . }}){{ end }}{{ end }}{{ with index $o "id" }}the draft {{ . }}, extended (enrich), with a derives-from reference to the Task{{ end }}
 {{- end }}
 {{- end }}
+{{- template "_partials/finding-output" . }}
 
 {{ template "_partials/at-task-commands" . }}

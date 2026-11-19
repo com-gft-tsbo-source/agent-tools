@@ -180,6 +180,7 @@ paths:
     get:
       operationId: schema
       tags: [at-doc]
+      x-agent: true
       summary: Print the effective schemas of Document Types, with the schema files each is built from.
       description: |
         Without a type, all of them in name order. finding also lists its Finding Kinds; with --kind its items
