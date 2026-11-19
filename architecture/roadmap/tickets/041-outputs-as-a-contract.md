@@ -13,6 +13,8 @@ T-0006's rework Run could not pass `finish`: every glob output must have changed
 
 ## Resolution
 
+> Amended by [Dropping unmarked History lines](067-dropping-unmarked-history-lines.md): item 12's rule is removed in P2 by T-0019; only marked lines count, and old Histories are not migrated.
+
 Proposed by the agent, decided by the human while T-0006 was blocked on it. Amends [Document identity and types](006-document-identity-and-types.md) (item 1), [Task model](007-task-model.md) (Inputs/outputs), [Sets and iteration](012-sets-and-iteration.md) (overlapping globs), [Recovering from aborted Runs](013-recovering-from-aborted-runs.md) (items 6, 7 and 8), [Document and Task List details settled while building P1a](022-document-details-from-p1a.md) (item 4) and [Reviewing a done Task](028-reviewing-a-done-task.md) (item 5). Term sharpened in `CONTEXT.md`: Output. Principle added to `VISION.md`.
 
 1. **What outputs are**: a Task's outputs name what it promises: the files and Documents a person or a follow-up Task relies on (roadmaps, tickets, ports, guides, Findings). They are its success test and its contract with what comes after, not a list of everything it touches; a Task may change other files as its work requires. A Task may have no outputs; then only its review checks it.
