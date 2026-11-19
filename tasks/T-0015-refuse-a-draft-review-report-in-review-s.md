@@ -9,10 +9,10 @@ created: 2026-11-12T17:06:23.066309800Z
 updated: 2026-11-17T10:54:35.391967300Z
 author: agent:meta
 refs:
-  - rel: depends-on
-    id: T-01M75EDBXVBS4069041CR026AX
-  - rel: depends-on
-    id: T-01M75EDCE4NE9V01FH8R9DRF5S
+  - id: T-01M75EDBXVBS4069041CR026AX
+    rel: depends-on
+  - id: T-01M75EDCE4NE9V01FH8R9DRF5S
+    rel: depends-on
 group: p2
 role: coder
 template: work-on-task

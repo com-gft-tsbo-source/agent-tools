@@ -316,7 +316,7 @@ final class Iteration {
                     round.put(as, items0.get(0));
                 }
                 round.put(indexAs, (long) r);
-                round.put("loop", Map.of("count", (long) rounds.size(), "index", (long) r));
+                round.put("loop", Entry.ordered("count", (long) rounds.size(), "index", (long) r));
                 String previous = null;
                 for (var step : steps) {
                     position++;
@@ -406,11 +406,12 @@ final class Iteration {
         if (Entry.TASK.equals(type)) {
             fields.put("rework", 0L);
         }
-        fields.put("iteration", Map.of("loop", loop.handle().toString(), "round", (long) roundIndex, "vars", round));
+        fields.put("iteration", Entry.ordered("loop", loop.handle().toString(), "round", (long) roundIndex,
+                "vars", round));
         var refs = new ArrayList<Map<String, Object>>();
-        refs.add(Map.of("id", loop.id(), "rel", "derives-from"));
+        refs.add(Entry.ordered("id", loop.id(), "rel", "derives-from"));
         if (previous != null) {
-            refs.add(Map.of("id", previous, "rel", "depends-on"));
+            refs.add(Entry.ordered("id", previous, "rel", "depends-on"));
         }
         String title = step.get("title") instanceof String t ? t : loop.title() + " " + type;
         String description = step.get("description") instanceof String d ? d : "";

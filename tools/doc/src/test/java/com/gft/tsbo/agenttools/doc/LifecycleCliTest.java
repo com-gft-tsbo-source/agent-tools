@@ -326,6 +326,8 @@ class LifecycleCliTest {
             assertEquals("Use records", fm.get("title"));
             assertEquals(List.of(Map.of("id", oldId, "rel", "supersedes")), fm.get("refs"));
             assertTrue(Files.readString(file(successor)).contains("Records are values."));
+            assertTrue(Files.readString(file(successor)).contains("refs:\n  - id: " + oldId + "\n    rel: supersedes\n"),
+                    Files.readString(file(successor)));
             fails(5, successor, "at-spec", "supersede", old, "--revision", "2");
             assertEquals("approved", fm(old).get("status"));
             passesLintAndValidate(successor);

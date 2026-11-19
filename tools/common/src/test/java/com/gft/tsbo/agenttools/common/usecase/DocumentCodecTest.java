@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.domain.DocumentFormatException;
 import com.gft.tsbo.agenttools.common.domain.MarkdownOutline;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -54,6 +55,62 @@ class DocumentCodecTest {
         var doc = codec.parse(text);
 
         assertEquals(doc, codec.parse(codec.format(doc)));
+    }
+
+    @Test
+    void formatWritesRefsInputsAndOutputsInTheirFixedKeyOrder() {
+        var ref = new LinkedHashMap<String, Object>();
+        ref.put("name", "base");
+        ref.put("rel", "depends-on");
+        ref.put("id", "T-0001");
+        var input = new LinkedHashMap<String, Object>();
+        input.put("extra", "x");
+        input.put("min-status", "draft");
+        input.put("glob", "docs/*.md");
+        input.put("id", "ADR-0001");
+        input.put("name", "review");
+        var output = new LinkedHashMap<String, Object>();
+        output.put("mode", "enrich");
+        output.put("path", "a.md");
+        output.put("other", "y");
+        output.put("kind", "spec");
+        var other = new LinkedHashMap<String, Object>();
+        other.put("vars", Map.of());
+        other.put("loop", "L-1");
+        var fm = new LinkedHashMap<String, Object>();
+        fm.put("title", "T");
+        fm.put("refs", List.of(ref));
+        fm.put("inputs", List.of(input));
+        fm.put("outputs", List.of(output));
+        fm.put("iteration", other);
+
+        var text = codec.format(new Document(fm, "# Body\n"));
+
+        assertEquals("""
+                ---
+                title: T
+                refs:
+                  - id: T-0001
+                    rel: depends-on
+                    name: base
+                inputs:
+                  - name: review
+                    id: ADR-0001
+                    glob: docs/*.md
+                    min-status: draft
+                    extra: x
+                outputs:
+                  - path: a.md
+                    kind: spec
+                    mode: enrich
+                    other: y
+                iteration:
+                  vars: {}
+                  loop: L-1
+                ---
+                # Body
+                """, text);
+        assertEquals(text, codec.format(codec.parse(text)), "a written file reads and writes back unchanged");
     }
 
     @Test

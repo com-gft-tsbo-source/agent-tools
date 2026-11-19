@@ -3,6 +3,7 @@ package com.gft.tsbo.agenttools.task.domain;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -135,6 +136,18 @@ public record Entry(DocumentIndex.Entry index) {
     @SuppressWarnings("unchecked")
     public static Map<String, Object> map(Object raw) {
         return raw instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+    }
+
+    /**
+     * A mapping of alternating keys and values that keeps their order, for maps written into a file
+     * ({@code Map.of} iterates in no fixed order).
+     */
+    public static Map<String, Object> ordered(Object... keysAndValues) {
+        var out = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            out.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return out;
     }
 
     /** The mappings in {@code raw}; empty if it is no list. */
