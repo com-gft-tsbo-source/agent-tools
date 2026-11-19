@@ -3,10 +3,10 @@ id: T-01M782ENH3H7RVJZPW4QG1ETRG
 handle: T-0014
 type: task
 title: Name the Finding Kind's schema in Prompts
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-11-12T14:26:41.332120800Z
-updated: 2026-11-19T16:28:23.553977300Z
+updated: 2026-11-19T16:39:49.704080200Z
 author: agent:meta
 refs:
   - id: T-01M75EDAYBT38V6RZFWDBQE0NS
@@ -70,3 +70,7 @@ Tests (item 8), test-first:
 - 2026-11-17T09:25:36.432855300Z agent:meta — updated outputs
 - 2026-11-17T09:39:05.389344900Z agent:meta — updated outputs
 - 2026-11-19T16:28:23.548078500Z agent:meta — updated description, inputs, outputs
+- 2026-11-19T16:31:55.432470900Z agent:coder [open → in-progress] — started
+- 2026-11-19T16:35:32.497303200Z agent:coder — Tests first in TemplateCliTest (Finding with kind, without kind, no Finding; lint accepts at-doc schema); x-agent on schema; partial _partials/finding-output called by work-on-task; mvn verify green; at-template lint --dir prompts clean; Prompt's create and lint steps tried in a scratch Workspace
+- 2026-11-19T16:35:35.223622400Z agent:coder [in-progress → in-review] — finished: work-on-task now walks an Agent through each Finding output (kind schema, create, leave the draft, at-doc lint) through the new partial _partials/finding-output, and at-doc schema is an Agent Command; beyond the outputs, look at the new TemplateCliTest cases and the lint test's at-doc schema check.; waiting for review
+- 2026-11-19T16:39:49.704080200Z human:tsbo [in-review → done] — approved in REVIEW-0026

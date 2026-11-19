@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.template;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
@@ -101,6 +102,48 @@ class TemplateCliTest {
         assertTrue(text.startsWith("# T-0001: Summarise\n"), text);
         assertTrue(text.contains("Summarise the module."), text);
         assertTrue(text.contains("- a finding Document with a derives-from reference to the Task"), text);
+    }
+
+    @Test
+    void theBuiltInTemplateWalksTheAgentThroughAFindingOfItsKind() {
+        ok(task, "at-task", "create", "--title", "Summarise", "--template", "work-on-task", "--body",
+                "{\"outputs\": [{\"type\": \"finding\", \"kind\": \"note\"}, {\"path\": \"notes.md\"}]}");
+
+        var text = ok(template, "at-template", "render", "--task", "T-0001", "--format", "text").stdout();
+
+        assertTrue(text.contains("\n## Findings\n"), text);
+        assertTrue(text.contains("`at-doc schema finding --kind note`"), text);
+        assertTrue(text.contains("`at-doc create --type finding --title \"<title>\" --field kind=note "
+                + "--ref derives-from=T-0001`"), text);
+        assertTrue(text.contains("`at-doc lint <its Handle>`"), text);
+        assertTrue(text.indexOf("## Outputs") < text.indexOf("## Findings")
+                && text.indexOf("## Findings") < text.indexOf("Report only through"), text);
+        assertFalse(text.contains("at-doc submit"), text);
+    }
+
+    @Test
+    void aFindingWithoutKindHasTheAgentChooseOne() {
+        ok(task, "at-task", "create", "--title", "Summarise", "--template", "work-on-task", "--body",
+                "{\"outputs\": [{\"type\": \"finding\"}]}");
+
+        var text = ok(template, "at-template", "render", "--task", "T-0001", "--format", "text").stdout();
+
+        assertTrue(text.contains("`at-doc schema finding` lists the Finding Kinds"), text);
+        assertTrue(text.contains("`at-doc schema finding --kind <kind>`"), text);
+        assertTrue(text.contains("--field kind=<kind> --ref derives-from=T-0001`"), text);
+        assertTrue(text.contains("`at-doc lint <its Handle>`"), text);
+    }
+
+    @Test
+    void aTaskWithoutAFindingOutputGetsNoFindingSection() {
+        ok(task, "at-task", "create", "--title", "Port", "--template", "work-on-task", "--body",
+                "{\"outputs\": [{\"path\": \"src/port.c\"}]}");
+
+        var text = ok(template, "at-template", "render", "--task", "T-0001", "--format", "text").stdout();
+
+        assertFalse(text.contains("Findings"), text);
+        assertFalse(text.contains("at-doc"), text);
+        assertTrue(text.contains("- the file src/port.c\n\nReport only through"), text);
     }
 
     @Test
@@ -258,6 +301,14 @@ class TemplateCliTest {
         assertEquals(List.of(), ok(template, "at-template", "lint", "--dir", shipped).json());
 
         Files.createDirectories(ws.resolve("prompts"));
+        Files.writeString(ws.resolve("prompts/schema.md"), """
+                ---
+                agent-commands: [at-doc schema]
+                ---
+                Run `at-doc schema finding --kind note` first.""");
+        assertEquals(List.of(), ok(template, "at-template", "lint", "--dir", "prompts").json());
+        Files.delete(ws.resolve("prompts/schema.md"));
+
         Files.writeString(ws.resolve("prompts/bad.md"), """
                 ---
                 role: wizard
