@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-19** a thirtieth time while detailing T-0027: [Detailing the human Frontends](tickets/065-detailing-the-human-frontends.md), resolved the same day.
+
 > **Reopened 2026-11-19** a twenty-ninth time while detailing T-0026: [Templates from stdin and overrides in at-template render](tickets/064-template-stdin-and-overrides.md), resolved the same day.
 
 > **Reopened 2026-11-19** a twenty-eighth time while detailing T-0020: [Snapshot keys and the end of a Run](tickets/063-snapshot-keys-and-the-end-of-a-run.md), resolved the same day.
@@ -150,6 +152,7 @@ Done when all three hold:
 - [Adapted upstream skills](tickets/062-adapted-upstream-skills.md): six skills of `mattpocock/skills` (grilling, wayfinder, domain-modeling, research, prototype, setup) kept pristine in `upstream/` and adapted in the `agent-tools-core` plugin, the adapted skill the source of truth, patches generated and checked by a pre-commit hook, updates by release tag with a three-way merge; Workspaces only, `CONTEXT.md` stays.
 - [Snapshot keys and the end of a Run](tickets/063-snapshot-keys-and-the-end-of-a-run.md): the `enrich` snapshot also serves P3's retry diff, so none is overwritten; `run` exists only while a Task is in progress and every end of a Run removes it; without `--run` the key is the Handle plus the start instant; the ending History line names its Run; snapshots stay.
 - [Templates from stdin and overrides in at-template render](tickets/064-template-stdin-and-overrides.md): for testing templates by hand and in shell scripts; `render --template -` reads stdin through a new `InvocationContext.stdin()`, `template` then reports `-`; repeatable `--set <path>=<value>` after `--var`, strings into maps only, missing maps created, also without `--task`, before `requires`, never affecting the lookup; `which` and `lint` unchanged; without `--task` the vars include the Brief.
+- [Detailing the human Frontends](tickets/065-detailing-the-human-frontends.md): one "does not cover" refusal form, built on `Scope`, on every path of a Frontend, naming only the owning Executable for other Tools' types; `at-doc create --type review-report` is generic and `at-doc submit` does not link; the lint error marks the newer open report (`created`, then Handle), `at-review create` keeps its exit 4; `x-agent` removed from the Frontends without a contract check; the generic Review Report flow is documented with P3's first Agent reviewer.
 
 Settled while charting (recorded in [VISION.md](../VISION.md)): Roadmap vs Transformation Plan; Agent vs Tool; headless Orchestrator looped by prompt-runner, stopping when the human is needed; Markdown-per-task with revisions (index layout refined in Document identity and types); Markdown + frontmatter documents; Workspace separate from framework repo; Maven + JUnit 5; separate Tools sharing `common`; pluggable AI-CLI runner (claude first); phase outline P0–P6 with P0 separate for review; Tool list.
 
