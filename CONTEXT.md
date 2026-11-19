@@ -245,6 +245,10 @@ _Avoid_: utility, script, agent
 One `at-<name>` command of a Tool, named after the task it serves; it offers only the operations that task needs and refuses work that belongs to another Executable's context.
 _Avoid_: command (that is one operation), binary, launcher
 
+**Frontend**:
+An Executable that covers a subset of another Executable's Document Types over the same store, in the vocabulary of one context, for humans; it has no Agent Commands and refuses types outside its subset. `at-spec` and `at-review` are Frontends of `at-doc`.
+_Avoid_: facade (a code-level term here), view, wrapper
+
 **Orchestrator**:
 The Agent that drives a Transformation: it delegates tasks to sub-agents via Tools, has Meta-Agents build those tasks, and loops in the human when information is missing, a blocker is raised, or a review state is reached.
 _Avoid_: controller, scheduler

@@ -18,6 +18,8 @@ Detailing T-0015 ([Submitting a Review Report](030-submitting-a-review-report.md
 
 ## Resolution
 
+> Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): the message names `at-doc submit` again (item 4).
+
 > Amended by [The review Executable](053-the-review-executable.md): the message names `at-review submit` instead of `at-doc submit` (item 4).
 
 > Amended by [No status field in the review submit refusal](043-no-status-field-in-the-review-submit-refusal.md): the refusal carries no extra field; `status` in a problem stays the RFC 9457 status code.
