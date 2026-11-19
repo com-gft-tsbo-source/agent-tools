@@ -3,10 +3,10 @@ id: T-01M7SMB03W7P3TXHP5M6XXWYFX
 handle: T-0028
 type: task
 title: Keep the key order of refs and inputs that the Tools write
-status: open
-revision: 1
+status: done
+revision: 9
 created: 2026-11-19T10:06:20.813894600Z
-updated: 2026-11-19T10:06:20.813894600Z
+updated: 2026-11-19T11:26:33.676670400Z
 author: agent:meta
 refs: []
 group: p2
@@ -33,14 +33,26 @@ outputs:
   - path: tools/task/src/main/java/com/gft/tsbo/agenttools/task/usecase/Iteration.java
   - path: tools/task/src/main/java/com/gft/tsbo/agenttools/task/usecase/Transitions.java
   - path: tools/doc/src/main/java/com/gft/tsbo/agenttools/doc/usecase/Lifecycle.java
-  - path: tasks/T-0010-p2-review.md
 vars:
   project: agent-tools
   kind: creation
   phase: P2
 rework: 0
-attempts: 0
-blockers: []
+attempts: 1
+blockers:
+  - id: B1
+    question: 'finish refuses because the output tasks/T-0010-p2-review.md has not
+      changed: commit 8ffabfc (Plan T-0028) had already put id before rel in all its
+      refs, so there is nothing to restore. Everything else is done and mvn verify
+      is green. Recommendation: drop T-0010 from the Task''s outputs (at-task update)
+      and let me finish again. Alternative: keep it and accept that this output was
+      met before the start.'
+    raised-by: agent:coder
+    raised: 2026-11-19T11:09:13.159067700Z
+    answer: 'The human agreed: drop tasks/T-0010-p2-review.md from the outputs, then
+      finish again.'
+    resolved-by: agent:coder
+    resolved: 2026-11-19T11:14:41.536789000Z
 ---
 Fix the key order of the maps the Tools write into frontmatter. `at-task create` and `at-task update --depends-on` write each `depends-on` ref as `{rel, id}` instead of `{id, rel}`, so an update rewrites every ref of the Task and its diff shows lines that did not change (seen on T-0008, T-0010, T-0027). The cause is `Map.of`, whose iteration order is unspecified, in maps that reach a file. Decided with the human (no ticket, no new term): fix both the call sites and the writer, and restore the files already written.
 
@@ -62,3 +74,13 @@ Test-first. `DocumentCodecTest`: refs, inputs and outputs given in a scrambled k
 ## History
 
 - 2026-11-19T10:06:20.786841600Z agent:meta — created
+- 2026-11-19T11:03:59.807402600Z agent:coder [open → in-progress] — started
+- 2026-11-19T11:07:58.686998900Z agent:coder — Codec writes refs/inputs/outputs keys in fixed order; call sites in Planning, Iteration (incl. vars.loop), Transitions, Lifecycle build ordered maps; tests red then green
+- 2026-11-19T11:09:04.598950400Z agent:coder — Restored id before rel in T-0002, T-0015, T-0016, T-0019, T-0023, T-0027 (T-0010 already fixed in 8ffabfc; docs/ clean); at-task show, at-task lint and at-doc lint unchanged
+- 2026-11-19T11:09:06.370607100Z agent:coder [in-progress → open] — failed run: The output tasks/T-0010-p2-review.md has not changed since the Task's first start.
+- 2026-11-19T11:09:13.159067700Z agent:coder — blocker raised: finish refuses because the output tasks/T-0010-p2-review.md has not changed: commit 8ffabfc (Plan T-0028) had already put id before rel in all its refs, so there is nothing to restore. Everything else is done and mvn verify is green. Recommendation: drop T-0010 from the Task's outputs (at-task update) and let me finish again. Alternative: keep it and accept that this output was met before the start.
+- 2026-11-19T11:14:41.536789000Z agent:coder — blocker B1 resolved: The human agreed: drop tasks/T-0010-p2-review.md from the outputs, then finish again.
+- 2026-11-19T11:14:50.526585300Z agent:coder — updated outputs
+- 2026-11-19T11:14:52.490083400Z agent:coder [open → in-progress] — started
+- 2026-11-19T11:14:59.343928400Z agent:coder [in-progress → in-review] — finished: The codec writes refs (id, rel, name) and inputs/outputs (name, id, path, glob, type, kind, mode, min-status, then the rest) in a fixed key order, the call sites in Planning, Iteration (also the vars.loop map an Instance Task stores), Transitions and the doc Lifecycle build ordered maps through the new Entry.ordered, and six Task files have id before rel again; for the reviewer: no other Map.of reaches a file (TypeRegistry's x-rels map is printed only), T-0010 needed no change since 8ffabfc restored it (dropped from the outputs with the human), and the inputs of T-0008 and T-0009 are written glob before name, so their next write will reorder them; waiting for review
+- 2026-11-19T11:26:33.676670400Z human:tsbo [in-review → done] — approved in REVIEW-0022

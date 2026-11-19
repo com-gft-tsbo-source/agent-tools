@@ -157,7 +157,10 @@ public final class Lifecycle {
                 }
             }
         }
-        refs.add(new LinkedHashMap<>(Map.of("id", stored.entry().id().toString(), "rel", "supersedes")));
+        var supersedes = new LinkedHashMap<String, Object>();
+        supersedes.put("id", stored.entry().id().toString());
+        supersedes.put("rel", "supersedes");
+        refs.add(supersedes);
         var fields = new LinkedHashMap<String, Object>();
         fm.forEach((key, value) -> {
             if (!DocumentStore.TOOL_FIELDS.contains(key) && !NOT_COPIED.contains(key)) {

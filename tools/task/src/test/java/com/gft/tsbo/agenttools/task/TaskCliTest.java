@@ -295,6 +295,59 @@ class TaskCliTest {
         }
     }
 
+    /** The maps at-task writes keep their key order in the file, so an edit changes only the lines it means. */
+    @Nested
+    class KeyOrder {
+
+        private String file(String handle) throws IOException {
+            try (var files = Files.list(ws.resolve("tasks"))) {
+                var path = files.filter(p -> p.getFileName().toString().startsWith(handle + "-")).findFirst()
+                        .orElseThrow();
+                return Files.readString(path);
+            }
+        }
+
+        private String refsBlock(String text) {
+            int start = text.indexOf("\nrefs:");
+            int end = text.indexOf("\n", text.indexOf("\n", start + 1) + 1);
+            while (end + 1 < text.length() && text.charAt(end + 1) == ' ') {
+                end = text.indexOf("\n", end + 1);
+            }
+            return text.substring(start, end);
+        }
+
+        @Test
+        void dependsOnRefsAreWrittenIdFirst() throws IOException {
+            ok("create", "--title", "One");
+            ok("create", "--title", "Two");
+            ok("create", "--title", "Three", "--depends-on", "T-0001");
+            String id1 = (String) json("show", "T-0001").get("id");
+            String id2 = (String) json("show", "T-0002").get("id");
+            assertTrue(file("T-0003").contains("refs:\n  - id: " + id1 + "\n    rel: depends-on\n"), file("T-0003"));
+
+            ok("update", "T-0003", "--revision", String.valueOf(revision("T-0003")), "--depends-on", "T-0001",
+                    "--depends-on", "T-0002");
+            String updated = file("T-0003");
+            assertTrue(updated.contains("refs:\n  - id: " + id1 + "\n    rel: depends-on\n  - id: " + id2
+                    + "\n    rel: depends-on\n"), updated);
+
+            ok("update", "T-0003", "--revision", String.valueOf(revision("T-0003")), "--title", "Drei");
+            assertEquals(refsBlock(updated), refsBlock(file("T-0003")));
+        }
+
+        @Test
+        void theReviewInputOfChangesRequestedIsWrittenNameFirst() throws IOException {
+            ok("create", "--title", "Build", "--review", "human");
+            ok("next", "--claim");
+            ok("finish", "T-0001");
+            review("REVIEW-0001", "N1", "T-0001", "changes-requested", "human:boss");
+            ok("review", "submit", "T-0001", "--report", "REVIEW-0001");
+
+            assertTrue(file("T-0001").contains("  - name: review\n    id: REVIEW-01JDXK3R5Q8MZ7T2V9W4C6B0N1\n"
+                    + "    min-status: draft\n"), file("T-0001"));
+        }
+    }
+
     @Nested
     class Lifecycle {
 

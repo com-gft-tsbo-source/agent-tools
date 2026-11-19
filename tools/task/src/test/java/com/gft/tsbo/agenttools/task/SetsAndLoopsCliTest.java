@@ -132,6 +132,21 @@ class SetsAndLoopsCliTest {
     }
 
     @Test
+    void anInstanceTaskIsWrittenWithItsKeysInOrder() throws IOException {
+        create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\"]}}");
+        String loop = (String) create("{\"type\": \"loop\", \"title\": \"Each\", \"for-each\": {\"set\": \"S-0001\"}, "
+                + "\"do\": [{\"title\": \"First\"}, {\"title\": \"Second\"}]}").get("id");
+        json("next");
+        String first = (String) json("show", "T-0001").get("id");
+        String second = Files.readString(ws.resolve("tasks/T-0002-second.md"));
+
+        assertTrue(second.contains("refs:\n  - id: " + loop + "\n    rel: derives-from\n  - id: " + first
+                + "\n    rel: depends-on\n"), second);
+        assertTrue(second.contains("iteration:\n  loop: L-0001\n  round: 0\n  vars:\n"), second);
+        assertTrue(second.contains("\n    loop:\n      count: 1\n      index: 0\n"), second);
+    }
+
+    @Test
     void aReduceTaskWaitsForAllInstancesAndSeesTheirOutputs() throws IOException {
         create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"x\", \"y\"]}}");
         create("{\"type\": \"loop\", \"title\": \"Each\", \"for-each\": {\"set\": \"S-0001\"}, "

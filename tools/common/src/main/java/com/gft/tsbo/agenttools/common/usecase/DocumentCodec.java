@@ -6,7 +6,9 @@ import com.gft.tsbo.agenttools.common.domain.MarkdownOutline;
 import com.gft.tsbo.agenttools.common.port.MarkdownParser;
 import com.gft.tsbo.agenttools.common.port.YamlCodec;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -16,6 +18,9 @@ import java.util.Map;
 public final class DocumentCodec {
 
     private static final String FENCE = "---";
+    private static final List<String> REF_KEYS = List.of("id", "rel", "name");
+    private static final List<String> IO_KEYS = List.of("name", "id", "path", "glob", "type", "kind", "mode",
+            "min-status");
 
     private final YamlCodec yaml;
     private final MarkdownParser markdown;
@@ -49,7 +54,34 @@ public final class DocumentCodec {
         if (document.frontmatter().isEmpty()) {
             return document.body();
         }
-        return FENCE + "\n" + yaml.write(document.frontmatter()) + FENCE + "\n" + document.body();
+        return FENCE + "\n" + yaml.write(ordered(document.frontmatter())) + FENCE + "\n" + document.body();
+    }
+
+    /** The frontmatter with the keys of each {@code refs}, {@code inputs} and {@code outputs} entry in their fixed order. */
+    private static Map<String, Object> ordered(Map<String, Object> frontmatter) {
+        var out = new LinkedHashMap<String, Object>(frontmatter);
+        out.computeIfPresent("refs", (k, v) -> entries(v, REF_KEYS));
+        out.computeIfPresent("inputs", (k, v) -> entries(v, IO_KEYS));
+        out.computeIfPresent("outputs", (k, v) -> entries(v, IO_KEYS));
+        return out;
+    }
+
+    private static Object entries(Object value, List<String> keys) {
+        if (!(value instanceof List<?> list)) {
+            return value;
+        }
+        var out = new ArrayList<Object>(list.size());
+        for (var item : list) {
+            if (item instanceof Map<?, ?> map) {
+                var entry = new LinkedHashMap<Object, Object>();
+                keys.stream().filter(map::containsKey).forEach(key -> entry.put(key, map.get(key)));
+                map.forEach(entry::putIfAbsent);
+                out.add(entry);
+            } else {
+                out.add(item);
+            }
+        }
+        return out;
     }
 
     public MarkdownOutline outline(Document document) {

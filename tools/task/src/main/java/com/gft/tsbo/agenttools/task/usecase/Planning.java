@@ -432,7 +432,7 @@ final class Planning {
             if (self != null && (target.id().equals(self.id()) || PlannedOrder.reaches(target, self.id(), byId))) {
                 throw new ToolException(Problem.rejected("depends-on " + target.handle() + " would make a cycle."));
             }
-            refs.add(Map.of("id", target.id(), "rel", "depends-on"));
+            refs.add(Entry.ordered("id", target.id(), "rel", "depends-on"));
         }
         return refs;
     }

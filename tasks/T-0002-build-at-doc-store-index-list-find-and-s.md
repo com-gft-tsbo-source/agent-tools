@@ -9,10 +9,10 @@ created: 2026-11-11T13:57:56.827797600Z
 updated: 2026-11-12T12:59:56.720389400Z
 author: agent:meta
 refs:
-  - rel: depends-on
-    id: T-01M75ED9XBCKMG3J9JD04A61S3
-  - rel: depends-on
-    id: T-01M77VXD4WW8HTEK1DM7NRTC4E
+  - id: T-01M75ED9XBCKMG3J9JD04A61S3
+    rel: depends-on
+  - id: T-01M77VXD4WW8HTEK1DM7NRTC4E
+    rel: depends-on
 group: p2
 role: coder
 rework: 0

@@ -9,8 +9,8 @@ created: 2026-11-13T11:38:09.863904Z
 updated: 2026-11-17T11:19:00.578440000Z
 author: agent:meta
 refs:
-  - rel: depends-on
-    id: T-01M75EDCE4NE9V01FH8R9DRF5S
+  - id: T-01M75EDCE4NE9V01FH8R9DRF5S
+    rel: depends-on
 group: p2
 role: coder
 template: work-on-task

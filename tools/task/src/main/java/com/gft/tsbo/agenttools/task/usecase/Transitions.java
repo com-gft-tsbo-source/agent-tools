@@ -503,7 +503,7 @@ final class Transitions {
             f.remove("agent-approval");
             var inputs = new ArrayList<Object>(Entry.maps(f.get("inputs")).stream()
                     .filter(i -> !"review".equals(i.get("name"))).toList());
-            inputs.add(Map.of("id", reportId, "name", "review", "min-status", "draft"));
+            inputs.add(Entry.ordered("name", "review", "id", reportId, "min-status", "draft"));
             f.put("inputs", inputs);
             if (rework > context.settings().reworkLimit()) {
                 f.put("blockers", withBlocker(Entry.maps(f.get("blockers")), "at-task",
