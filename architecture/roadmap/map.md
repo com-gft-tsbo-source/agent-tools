@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-19** a thirty-third time while detailing T-0008: [The framework's Transformation Brief](tickets/068-the-framework-s-transformation-brief.md), resolved the same day.
+
 > **Reopened 2026-11-19** a thirty-second time while detailing T-0019: [Dropping unmarked History lines](tickets/067-dropping-unmarked-history-lines.md), resolved the same day.
 
 > **Reopened 2026-11-19** a thirty-first time while detailing T-0014: [Naming the Finding Kind's schema in Prompts](tickets/066-naming-the-finding-kind-s-schema-in-prompts.md), resolved the same day.
@@ -159,6 +161,7 @@ Done when all three hold:
 - [Detailing the human Frontends](tickets/065-detailing-the-human-frontends.md): one "does not cover" refusal form, built on `Scope`, on every path of a Frontend, naming only the owning Executable for other Tools' types; `at-doc create --type review-report` is generic and `at-doc submit` does not link; the lint error marks the newer open report (`created`, then Handle), `at-review create` keeps its exit 4; `x-agent` removed from the Frontends without a contract check; the generic Review Report flow is documented with P3's first Agent reviewer.
 - [Naming the Finding Kind's schema in Prompts](tickets/066-naming-the-finding-kind-s-schema-in-prompts.md): `at-doc schema` is an Agent Command; a partial `_partials/finding-output` in `work-on-task` names, for each `type: finding` output, the kind's schema, `at-doc create` with the kind and the derives-from ref, leaving the draft to `finish`, and `at-doc lint` (the check `finish` runs, not `validate`) before `finish`; without a kind it lists the kinds.
 - [Dropping unmarked History lines](tickets/067-dropping-unmarked-history-lines.md): the transitional reading of unmarked History lines goes in P2 (T-0019, before the P2 review); only markers count; old Histories are not migrated, so a reworked old Task counts from its first marked start.
+- [The framework's Transformation Brief](tickets/068-the-framework-s-transformation-brief.md): a working input for P3's generic prompts, drafted by an Agent from VISION and approved by the human with `at-doc approve` after the Task's review; product-level goals incl. the plugin marketplace, eight hard constraints, target stack without the Whitelist's libraries, no `language`, no `vars`; body Purpose, Target architecture, Principles, Out of scope; ADRs as named `depends-on` refs, no Evidence Anchors.
 
 Settled while charting (recorded in [VISION.md](../VISION.md)): Roadmap vs Transformation Plan; Agent vs Tool; headless Orchestrator looped by prompt-runner, stopping when the human is needed; Markdown-per-task with revisions (index layout refined in Document identity and types); Markdown + frontmatter documents; Workspace separate from framework repo; Maven + JUnit 5; separate Tools sharing `common`; pluggable AI-CLI runner (claude first); phase outline P0–P6 with P0 separate for review; Tool list.
 
