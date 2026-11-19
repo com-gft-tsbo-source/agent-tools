@@ -1,6 +1,6 @@
 # Vision
 
-> Status: the Build Roadmap's map was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; reopened and closed again on 2026-11-12 to detail P2 ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md)); see [roadmap/map.md](roadmap/map.md). P0 is done and reviewed; P1 (P1a and P1b) is done; from P2 on, the work is tracked as Tasks in the repo's own Workspace. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [docs/adr/](../docs/adr/).
+> Status: the Map of this repository's Roadmap was reopened on 2026-11-10 for four tickets on extension points (frontmatter and references, Document queries, source inventory facts, structured Findings) and closed again the same day with all four resolved; reopened and closed again on 2026-11-12 to detail P2 ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md)); see [roadmap/map.md](roadmap/map.md). P0 is done and reviewed; P1 (P1a and P1b) is done; from P2 on, the work is tracked as Tasks in the repo's own Workspace. Vocabulary: [CONTEXT.md](../CONTEXT.md). Decisions that are hard to reverse: [docs/adr/](../docs/adr/).
 
 ## Goal
 

@@ -26,7 +26,7 @@ Both pages show abstracts only; the method details below are summarised from the
 
 ## Summary
 
-- **Small projects**: the current Build Roadmap is plausibly enough for a small, single-component codebase such as the Test Project. That is not yet proven: P2–P6 are still outlines, and the P3 end-to-end check is the first real test.
+- **Small projects**: the current Roadmap of agent-tools is plausibly enough for a small, single-component codebase such as the Test Project. That is not yet proven: P2–P6 are still outlines, and the P3 end-to-end check is the first real test.
 - **Large legacy codebases**: the framework's execution core fits the method well. The analysis side is too thin: it lacks a fact base, a reflexion computation, evidence anchors and element-level Document Types.
 - **Order of work**: finish the roadmap first, then add the method as an extension phase (P7). Almost all of it is additive. Four extension points, prepared early by tickets 016–019, avoid rework.
 

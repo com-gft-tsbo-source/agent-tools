@@ -22,13 +22,37 @@ _Avoid_: reverse engineering, analysis project
 
 ## Planning
 
-**Build Roadmap**:
-The phased plan for building this framework itself, kept in `architecture/roadmap/`.
-_Avoid_: roadmap (unqualified), plan
+**Roadmap**:
+One effort of deciding, kept by the `roadmap` Tool: a Destination, its Map and its Tickets; a Workspace may hold several, chained. This repository's own plan is the Roadmap of the Self-hosting Workspace.
+_Avoid_: Transformation Plan, Build Roadmap, plan
+
+**Map**:
+The index Document of a Roadmap: Destination, Notes, Not yet specified and Out of scope kept by hand, Decisions so far generated from the resolved Tickets.
+_Avoid_: roadmap file, board
+
+**Destination**:
+What reaching the end of a Roadmap looks like; fixes its scope. Reached by a human's judgement, which may leave fog behind.
+_Avoid_: goal, milestone
+
+**Ticket**:
+A question of a Roadmap whose resolution is a decision (research, prototype, grilling) or the errand that unblocks one; resolved once, in place.
+_Avoid_: Task, issue, job
+
+**Errand**:
+The Ticket type for work that must happen before a decision can be made; driven by an Agent or a human (`driver`).
+_Avoid_: task ticket, chore
+
+**Frontier**:
+The open, unblocked, unclaimed Tickets of a Roadmap.
+_Avoid_: backlog, ready tickets
+
+**Fog of war**:
+In-scope decisions that can be sensed but not yet phrased as a Ticket; kept as prose in the Map's Not yet specified.
+_Avoid_: backlog, later
 
 **Transformation Plan**:
 A Document the framework produces at runtime, together with a human, describing how one Transformation is carried out, organised into Groups.
-_Avoid_: Migration Plan, migration roadmap, roadmap
+_Avoid_: Migration Plan
 
 **Transformation Brief**:
 The human-authored Document stating a Transformation's kind, goals, constraints, target stack and whether the target architecture is given or still to be proposed; the first approved input of every Transformation Plan.
@@ -119,6 +143,10 @@ _Avoid_: parser, scanner, analyzer
 A unit of work assigned to one Agent, with declared input documents, expected output documents and dependencies on other Tasks.
 _Avoid_: job, ticket, issue
 
+**Dialogue**:
+A planned exchange with the human over one or more rounds, asked for by an Agent with `consult` while the Task is `awaiting-human`, and recorded in the Task's Dialogue section; part of the normal flow, unlike a Blocker.
+_Avoid_: Blocker, Q&A, chat
+
 **Output**:
 What a Task promises: a named file, a Document deriving from it, or an extended draft, which a person or a follow-up Task relies on; its success test, not a list of everything it touches.
 _Avoid_: deliverable, artifact, write scope
@@ -145,7 +173,7 @@ _Avoid_: backlog, queue, task file
 
 **Group**:
 An entry in the Task List, defined before the Tasks that belong to it, carrying a title, variables and default Task fields; usually one phase or wave of a Transformation Plan. A disabled Group keeps its Tasks but none of them is started until it is enabled again.
-_Avoid_: phase (reserved for the Build Roadmap), epic, wave
+_Avoid_: epic, wave
 
 **Default Group**:
 The Group every Task List has automatically, holding all Tasks created without an explicit Group.
@@ -196,7 +224,7 @@ _Avoid_: available task, unblocked task
 
 **Stage**:
 One of up to three consecutive parts of working on a Task (Preflight, Execute, Quality check), each its own Run with its own Prompt and role.
-_Avoid_: step (a Loop's inline Task definitions), phase (reserved for the Build Roadmap)
+_Avoid_: step (a Loop's inline Task definitions), phase (a Group of the Self-hosting Workspace's Transformation Plan)
 
 **Preflight**:
 The optional Stage before Execute that checks whether a Task is described well enough for its predecessors' actual results, and refines it if not.

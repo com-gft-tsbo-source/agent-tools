@@ -4,9 +4,9 @@ handle: T-0009
 type: task
 title: Write the framework's Transformation Plan
 status: open
-revision: 5
+revision: 6
 created: 2026-11-11T13:58:00.330217900Z
-updated: 2026-11-12T11:28:16.537295500Z
+updated: 2026-11-19T12:48:30.792962000Z
 author: agent:meta
 refs:
   - id: T-01M75EDBXVBS4069041CR026AX
@@ -21,12 +21,12 @@ attempts: 0
 blockers: []
 template: work-on-task
 inputs:
-  - glob: architecture/roadmap/phase-*.md
-    name: phases
+  - name: phases
+    glob: architecture/roadmap/phase-*.md
 outputs:
   - type: transformation-plan
 ---
-A transformation-plan whose Groups are the phases P2-P6, derived from the phase files; the Build Roadmap stays the human narrative ('Self-hosting Workspace' item 2). See architecture/roadmap/phase-2-specs-and-documents.md and the tickets it links.
+A transformation-plan whose Groups are the phases P2-P6, derived from the phase files; this repository's Roadmap stays the human narrative ('Self-hosting Workspace' item 2). See architecture/roadmap/phase-2-specs-and-documents.md and the tickets it links.
 
 ## History
 
@@ -35,3 +35,4 @@ A transformation-plan whose Groups are the phases P2-P6, derived from the phase 
 - 2026-11-12T09:20:23.911776Z agent:meta — updated depends-on
 - 2026-11-12T11:27:13.210698600Z agent:meta — updated template
 - 2026-11-12T11:28:16.537295500Z agent:meta — updated inputs, outputs
+- 2026-11-19T12:48:30.791457200Z human:tsbo — updated description

@@ -1,6 +1,6 @@
 # P1 — task Tool + template Tool
 
-**Goal**: the two Tools needed to build everything after them (self-hosting). From the end of P1 on, Build Roadmap work is tracked as Tasks and Prompts are rendered from templates.
+**Goal**: the two Tools needed to build everything after them (self-hosting). From the end of P1 on, the work of this Roadmap is tracked as Tasks and Prompts are rendered from templates.
 
 **Status**: split by the human on 2026-11-11 into two sub-phases, each with its own review:
 

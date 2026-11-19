@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-19** a twenty-sixth time to resolve [The Build Roadmap as Documents](tickets/047-the-build-roadmap-as-documents.md): the framework gets a `roadmap` Tool of its own for deciding, separate from `at-task` and `at-doc`. Resolved the same day together with [Planned dialogues with the human](tickets/057-planned-dialogues-with-the-human.md); it adds [Moving shared machinery into common](tickets/058-moving-shared-machinery-into-common.md), [The roadmap contract](tickets/059-the-roadmap-contract.md), [A tracker doc for the wayfinder skill](tickets/060-a-tracker-doc-for-the-wayfinder-skill.md) and [Re-scoping P3 and P5 to the Roadmap](tickets/061-re-scoping-p3-and-p5-to-the-roadmap.md), all **open**, next to 046 and 056.
+
 > **Reopened 2026-11-19** a twenty-fifth time on the human's question about an `at-finding`: [Expressive Executables for humans](tickets/054-expressive-executables-for-humans.md), resolved the same day; it adds [A Finding Executable](tickets/055-a-finding-executable.md) and [Specialised Executables for Agents](tickets/056-specialised-executables-for-agents.md), both **open**, next to 047.
 
 > **Reopened 2026-11-18** a twenty-fourth time while detailing T-0025: [The review Executable](tickets/053-the-review-executable.md), resolved the same day; it closes [A review Executable](tickets/046-a-review-executable.md). 047 stays **open**.
@@ -55,7 +57,7 @@ status: open
 
 > **Reopened 2026-11-10** (closed earlier on 2026-11-06, after a first reopening on 2026-11-05 for templated Task definitions, Groups, Sets/Loops and aborted Runs). A later extension is planned: source-only reconstruction of large legacy codebases, with extracted facts, high-level models, mappings and evidence-backed claims. Four new tickets build its extension points into the framework now, so it can be added without rework: [Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md), [Document queries](tickets/017-document-queries.md), [Source inventory facts](tickets/018-source-inventory-facts.md) and [Structured Findings](tickets/019-structured-findings.md). All four are resolved; the map was **closed again on 2026-11-10**. P0 and P1 are ready to build.
 
-# Map: Build Roadmap for agent-tools
+# Map: Roadmap of agent-tools
 
 ## Destination
 
@@ -69,7 +71,7 @@ Done when all three hold:
 
 - **Tracker**: local markdown. This file is the map; tickets live in `tickets/NNN-slug.md` with frontmatter `labels`, `status` (open|closed), `assignee`, `blocked_by` (ticket ids). Frontier = open, unassigned tickets whose `blocked_by` are all closed. Resolution goes into a `## Resolution` section of the ticket.
 - **Execution override**: resolving a ticket also writes its outcome into the destination files (VISION.md, README.md, phase files).
-- **Vocabulary**: `CONTEXT.md` at repo root. Build Roadmap ≠ Transformation Plan.
+- **Vocabulary**: `CONTEXT.md` at repo root. Roadmap ≠ Transformation Plan.
 - **Standing constraints**: Java OpenJDK 21, JDK out of the box; external modules only via the Whitelist (simple, popular JSON/YAML/Markdown libs may be added when needed). Templates: Go `text/template`, in-house ([ADR 0004](../../docs/adr/ADR-0004-go-text-template-as-the-single-template.md)). Local, self-built tools over third-party apps. GNU motto: one Tool, one job, done comprehensively. Clean Architecture (core → ports → adapters). OpenAPI contract per Tool; CLI first, HTTP API and MCP later.
 - **Product never uses git** for its operation; development uses git normally (work branch, commits, PRs).
 - **Sequential by default**: Agents run one after another unless the human explicitly grants Parallel Mode.
@@ -137,8 +139,10 @@ Done when all three hold:
 - [OpenAPI to CLI mapping](tickets/004-openapi-cli-mapping.md): CLI derived at runtime from `openapi.yaml` by a generic dispatcher in `common`; dotted flags for nested bodies; only `x-cli-name` and `x-cli-stream` as extensions.
 - [Initial whitelist](tickets/002-initial-whitelist.md): recommend snakeyaml-engine + commonmark + gson (Jackson 3 as fallback); OpenAPI readable without a dedicated parser.
 - [Headless AI CLI invocation](tickets/003-headless-ai-cli.md): `claude -p` + JSON output is runner-friendly; runner must own timeouts and check `is_error`; generic `AiCliAdapter`/`RunRequest`/`RunResult` shape proposed.
+- [The Build Roadmap as Documents](tickets/047-the-build-roadmap-as-documents.md): not on `at-task`/`at-doc` but a `roadmap` Tool (`at-roadmap`) with its own store, reusing code through `common`; wayfinder's vocabulary (ticket type `task` → `errand`); tickets resolve in place, Decisions so far generated, `amends`; several chained Roadmaps per Workspace; the Destination is approved ADRs/specs plus the Transformation Plan, detailed Group by Group; new phase P2b.
+- [Planned dialogues with the human](tickets/057-planned-dialogues-with-the-human.md): status `awaiting-human` (`awaits: approval | dialogue`) replaces `awaiting-approval`; `consult`, `dialogue`, `resume`; grilling-style sessions over several rounds; Blockers only for real problems; stops the line only without Parallel Mode.
 
-Settled while charting (recorded in [VISION.md](../VISION.md)): Build Roadmap vs Transformation Plan; Agent vs Tool; headless Orchestrator looped by prompt-runner, stopping when the human is needed; Markdown-per-task with revisions (index layout refined in Document identity and types); Markdown + frontmatter documents; Workspace separate from framework repo; Maven + JUnit 5; separate Tools sharing `common`; pluggable AI-CLI runner (claude first); phase outline P0–P6 with P0 separate for review; Tool list.
+Settled while charting (recorded in [VISION.md](../VISION.md)): Roadmap vs Transformation Plan; Agent vs Tool; headless Orchestrator looped by prompt-runner, stopping when the human is needed; Markdown-per-task with revisions (index layout refined in Document identity and types); Markdown + frontmatter documents; Workspace separate from framework repo; Maven + JUnit 5; separate Tools sharing `common`; pluggable AI-CLI runner (claude first); phase outline P0–P6 with P0 separate for review; Tool list.
 
 ## Not yet specified
 
@@ -152,6 +156,9 @@ Settled while charting (recorded in [VISION.md](../VISION.md)): Build Roadmap vs
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).
 - **API/MCP (P6)**: order of adapters, hosting, auth for a local HTTP API.
 - **Analysis at scale (P7)**: Extractors beyond build units and the `at-facts` operations (on the format from [Source inventory facts](tickets/018-source-inventory-facts.md)), reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](tickets/017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
+- **Migrating this Roadmap** into the `roadmap` store: the 61 tickets, their links, the Map's history notes; when, and whether closed tickets move. Until then it stays hand-kept Markdown.
+- **Prompt Templates instead of the wayfinder skill**: whether the skill's procedures (chart, work through) become `roadmap/*` Prompt Templates driven by prompt-runner, once 060 shows where its vocabulary fits.
+- **Frontends of `at-roadmap`** (`at-map`, `at-ticket`, …), by the criterion of 054 and the outcome of 056.
 
 ## Out of scope
 
