@@ -120,10 +120,17 @@ class LifecycleCliTest {
         }
 
         @Test
-        void eachExecutableRefusesTheOthersTypes() {
-            fails(2, "Use at-doc create", "at-spec", "create", "--type", "analysis", "--title", "A");
-            fails(2, "Use at-review create", "at-spec", "create", "--type", "review-report", "--title", "R");
-            fails(2, "Use at-spec create", "at-doc", "create", "--type", "adr", "--title", "A");
+        void aFrontendRefusesTypesOutsideItsSubsetAndAtDocOnlyOtherTools() {
+            fails(2, "at-spec does not cover analysis. Use at-doc create --type analysis.", "at-spec", "create",
+                    "--type", "analysis", "--title", "A");
+            fails(2, "at-spec does not cover review-report. Use at-review create, or at-doc create --type "
+                    + "review-report.", "at-spec", "create", "--type", "review-report", "--title", "R");
+            fails(2, "at-spec does not cover task. at-task writes it.", "at-spec", "create", "--type", "task",
+                    "--title", "T");
+            fails(2, "at-doc does not cover task. at-task writes it.", "at-doc", "create", "--type", "task",
+                    "--title", "T");
+            assertEquals("ADR-0001", ok("at-doc", "create", "--type", "adr", "--title", "A").get("handle"));
+            assertEquals("SPEC-0001", ok("at-doc", "create", "--type", "spec", "--title", "S").get("handle"));
         }
     }
 
@@ -220,15 +227,33 @@ class LifecycleCliTest {
         }
 
         @Test
-        void eachExecutableRefusesTheOthersDocuments() {
+        void atSpecRefusesAtDocsDocumentsAndAtDocWritesSpecsAndAdrs() {
             var adr = adr("Use records");
             var analysis = (String) ok("at-doc", "create", "--type", "analysis", "--title", "Parser")
                     .get("handle");
 
             for (var command : List.of("revise", "submit", "approve", "rework", "supersede")) {
-                fails(2, "at-spec " + command + " " + adr, "at-doc", command, adr, "--revision", "1");
-                fails(2, "at-doc " + command + " " + analysis, "at-spec", command, analysis, "--revision", "1");
+                fails(2, analysis + " is a analysis, which at-spec does not cover. Use at-doc " + command + " "
+                        + analysis + ".", "at-spec", command, analysis, "--revision", "1");
             }
+            ok("at-doc", "revise", adr, "--revision", "1");
+            assertEquals("review", ok("at-doc", "submit", adr, "--revision", "1").get("status"));
+            assertEquals("draft", ok("at-doc", "rework", adr, "--revision", "2").get("status"));
+            ok("at-doc", "approve", adr, "--revision", "3");
+            assertEquals("approved", fm(adr).get("status"));
+            var successor = (String) ok("at-doc", "supersede", adr, "--revision", "4").get("handle");
+            ok("at-spec", "approve", successor, "--revision", "1");
+            assertEquals("superseded", fm(adr).get("status"));
+        }
+
+        @Test
+        void anAgentWritesASpecThroughAtDocAndTheHumanApprovesItWithAtSpec() {
+            var spec = (String) ok("at-doc", "create", "--type", "spec", "--title", "Parser").get("handle");
+
+            assertEquals("review", ok("at-doc", "submit", spec, "--revision", "1").get("status"));
+            cli.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
+            ok("at-spec", "approve", spec, "--revision", "2");
+            assertEquals("approved", fm(spec).get("status"));
         }
 
         @Test

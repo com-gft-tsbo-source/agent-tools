@@ -101,8 +101,7 @@ public final class Documents {
         var stored = store.read(idOrHandle);
         var entry = stored.entry();
         if (!scope.includes(entry.type())) {
-            throw ToolException.usage(entry.handle() + " is a " + entry.type() + "; " + scope.executable()
-                    + " shows only " + scope.describe() + ". Use at-doc show " + entry.handle() + ".");
+            throw ToolException.usage(scope.refusal(entry.handle().toString(), entry.type(), "show"));
         }
         var result = new LinkedHashMap<String, Object>();
         result.put("handle", entry.handle().toString());
@@ -183,8 +182,7 @@ public final class Documents {
                 throw ToolException.usage("Unknown Document Type '" + type + "'.");
             }
             if (!scope.includes(type)) {
-                throw ToolException.usage(scope.executable() + " reads only " + scope.describe() + "; use at-doc for "
-                        + type + ".");
+                throw ToolException.usage(scope.refusal(type, "list"));
             }
         }
         return given;

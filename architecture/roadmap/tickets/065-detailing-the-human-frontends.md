@@ -13,6 +13,8 @@ Detailing T-0027. [Expressive Executables for humans](054-expressive-executables
 
 ## Resolution
 
+> Amended while building T-0027 (decided by the human on 2026-11-19): in item 4, the Review Reports of one `supersedes` chain count as one, so a successor never collides with a report it supersedes, directly or further back. Taken literally, the rule refused the approve of a successor to a report in review, and no path was left.
+
 Grilled with the human on 2026-11-19. Amends [Expressive Executables for humans](054-expressive-executables-for-humans.md) (items 3 and 4: wording and lint details). No new term, no ADR.
 
 1. **One refusal form on every path**: the write commands (revise, submit, approve, rework, supersede, reanchor), create, import, show, `list --type` and lint of a Frontend all refuse a type outside its subset in the form of 054 item 3, built by one helper on `Scope` so the paths cannot drift: `SPEC-0001 is a spec, which at-review does not cover. Use at-spec submit SPEC-0001, or at-doc submit SPEC-0001.`; for create `at-review does not cover spec. Use at-spec create, or at-doc create --type spec.`; for import, per refused file, `use at-spec import or at-doc import`. A type no Frontend covers names `at-doc` alone. All exit 2.

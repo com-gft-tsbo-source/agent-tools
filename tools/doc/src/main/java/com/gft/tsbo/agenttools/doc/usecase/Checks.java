@@ -16,12 +16,18 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Skipped;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -65,8 +71,7 @@ public final class Checks {
                 var entry = index.find(document)
                         .orElseThrow(() -> new ToolException(Problem.notFound("No Document " + document + ".")));
                 if (!scope.includes(entry.type())) {
-                    throw ToolException.usage(entry.handle() + " is a " + entry.type() + "; " + scope.executable()
-                            + " lints only " + scope.describe() + ". Use at-doc lint " + entry.handle() + ".");
+                    throw ToolException.usage(scope.refusal(entry.handle().toString(), entry.type(), "lint"));
                 }
                 entries.add(entry);
             }
@@ -93,6 +98,7 @@ public final class Checks {
         issues.addAll(unresolvedRefs(handle, stored.document().frontmatter(), index));
         if (Reviews.TYPE.equals(stored.entry().type())) {
             issues.addAll(reviewedTask(handle, stored.document().frontmatter()));
+            issues.addAll(secondOpenReport(stored.entry(), index));
         }
         var edit = store.handEdit(stored).filter(DocumentStore.HandEdit::edited);
         if (edit.isPresent() && !edit.get().toolFields().isEmpty()) {
@@ -226,10 +232,6 @@ public final class Checks {
         return schema;
     }
 
-    /**
-     * Refs to a type kept in the doc Tool's store must name a Document there; refs to another Tool's types (Tasks,
-     * Runs) are checked by form only, by {@link DocumentStore#lint}.
-     */
     /** A Review Report reviews exactly one Task, named by its Handle or Document ID (The review Executable). */
     private List<DocumentIssue> reviewedTask(String handle, Map<String, Object> fm) {
         var reviewed = Reviews.reviewed(fm);
@@ -248,6 +250,62 @@ public final class Checks {
         return List.of();
     }
 
+    /**
+     * A Task has one open Review Report (Detailing the human Frontends): of two in {@code draft} or {@code review}
+     * with a {@code reviews} ref to the same Task, the newer one, by {@code created} and then by Handle, is an error.
+     * The reports of one {@code supersedes} chain count as one. The Task is compared as the refs name it.
+     */
+    private static List<DocumentIssue> secondOpenReport(Entry entry, DocumentIndex index) {
+        var current = index.get(entry.id()).orElse(entry);
+        if (!open(current)) {
+            return List.of();
+        }
+        var reviewed = Reviews.reviewed(current.frontmatter());
+        var chain = chain(index, current);
+        Comparator<Entry> order = Comparator.comparing(Checks::created).thenComparing(Entry::handle);
+        return index.entries().stream()
+                .filter(e -> Reviews.TYPE.equals(e.type()) && open(e) && order.compare(e, current) < 0)
+                .filter(e -> !chain.contains(e.id()))
+                .filter(e -> Reviews.reviewed(e.frontmatter()).stream().anyMatch(reviewed::contains))
+                .min(order)
+                .map(older -> List.of(DocumentIssue.error(entry.handle().toString(), Reviews.reviewed(
+                        older.frontmatter()).stream().filter(reviewed::contains).findFirst().orElseThrow()
+                        + " already has the open Review Report " + older.handle() + " (" + older.frontmatter()
+                        .get("status") + "); a Task has one open Review Report.")))
+                .orElse(List.of());
+    }
+
+    /** The ids of the Documents linked to {@code entry} by {@code supersedes} refs, either way, and its own. */
+    private static Set<DocumentId> chain(DocumentIndex index, Entry entry) {
+        var seen = new HashSet<DocumentId>();
+        var queue = new ArrayDeque<Entry>(List.of(entry));
+        while (!queue.isEmpty()) {
+            var next = queue.poll();
+            if (seen.add(next.id())) {
+                queue.addAll(Writes.predecessors(index, next));
+                queue.addAll(Writes.successors(index, next));
+            }
+        }
+        return seen;
+    }
+
+    private static boolean open(Entry entry) {
+        return List.of("draft", "review").contains(entry.frontmatter().get("status"));
+    }
+
+    /** {@code created} as an instant; one that is no instant sorts first. */
+    private static Instant created(Entry entry) {
+        try {
+            return Instant.parse(String.valueOf(entry.frontmatter().get("created")));
+        } catch (DateTimeParseException e) {
+            return Instant.MIN;
+        }
+    }
+
+    /**
+     * Refs to a type kept in the doc Tool's store must name a Document there; refs to another Tool's types (Tasks,
+     * Runs) are checked by form only, by {@link DocumentStore#lint}.
+     */
     private List<DocumentIssue> unresolvedRefs(String handle, Map<String, Object> fm, DocumentIndex index) {
         var issues = new ArrayList<DocumentIssue>();
         if (!(fm.get("refs") instanceof List<?> refs)) {

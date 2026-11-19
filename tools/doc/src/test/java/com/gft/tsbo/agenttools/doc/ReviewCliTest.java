@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.contract.Operation;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
+import com.gft.tsbo.agenttools.common.usecase.LoadContract;
 import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -296,28 +299,100 @@ class ReviewCliTest {
         }
     }
 
+    private String genericReport(String task) {
+        return (String) ok("at-doc", "create", "--type", "review-report", "--title", "Review of " + task, "--ref",
+                "reviews=" + task, "--field", "verdict=approved").get("handle");
+    }
+
     @Nested
-    class Ownership {
+    class GenericPath {
 
         @Test
-        void atDocNoLongerWritesReviewReports() {
-            fails(2, "Use at-review create", "at-doc", "create", "--type", "review-report", "--title", "R",
-                    "--ref", "reviews=T-0013", "--field", "verdict=approved");
+        void atDocWritesAReviewReportWithoutAskingAtTask() {
+            FakeTaskModule.task("T-0014", "T-01M7MWR2BA5AAF4ZFV9R4MQZ5M", "in-progress");
+
+            var report = genericReport("T-0014");
+
+            assertEquals("draft", fm(report).get("status"));
+            assertEquals(List.of(Map.of("id", "T-0014", "rel", "reviews")), fm(report).get("refs"));
+            assertEquals(List.of(), lint("at-doc", report));
+            ok("at-doc", "revise", report, "--revision", "1");
+            assertEquals("review", ok("at-doc", "submit", report, "--revision", "1").get("status"));
+            assertEquals(List.of(), FakeTaskModule.calls(), "at-doc neither checks the Task nor links the report");
+            cli.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
+            ok("at-doc", "approve", report, "--revision", "2");
+            assertEquals("approved", fm(report).get("status"));
+        }
+
+        @Test
+        void atDocRunsEveryWriteOfAReviewReport() {
             var report = report("approved");
-            for (var command : List.of("revise", "submit", "approve", "rework", "supersede", "reanchor")) {
-                fails(2, "at-review " + command + " " + report, "at-doc", command, report, "--revision", "1");
+
+            ok("at-doc", "reanchor", report, "--revision", "1");
+            ok("at-doc", "submit", report, "--revision", "2");
+            ok("at-doc", "rework", report, "--revision", "3");
+            ok("at-doc", "approve", report, "--revision", "4");
+            assertEquals("REVIEW-0002", ok("at-doc", "supersede", report, "--revision", "5").get("handle"));
+        }
+
+        @Test
+        void atDocCreateDoesNotCheckForAnOpenReportButAtReviewCreateStillDoes() {
+            var first = report("approved");
+
+            assertEquals("REVIEW-0002", genericReport(T13));
+            fails(4, first, "at-review", "create", "--task", T13, "--verdict", "approved");
+        }
+
+        @Test
+        void aReportWithoutAReviewsRefCannotBeSubmitted() {
+            var report = (String) ok("at-doc", "create", "--type", "review-report", "--title", "R", "--field",
+                    "verdict=approved").get("handle");
+
+            fails(5, "has no 'reviews' reference to a Task", "at-doc", "submit", report, "--revision", "1");
+        }
+    }
+
+    @Nested
+    class Frontend {
+
+        @Test
+        void atReviewRefusesTheOtherTypesNamingTheirWriters() {
+            ok("at-spec", "create", "--type", "adr", "--title", "Use records");
+            ok("at-doc", "create", "--type", "analysis", "--title", "Parser");
+
+            fails(2, "ADR-0001 is a adr, which at-review does not cover. Use at-spec approve ADR-0001, or at-doc "
+                    + "approve ADR-0001.", "at-review", "approve", "ADR-0001", "--revision", "1");
+            fails(2, "Use at-spec lint ADR-0001, or at-doc lint ADR-0001.", "at-review", "lint", "ADR-0001");
+            fails(2, "Use at-spec show ADR-0001, or at-doc show ADR-0001.", "at-review", "show", "ADR-0001");
+            fails(2, "ANALYSIS-0001 is a analysis, which at-review does not cover. Use at-doc submit ANALYSIS-0001.",
+                    "at-review", "submit", "ANALYSIS-0001", "--revision", "1");
+            fails(2, "Use at-doc show ANALYSIS-0001.", "at-review", "show", "ANALYSIS-0001");
+            for (var command : List.of("revise", "rework", "supersede", "reanchor")) {
+                fails(2, "Use at-spec " + command + " ADR-0001, or at-doc " + command + " ADR-0001.", "at-review",
+                        command, "ADR-0001", "--revision", "1");
             }
         }
 
         @Test
-        void atReviewWritesAndReadsOnlyReviewReports() {
-            ok("at-spec", "create", "--type", "adr", "--title", "Use records");
-            ok("at-doc", "create", "--type", "analysis", "--title", "Parser");
+        void atSpecRefusesAReviewReportNamingAtReviewAndAtDoc() {
+            var report = report("approved");
 
-            fails(2, "at-doc show", "at-review", "show", "ANALYSIS-0001");
-            fails(2, "at-review", "at-review", "submit", "ANALYSIS-0001", "--revision", "1");
-            fails(2, "at-spec approve", "at-review", "approve", "ADR-0001", "--revision", "1");
-            fails(2, "at-doc lint", "at-review", "lint", "ADR-0001");
+            fails(2, report + " is a review-report, which at-spec does not cover. Use at-review submit " + report
+                    + ", or at-doc submit " + report + ".", "at-spec", "submit", report, "--revision", "1");
+            fails(2, "at-spec does not cover review-report. Use at-review create, or at-doc create --type "
+                    + "review-report.", "at-spec", "create", "--type", "review-report", "--title", "R");
+        }
+
+        @Test
+        void theFrontendsHaveNoAgentCommands() {
+            var contract = new LoadContract(new SnakeYamlCodec()).load(new DocModule().contract(), "openapi.yaml");
+
+            for (var frontend : List.of("at-spec", "at-review")) {
+                assertFalse(contract.operationsOf(frontend).isEmpty(), frontend);
+                assertEquals(List.of(), contract.operationsOf(frontend).stream().filter(Operation::agent)
+                        .map(Operation::id).toList(), frontend);
+            }
+            assertTrue(contract.operationsOf("at-doc").stream().anyMatch(Operation::agent));
         }
 
         @Test
@@ -373,6 +448,69 @@ class ReviewCliTest {
             edit(report, "id: T-0013", "id: ANALYSIS-0001");
             assertTrue(lint("at-doc", report).contains("error: its 'reviews' reference names ANALYSIS-0001, "
                     + "which is no Task."), lint("at-doc", report).toString());
+        }
+
+        @Test
+        void ofTwoOpenReportsForATaskTheNewerIsAnError() {
+            var first = report("approved");
+            var second = genericReport(T13);
+
+            assertEquals(List.of(), lint("at-review", first));
+            assertEquals(List.of("error: T-0013 already has the open Review Report " + first + " (draft); a Task "
+                    + "has one open Review Report."), lint("at-doc", second));
+            ok("at-review", "submit", first, "--revision", "1");
+            assertEquals(List.of("error: T-0013 already has the open Review Report " + first + " (review); a Task "
+                    + "has one open Review Report."), lint("at-review", second));
+        }
+
+        @Test
+        void theLaterCreatedIsTheNewerBeforeTheHandle() {
+            cli.at(CliHarness.NOW.plusSeconds(60));
+            var later = genericReport(T13);
+            cli.at(CliHarness.NOW);
+            var earlier = genericReport(T13);
+
+            assertTrue(lint("at-doc", later).get(0).contains("open Review Report " + earlier),
+                    lint("at-doc", later).toString());
+            assertEquals(List.of(), lint("at-doc", earlier));
+        }
+
+        @Test
+        void theErrorRefusesSubmitAndApproveOnEveryExecutable() {
+            report("approved");
+            var second = genericReport(T13);
+
+            fails(5, "cannot be submitted", "at-doc", "submit", second, "--revision", "1");
+            fails(5, "a Task has one open Review Report", "at-review", "submit", second, "--revision", "1");
+            fails(5, "cannot be approved", "at-doc", "approve", second, "--revision", "1");
+            fails(5, "a Task has one open Review Report", "at-review", "approve", second, "--revision", "1");
+            assertEquals("draft", fm(second).get("status"));
+        }
+
+        @Test
+        void aSuccessorDoesNotCollideWithTheReportItSupersedes() {
+            var first = report("approved");
+            ok("at-review", "submit", first, "--revision", "1");
+            var successor = (String) ok("at-review", "supersede", first, "--revision", "2").get("handle");
+
+            assertEquals(List.of(), lint("at-doc", successor));
+            ok("at-review", "approve", successor, "--revision", "1");
+            assertEquals("superseded", fm(first).get("status"));
+        }
+
+        @Test
+        void approvedSupersededAndOtherTasksReportsDoNotCount() {
+            FakeTaskModule.task("T-0014", "T-01M7MWR2BA5AAF4ZFV9R4MQZ5M", "in-review");
+            var first = report("approved");
+            ok("at-review", "approve", first, "--revision", "1");
+            var successor = (String) ok("at-review", "supersede", first, "--revision", "2").get("handle");
+            ok("at-review", "approve", successor, "--revision", "1");
+            assertEquals("superseded", fm(first).get("status"));
+            genericReport("T-0014");
+
+            var open = genericReport(T13);
+
+            assertEquals(List.of(), lint("at-doc", open));
         }
     }
 }

@@ -27,18 +27,15 @@ final class Writes {
     /**
      * The Document, refreshed, when {@code scope} writes its type and its Tool fields are as the Tool wrote them.
      *
-     * @throws ToolException not found (exit 3), usage (exit 2) for another Executable's type, rejected (exit 5)
-     *                       for a hand edit of a Tool field
+     * @throws ToolException not found (exit 3), usage (exit 2) for a type the scope does not cover, rejected
+     *                       (exit 5) for a hand edit of a Tool field
      */
     static Stored writable(DocumentStore store, Scope scope, String idOrHandle, String command) {
         var stored = store.read(idOrHandle);
         var handle = stored.entry().handle().toString();
         var type = stored.entry().type();
-        if (!scope.writes(type)) {
-            String owner = Scope.owner(type);
-            throw ToolException.usage(handle + " is a " + type + ", which " + scope.executable() + " does not write. "
-                    + (Scope.stored(type) ? "Use " + owner + " " + command + " " + handle + "." : owner
-                            + " writes it."));
+        if (!scope.covers(type)) {
+            throw ToolException.usage(scope.refusal(handle, type, command));
         }
         refuseToolFieldEdits(store, stored, "");
         return stored;
