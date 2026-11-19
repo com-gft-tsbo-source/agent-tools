@@ -18,4 +18,9 @@ The operation set agreed in the session, Agent Commands marked ★:
 - **Scope**: `rule-out` (to `out-of-scope` with a reason; the Out of scope line is generated).
 - **Checks**: `graph`, `lint` (including references into other stores), `reindex`.
 
-To settle: the Document Types and their schemas (`roadmap`/Map, `ticket`), Handle prefixes, the body skeletons, the fields (`type`, `driver`, `gist`, blocking), the relation `amends`, the refusals (second claim in one Run, `reach` by an Agent), exit codes of `frontier` and `next` when nothing is takeable, the per-type Lease lengths, and the ADR(s) to write (the separate store and the roles of the three Tools).
+**Frontier and graph serve different readers.** Wayfinder uses the frontier twice: the Agent takes "the open, unblocked, unclaimed children, first in order", and the human sees what is takeable "visually, without opening the map". `graph` is the human's view only: Mermaid has to be parsed, carries no order, draws resolved, claimed and blocked tickets alongside, and gives no stop signal. The Agent reads `frontier`. Proposed shape:
+
+- **Output**: the takeable tickets as JSON, in order: `handle`, `title`, `type`, `driver` (HITL or AFK, per 047 item 10), and the resolved tickets that blocked it (Handle and `gist`), so the Agent sees the context the ticket rests on. `--format md` for the human, like `list`.
+- **Stops**, by analogy with `at-task next` (exit 10, 11, 14): one code for "frontier empty, but tickets are still claimed or blocked" (wait); one for "nothing open, Destination not `reached`" (the human decides on `reach`, or fog graduates into new tickets); one for "Map `reached`" (nothing left). `next --claim` stops the same way.
+
+To settle: the Document Types and their schemas (`roadmap`/Map, `ticket`), Handle prefixes, the body skeletons, the fields (`type`, `driver`, `gist`, blocking), the relation `amends`, the refusals (second claim in one Run, `reach` by an Agent), the exit code values of the stops above and whether they reuse `at-task`'s, the per-type Lease lengths, and the ADR(s) to write (the separate store and the roles of the three Tools).
