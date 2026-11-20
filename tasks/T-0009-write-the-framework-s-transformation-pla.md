@@ -3,10 +3,10 @@ id: T-01M75EDDVPNZGVNP1MXTK3N7AG
 handle: T-0009
 type: task
 title: Write the framework's Transformation Plan
-status: open
-revision: 7
+status: done
+revision: 10
 created: 2026-11-11T13:58:00.330217900Z
-updated: 2026-11-20T10:31:02.849610800Z
+updated: 2026-11-20T11:36:20.565109000Z
 author: agent:meta
 refs:
   - id: T-01M75EDBXVBS4069041CR026AX
@@ -72,3 +72,8 @@ Do not approve the Plan. After the finish the human reviews the Task with a Revi
 - 2026-11-12T11:28:16.537295500Z agent:meta — updated inputs, outputs
 - 2026-11-19T12:48:30.791457200Z human:tsbo — updated description
 - 2026-11-20T10:31:02.848206500Z agent:meta — updated description, inputs, outputs
+- 2026-11-20T11:19:33.821380000Z agent:author [open → in-progress] — started
+- 2026-11-20T11:19:58.136713800Z agent:author — Read the inputs; built dist with mvn verify; created the Plan with refs derives-from T-0009 and depends-on BRIEF-0001 as brief.
+- 2026-11-20T11:20:35.123619500Z agent:author — Wrote the body (Purpose, Before this Plan, seven Groups p2..p7 with Goal, Scope, Depends on, Details, Rolling wave); revised to revision 2; lint clean; every phase file from P2 on has one Group and every link resolves.
+- 2026-11-20T11:20:37.866509500Z agent:author [in-progress → in-review] — finished: PLAN-0001 (agent-tools framework) is written, lint-clean and in review; next the human reviews T-0009 with a Review Report and then approves the Plan with at-doc approve PLAN-0001 --revision 3 (P2 done-when 8); beyond the output, check the Depends on lines (p3 after p2b, p6 and p7 both after p5) and that each Scope stays an outline of its phase file.; waiting for review
+- 2026-11-20T11:36:20.565109000Z human:tsbo [in-review → done] — approved in REVIEW-0029
