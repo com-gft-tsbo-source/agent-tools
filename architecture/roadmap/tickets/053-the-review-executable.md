@@ -15,6 +15,8 @@ Facts found while detailing: a reviewer today uses `at-doc create --type review-
 
 ## Resolution
 
+> Amended by [Fixing the P2 doc drift](072-fixing-the-p2-doc-drift.md): in item 3, `show` takes no `--filter`, as [Filter Expressions](049-filter-expressions.md) item 7 decides for every `show` and the contract does; only `list` takes it.
+
 > Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): `at-review` is a Frontend without Agent Commands and `at-doc` writes Review Reports too (items 2 and 3); "one open Review Report per Task" is also a lint error; the draft hint of `at-task review submit` names `at-doc submit` again (item 8).
 
 Grilled with the human while detailing T-0025. Resolves [A review Executable](046-a-review-executable.md). Amends [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (items 2 and 3: three Executables, `review-report` moves to `at-review`), [Submitting a Review Report](030-submitting-a-review-report.md) and [Refusing an unsubmitted Review Report](042-refusing-an-unsubmitted-review-report.md) (the hint of the draft refusal). No new term in `CONTEXT.md`, no ADR: [ADR 0005](../../../docs/adr/ADR-0005-a-tool-may-expose-several-executables-ea.md) and [ADR 0006](../../../docs/adr/ADR-0006-tools-call-each-other-in-process-through.md) cover the mechanism.

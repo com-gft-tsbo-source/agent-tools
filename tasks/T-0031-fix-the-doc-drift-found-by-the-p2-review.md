@@ -4,9 +4,9 @@ handle: T-0031
 type: task
 title: Fix the doc drift found by the P2 review
 status: open
-revision: 1
+revision: 2
 created: 2026-11-20T12:22:39.848398000Z
-updated: 2026-11-20T12:22:39.848398000Z
+updated: 2026-11-20T13:57:15.772994200Z
 author: agent:meta
 refs:
   - id: T-01M75EDED889TJS6PYN1ATKPAT
@@ -16,12 +16,28 @@ role: meta
 template: work-on-task
 review: human
 inputs:
+  - name: decision
+    glob: architecture/roadmap/tickets/072-fixing-the-p2-doc-drift.md
   - name: review
     glob: architecture/roadmap/reviews/phase-2-review.md
   - name: phase
     glob: architecture/roadmap/phase-2-specs-and-documents.md
-  - name: tickets
-    glob: architecture/roadmap/tickets/*.md
+  - name: vars-layers
+    glob: architecture/roadmap/tickets/039-*.md
+  - name: template-stdin
+    glob: architecture/roadmap/tickets/064-*.md
+  - name: filters
+    glob: architecture/roadmap/tickets/049-*.md
+  - name: output-fields
+    glob: architecture/roadmap/tickets/050-*.md
+  - name: review-executable
+    glob: architecture/roadmap/tickets/053-*.md
+  - name: frontends
+    glob: architecture/roadmap/tickets/054-*.md
+  - name: frontend-details
+    glob: architecture/roadmap/tickets/065-*.md
+  - name: self-hosting
+    glob: architecture/roadmap/tickets/010-*.md
 outputs:
   - path: architecture/roadmap/phase-2-specs-and-documents.md
   - path: CONTEXT.md
@@ -30,14 +46,21 @@ rework: 0
 attempts: 0
 blockers: []
 ---
-Outline: detail it with "Detail" before it is worked on. Fix findings 11, 12, 13, 15 and 16 of the P2 review (`architecture/roadmap/reviews/phase-2-review.md`); no code changes:
+Bring the phase file, `CONTEXT.md` and `architecture/README.md` in line with the tickets and the code: findings 11, 12, 13, 15 and 16 of the P2 review, as [Fixing the P2 doc drift](architecture/roadmap/tickets/072-fixing-the-p2-doc-drift.md) decides. That ticket (input `decision`) holds every fact to write; this description only sums it up.
 
-11. Phase file, Deliverable 6: replace the lazy-Brief rule for renders with the rule of tickets 039 and 064.
-12. Phase file, Deliverable 10: name the commands that take filters and formats, and the flags that stay (tickets 049 item 7, 050 item 8).
-13. Phase file, Deliverables 2-5 and Done when 3: three Executables, `at-review` without `import` but with `show`, `list`, `lint`, and the Review Report lint rules (053, 054, 065).
-15. `CONTEXT.md`: a Workspace is not necessarily separate from the framework repository; add "Self-hosting Workspace".
-16. `architecture/README.md` layout: `prompts/[<role>/]<name>.md` with `_partials/`, and the body skeletons in `types/`.
+**No code changes.** The Group's test-first, CliHarness, `--format md` and `mvn verify` rules do not apply to this Task. Instead, check that every relative link you write resolves. Work on branch `p2/doc-drift`, one commit per finding.
+
+1. **Finding 11, phase file Deliverable 6**: replace "A render starts `at-doc` only when its template uses a `vars` key that only the Brief or the workspace config holds." with the layered-`vars` rule of 072 item 2 (inputs `vars-layers` and `template-stdin`).
+2. **Finding 12, phase file Deliverable 10 and Done when 10**: name the commands that take `--filter` and those that take `--format fields:`/`print:`, what `--filter` replaced and which flags stay; Done when 10 names the flags that are gone (072 item 3; inputs `filters` and `output-fields`).
+3. **Finding 13, phase file Deliverables 2, 4, 5 and Done when 3**: three Executables; `at-spec` and `at-review` with `show`, `list`, `lint` for their own types; `import` only in `at-doc` and `at-spec`; the two Review Report lint rules (072 items 4 and 5; inputs `review-executable`, `frontends`, `frontend-details`). `at-review show` takes no `--filter`.
+4. **Finding 15, `CONTEXT.md`**: reword "Workspace" and add "Self-hosting Workspace" after it, verbatim as 072 item 6 gives them.
+5. **Finding 16, `architecture/README.md` layout**: replace the `prompts/` and `types/` lines, verbatim as 072 item 7 gives them, keeping the column alignment of the tree.
+
+Write the phase file in its own style: facts with the ticket links, no history. Add a link to [Fixing the P2 doc drift](architecture/roadmap/tickets/072-fixing-the-p2-doc-drift.md) where you rewrite. Touch nothing else: not the map, not the Tools table or `plugins/` in the README, not "Snapshot" or "effective schema", not the "Decision:" lines of the review file (T-0029 records the outcomes).
+
+In the finish summary, name the lines a reviewer should compare with 072.
 
 ## History
 
 - 2026-11-20T12:22:39.828258800Z agent:meta — created
+- 2026-11-20T13:57:15.772994200Z agent:meta — updated description, inputs, outputs
