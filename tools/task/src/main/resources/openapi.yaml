@@ -32,6 +32,7 @@ paths:
       operationId: list
       tags: [at-task]
       x-cli-objects: true
+      x-cli-lines: tasks
       summary: List Tasks, Sets and Loops in Planned Order, under their Groups.
       parameters:
         - name: filter

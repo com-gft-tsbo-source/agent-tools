@@ -235,6 +235,14 @@ class DocCliTest {
         }
 
         @Test
+        void jsonLinesGivesOneSummaryPerLineAlsoWhenAFieldIsAListOfObjects() {
+            var lines = ok("at-doc", "find", "--type", "spec", "--fields", "refs", "--format", "jsonl").stdout()
+                    .lines().toList();
+            assertEquals(2, lines.size());
+            lines.forEach(line -> assertTrue(line.startsWith("{\"id\":\"SPEC-") && line.contains("\"refs\":["), line));
+        }
+
+        @Test
         void markdownIsATableOfTheMatches() {
             var md = ok("at-doc", "find", "--type", "spec", "--format", "md").stdout();
             assertTrue(md.startsWith("| field | value |\n| ----- | ----- |\n| total | 2     |\n\n## documents\n\n"

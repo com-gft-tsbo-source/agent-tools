@@ -70,10 +70,11 @@ class LoadContractTest {
                 "'at-broken thing' (operation 'thing') is a command and also the group prefix of 'at-broken thing export'",
                 "response 200 has non-JSON content 'text/csv' but the operation has no x-cli-stream",
                 "x-cli-text 'csv' must name a property of the 200 JSON response",
+                "x-cli-lines 'rows' needs the 200 JSON response of an operation that does not stream",
                 "x-cli-objects must be true, on an operation that does not stream",
                 "Operation 'other' (GET /other): x-cli-fence 'mermaid' needs an x-cli-text"
         ).forEach(expected -> assertTrue(message.contains(expected), () -> "missing: " + expected + "\n" + message));
-        assertEquals(11, e.violations().size(), message);
+        assertEquals(12, e.violations().size(), message);
     }
 
     @Test

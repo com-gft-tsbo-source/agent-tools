@@ -156,6 +156,10 @@ public final class ContractChecks {
         if (op.fence() != null && op.text() == null) {
             violations.add(where + ": x-cli-fence '" + op.fence() + "' needs an x-cli-text.");
         }
+        if (op.lines() != null && (op.stream() != null || op.result() == null)) {
+            violations.add(where + ": x-cli-lines '" + op.lines() + "' needs the 200 JSON response of an operation "
+                    + "that does not stream.");
+        }
         if (op.objects() && op.stream() != null) {
             violations.add(where + ": " + OBJECTS);
         }

@@ -82,12 +82,22 @@ class RendererTest {
     }
 
     @Test
-    void jsonLinesFlattensItemsThatEachCarryOneListOfObjects() {
+    void jsonLinesFlattensTheListOfEachItemThatXCliLinesNames() {
         var body = Map.of("groups", List.of(
                 row("handle", "G-0001", "tasks", List.of(row("handle", "T-0001", "group", "p2"),
                         row("handle", "T-0002", "group", "p2"))),
                 row("handle", "G-0002", "tasks", List.of())));
         assertEquals("{\"handle\":\"T-0001\",\"group\":\"p2\"}\n{\"handle\":\"T-0002\",\"group\":\"p2\"}\n",
+                renderer.render(body, OutputFormat.JSONL, "tasks"));
+    }
+
+    @Test
+    void jsonLinesKeepsItemsCarryingOneListOfObjectsWithoutXCliLines() {
+        var body = row("total", 2, "documents", List.of(
+                row("handle", "SPEC-0001", "refs", List.of(row("id", "ADR-0001", "rel", "derives-from"))),
+                row("handle", "SPEC-0002", "refs", List.of())));
+        assertEquals("{\"handle\":\"SPEC-0001\",\"refs\":[{\"id\":\"ADR-0001\",\"rel\":\"derives-from\"}]}\n"
+                        + "{\"handle\":\"SPEC-0002\",\"refs\":[]}\n",
                 renderer.render(body, OutputFormat.JSONL));
     }
 
