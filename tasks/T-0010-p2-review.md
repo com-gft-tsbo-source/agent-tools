@@ -3,10 +3,10 @@ id: T-01M75EDED889TJS6PYN1ATKPAT
 handle: T-0010
 type: task
 title: P2 review
-status: open
-revision: 10
+status: done
+revision: 13
 created: 2026-11-11T13:58:00.888855900Z
-updated: 2026-11-20T11:52:38.638558100Z
+updated: 2026-11-20T12:44:18.004367900Z
 author: agent:meta
 refs:
   - id: T-01M75ED9XBCKMG3J9JD04A61S3
@@ -136,3 +136,9 @@ In the finish summary give the counts (items met / partly / not met, drift rows,
 - 2026-11-19T10:06:31.372615400Z agent:meta — updated depends-on
 - 2026-11-19T17:09:48.086292600Z agent:meta — updated depends-on
 - 2026-11-20T11:52:38.638558100Z agent:meta — updated description, inputs, outputs, depends-on
+- 2026-11-20T11:59:48.404236300Z agent:reviewer [open → in-progress] — started
+- 2026-11-20T12:00:45.054761200Z agent:reviewer — Read the inputs; mvn verify green; dispatched evidence checks for done-when 1-11 and the drift checks.
+- 2026-11-20T12:05:38.142123700Z agent:reviewer — Items 1-3 and both drift checks in; reproduced the jsonl --fields bug and the missing-hash refusal on submit.
+- 2026-11-20T12:10:38.868379100Z agent:reviewer — Wrote architecture/roadmap/reviews/phase-2-review.md: 11 done-when rows, 15 drift rows, 23 findings with proposed outcomes.
+- 2026-11-20T12:10:40.967382100Z agent:reviewer [in-progress → in-review] — finished: P2 review written to architecture/roadmap/reviews/phase-2-review.md: 8 of 11 done-when items met, 3 partly (2, 3, 10), 0 not met; 15 drift rows; 23 findings (13 fix in P2, 3 defer to P2b, 7 accept); look first at findings 1 (jsonl --fields prints refs instead of Documents, in common's Renderer), 2 (submit does not fill a missing evidence hash) and 3 (at-doc create drops unknown body keys), and at the proposal to bundle the code fixes (1-4, 7, 8) and the doc fixes (11-13, 15, 16) into two new p2 Tasks before T-0029.; waiting for review
+- 2026-11-20T12:44:18.004367900Z human:tsbo [in-review → done] — approved in REVIEW-0030

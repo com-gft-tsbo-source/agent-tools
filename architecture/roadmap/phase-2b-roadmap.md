@@ -6,4 +6,6 @@
 
 **Not in P2b**: migrating this repository's own Roadmap into the store; Prompt Templates for Roadmap work and prompt-runner driving tickets (P3, per [Re-scoping P3 and P5 to the Roadmap](tickets/061-re-scoping-p3-and-p5-to-the-roadmap.md)); Frontends `at-map`/`at-ticket`.
 
-**To add detail**: resolve 058 and 059; decide whether `awaiting-human` ([Planned dialogues with the human](tickets/057-planned-dialogues-with-the-human.md)) is built here or with the Preflight in P3.
+**To add detail**: resolve 058 and 059; decide whether `awaiting-human` ([Planned dialogues with the human](tickets/057-planned-dialogues-with-the-human.md)) is built here or with the Preflight in P3; decide whether every Tool resolves a Handle given in a ref to its Document ID, also across stores (a Task Handle in a Review Report's `reviews` ref), and keeps it in an optional `handle` field of the ref (`id`, `rel`, `handle`), which reverses item 2 of [Checking Documents](tickets/029-checking-documents.md) (refs to other Tools' types checked by form only) and touches 058 and 059; and whether existing refs are migrated (raised by the human after the P2 review).
+
+**Deferred from the P2 review** ([P2 review](reviews/phase-2-review.md), findings 17, 18, 21): add the `roadmap` Tool with `at-roadmap` to the Tools table of `architecture/README.md` once its contract is settled; bring the `plugins/core/` and `plugins/framework/` lines of its layout in line with what P2b builds; add "Snapshot" and "effective schema" to `CONTEXT.md`.
