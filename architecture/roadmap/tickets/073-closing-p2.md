@@ -13,6 +13,8 @@ Detailing T-0029: [Reviewing a phase](070-reviewing-a-phase.md) item 7 has the c
 
 ## Resolution
 
+> Amended by [Group descriptions as templates](074-group-descriptions-as-templates.md): T-0029 carries the label `no-code`, so its Prompt no longer shows Group `p2`'s code rules, and its description no longer says they do not apply (item 8); T-0029 depends on T-0032, and the Status line also names that change as built before closing (item 4).
+
 Decided by the human while detailing P2 Task T-0029. Amends [Reviewing a phase](070-reviewing-a-phase.md) (item 7). No new term, no ADR.
 
 1. **Every finding as proposed**: REVIEW-0031, the approved Review Report of T-0010 ("As proposed."), takes the proposed outcome of all 23 findings. Fixed in P2: 1–4, 7, 8 (T-0030, 071), 11–13, 15, 16 (T-0031, 072), 22, 23 (T-0029, this ticket). Deferred to P2b: 17, 18, 21 (already in `phase-2b-roadmap.md`). Accepted: 5, 6, 9, 10, 14, 19, 20.
