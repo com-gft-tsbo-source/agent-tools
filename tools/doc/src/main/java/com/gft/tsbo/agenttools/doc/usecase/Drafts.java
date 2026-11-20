@@ -115,15 +115,15 @@ public final class Drafts {
         DocumentStore.Stored created;
         try {
             created = store.create(new NewDocument(type.name(), draft.title(), "draft", author, null, refs, fields,
-                    skeleton(type.name()).replace("{{.title}}", draft.title()),
+                    skeleton(skeletonName(type.name(), fields)).replace("{{.title}}", draft.title()),
                     documents.resolve(type.name())));
         } catch (ToolException e) {
             if (!(e.problem().extensions().get("violations") instanceof List<?> violations)) {
                 throw e;
             }
             throw new ToolException(Problem.rejected("The new " + type.name() + " breaks the rules of its type: "
-                    + Writes.joined(violations, "; ") + ". Nothing was written; at-doc schema " + type.name() + " shows its fields.")
-                    .with("violations", violations));
+                    + Writes.joined(violations, "; ") + ". Nothing was written; at-doc schema " + type.name()
+                    + " shows its fields.").with("violations", violations));
         }
         var fm = created.document().frontmatter();
         var result = new LinkedHashMap<String, Object>();
@@ -137,10 +137,18 @@ public final class Drafts {
         return result;
     }
 
-    /** The type's body skeleton, or empty when it has none. */
-    private String skeleton(String type) {
+    /**
+     * The name of the skeleton a new Document starts from: its type's, but an approving Review Report's own
+     * ({@code review-report.approved}), whose sections are already answered (Fixing the P2 review findings).
+     */
+    private static String skeletonName(String type, Map<String, Object> fields) {
+        return Reviews.TYPE.equals(type) && "approved".equals(fields.get("verdict")) ? type + ".approved" : type;
+    }
+
+    /** The named body skeleton, Workspace first, or empty when there is none. */
+    private String skeleton(String name) {
         for (var dir : skeletons) {
-            var text = files.read(dir.resolve(type + ".body.md"));
+            var text = files.read(dir.resolve(name + ".body.md"));
             if (text.isPresent()) {
                 return text.get();
             }
