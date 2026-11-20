@@ -1,0 +1,32 @@
+---
+id: 075
+title: Detailing P2b
+labels: [wayfinder:grilling]
+status: closed
+assignee: Thomas Brunko
+blocked_by: [47, 57, 58, 59, 62]
+---
+
+## Question
+
+Before P2b starts, its phase file leaves open: 058 and 059; whether `awaiting-human` ([Planned dialogues with the human](057-planned-dialogues-with-the-human.md)) is built in P2b or with the Preflight in P3; whether Handles in refs are resolved across stores and kept in a `handle` field, and whether existing refs migrate; where the P2 review's deferred findings 17, 18 and 21 go. What exactly does P2b build, in which Tasks, and how does it end?
+
+## Resolution
+
+Grilled with the human on 2026-11-20 (the "Detail Group N" step of [The Build Roadmap as Documents](047-the-build-roadmap-as-documents.md), item 13); 058 and 059 were resolved in the same session. Amends [The Build Roadmap as Documents](047-the-build-roadmap-as-documents.md) (item 17: the migration of this repository's Roadmap is done in P2b), [Planned dialogues with the human](057-planned-dialogues-with-the-human.md) (built in P3), [A tracker doc for the wayfinder skill](060-a-tracker-doc-for-the-wayfinder-skill.md) (where its "done when" runs) and [Adapted upstream skills](062-adapted-upstream-skills.md) (item 2: no launchers in `plugins/core/` yet; item 8: which adaptations P2b makes). No new term, no ADR of its own.
+
+1. **Recording**: 058 and 059 are resolved in place; the rest is this ticket. Group `p2b` (G-0002) is created with the working rules of Group `p2` (branch `p2b/<short-name>`, `at-roadmap` among the Tools that need `AGENT_TOOLS_COMMON_AUTHOR`, `vars.phase: P2b`, template `work-on-task`); a done `meta` Task "Detail P2b" records this session.
+2. **`awaiting-human` in P3**: 057 is built with the Preflight in P3; it touches only `at-task`.
+3. **Deferred findings** go into the Task that makes them true: 21 ("Snapshot" and "effective schema" in `CONTEXT.md`, true already) into the first Task, 17 (README's Tools table) into the roadmap store Task, 18 (README's `plugins/` lines) into the Task adapting setup and wayfinder.
+4. **Skills adapted in P2b**: `domain-modeling` (ADR writes through `at-doc`); `grilling` in a first part: Workspace-only wording, `CONTEXT.md` as the glossary, and, when the session works a roadmap ticket, each round recorded with `at-roadmap log` (which also renews the Lease, so a broken-off session resumes from the ticket's History); `setup-matt-pocock-skills` with the tracker doc of 060; `wayfinder`. grilling's recording with `at-task dialogue` follows with 057 in P3, as do `research` and `prototype`.
+5. **Research without git**: the adapted wayfinder has its research subagents push no branch: the findings go into the ticket's Resolution via `at-roadmap resolve`, longer material into a Document written with `at-doc` and referenced by the ticket.
+6. **No launchers in `plugins/core/` yet**: shipping launchers needs the jars, which belongs to the release step 062 leaves unplanned. The skills and the tracker doc call `at-roadmap` from `dist/bin` or the `PATH`; README's `core/` line says so.
+7. **060's "done when" runs in a scratch Workspace** outside the repository: one wayfinder session charts a small test Roadmap and works one ticket of each kind through it, driven with the human; what in the skill's vocabulary did not fit goes into a report in `architecture/roadmap/reviews/`.
+8. **This repository's Roadmap migrates in P2b** (047 item 17), after the test chart and before the review, so the review judges the Tool in real use and P3 is detailed on it.
+9. **`at-roadmap import`**: a generic command that reads wayfinder's local-markdown format (a map file and a `tickets/` directory), atomic in validation like `at-doc import`, codebase-agnostic. It maps `closed` with a Resolution to `resolved` and `open` to `open`; the label to `kind` (`task` to `errand`, `driver` given on the command line); the gist from the ticket's line in the map's Decisions so far; `blocked_by` to `depends-on` refs; the map's dated notes to History entries with their date. Tickets are imported in id order, so in an empty store `NNN` becomes `TICKET-0NNN`.
+10. **Links on import**: imported bodies are frozen, so import rewrites ticket-to-ticket links and ADR path links to the new files and rebases other relative links; the text stays otherwise unchanged.
+11. **"Amended by" notes on import** stay verbatim, since they say what changed; import also adds `amends` refs from the amending ticket, parsed from the notes. `show` prints computed "Amended by" lines only for amendments the body does not name already.
+12. **After the migration**: `architecture/roadmap/map.md` and `architecture/roadmap/tickets/` are deleted; active files (CLAUDE.md, `architecture/*`, the phase files, `tools/CLAUDE.md`, `WHITELIST.md`, open Tasks) get their links updated, frozen ADRs, Review Reports and done Tasks keep theirs, as [Moving the ADRs into docs/](045-moving-the-adrs-into-docs.md) did. `architecture/CLAUDE.md`'s tracker section and CLAUDE.md's "Changing a decision" switch to `at-roadmap`. Phase files and `reviews/` stay in `architecture/roadmap/`; the phase files remain the authority ([The framework's Transformation Plan](069-the-framework-s-transformation-plan.md)).
+13. **New Destination**: the migrating Agent proposes one from 047 item 13 (approved ADRs and specs plus an approved Transformation Plan, each Group detailed before it starts); the human edits or accepts it at the Task's review.
+14. **Tasks**, all `review: human`, each depending on the one before unless noted: (1) move Readiness into `common`; (2) move Run and Lease into `common`; (3) resolve refs across stores; (4) build the roadmap store; (5a) the claiming commands (`frontier`, `next --claim`, `claim`, `resolve`, `log`, `release`, `recover`); (5b) the scope commands (`rule-out`, `ticket withdraw`, `reach`, `graph`); (6) `at-roadmap import`; (7) adapt domain-modeling, independent; (8) adapt grilling, after 5a; (9) adapt setup with the tracker doc, and wayfinder, after 5b, 7 and 8; (10) test-chart a Roadmap, after 9; (11) migrate this Roadmap, after 6 and 10; (12) P2b review as [Reviewing a phase](070-reviewing-a-phase.md) decides; (13) close P2b. Roles: `coder` for 1–6, `author` for 7–11 (label `no-code`), `reviewer` for 12, `meta` for 13.
+15. **Detail level**: each Task gets its scope, inputs and file-level outputs now; Tasks 1–6 get their own "Detail T-NNNN" pass just before they start, since each builds on code the previous one writes.

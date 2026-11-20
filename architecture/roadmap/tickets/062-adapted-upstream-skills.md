@@ -13,6 +13,8 @@ The wayfinder skill and the skills it calls come from `mattpocock/skills`. They 
 
 ## Resolution
 
+> Amended by [Detailing P2b](075-detailing-p2b.md): `plugins/core/` holds no launchers until the release step; the skills call `at-roadmap` from `dist/bin` or the `PATH` (item 2). P2b adapts domain-modeling, a first part of grilling (rounds recorded with `at-roadmap log`), setup with the tracker doc, and wayfinder; grilling's `at-task dialogue` part, research and prototype follow in P3 (item 8).
+
 Grilled with the human on 2026-11-19. Amends [A tracker doc for the wayfinder skill](060-a-tracker-doc-for-the-wayfinder-skill.md): the tracker doc becomes part of the adapted setup skill.
 
 1. **Which skills**: six from `mattpocock/skills` — `grilling`, `wayfinder`, `domain-modeling`, `research`, `prototype` and `setup-matt-pocock-skills`, the last because it writes the per-repo configuration (`docs/agents/issue-tracker.md`, `docs/agents/domain.md`) the others read. The set is complete, so the plugin is self-contained.

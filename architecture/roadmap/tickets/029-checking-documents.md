@@ -19,6 +19,8 @@ Gaps found while building `lint`, `validate`, `schema` and `reanchor` (P2 Task T
 
 ## Resolution
 
+> Amended by [Moving shared machinery into common](058-moving-shared-machinery-into-common.md): refs to other Tools' types are resolved through the owning Tool, and a missing target is an error (items 5–8), no longer checked by form only (item 2); each type's schema names its owning store, which settles which Executable writes a Workspace type (item 4).
+
 > Amended by [Naming the Finding Kind's schema in Prompts](066-naming-the-finding-kind-s-schema-in-prompts.md): `schema` is an Agent Command too, so Prompts can name `at-doc schema finding --kind <kind>`; Agents check a Finding before `finish` with `at-doc lint`, the check `finish` runs (items 1 and 2).
 
 Decided by the human while working on P2 Task T-0003. Amends OpenAPI to CLI mapping and Spec/ADR tool and document store. No new term, no ADR.

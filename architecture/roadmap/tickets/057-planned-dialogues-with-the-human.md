@@ -13,6 +13,8 @@ blocked_by: [33, 47]
 
 ## Resolution
 
+> Amended by [Detailing P2b](075-detailing-p2b.md): built with the Preflight in P3, not in P2b.
+
 Grilled with the human on 2026-11-19. Amends [Task model](007-task-model.md) (a status replacing `awaiting-approval`), [Preflight and Quality check](033-preflight-and-quality-check.md) (item 1: the Preflight asks through a dialogue, not through Blockers; item 3: `awaiting-approval` becomes `awaiting-human`) and [Prompt inventory](009-prompt-inventory.md) (template `dialogue/consult`). Term added to `CONTEXT.md`: Dialogue.
 
 1. **Blocker and dialogue are different things**: a Blocker stays reserved for an unplanned, real problem and keeps stopping the line. A dialogue is a planned human step in the normal flow.
