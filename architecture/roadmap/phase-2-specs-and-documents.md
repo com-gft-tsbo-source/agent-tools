@@ -2,6 +2,8 @@
 
 **Goal**: manage specs, ADRs and all other documents in a Workspace; validate document types and links.
 
+**Status**: done. Reviewed by the human on 2026-11-20 ([P2 review](reviews/phase-2-review.md)), all outcomes as proposed. Fixed in P2: findings 1–4, 7 and 8 ([Fixing the P2 review findings](tickets/071-fixing-the-p2-review-findings.md)); 11–13, 15 and 16 ([Fixing the P2 doc drift](tickets/072-fixing-the-p2-doc-drift.md)); 22 and 23, the open tickets given to P3 and P4 ([Closing P2](tickets/073-closing-p2.md)). Deferred to P2b: findings 17, 18 and 21. Also built before closing: Group descriptions rendered as templates ([Group descriptions as templates](tickets/074-group-descriptions-as-templates.md), T-0032). Choices accepted at the review: a Frontend given a Task Handle answers "No Document …", exit 3 (5); `at-doc list --type task` reads store-wide and returns an empty result, exit 0, and `--help` lists every type (6); `import` is atomic in validation only, so an I/O error midway can leave a partial import (9); no CLI test refuses `at-doc create --type run`, `ScopeTest` covers the rule (10); map lines keep the gist of a decision as taken, the "Amended by" notes live in the tickets (14); `tools/hello` stays out of `architecture/README.md` (19); `CONTEXT.md` "Dialogue" names `consult` and `awaiting-human` ahead of their phase (20).
+
 Detailed by [Spec/ADR tool and document store](tickets/023-spec-adr-tool-and-document-store.md). Built using the P1 Tools; tracked as Tasks in Group `p2` of the repo Workspace.
 
 ## Deliverables

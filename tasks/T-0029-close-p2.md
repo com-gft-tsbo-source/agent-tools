@@ -3,10 +3,10 @@ id: T-01M7WCV13SS5EM4RYBJ30013DT
 handle: T-0029
 type: task
 title: Close P2
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-11-20T11:53:00.812223900Z
-updated: 2026-11-20T14:32:24.071539800Z
+updated: 2026-11-20T15:51:05.274735300Z
 author: agent:meta
 refs:
   - id: T-01M75EDED889TJS6PYN1ATKPAT
@@ -81,3 +81,10 @@ Do not disable the Group `p2` (073 item 7). In the finish summary, name the line
 - 2026-11-20T12:22:50.551612700Z agent:meta — updated description, depends-on
 - 2026-11-20T14:23:30.442734800Z agent:meta — updated description, inputs, outputs
 - 2026-11-20T14:32:24.071539800Z agent:meta — updated description, inputs, outputs, labels, depends-on
+- 2026-11-20T15:43:28.951482500Z agent:meta [open → in-progress] — started
+- 2026-11-20T15:43:46.685853800Z agent:meta — Filled the 23 Decision lines of the P2 review file: fix in P2 (T-0030: 1-4, 7, 8; T-0031: 11-13, 15, 16; T-0029: 22, 23), defer to P2b (17, 18, 21), accept (5, 6, 9, 10, 14, 19, 20).
+- 2026-11-20T15:44:00.794128200Z agent:meta — Scheduled the open tickets: 061 (first point) and 055 in the To add detail line of the P3 phase file, 056 in that of P4.
+- 2026-11-20T15:44:35.763215000Z agent:meta — Wrote the P2 Status line under the goal of the P2 phase file, the State line in CLAUDE.md (P0, P1, P2 done and reviewed; one Group per phase) and the dated closing note at the top of map.md; Group p2 stays enabled.
+- 2026-11-20T15:44:37.707763700Z agent:meta — Checked: all 20 relative links written resolve; at-doc lint on the repo Workspace: 42 Documents, 0 errors, 0 warnings.
+- 2026-11-20T15:44:40.972774000Z agent:meta [in-progress → in-review] — finished: P2 closed as ticket 073 decides: 23 Decision lines filled in the P2 review, 061 and 055 scheduled in P3's and 056 in P4's To add detail line, P2 Status line, CLAUDE.md State line and a dated map note written; reviewers should compare the Status line with 073 item 4 (the seven accepted choices, worded as there), the Decision lines with items 1-2 (deferrals link the P2b phase file rather than saying only 'its phase file'), the P3/P4 additions with item 3 and the map note with item 6.; waiting for review
+- 2026-11-20T15:51:05.274735300Z human:tsbo [in-review → done] — approved in REVIEW-0035

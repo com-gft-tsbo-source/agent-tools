@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **2026-11-20** P2 is closed: done and reviewed ([P2 review](reviews/phase-2-review.md)); the open tickets [Re-scoping P3 and P5 to the Roadmap](tickets/061-re-scoping-p3-and-p5-to-the-roadmap.md) and [A Finding Executable](tickets/055-a-finding-executable.md) went to P3, [Specialised Executables for Agents](tickets/056-specialised-executables-for-agents.md) to P4 ([Closing P2](tickets/073-closing-p2.md)).
+
 > **Reopened 2026-11-20** a thirty-seventh time while detailing T-0029: [Group descriptions as templates](tickets/074-group-descriptions-as-templates.md), resolved the same day.
 
 > **Reopened 2026-11-20** a thirty-sixth time while detailing T-0029: [Closing P2](tickets/073-closing-p2.md), resolved the same day.

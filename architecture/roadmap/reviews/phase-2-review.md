@@ -41,48 +41,48 @@ Review of [P2](../phase-2-specs-and-documents.md) by `agent:reviewer` in T-0010,
 ## Findings
 
 1. **`--format jsonl` with `--fields` naming a list of objects prints that list, not the Documents.** Source: Done when 2. `at-doc find --fields refs --format jsonl` prints `{"id":"ADR-01M7…","rel":"derives-from","name":"adr"}` and further refs, no summary; an empty field prints nothing. The grouped-response flattening in `common/adapter/cli/Renderer.java#lines` takes any object holding one list of objects for a section; `DocCliTest#jsonLinesGivesOneSummaryPerLine` uses no `--fields`. It breaks Set generators reading `at-doc find … --format jsonl` ([Document queries](../tickets/017-document-queries.md) items 7, 9), and sits in `common`. Proposed: **fix in P2**. Reason: silent wrong output on an Agent path, small fix.
-   Decision:
+   Decision: fix in P2, done in T-0030 ([Fixing the P2 review findings](../tickets/071-fixing-the-p2-review-findings.md)).
 2. **`submit`/`approve` do not fill a missing evidence hash before the lint check.** Source: Done when 3. A draft with a hand-added anchor without `hash`: `at-doc submit ANALYSIS-0001 --revision 1` → exit 5, "stale-evidence: src/x.c lines 1-2 has changed.. Nothing was written." `revise` fills it. [Extensible frontmatter and references](../tickets/016-extensible-frontmatter-and-references.md) item 4 (the Tool fills a missing hash on write) and [Document lifecycle details](../tickets/031-document-lifecycle-details.md) item 2 (every write folds hand edits in as `revise` does); "has changed" misleads for a hash that is only missing. No test. Proposed: **fix in P2**. Reason: contradicts two tickets and misleads Agents.
-   Decision:
+   Decision: fix in P2, done in T-0030 ([Fixing the P2 review findings](../tickets/071-fixing-the-p2-review-findings.md)).
 3. **`at-doc create` silently drops unknown body keys.** Source: Done when 3. `at-doc create --type spec --title Bx --body '{"bogus":1}'` → exit 0; a top-level `items` instead of `fields.items` is lost the same way. `at-task create --body '{"bogus":1}'` refuses: "A task has no [bogus].", exit 2. Proposed: **fix in P2**. Reason: an Agent loses content without an error, and the two Tools disagree.
-   Decision:
+   Decision: fix in P2, done in T-0030 ([Fixing the P2 review findings](../tickets/071-fixing-the-p2-review-findings.md)).
 4. **`at-spec list --type <type outside its subset>` gives the generic enum message.** Source: Done when 10. `at-spec list --type review-report` → "--type must be one of [spec, adr], not 'review-report'", exit 2. [Detailing the human Frontends](../tickets/065-detailing-the-human-frontends.md) item 1 wants the form of 054 item 3 on `list --type`, naming `at-review` and `at-doc`; `DocCliTest` (line ~1110) asserts only the exit code. Proposed: **fix in P2**. Reason: a decided rule, small.
-   Decision:
+   Decision: fix in P2, done in T-0030 ([Fixing the P2 review findings](../tickets/071-fixing-the-p2-review-findings.md)).
 5. **A Frontend given a Task Handle answers "No Document T-0001.", exit 3** (`at-spec show T-0001`, `at-spec lint T-0001`), not 065 item 2's "T-0003 is a task, which at-spec does not cover. at-task writes it.", which only `ScopeTest` reaches. Source: Done when 10. Proposed: **accept**. Reason: Tasks never enter the doc store, so "not found" is sound; create and import refuse as decided.
-   Decision:
+   Decision: accept.
 6. **`at-doc list --type task` returns an empty result, exit 0**, and `--help` lists `task`, `group`, `set`, `loop`, `run` among the `--type` values. Source: Done when 10. Proposed: **accept**. Reason: reading is store-wide; 054 item 3 refuses other Tools' types only for writes.
-   Decision:
+   Decision: accept.
 7. **Message defects**: a doubled period in rejection details ("has changed.. Nothing was written", "is required.. Nothing", "one open Review Report.. Nothing") and "is a adr", "is a analysis" (asserted that way in `ReviewCliTest#atReviewRefusesTheOtherTypesNamingTheirWriters`). Source: Done when 3, 10. Proposed: **fix in P2**, together with finding 4. Reason: Agents and humans read these; the fix is in one or two helpers.
-   Decision:
+   Decision: fix in P2, done in T-0030 ([Fixing the P2 review findings](../tickets/071-fixing-the-p2-review-findings.md)).
 8. **No test for an invalid `x-merge` in a Workspace Finding Kind.** Source: Done when 4. It works end to end ("x-merge of 'r' must be one of [first, max, same, union, min]", exit 1; `FindingKinds.java:81`). Proposed: **fix in P2**, together with findings 1–3. Reason: one test case.
-   Decision:
+   Decision: fix in P2, done in T-0030 ([Fixing the P2 review findings](../tickets/071-fixing-the-p2-review-findings.md)).
 9. **`import` is atomic in validation only**: `DocumentStore.createAll` writes file by file, so an I/O error midway leaves a partial import. Source: Done when 5. Proposed: **accept**. Reason: unlikely; no ticket asks for a rollback.
-   Decision:
+   Decision: accept.
 10. **No CLI test refuses `at-doc create --type run`.** Source: Done when 1. It works end to end and `ScopeTest` covers the rule. Proposed: **accept**. Reason: covered at the domain level.
-    Decision:
+    Decision: accept.
 11. **Phase file, Deliverable 6 states the superseded lazy-Brief rule for renders.** Source: Drift row 1. Proposed: **fix in P2**, in a docs Task before T-0029. Reason: the phase file is what the review and later readers check against.
-    Decision:
+    Decision: fix in P2, done in T-0031 ([Fixing the P2 doc drift](../tickets/072-fixing-the-p2-doc-drift.md)).
 12. **Phase file, Deliverable 10 claims filters and formats on every command and the removal of all filter flags.** Source: Drift row 2. Proposed: **fix in P2**, same docs Task. Reason: as 11.
-    Decision:
+    Decision: fix in P2, done in T-0031 ([Fixing the P2 doc drift](../tickets/072-fixing-the-p2-doc-drift.md)).
 13. **Phase file, Deliverables 2–5 and Done when 3 speak of two Executables and miss the Review Report lint rules.** Source: Drift row 3. Proposed: **fix in P2**, same docs Task. Reason: as 11.
-    Decision:
+    Decision: fix in P2, done in T-0031 ([Fixing the P2 doc drift](../tickets/072-fixing-the-p2-doc-drift.md)).
 14. **Map lines 105, 113, 121, 124, 136, 142 state decisions later amended.** Source: Drift rows 4–6. Proposed: **accept**. Reason: map lines are gists of the decision as taken; the "Amended by" notes live in the tickets (`architecture/CLAUDE.md`), and the newer decisions have lines of their own.
-    Decision:
+    Decision: accept.
 15. **`CONTEXT.md` defines a Workspace as separate from the framework repository.** Source: Drift row 7. Proposed: **fix in P2**, same docs Task: reword, add "Self-hosting Workspace". Reason: contradicts the repo as it is.
-    Decision:
+    Decision: fix in P2, done in T-0031 ([Fixing the P2 doc drift](../tickets/072-fixing-the-p2-doc-drift.md)).
 16. **`architecture/README.md` layout: `prompts/` and `types/` lines are stale.** Source: Drift row 8. Proposed: **fix in P2**, same docs Task. Reason: two lines.
-    Decision:
+    Decision: fix in P2, done in T-0031 ([Fixing the P2 doc drift](../tickets/072-fixing-the-p2-doc-drift.md)).
 17. **`architecture/README.md` Tools table has no `roadmap` Tool.** Source: Drift row 9. Proposed: **defer to P2b**. Reason: its contract ([The roadmap contract](../tickets/059-the-roadmap-contract.md)) is still open; detailing P2b adds the row.
-    Decision:
+    Decision: defer to P2b ([its phase file](../phase-2b-roadmap.md)).
 18. **`architecture/README.md` describes the target content of `plugins/`.** Source: Drift row 10. Proposed: **defer to P2b**. Reason: P2b's scope builds it.
-    Decision:
+    Decision: defer to P2b ([its phase file](../phase-2b-roadmap.md)).
 19. **`tools/hello` is not in `architecture/README.md`.** Source: Drift row 11. Proposed: **accept**. Reason: kept on purpose at the P0 review.
-    Decision:
+    Decision: accept.
 20. **`CONTEXT.md` "Dialogue" names `consult` and `awaiting-human`, which do not exist yet.** Source: Drift row 12. Proposed: **accept**. Reason: a decided term for a later phase (057; P2b's "To add detail").
-    Decision:
+    Decision: accept.
 21. **`CONTEXT.md` has no "Snapshot" and "effective schema".** Source: Drift row 13. Proposed: **defer to P2b**. Reason: gaps, not contradictions.
-    Decision:
+    Decision: defer to P2b ([its phase file](../phase-2b-roadmap.md)).
 22. **Open tickets 055 (A Finding Executable) and 056 (Specialised Executables for Agents) belong to no phase.** Source: Drift row 14. Proposed: **fix in P2**, in T-0029: name each in a later phase file; the human picks the phase. Reason: an unassigned open decision gets lost.
-    Decision:
+    Decision: fix in P2, done in T-0029 ([Closing P2](../tickets/073-closing-p2.md)).
 23. **Open ticket 061 (Re-scoping P3 and P5 to the Roadmap) is never scheduled.** Source: Drift row 15. Proposed: **fix in P2**, in T-0029: put it in P2b's "To add detail" or in the P3 phase file. Reason: as 22.
-    Decision:
+    Decision: fix in P2, done in T-0029 ([Closing P2](../tickets/073-closing-p2.md)).

@@ -4,4 +4,4 @@
 
 **Scope (outline)**: Prompt Templates `author/acceptance-spec`, `coder/implement-component`, `coder/implement-tests`, `reviewer/review-code` (per [Prompt inventory](tickets/009-prompt-inventory.md)); Review states in the task Tool exercised for real; first generated target code for the Test Project.
 
-**To add detail**: resolve the map's "Review gates" fog; refine from P3 experience.
+**To add detail**: resolve the map's "Review gates" fog; decide [Specialised Executables for Agents](tickets/056-specialised-executables-for-agents.md) on the measures of real prompt-runner Runs from P3; refine from P3 experience.
