@@ -40,4 +40,4 @@ Detailed by [Spec/ADR tool and document store](tickets/023-spec-adr-tool-and-doc
 10. Filter expressions, `--format fields:`/`print:`, both `graph` commands, `at-review` and the `at-template render` additions work as their Detail tickets decide; `--status`, `--group`, `--label` and `--where` are gone from the query commands.
 11. `mvn verify` is green; README's Tools table lists the `doc` Tool with its Executables.
 
-Reviewed as [Reviewing a phase](tickets/070-reviewing-a-phase.md) decides: T-0010 checks these items into `reviews/phase-2-review.md`, the human decides each finding, and T-0029 "Close P2" records the outcome here.
+Reviewed as [Reviewing a phase](tickets/070-reviewing-a-phase.md) decides: T-0010 checks these items into `reviews/phase-2-review.md`, the human decides each finding, and T-0029 "Close P2" records the outcome here ([Closing P2](tickets/073-closing-p2.md)).
