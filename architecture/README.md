@@ -24,8 +24,8 @@ agent-tools/
 │       ├── src/main/java/com/gft/tsbo/agenttools/<tool>/{domain,usecase,port,adapter/cli}/
 │       ├── src/main/resources/openapi.yaml
 │       └── src/test/java/
-├── prompts/<role>/<name>.md   Prompt Templates (content, not code)
-├── types/                  Document Type schemas: document, defs, <type>, <type>.ext-<name>, finding.kind-<name>
+├── prompts/[<role>/]<name>.md   Prompt Templates (content, not code); _partials/ holds the shared partials
+├── types/                  Document Type schemas: document, defs, <type>, <type>.ext-<name>, finding.kind-<name>; body skeletons <type>[.<variant>].body.md
 ├── .agent-tools/           marks the repo root as the framework's own Workspace (from end of P1)
 │   ├── config.yaml         committed
 │   ├── index/ · logs/      gitignored

@@ -3,10 +3,10 @@ id: T-01M7WEHAERRVGM1EXFBGTYNB0H
 handle: T-0031
 type: task
 title: Fix the doc drift found by the P2 review
-status: open
-revision: 2
+status: in-review
+revision: 4
 created: 2026-11-20T12:22:39.848398000Z
-updated: 2026-11-20T13:57:15.772994200Z
+updated: 2026-11-20T14:01:34.255342100Z
 author: agent:meta
 refs:
   - id: T-01M75EDED889TJS6PYN1ATKPAT
@@ -64,3 +64,10 @@ In the finish summary, name the lines a reviewer should compare with 072.
 
 - 2026-11-20T12:22:39.828258800Z agent:meta — created
 - 2026-11-20T13:57:15.772994200Z agent:meta — updated description, inputs, outputs
+- 2026-11-20T14:00:05.137995700Z agent:meta [open → in-progress] — started
+- 2026-11-20T14:00:24.597095600Z agent:meta — Finding 11: Deliverable 6 states the layered vars of at-task and that at-template render always fetches the Brief.
+- 2026-11-20T14:00:45.256669100Z agent:meta — Finding 12: Deliverable 10 names the commands with --filter and with fields:/print:, what --filter replaced and the flags that stay; Done when 10 names the flags that are gone.
+- 2026-11-20T14:01:05.135904700Z agent:meta — Finding 13: Deliverables 2, 4, 5 and Done when 3 name three Executables, at-review with show/list/lint but no import, and the two Review Report lint rules.
+- 2026-11-20T14:01:15.250501600Z agent:meta — Finding 15: CONTEXT.md rewords Workspace and adds Self-hosting Workspace, verbatim from 072 item 6.
+- 2026-11-20T14:01:31.730665100Z agent:meta — Finding 16: the README layout shows prompts/[<role>/]<name>.md with _partials/ and the body skeletons in types/; every new relative link resolves.
+- 2026-11-20T14:01:34.255342100Z agent:meta [in-progress → in-review] — finished: Phase file Deliverables 2, 4, 5, 6, 10 and Done when 3, 10, CONTEXT.md Workspace and Self-hosting Workspace, and the README prompts/ and types/ lines now match ticket 072; a reviewer should compare Deliverable 10 and the Review Report lint rules in Deliverable 4 with 072 items 3 and 4.; waiting for review
