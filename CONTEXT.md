@@ -67,8 +67,12 @@ A codebase used solely to exercise the framework end to end (currently `minijinj
 _Avoid_: pilot, reference project, sample project
 
 **Workspace**:
-The directory holding everything for one Transformation — legacy sources, Transformation Plan, documents, tasks, generated code — separate from the framework repository.
+The directory holding everything for one Transformation — legacy sources, Transformation Plan, documents, tasks, generated code. Usually a directory of its own; the Self-hosting Workspace is the framework repository itself.
 _Avoid_: project, repo
+
+**Self-hosting Workspace**:
+The framework repository's root as its own `creation` Workspace: the framework's own Transformation, tracked as Tasks and Documents with the framework's Tools.
+_Avoid_: repo Workspace, framework Workspace
 
 ## Documents
 
