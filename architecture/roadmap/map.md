@@ -3,6 +3,8 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-20** a thirty-fifth time while detailing T-0010: [Reviewing a phase](tickets/070-reviewing-a-phase.md), resolved the same day.
+
 > **Reopened 2026-11-20** a thirty-fourth time while detailing T-0009: [The framework's Transformation Plan](tickets/069-the-framework-s-transformation-plan.md), resolved the same day.
 
 > **Reopened 2026-11-19** a thirty-third time while detailing T-0008: [The framework's Transformation Brief](tickets/068-the-framework-s-transformation-brief.md), resolved the same day.
@@ -165,6 +167,7 @@ Done when all three hold:
 - [Dropping unmarked History lines](tickets/067-dropping-unmarked-history-lines.md): the transitional reading of unmarked History lines goes in P2 (T-0019, before the P2 review); only markers count; old Histories are not migrated, so a reworked old Task counts from its first marked start.
 - [The framework's Transformation Brief](tickets/068-the-framework-s-transformation-brief.md): a working input for P3's generic prompts, drafted by an Agent from VISION and approved by the human with `at-doc approve` after the Task's review; product-level goals incl. the plugin marketplace, eight hard constraints, target stack without the Whitelist's libraries, no `language`, no `vars`; body Purpose, Target architecture, Principles, Out of scope; ADRs as named `depends-on` refs, no Evidence Anchors.
 - [The framework's Transformation Plan](tickets/069-the-framework-s-transformation-plan.md): a rolling-wave outline drafted by an Agent and approved by the human; Groups `p2`, `p2b`, `p3` … `p7` in Planned Order, each with goal, scope outline, dependencies and a link to its phase file, which stays the authority; body only, no schema change, no at-task Groups created yet, no progress; refs derives-from T-0009 and the Brief as `brief`; superseded only when the Group list changes.
+- [Reviewing a phase](tickets/070-reviewing-a-phase.md): `agent:reviewer` checks every "done when" item with evidence (tests or a scratch-Workspace transcript) and the drift between Tasks, writing `architecture/roadmap/reviews/phase-<N>-review.md`, not a Review Report; it changes nothing and proposes per finding fix in the phase, defer or accept; the human's Review Report on the review Task is the verdict; a separate `agent:meta` Task closes the phase (Status line, `CLAUDE.md` state, map; T-0029 for P2).
 
 Settled while charting (recorded in [VISION.md](../VISION.md)): Roadmap vs Transformation Plan; Agent vs Tool; headless Orchestrator looped by prompt-runner, stopping when the human is needed; Markdown-per-task with revisions (index layout refined in Document identity and types); Markdown + frontmatter documents; Workspace separate from framework repo; Maven + JUnit 5; separate Tools sharing `common`; pluggable AI-CLI runner (claude first); phase outline P0–P6 with P0 separate for review; Tool list.
 

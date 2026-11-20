@@ -39,3 +39,5 @@ Detailed by [Spec/ADR tool and document store](tickets/023-spec-adr-tool-and-doc
 9. Every timestamp the Tools write has nine fractional digits, and old timestamps are still read.
 10. Filter expressions, `--format fields:`/`print:`, both `graph` commands, `at-review` and the `at-template render` additions work as their Detail tickets decide; the old filter flags are gone.
 11. `mvn verify` is green; README's Tools table lists the `doc` Tool with its Executables.
+
+Reviewed as [Reviewing a phase](tickets/070-reviewing-a-phase.md) decides: T-0010 checks these items into `reviews/phase-2-review.md`, the human decides each finding, and T-0029 "Close P2" records the outcome here.
