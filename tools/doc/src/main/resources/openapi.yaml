@@ -326,9 +326,10 @@ paths:
         - name: type
           in: query
           description: Only these types (repeatable); fields in --filter are checked against their schemas.
+          x-cli-values: spec-types
           schema:
             type: array
-            items: {type: string, enum: [spec, adr]}
+            items: {type: string}
         - name: filter
           in: query
           description: A Filter Expression over the fields of specs and ADRs (repeatable, combined with and), e.g. "status = draft and mtime < 1d".

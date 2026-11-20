@@ -186,7 +186,8 @@ class DocCliTest {
             assertTrue(help.contains("status (draft|review|approved|superseded)"), help);
             assertTrue(help.contains("team (text)"), help);
             var spec = ok("at-spec", "list", "--help").stdout();
-            assertTrue(spec.contains("--type <spec|adr> ..."), spec);
+            assertTrue(spec.contains("--type <type> ..."), spec);
+            assertTrue(spec.contains("Values of --type:\n  adr, spec\n"), spec);
             assertTrue(spec.contains("Fields of every type: id (text)"), spec);
             assertFalse(spec.contains("brief:"), spec);
         }
@@ -1126,7 +1127,11 @@ class DocCliTest {
             fails(2, "BRIEF-0001 is a brief, which at-spec does not cover. Use at-doc show BRIEF-0001.", "at-spec",
                     "show", "BRIEF-0001");
             fails(2, "Use at-doc lint BRIEF-0001.", "at-spec", "lint", "BRIEF-0001");
-            assertEquals(2, run("at-spec", "list", "--type", "brief").exit());
+            fails(2, "at-spec does not cover brief. Use at-doc list --type brief.", "at-spec", "list", "--type",
+                    "brief");
+            fails(2, "at-spec does not cover review-report. Use at-review list, or at-doc list --type review-report.",
+                    "at-spec", "list", "--type", "review-report");
+            fails(2, "Unknown Document Type 'memo'.", "at-spec", "list", "--type", "memo");
         }
 
         @Test

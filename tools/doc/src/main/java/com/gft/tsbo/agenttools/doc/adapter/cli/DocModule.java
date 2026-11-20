@@ -144,6 +144,7 @@ public final class DocModule implements ToolModule {
                 context.workspace()).types();
         return switch (name) {
             case "doc-types" -> Documents.typeNames(Scope.DOC, types);
+            case "spec-types" -> Documents.typeNames(Scope.SPEC, types);
             case "doc-filter" -> Documents.filterHelp(Scope.DOC, types);
             case "spec-filter" -> Documents.filterHelp(Scope.SPEC, types);
             case "review-filter" -> Documents.filterHelp(Scope.REVIEW, types);
