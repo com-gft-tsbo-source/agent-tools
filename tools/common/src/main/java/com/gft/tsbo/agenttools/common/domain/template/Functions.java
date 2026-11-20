@@ -53,6 +53,7 @@ public final class Functions {
         f.put("hasPrefix", TemplateFunction.fixed(2, a -> string(a.get(1)).startsWith(string(a.get(0)))));
         f.put("hasSuffix", TemplateFunction.fixed(2, a -> string(a.get(1)).endsWith(string(a.get(0)))));
         f.put("contains", TemplateFunction.fixed(2, a -> string(a.get(1)).contains(string(a.get(0)))));
+        f.put("has", TemplateFunction.fixed(2, a -> has(a.get(0), a.get(1))));
         f.put("lower", TemplateFunction.fixed(1, a -> string(a.get(0)).toLowerCase(Locale.ROOT)));
         f.put("upper", TemplateFunction.fixed(1, a -> string(a.get(0)).toUpperCase(Locale.ROOT)));
         f.put("trim", TemplateFunction.fixed(1, a -> string(a.get(0)).strip()));
@@ -312,6 +313,30 @@ public final class Functions {
         var parts = new ArrayList<String>();
         items.forEach(item -> parts.add(GoFormat.value(Values.normalize(item))));
         return String.join(separator, parts);
+    }
+
+    /**
+     * Sprig's {@code has}: whether the list holds an element equal to the value, as {@code eq} compares basic
+     * values; an element of another kind, or one that is not basic, is not equal. A nil list holds nothing.
+     */
+    private static boolean has(Object value, Object list) {
+        if (list == null) {
+            return false;
+        }
+        if (!(list instanceof List<?> items)) {
+            throw new IllegalArgumentException("wrong type for value; expected list; got " + Values.typeName(list));
+        }
+        Object needle = Values.normalize(value);
+        for (Object item : items) {
+            Object element = Values.normalize(item);
+            if (kind(element) != kind(needle)) {
+                continue;
+            }
+            if (kind(needle) == Kind.OTHER ? needle == null && element == null : needle.equals(element)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Go's {@code strings.Split}: an empty separator splits after each character. */

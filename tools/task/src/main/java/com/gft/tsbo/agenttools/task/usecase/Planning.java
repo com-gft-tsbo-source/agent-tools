@@ -5,6 +5,8 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.template.PromptTemplate;
+import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
+import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
@@ -188,8 +190,10 @@ final class Planning {
     }
 
     Map<String, Object> createGroup(Map<String, Object> body) {
-        ensureDefaultGroup();
         String key = String.valueOf(body.get("key"));
+        String description = body.get("description") instanceof String s ? s : "";
+        checkParses(key, description);
+        ensureDefaultGroup();
         if (context.order().group(key).isPresent()) {
             throw new ToolException(Problem.rejected("Group '" + key + "' already exists."));
         }
@@ -197,7 +201,6 @@ final class Planning {
         fields.put("key", key);
         fields.put("vars", body.getOrDefault("vars", Map.of()));
         fields.put("defaults", typedDefaults(Entry.map(body.get("defaults"))));
-        String description = body.get("description") instanceof String s ? s : "";
         var stored = context.tasks().create(new NewDocument(Entry.GROUP, String.valueOf(body.get("title")),
                 ENABLED, context.settings().author(), null, List.of(), fields, description,
                 TaskList.directory(context.workspace())));
@@ -213,6 +216,9 @@ final class Planning {
                 throw ToolException.usage("--unset takes var.<key> or default.<field>, not '" + entry + "'.");
             }
         }
+        if (body.get("description") instanceof String description) {
+            checkParses(g.group(), description);
+        }
         var stored = context.tasks().update(g.id(), revision, doc -> {
             var fm = new LinkedHashMap<>(doc.frontmatter());
             if (body.get("title") instanceof String title) {
@@ -225,6 +231,16 @@ final class Planning {
             return new Document(fm, text);
         });
         return read.detail(stored.entry().id().toString());
+    }
+
+    /** A Group's description is a template, rendered when a Prompt is built; it must parse. */
+    private static void checkParses(String key, String description) {
+        String where = "(Group " + key + ") description";
+        try {
+            Templates.builder().build().parse(where, description);
+        } catch (TemplateException e) {
+            throw ToolException.usage("Group '" + key + "': the description does not parse: " + e.getMessage());
+        }
     }
 
     private static Map<String, Object> merged(Object current, String prefix, List<String> unset,

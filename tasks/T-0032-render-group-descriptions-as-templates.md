@@ -3,10 +3,10 @@ id: T-01M7WNYKKBX7WA3CWQ0CHJRHSX
 handle: T-0032
 type: task
 title: Render Group descriptions as templates
-status: open
-revision: 1
+status: done
+revision: 4
 created: 2026-11-20T14:32:15.230175500Z
-updated: 2026-11-20T14:32:15.230175500Z
+updated: 2026-11-20T15:39:40.563778900Z
 author: agent:meta
 refs:
   - id: T-01M75EDED889TJS6PYN1ATKPAT
@@ -52,3 +52,9 @@ Check the `--format md` output of `at-template render --task` and `at-task group
 ## History
 
 - 2026-11-20T14:32:15.200334400Z agent:meta — created
+- 2026-11-20T14:38:21.959761100Z agent:coder [open → in-progress] — started
+- 2026-11-20T14:38:23.048918000Z agent:coder — Branch p2/group-templates off main; mvn verify green before starting. Wrote failing tests first: TemplatesTest.Has (hit, miss, nil list, non-list error), GroupsCliTest parse check on group create/update and raw group show.
+- 2026-11-20T14:42:58.496317300Z agent:coder — Implemented: has in Functions.standard() (nil list false, non-list error as join's); ReadModel.promptData renders the Group description against task/group/vars/inputs, exit 2 naming '(Group <key>) description', task.labels defaults to an empty list so the condition works without labels; Planning.createGroup/updateGroup refuse an unparsable description (exit 2, naming the Group, nothing written). Tests in TemplatesTest, TemplateCliTest, GroupsCliTest green; mvn verify exit 0.
+- 2026-11-20T14:43:41.581533600Z agent:coder — Group p2 updated (revision 5): the mvn verify sentence of the first rule, the test-first/CliHarness rule and the --format md rule now stand under { { if not (has "no-code" .task.labels) }}; every other line and the order kept. Rendered 'Working in this Group' sections:  --- T-0029 Manage specs, ADRs and all other Documents in the Workspace; validate Document Types and links. See architecture/roadmap/phase-2-specs-and-documents.md and the tickets it links.  How to work on a Task of this Group:  - Read CLAUDE.md and tools/CLAUDE.md first. - Set AGENT_TOOLS_COMMON_AUTHOR=agent:<role> for every at-task, at-doc and at-spec call; the role is in the frontmatter of the Task's file. - Work on a branch `p2/<short-name>` off the current main. - Name in the finish summary what a reviewer should look at beyond the Task's outputs. - After finish, stop: commit and open the PR only when the human has reviewed the Task and asks for it.  --- T-0032 Manage specs, ADRs and all other Documents in the Workspace; validate Document Types and links. See architecture/roadmap/phase-2-specs-and-documents.md and the tickets it links.  How to work on a Task of this Group:  - Read CLAUDE.md and tools/CLAUDE.md first. Build and test with `mvn verify` through the Bash tool (see "Environment gotchas (Windows)" in CLAUDE.md); it is green before you start and when you finish. - Set AGENT_TOOLS_COMMON_AUTHOR=agent:<role> for every at-task, at-doc and at-spec call; the role is in the frontmatter of the Task's file. - Work on a branch `p2/<short-name>` off the current main. - Work test-first. Test CLI behaviour end to end through CliHarness in a scratch Workspace; tests never touch the repo's own docs/ or tasks/. - Check the `--format md` output of every new or changed command. - Name in the finish summary what a reviewer should look at beyond the Task's outputs. - After finish, stop: commit and open the PR only when the human has reviewed the Task and asks for it.
+- 2026-11-20T14:43:54.941903100Z agent:coder [in-progress → in-review] — finished: Group descriptions now render as templates in the Prompt (has helper, parse check on group create/update, Group p2's code rules under the no-code condition); beyond the outputs review Planning.java (parse check runs before the default Group is created), the task.labels empty-list default in ReadModel.promptData, has treating elements of another kind as unequal instead of eq's error, the mvn verify sentence kept inline in the first rule, and the tests in TemplatesTest, TemplateCliTest and GroupsCliTest.; waiting for review
+- 2026-11-20T15:39:40.563778900Z human:tsbo [in-review → done] — approved in REVIEW-0034

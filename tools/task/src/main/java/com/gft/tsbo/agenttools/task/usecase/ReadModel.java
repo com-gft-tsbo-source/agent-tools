@@ -10,6 +10,8 @@ import com.gft.tsbo.agenttools.common.domain.filter.FieldKind;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
+import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
+import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
@@ -393,6 +395,7 @@ final class ReadModel {
             }
         }
         task.putAll(rendered.fields());
+        task.putIfAbsent("labels", List.of()); // so that a Group description can test .task.labels
         task.put("description", rendered.description());
         task.put("blockers", t.blockers());
         task.put("rework", t.counter("rework"));
@@ -400,13 +403,32 @@ final class ReadModel {
         var group = order.group(t.group());
         var data = new LinkedHashMap<String, Object>();
         data.put("task", task);
-        data.put("group", group.<Map<String, Object>>map(g -> Map.of("key", g.group(), "title", g.title(),
-                        "description", context.tasks().read(g.id()).document().body().strip()))
-                .orElse(Map.of("key", t.group(), "title", t.group(), "description", "")));
+        data.put("group", group.<Map<String, Object>>map(g -> Map.of("key", g.group(), "title", g.title()))
+                .orElse(Map.of("key", t.group(), "title", t.group())));
         data.put("vars", rendered.vars());
         data.put("inputs", context.inputData(rendered.maps("inputs")));
+        String description = group.map(g -> context.tasks().read(g.id()).document().body().strip()).orElse("");
+        var withDescription = new LinkedHashMap<>(Entry.map(data.get("group")));
+        withDescription.put("description", groupDescription(t.group(), description, data));
+        data.put("group", withDescription);
         String template = rendered.fields().get("template") instanceof String s ? s : null;
         return new PromptData(data, rendered.sources(), template, t.group(), t.string("role").orElse(null));
+    }
+
+    /**
+     * A Group's description rendered against the Prompt's data ({@code task}, {@code group}, {@code vars},
+     * {@code inputs}); a failure is a usage error naming the Group.
+     */
+    private static String groupDescription(String key, String text, Map<String, Object> data) {
+        if (!text.contains("{{")) {
+            return text;
+        }
+        String where = "(Group " + key + ") description";
+        try {
+            return Templates.builder().build().parse(where, text).execute(where, data);
+        } catch (TemplateException e) {
+            throw ToolException.usage("The Group's description does not render: " + e.getMessage());
+        }
     }
 
     /** What {@code at-template render} without a Task needs (see {@link Vars}). */

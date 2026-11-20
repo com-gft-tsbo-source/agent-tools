@@ -128,4 +128,39 @@ class TemplatesTest {
             assertEquals(Phase.EXECUTE, e.phase());
         }
     }
+
+    @Nested
+    class Has {
+
+        private final Templates templates = Templates.builder().build();
+
+        @Test
+        void isTrueWhenTheListHoldsTheValue() {
+            assertEquals("true", render(templates, "{{has \"no-code\" .labels}}",
+                    Map.of("labels", List.of("docs", "no-code"))));
+        }
+
+        @Test
+        void isFalseWhenTheListLacksTheValue() {
+            assertEquals("false", render(templates, "{{has \"no-code\" .labels}}",
+                    Map.of("labels", List.of("docs"))));
+            assertEquals("false", render(templates, "{{has 1 .labels}}", Map.of("labels", List.of("1"))));
+        }
+
+        @Test
+        void aNilListIsFalse() {
+            var data = new java.util.HashMap<String, Object>();
+            data.put("labels", null);
+            assertEquals("false", render(templates, "{{has \"no-code\" .labels}}", data));
+            assertEquals("yes", render(templates, "{{if not (has \"no-code\" .labels)}}yes{{end}}", data));
+        }
+
+        @Test
+        void aValueThatIsNoListIsAnError() {
+            var e = assertThrows(TemplateException.class,
+                    () -> render(templates, "{{has \"no-code\" .labels}}", Map.of("labels", "no-code")));
+            assertTrue(e.getMessage().endsWith("error calling has: wrong type for value; expected list; got string"),
+                    e.getMessage());
+        }
+    }
 }
