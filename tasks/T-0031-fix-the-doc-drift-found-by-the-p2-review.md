@@ -3,10 +3,10 @@ id: T-01M7WEHAERRVGM1EXFBGTYNB0H
 handle: T-0031
 type: task
 title: Fix the doc drift found by the P2 review
-status: in-review
-revision: 4
+status: done
+revision: 5
 created: 2026-11-20T12:22:39.848398000Z
-updated: 2026-11-20T14:01:34.255342100Z
+updated: 2026-11-20T14:09:36.950965800Z
 author: agent:meta
 refs:
   - id: T-01M75EDED889TJS6PYN1ATKPAT
@@ -71,3 +71,4 @@ In the finish summary, name the lines a reviewer should compare with 072.
 - 2026-11-20T14:01:15.250501600Z agent:meta — Finding 15: CONTEXT.md rewords Workspace and adds Self-hosting Workspace, verbatim from 072 item 6.
 - 2026-11-20T14:01:31.730665100Z agent:meta — Finding 16: the README layout shows prompts/[<role>/]<name>.md with _partials/ and the body skeletons in types/; every new relative link resolves.
 - 2026-11-20T14:01:34.255342100Z agent:meta [in-progress → in-review] — finished: Phase file Deliverables 2, 4, 5, 6, 10 and Done when 3, 10, CONTEXT.md Workspace and Self-hosting Workspace, and the README prompts/ and types/ lines now match ticket 072; a reviewer should compare Deliverable 10 and the Review Report lint rules in Deliverable 4 with 072 items 3 and 4.; waiting for review
+- 2026-11-20T14:09:36.949966100Z human:tsbo [in-review → done] — approved in REVIEW-0033
