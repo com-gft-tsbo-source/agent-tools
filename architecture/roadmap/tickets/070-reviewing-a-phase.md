@@ -13,6 +13,8 @@ Detailing T-0010: the outline Task "P2 review" (`role: reviewer`) promises a `re
 
 ## Resolution
 
+> Amended by [Closing P2](073-closing-p2.md): the closing Task also fills the "Decision:" lines of the review file, which is one of its outputs, and names every open ticket the review finds unscheduled in a later phase file.
+
 Decided by the human while detailing P2 Task T-0010. Uses [Outputs as a contract](041-outputs-as-a-contract.md) (a file output by `path`) and leaves [The review Executable](053-the-review-executable.md) unchanged. No new term, no ADR.
 
 1. **The Agent prepares, the human decides**: `agent:reviewer` checks the phase and writes its result into a plain file. The human then reviews T-0010 with `at-review` as for any Task; that approved Review Report is the phase's verdict. The phase review is not itself a Review Report, so the lint rule of 053 stays as it is.

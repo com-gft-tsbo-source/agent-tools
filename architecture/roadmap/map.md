@@ -3,6 +3,10 @@ labels: [wayfinder:map]
 status: open
 ---
 
+> **Reopened 2026-11-20** a thirty-seventh time while detailing T-0029: [Group descriptions as templates](tickets/074-group-descriptions-as-templates.md), resolved the same day.
+
+> **Reopened 2026-11-20** a thirty-sixth time while detailing T-0029: [Closing P2](tickets/073-closing-p2.md), resolved the same day.
+
 > **Reopened 2026-11-20** a thirty-fifth time while detailing T-0010: [Reviewing a phase](tickets/070-reviewing-a-phase.md), resolved the same day.
 
 > **Reopened 2026-11-20** a thirty-fourth time while detailing T-0009: [The framework's Transformation Plan](tickets/069-the-framework-s-transformation-plan.md), resolved the same day.
@@ -170,6 +174,8 @@ Done when all three hold:
 - [Reviewing a phase](tickets/070-reviewing-a-phase.md): `agent:reviewer` checks every "done when" item with evidence (tests or a scratch-Workspace transcript) and the drift between Tasks, writing `architecture/roadmap/reviews/phase-<N>-review.md`, not a Review Report; it changes nothing and proposes per finding fix in the phase, defer or accept; the human's Review Report on the review Task is the verdict; a separate `agent:meta` Task closes the phase (Status line, `CLAUDE.md` state, map; T-0029 for P2).
 - [Fixing the P2 review findings](tickets/071-fixing-the-p2-review-findings.md): T-0030 fixes review findings 1, 2, 3, 4, 7, 8; jsonl flattens nested lists only where the contract says `x-cli-lines`; `submit`/`approve` lint the Document as it will be written, so a missing evidence hash is filled, not stale; `additionalProperties: false` in a contract body refuses unknown keys; `at-spec list --type` refuses in the 065 form; the Review Report gets a second skeleton for verdict `approved` ("All accepted.", "None."), `changes-requested` keeps the empty one.
 - [Fixing the P2 doc drift](tickets/072-fixing-the-p2-doc-drift.md): T-0031 fixes review findings 11, 12, 13, 15, 16 without code: the phase file states the layered-`vars` render rule, which commands take `--filter` and `fields:`/`print:` and which flags stay, three Executables with `at-review` lacking `import`, and the Review Report lint rules; `at-review show` takes no `--filter`; `CONTEXT.md` gains "Self-hosting Workspace"; the README layout shows `prompts/[<role>/]`, `_partials/` and the body skeletons.
+- [Closing P2](tickets/073-closing-p2.md): T-0029 records every review finding as proposed in the review file's "Decision:" lines and in a Status line with the accepted choices written out; 055 and 061 go into P3's "To add detail", 056 into P4's; `CLAUDE.md` names P2 done and the Group per phase generically; a dated note at the top of the map closes P2; Group `p2` stays enabled.
+- [Group descriptions as templates](tickets/074-group-descriptions-as-templates.md): `at-template render --task` renders a Group's description against the Prompt's data incl. `task.labels`; a new helper `has <value> <list>`; no literal-brace switch, a parse check on Group writes; Group `p2`'s code rules apply unless a Task has the label `no-code`; built by T-0032 before T-0029.
 
 Settled while charting (recorded in [VISION.md](../VISION.md)): Roadmap vs Transformation Plan; Agent vs Tool; headless Orchestrator looped by prompt-runner, stopping when the human is needed; Markdown-per-task with revisions (index layout refined in Document identity and types); Markdown + frontmatter documents; Workspace separate from framework repo; Maven + JUnit 5; separate Tools sharing `common`; pluggable AI-CLI runner (claude first); phase outline P0–P6 with P0 separate for review; Tool list.
 
