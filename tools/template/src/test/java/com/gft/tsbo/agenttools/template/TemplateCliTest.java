@@ -163,6 +163,45 @@ class TemplateCliTest {
     }
 
     @Test
+    void theGroupsDescriptionIsRenderedAgainstTheTasksLabelsAndVars() {
+        ok(task, "at-task", "group", "create", "--key", "wave-3", "--title", "Wave 3", "--var", "phase=P9",
+                "--description", "Read the notes.\n{{ if not (has \"no-code\" .task.labels) }}"
+                        + "Build {{ .vars.phase }} with make.\n{{ end }}Finish in {{ .group.title }}.");
+        ok(task, "at-task", "create", "--title", "Plain", "--group", "wave-3", "--template", "work-on-task",
+                "--description", "Port it.");
+        ok(task, "at-task", "create", "--title", "Docs", "--group", "wave-3", "--template", "work-on-task",
+                "--labels", "no-code", "--description", "Write it.");
+        ok(task, "at-task", "create", "--title", "Other", "--group", "wave-3", "--template", "work-on-task",
+                "--labels", "docs", "--description", "Check it.");
+
+        var plain = ok(template, "at-template", "render", "--task", "T-0001", "--format", "text").stdout();
+        assertTrue(plain.contains("## Working in this Group\n\nRead the notes.\nBuild P9 with make.\n"
+                + "Finish in Wave 3.\n"), plain);
+        var docs = ok(template, "at-template", "render", "--task", "T-0002", "--format", "text").stdout();
+        assertTrue(docs.contains("## Working in this Group\n\nRead the notes.\nFinish in Wave 3.\n"), docs);
+        assertFalse(docs.contains("make"), docs);
+        var other = ok(template, "at-template", "render", "--task", "T-0003", "--format", "text").stdout();
+        assertTrue(other.contains("Build P9 with make."), other);
+
+        var md = ok(template, "at-template", "render", "--task", "T-0002", "--format", "md").stdout();
+        assertTrue(md.contains("Read the notes.\nFinish in Wave 3."), md);
+        assertFalse(md.contains("{{"), md);
+    }
+
+    @Test
+    void aGroupDescriptionThatFailsToRenderIsAUsageErrorNamingTheGroup() {
+        ok(task, "at-task", "group", "create", "--key", "wave-4", "--title", "Wave 4",
+                "--description", "Use {{ .vars.nope }}.");
+        ok(task, "at-task", "create", "--title", "Port", "--group", "wave-4", "--template", "work-on-task");
+
+        var run = template.run("at-template", "render", "--task", "T-0001");
+        assertEquals(2, run.exit(), run.stderr());
+        var detail = run.problem().get("detail").toString();
+        assertTrue(detail.contains("(Group wave-4) description"), detail);
+        assertTrue(detail.contains("map has no entry for key \"nope\""), detail);
+    }
+
+    @Test
     void aMissingVariableIsAUsageError() throws IOException {
         Files.writeString(ws.resolve("broken.md"), "{{ .vars.nope }}");
         var run = template.run("at-template", "render", "--template", "path:broken.md");

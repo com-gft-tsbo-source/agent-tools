@@ -85,6 +85,24 @@ class GroupsCliTest {
         }
 
         @Test
+        void aDescriptionMustParseAndShowKeepsItRaw() {
+            String bad = "{{ if not (has \"no-code\" .task.labels) }}open";
+            assertTrue(fails(2, "group", "create", "--key", "g", "--title", "G", "--description", bad)
+                    .contains("Group 'g'"));
+            assertFalse(Files.exists(ws.resolve("tasks")), "nothing written");
+
+            String good = "Always.\n{{ if not (has \"no-code\" .task.labels) }}Run the build.{{ end }}";
+            ok("group", "create", "--key", "g", "--title", "G", "--description", good);
+            assertTrue(fails(2, "group", "update", "g", "--revision", "1", "--description", bad)
+                    .contains("Group 'g'"));
+            var g = json("group", "show", "g");
+            assertEquals(1L, g.get("revision"));
+            assertEquals(good, g.get("description"));
+            assertTrue(ok("group", "show", "g", "--format", "md").stdout()
+                    .contains("{{ if not (has \"no-code\" .task.labels) }}Run the build.{{ end }}"));
+        }
+
+        @Test
         void badEntriesAreUsageErrors() {
             assertTrue(fails(2, "group", "create", "--key", "g", "--title", "G", "--var", "novalue")
                     .contains("key=value"));
