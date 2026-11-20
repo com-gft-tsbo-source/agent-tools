@@ -180,8 +180,7 @@ public final class Lifecycle {
                 throw e;
             }
             throw new ToolException(Problem.rejected("The successor of " + handle(stored) + " breaks the rules of "
-                    + "its type: " + String.join("; ", violations.stream().map(String::valueOf).toList())
-                    + ". Nothing was written.").with("violations", violations));
+                    + "its type: " + Writes.joined(violations, "; ") + ". Nothing was written.").with("violations", violations));
         }
         return view(created, "supersedes", handle(stored));
     }
@@ -219,7 +218,7 @@ public final class Lifecycle {
                 .map(DocumentIssue::message).toList();
         if (!errors.isEmpty()) {
             throw new ToolException(Problem.rejected(handle(stored) + " cannot be " + done + "; lint reports: "
-                    + String.join("; ", errors) + ". Nothing was written.").with("issues", errors));
+                    + Writes.joined(errors, "; ") + ". Nothing was written.").with("issues", errors));
         }
     }
 

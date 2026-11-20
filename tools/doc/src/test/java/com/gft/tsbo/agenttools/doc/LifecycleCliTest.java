@@ -58,6 +58,7 @@ class LifecycleCliTest {
         assertEquals(exit, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         var detail = String.valueOf(run.problem().get("detail"));
         assertTrue(detail.contains(expected), detail);
+        assertFalse(detail.matches("(?s).*[^.]\\.[.;](\\s.*|$)"), "a doubled period: " + detail);
     }
 
     private String adr(String title) {
@@ -281,7 +282,7 @@ class LifecycleCliTest {
                     .get("handle");
 
             for (var command : List.of("revise", "submit", "approve", "rework", "supersede")) {
-                fails(2, analysis + " is a analysis, which at-spec does not cover. Use at-doc " + command + " "
+                fails(2, analysis + " is an analysis, which at-spec does not cover. Use at-doc " + command + " "
                         + analysis + ".", "at-spec", command, analysis, "--revision", "1");
             }
             ok("at-doc", "revise", adr, "--revision", "1");

@@ -62,6 +62,7 @@ class ReviewCliTest {
         assertEquals(exit, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         var detail = String.valueOf(run.problem().get("detail"));
         assertTrue(detail.contains(expected), detail);
+        assertFalse(detail.matches("(?s).*[^.]\\.[.;](\\s.*|$)"), "a doubled period: " + detail);
     }
 
     private String report(String verdict) {
@@ -360,11 +361,11 @@ class ReviewCliTest {
             ok("at-spec", "create", "--type", "adr", "--title", "Use records");
             ok("at-doc", "create", "--type", "analysis", "--title", "Parser");
 
-            fails(2, "ADR-0001 is a adr, which at-review does not cover. Use at-spec approve ADR-0001, or at-doc "
+            fails(2, "ADR-0001 is an adr, which at-review does not cover. Use at-spec approve ADR-0001, or at-doc "
                     + "approve ADR-0001.", "at-review", "approve", "ADR-0001", "--revision", "1");
             fails(2, "Use at-spec lint ADR-0001, or at-doc lint ADR-0001.", "at-review", "lint", "ADR-0001");
             fails(2, "Use at-spec show ADR-0001, or at-doc show ADR-0001.", "at-review", "show", "ADR-0001");
-            fails(2, "ANALYSIS-0001 is a analysis, which at-review does not cover. Use at-doc submit ANALYSIS-0001.",
+            fails(2, "ANALYSIS-0001 is an analysis, which at-review does not cover. Use at-doc submit ANALYSIS-0001.",
                     "at-review", "submit", "ANALYSIS-0001", "--revision", "1");
             fails(2, "Use at-doc show ANALYSIS-0001.", "at-review", "show", "ANALYSIS-0001");
             for (var command : List.of("revise", "rework", "supersede", "reanchor")) {

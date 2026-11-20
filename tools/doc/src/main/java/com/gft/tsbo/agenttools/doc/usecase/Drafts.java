@@ -122,8 +122,7 @@ public final class Drafts {
                 throw e;
             }
             throw new ToolException(Problem.rejected("The new " + type.name() + " breaks the rules of its type: "
-                    + String.join("; ", violations.stream().map(String::valueOf).toList())
-                    + ". Nothing was written; at-doc schema " + type.name() + " shows its fields.")
+                    + Writes.joined(violations, "; ") + ". Nothing was written; at-doc schema " + type.name() + " shows its fields.")
                     .with("violations", violations));
         }
         var fm = created.document().frontmatter();

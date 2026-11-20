@@ -162,7 +162,7 @@ public final class Imports {
                 view.put("source", s.name);
                 view.put("violations", List.copyOf(s.violations));
                 views.add(view);
-                lines.add(s.name + ": " + String.join("; ", s.violations));
+                lines.add(s.name + ": " + Writes.joined(s.violations, "; "));
             }
             throw new ToolException(Problem.rejected(broken.size() + " of " + sources.size() + " files break the "
                     + "rules: " + String.join(" | ", lines) + ". Nothing was written; " + schemaHint(scope)

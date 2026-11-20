@@ -88,6 +88,7 @@ class DocCliTest {
         assertEquals(exit, run.exit(), () -> run.stderr() + run.stdout());
         var detail = String.valueOf(run.problem().get("detail"));
         assertTrue(detail.contains(expected), detail);
+        assertFalse(detail.matches("(?s).*[^.]\\.[.;](\\s.*|$)"), "a doubled period: " + detail);
     }
 
     @SuppressWarnings("unchecked")
@@ -761,6 +762,13 @@ class DocCliTest {
         private void passesLintAndValidate(String handle) {
             assertEquals(List.of(), issues(ok("at-doc", "lint", handle).jsonObject()));
             assertEquals(List.of(), issues(ok("at-doc", "validate", handle).jsonObject()));
+        }
+
+        @Test
+        void namesEveryBrokenRuleInOneSentence() {
+            fails(5, "The new brief breaks the rules of its type: frontmatter.kind is required; "
+                    + "frontmatter.target-architecture is required. Nothing was written; at-doc schema brief shows its "
+                    + "fields.", "at-doc", "create", "--type", "brief", "--title", "B");
         }
 
         @Test
