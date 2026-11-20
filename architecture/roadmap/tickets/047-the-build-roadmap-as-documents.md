@@ -25,6 +25,8 @@ What the doc store offers: Handles, references by Handle that `lint` checks, `li
 
 ## Resolution
 
+> Amended by [The framework's Transformation Plan](069-the-framework-s-transformation-plan.md): the phases are the Groups of the self-hosting Transformation Plan already now (item 5), as an outline that links each phase file; the phase files stay the authority until the migration of item 17.
+
 Grilled with the human on 2026-11-19, starting from the question whether the wayfinder skill could run on `at-task`/`at-doc`. Mapping tickets onto Tasks works technically but mixes deciding with implementing: the Orchestrator's `next` would hand a grilling ticket to an Agent, and a disabled Group hides the frontier. Instead the framework gets a Tool of its own for deciding. Amends [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (the generic Document store moves to `common`), [Moving the ADRs into docs/](045-moving-the-adrs-into-docs.md) (tickets reference ADRs by Handle) and the outlines of P3 and P5. HITL inside `at-task` was decided in the same session as its own ticket, [Planned dialogues with the human](057-planned-dialogues-with-the-human.md). Terms added to and renamed in `CONTEXT.md`. No ADR yet; one follows with [The roadmap contract](059-the-roadmap-contract.md).
 
 1. **Three roles**: the `roadmap` Tool builds the architecture of a Transformation; `at-task`, `at-doc` and their Frontends implement it; `prompt-runner` executes it and handles the interaction with the human.
