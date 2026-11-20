@@ -763,6 +763,17 @@ class DocCliTest {
         }
 
         @Test
+        void refusesBodyKeysItDoesNotTake() {
+            fails(2, "body has no [bogus]; it takes [type, title, ref, refs, evidence, fields].", "at-doc", "create",
+                    "--type", "spec", "--title", "B", "--body", "{\"bogus\": 1}");
+            fails(2, "body has no [items]", "at-doc", "create", "--type", "finding", "--title", "F",
+                    "--body", "{\"items\": []}");
+            fails(2, "body has no [bogus]; it takes [task, verdict, title, ref, refs, evidence, fields].",
+                    "at-review", "create", "--task", "T-0013", "--verdict", "approved", "--body", "{\"bogus\": 1}");
+            assertEquals(List.of(), handles("at-doc", "find", "--filter", "title = B"));
+        }
+
+        @Test
         @SuppressWarnings("unchecked")
         void writesADraftAndReturnsThePath() {
             var result = ok("at-doc", "create", "--type", "analysis", "--title", "Parser of T-0013",

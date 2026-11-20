@@ -742,6 +742,7 @@ components:
   schemas:
     NewDocument:
       type: object
+      additionalProperties: false
       required: [type, title]
       properties:
         type: {type: string, description: 'The Document Type, e.g. analysis.'}
@@ -765,6 +766,7 @@ components:
           description: 'The type''s own fields, e.g. kind=creation; a flag gives text, lists and numbers go in --body.'
     NewReview:
       type: object
+      additionalProperties: false
       required: [task, verdict]
       properties:
         task: {type: string, description: 'The Task under review, by Handle or Document ID; the reviews ref names it as given.'}

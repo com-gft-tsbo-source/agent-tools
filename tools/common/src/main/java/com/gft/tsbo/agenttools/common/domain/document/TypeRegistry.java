@@ -266,7 +266,10 @@ public final class TypeRegistry {
                         : Map.of("description", String.valueOf(r.description()), "targets", r.targets())));
                 tree.put("x-rels", relTree);
             }
-            return new DocumentType(name, prefix, description, SchemaTrees.toSchema(tree), rels, sources, tree);
+            // check names undeclared fields with the schemas consulted, so the checked schema stays open
+            var open = new LinkedHashMap<>(tree);
+            open.remove("additionalProperties");
+            return new DocumentType(name, prefix, description, SchemaTrees.toSchema(open), rels, sources, tree);
         }
     }
 
