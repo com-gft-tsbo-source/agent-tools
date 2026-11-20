@@ -506,6 +506,17 @@ public final class DocumentStore {
         return new Document(fm, body);
     }
 
+    /**
+     * The Document as the next write stores it: hand edits folded in, refs normalised, missing evidence hashes
+     * filled, link definitions generated. The file stays as it is; what the write would refuse is left to the lint
+     * of the result.
+     */
+    public Stored asWritten(Stored stored) {
+        var path = workspace.root().resolve(stored.entry().path());
+        return new Stored(stored.entry(), prepared(stored.entry().handle(), path, stored.document(),
+                new ArrayList<>()));
+    }
+
     /** Writes the file and its index entry; the caller saves the index. */
     private Stored persist(DocumentId id, Handle handle, Path path, Document document) {
         var fm = document.frontmatter();
@@ -740,8 +751,11 @@ public final class DocumentStore {
                         + "; reference Documents with refs."));
                 continue;
             }
-            var actual = anchorHash(path, anchor.get("lines") instanceof String l ? l : null);
-            if (actual.isEmpty() || !actual.get().equals(anchor.get("hash"))) {
+            var lines = anchor.get("lines") instanceof String || anchor.get("lines") instanceof Number
+                    ? anchor.get("lines").toString() : null;
+            var actual = anchorHash(path, lines);
+            // Without a hash the anchor is not stale: the next write fills it in.
+            if (actual.isEmpty() || anchor.get("hash") != null && !actual.get().equals(anchor.get("hash"))) {
                 String message = "stale-evidence: " + path + (anchor.get("lines") == null ? "" : " lines "
                         + anchor.get("lines")) + (actual.isEmpty() ? " no longer exists." : " has changed.");
                 issues.add(draft ? DocumentIssue.error(handle, message) : DocumentIssue.warning(handle, message));

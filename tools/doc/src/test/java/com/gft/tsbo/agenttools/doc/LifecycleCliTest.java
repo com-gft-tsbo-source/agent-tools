@@ -80,6 +80,13 @@ class LifecycleCliTest {
         Files.writeString(path, text.replace(from, to));
     }
 
+    /** Adds an Evidence Anchor to {@code src/parser.c} by hand, without a hash. */
+    private void addAnchor(String handle, String lines) throws IOException {
+        var path = file(handle);
+        Files.writeString(path, Files.readString(path).replaceFirst("\n---\n",
+                "\nevidence:\n  - path: src/parser.c\n" + lines + "---\n"));
+    }
+
     @SuppressWarnings("unchecked")
     private List<String> lint(String handle) {
         var run = run("at-doc", "lint", handle);
@@ -215,6 +222,47 @@ class LifecycleCliTest {
 
             ok("at-spec", "reanchor", adr, "--revision", "1");
             ok("at-spec", "submit", adr, "--revision", "2");
+        }
+
+        @Test
+        void aHandAddedAnchorWithoutAHashIsFilledBySubmitAndApprove() throws IOException {
+            var submitted = adr("Parse by hand");
+            var approved = adr("Lex by hand");
+            for (var handle : List.of(submitted, approved)) {
+                addAnchor(handle, "    lines: 1-2\n");
+                assertEquals(List.of(), lint(handle));
+            }
+
+            assertEquals("review", ok("at-spec", "submit", submitted, "--revision", "1").get("status"));
+            assertEquals("approved", ok("at-spec", "approve", approved, "--revision", "1").get("status"));
+            for (var handle : List.of(submitted, approved)) {
+                @SuppressWarnings("unchecked")
+                var anchor = ((List<Map<String, Object>>) fm(handle).get("evidence")).get(0);
+                assertTrue(String.valueOf(anchor.get("hash")).startsWith("sha256:"), anchor.toString());
+            }
+        }
+
+        @Test
+        void anAnchorWithoutAHashToAMissingFileIsStillRefused() throws IOException {
+            var adr = adr("Parse by hand");
+            addAnchor(adr, "");
+            Files.delete(ws.resolve("src/parser.c"));
+
+            assertEquals(List.of("error: stale-evidence: src/parser.c no longer exists."), lint(adr));
+            fails(5, "src/parser.c no longer exists", "at-spec", "submit", adr, "--revision", "1");
+        }
+
+        @Test
+        void aNumericLinesIsLintedAsTheWriteHashedIt() throws IOException {
+            var adr = adr("Parse by hand");
+            addAnchor(adr, "    lines: 3\n");
+            ok("at-spec", "revise", adr, "--revision", "1");
+            var text = Files.readString(file(adr));
+            Files.writeString(file(adr), text.replaceFirst("lines: ['\"]?3['\"]?\n", "lines: 3\n"));
+
+            assertEquals(List.of("error: frontmatter.evidence[0].lines must be a string, not 3."), lint(adr));
+            ok("at-spec", "submit", adr, "--revision", "2");
+            assertEquals(List.of(), lint(adr));
         }
 
         @Test

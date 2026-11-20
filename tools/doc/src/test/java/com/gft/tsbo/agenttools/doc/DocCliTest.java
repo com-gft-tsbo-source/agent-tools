@@ -35,7 +35,7 @@ class DocCliTest {
         Files.writeString(ws.resolve("src/parser.c"), "int a;\n".repeat(30));
         cli = new CliHarness(new DocModule(), ws, dir.resolve("home"));
         document("spec", "SPEC-0001", "A1", "approved", "Parser", """
-                evidence: [{path: src/parser.c, lines: '10-20'}]
+                evidence: [{path: src/parser.c, lines: '10-20', hash: 'sha256:00'}]
                 """, "The parser reads tokens.\n");
         document("spec", "SPEC-0002", "A2", "superseded", "Old lexer", "", "Old.\n");
         document("spec", "SPEC-0003", "A3", "draft", "Lexer", """

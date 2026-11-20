@@ -210,9 +210,12 @@ public final class Lifecycle {
         return flips;
     }
 
-    /** @throws ToolException rejected (exit 5) with the errors {@code lint} reports for the Document */
+    /**
+     * @throws ToolException rejected (exit 5) with the errors {@code lint} reports for the Document as the write
+     *                       stores it, so a hand edit the write folds in or a hash it fills is no error
+     */
     private void requireClean(Stored stored, String done) {
-        var errors = checks.issues(stored, store.index()).stream().filter(i -> i.severity() == Severity.ERROR)
+        var errors = checks.issues(store.asWritten(stored), store.index()).stream().filter(i -> i.severity() == Severity.ERROR)
                 .map(DocumentIssue::message).toList();
         if (!errors.isEmpty()) {
             throw new ToolException(Problem.rejected(handle(stored) + " cannot be " + done + "; lint reports: "
