@@ -62,6 +62,7 @@ class ReviewCliTest {
         assertEquals(exit, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         var detail = String.valueOf(run.problem().get("detail"));
         assertTrue(detail.contains(expected), detail);
+        assertFalse(detail.matches("(?s).*[^.]\\.[.;](\\s.*|$)"), "a doubled period: " + detail);
     }
 
     private String report(String verdict) {
@@ -71,6 +72,14 @@ class ReviewCliTest {
     @SuppressWarnings("unchecked")
     private Map<String, Object> fm(String handle) {
         return (Map<String, Object>) ok("at-doc", "show", handle).get("frontmatter");
+    }
+
+    private String text(String handle) {
+        try {
+            return Files.readString(ws.resolve((String) ok("at-doc", "show", handle).get("path")));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private void edit(String handle, String from, String to) throws IOException {
@@ -105,10 +114,28 @@ class ReviewCliTest {
             assertEquals(List.of(Map.of("id", T13, "rel", "reviews")), fm.get("refs"));
             assertEquals("approved", fm.get("verdict"));
             var text = Files.readString(ws.resolve((String) result.get("path")));
-            assertTrue(text.endsWith("---\n# Review of T-0013\n\n## Summary\n\n## Findings\n\n## Requested changes\n"),
-                    text);
+            assertTrue(text.endsWith(APPROVED), text);
             assertEquals(List.of(), lint("at-review", "REVIEW-0001"));
             assertEquals(List.of("show " + T13), FakeTaskModule.calls());
+        }
+
+        @Test
+        void requestingChangesLeavesTheSkeletonEmpty() throws IOException {
+            var result = ok("at-review", "create", "--task", T13, "--verdict", "changes-requested");
+
+            var text = Files.readString(ws.resolve((String) result.get("path")));
+            assertTrue(text.endsWith(EMPTY), text);
+        }
+
+        @Test
+        void aWorkspaceOverridesTheApprovedSkeleton() throws IOException {
+            Files.createDirectories(ws.resolve(".agent-tools/types"));
+            Files.writeString(ws.resolve(".agent-tools/types/review-report.approved.body.md"),
+                    "# {{.title}}\n\nLooks good.\n");
+            var result = ok("at-review", "create", "--task", T13, "--verdict", "approved");
+
+            var text = Files.readString(ws.resolve((String) result.get("path")));
+            assertTrue(text.endsWith("---\n# Review of T-0013\n\nLooks good.\n"), text);
         }
 
         @Test
@@ -130,7 +157,7 @@ class ReviewCliTest {
             Files.writeString(ws.resolve(".agent-tools/types/review-report.body.md"),
                     "Report: {{.title}} {{.verdict}}\n");
 
-            report("approved");
+            report("changes-requested");
 
             assertEquals("Report: Review of T-0013 {{.verdict}}\n",
                     ok("at-review", "show", "REVIEW-0001").get("body"));
@@ -299,6 +326,11 @@ class ReviewCliTest {
         }
     }
 
+    /** The Review Report's skeletons by verdict, title filled in. */
+    private static final String EMPTY = "---\n# Review of T-0013\n\n## Summary\n\n## Findings\n\n## Requested changes\n";
+    private static final String APPROVED = "---\n# Review of T-0013\n\n## Summary\n\nAll accepted.\n\n## Findings\n\n"
+            + "None.\n\n## Requested changes\n\nNone.\n";
+
     private String genericReport(String task) {
         return (String) ok("at-doc", "create", "--type", "review-report", "--title", "Review of " + task, "--ref",
                 "reviews=" + task, "--field", "verdict=approved").get("handle");
@@ -322,6 +354,18 @@ class ReviewCliTest {
             cli.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
             ok("at-doc", "approve", report, "--revision", "2");
             assertEquals("approved", fm(report).get("status"));
+        }
+
+        @Test
+        void atDocPicksTheSkeletonByTheVerdict() throws IOException {
+            FakeTaskModule.task("T-0014", "T-01M7MWR2BA5AAF4ZFV9R4MQZ5M", "in-progress");
+
+            var approved = genericReport("T-0014");
+            var requested = (String) ok("at-doc", "create", "--type", "review-report", "--title", "Review of T-0013",
+                    "--ref", "reviews=T-0014", "--field", "verdict=changes-requested").get("handle");
+
+            assertTrue(text(approved).endsWith("## Requested changes\n\nNone.\n"), text(approved));
+            assertTrue(text(requested).endsWith(EMPTY), text(requested));
         }
 
         @Test
@@ -360,11 +404,11 @@ class ReviewCliTest {
             ok("at-spec", "create", "--type", "adr", "--title", "Use records");
             ok("at-doc", "create", "--type", "analysis", "--title", "Parser");
 
-            fails(2, "ADR-0001 is a adr, which at-review does not cover. Use at-spec approve ADR-0001, or at-doc "
+            fails(2, "ADR-0001 is an adr, which at-review does not cover. Use at-spec approve ADR-0001, or at-doc "
                     + "approve ADR-0001.", "at-review", "approve", "ADR-0001", "--revision", "1");
             fails(2, "Use at-spec lint ADR-0001, or at-doc lint ADR-0001.", "at-review", "lint", "ADR-0001");
             fails(2, "Use at-spec show ADR-0001, or at-doc show ADR-0001.", "at-review", "show", "ADR-0001");
-            fails(2, "ANALYSIS-0001 is a analysis, which at-review does not cover. Use at-doc submit ANALYSIS-0001.",
+            fails(2, "ANALYSIS-0001 is an analysis, which at-review does not cover. Use at-doc submit ANALYSIS-0001.",
                     "at-review", "submit", "ANALYSIS-0001", "--revision", "1");
             fails(2, "Use at-doc show ANALYSIS-0001.", "at-review", "show", "ANALYSIS-0001");
             for (var command : List.of("revise", "rework", "supersede", "reanchor")) {

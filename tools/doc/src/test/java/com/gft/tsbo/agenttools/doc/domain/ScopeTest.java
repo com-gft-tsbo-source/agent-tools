@@ -47,7 +47,7 @@ class ScopeTest {
     void aRefusalNamesTheCoveringFrontendAndAtDoc() {
         assertEquals("SPEC-0001 is a spec, which at-review does not cover. Use at-spec submit SPEC-0001, or at-doc "
                 + "submit SPEC-0001.", Scope.REVIEW.refusal("SPEC-0001", "spec", "submit"));
-        assertEquals("ANALYSIS-0001 is a analysis, which at-spec does not cover. Use at-doc show ANALYSIS-0001.",
+        assertEquals("ANALYSIS-0001 is an analysis, which at-spec does not cover. Use at-doc show ANALYSIS-0001.",
                 Scope.SPEC.refusal("ANALYSIS-0001", "analysis", "show"));
         assertEquals("T-0003 is a task, which at-spec does not cover. at-task writes it.",
                 Scope.SPEC.refusal("T-0003", "task", "submit"));

@@ -23,7 +23,7 @@ class FilterExpressionTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-17T12:00:00Z"), ZoneOffset.UTC);
 
     private static final Schema TIMESTAMP = new Schema("string", null, Map.of(), List.of(), null, List.of(), null,
-            null, false, "date-time");
+            null, false, "date-time", false);
 
     private static Schema enumOf(String... values) {
         return new Schema("string", null, Map.of(), List.of(), null, List.<Object>of((Object[]) values), null, null,

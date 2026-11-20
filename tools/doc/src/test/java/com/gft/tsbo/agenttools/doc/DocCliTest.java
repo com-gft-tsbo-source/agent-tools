@@ -35,7 +35,7 @@ class DocCliTest {
         Files.writeString(ws.resolve("src/parser.c"), "int a;\n".repeat(30));
         cli = new CliHarness(new DocModule(), ws, dir.resolve("home"));
         document("spec", "SPEC-0001", "A1", "approved", "Parser", """
-                evidence: [{path: src/parser.c, lines: '10-20'}]
+                evidence: [{path: src/parser.c, lines: '10-20', hash: 'sha256:00'}]
                 """, "The parser reads tokens.\n");
         document("spec", "SPEC-0002", "A2", "superseded", "Old lexer", "", "Old.\n");
         document("spec", "SPEC-0003", "A3", "draft", "Lexer", """
@@ -88,6 +88,7 @@ class DocCliTest {
         assertEquals(exit, run.exit(), () -> run.stderr() + run.stdout());
         var detail = String.valueOf(run.problem().get("detail"));
         assertTrue(detail.contains(expected), detail);
+        assertFalse(detail.matches("(?s).*[^.]\\.[.;](\\s.*|$)"), "a doubled period: " + detail);
     }
 
     @SuppressWarnings("unchecked")
@@ -186,7 +187,8 @@ class DocCliTest {
             assertTrue(help.contains("status (draft|review|approved|superseded)"), help);
             assertTrue(help.contains("team (text)"), help);
             var spec = ok("at-spec", "list", "--help").stdout();
-            assertTrue(spec.contains("--type <spec|adr> ..."), spec);
+            assertTrue(spec.contains("--type <type> ..."), spec);
+            assertTrue(spec.contains("Values of --type:\n  adr, spec\n"), spec);
             assertTrue(spec.contains("Fields of every type: id (text)"), spec);
             assertFalse(spec.contains("brief:"), spec);
         }
@@ -232,6 +234,14 @@ class DocCliTest {
             var lines = ok("at-doc", "find", "--type", "spec", "--format", "jsonl").stdout().lines().toList();
             assertEquals(2, lines.size());
             assertTrue(lines.get(0).startsWith("{\"id\":\"SPEC-"), lines.get(0));
+        }
+
+        @Test
+        void jsonLinesGivesOneSummaryPerLineAlsoWhenAFieldIsAListOfObjects() {
+            var lines = ok("at-doc", "find", "--type", "spec", "--fields", "refs", "--format", "jsonl").stdout()
+                    .lines().toList();
+            assertEquals(2, lines.size());
+            lines.forEach(line -> assertTrue(line.startsWith("{\"id\":\"SPEC-") && line.contains("\"refs\":["), line));
         }
 
         @Test
@@ -755,6 +765,24 @@ class DocCliTest {
         }
 
         @Test
+        void namesEveryBrokenRuleInOneSentence() {
+            fails(5, "The new brief breaks the rules of its type: frontmatter.kind is required; "
+                    + "frontmatter.target-architecture is required. Nothing was written; at-doc schema brief shows its "
+                    + "fields.", "at-doc", "create", "--type", "brief", "--title", "B");
+        }
+
+        @Test
+        void refusesBodyKeysItDoesNotTake() {
+            fails(2, "body has no [bogus]; it takes [type, title, ref, refs, evidence, fields].", "at-doc", "create",
+                    "--type", "spec", "--title", "B", "--body", "{\"bogus\": 1}");
+            fails(2, "body has no [items]", "at-doc", "create", "--type", "finding", "--title", "F",
+                    "--body", "{\"items\": []}");
+            fails(2, "body has no [bogus]; it takes [task, verdict, title, ref, refs, evidence, fields].",
+                    "at-review", "create", "--task", "T-0013", "--verdict", "approved", "--body", "{\"bogus\": 1}");
+            assertEquals(List.of(), handles("at-doc", "find", "--filter", "title = B"));
+        }
+
+        @Test
         @SuppressWarnings("unchecked")
         void writesADraftAndReturnsThePath() {
             var result = ok("at-doc", "create", "--type", "analysis", "--title", "Parser of T-0013",
@@ -1107,7 +1135,11 @@ class DocCliTest {
             fails(2, "BRIEF-0001 is a brief, which at-spec does not cover. Use at-doc show BRIEF-0001.", "at-spec",
                     "show", "BRIEF-0001");
             fails(2, "Use at-doc lint BRIEF-0001.", "at-spec", "lint", "BRIEF-0001");
-            assertEquals(2, run("at-spec", "list", "--type", "brief").exit());
+            fails(2, "at-spec does not cover brief. Use at-doc list --type brief.", "at-spec", "list", "--type",
+                    "brief");
+            fails(2, "at-spec does not cover review-report. Use at-review list, or at-doc list --type review-report.",
+                    "at-spec", "list", "--type", "review-report");
+            fails(2, "Unknown Document Type 'memo'.", "at-spec", "list", "--type", "memo");
         }
 
         @Test

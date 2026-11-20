@@ -1,12 +1,14 @@
 package com.gft.tsbo.agenttools.common.usecase;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
+import com.gft.tsbo.agenttools.common.domain.document.TypeLoadException;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import java.io.IOException;
@@ -76,5 +78,18 @@ class BuiltInTypesTest {
         assertEquals(List.of("key", "confidence", "responsibility"), tree.get("required"));
         assertEquals(Map.of("pattern", "module:.+"), tree.get("x-key"));
         assertEquals(false, tree.get("additionalProperties"));
+    }
+
+    @Test
+    void aWorkspaceKindWithAnUnknownMergeRuleDoesNotLoad(@TempDir Path dir) throws IOException {
+        var workspace = new Workspace(dir);
+        Files.createDirectories(workspace.types());
+        Files.writeString(workspace.types().resolve("finding.kind-module.schema.json"), """
+                {"properties": {"r": {"type": "string", "x-merge": "r"}}}
+                """);
+
+        var e = assertThrows(TypeLoadException.class, () -> load(Optional.of(workspace)));
+        assertEquals(List.of("finding.kind-module.schema.json: x-merge of 'r' must be one of "
+                + "[union, same, max, min, first]."), e.violations());
     }
 }

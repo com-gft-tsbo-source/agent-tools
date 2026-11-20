@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Renders a response body in the chosen {@link OutputFormat}. Text and Markdown are derived
@@ -23,9 +24,17 @@ public final class Renderer {
 
     /** The rendered body, ending in a newline. */
     public String render(Object body, OutputFormat format) {
+        return render(body, format, null);
+    }
+
+    /**
+     * The rendered body, ending in a newline; {@code nested} is the operation's {@code x-cli-lines} key, or
+     * {@code null}.
+     */
+    public String render(Object body, OutputFormat format, String nested) {
         return switch (format) {
             case JSON -> json.writePretty(body) + "\n";
-            case JSONL -> jsonLines(tree(body));
+            case JSONL -> jsonLines(tree(body), nested);
             case TEXT -> text(tree(body));
             case MD -> markdown(tree(body));
         };
@@ -33,18 +42,19 @@ public final class Renderer {
 
     /**
      * One compact JSON value per line: the items of the response's list (an object's single list field, scalars such
-     * as {@code total} aside), where items that each carry one list of objects under the same name give way to
-     * those objects ({@code {groups: [{tasks: […]}]}} → one Task per line). Any other response is one line.
+     * as {@code total} aside), each as it is; with {@code nested} ({@code x-cli-lines}), the elements of each item's
+     * list under that key instead ({@code {groups: [{tasks: […]}]}} → one Task per line). Any other response is one
+     * line.
      */
-    private String jsonLines(Object tree) {
+    private String jsonLines(Object tree, String nested) {
         var out = new StringBuilder();
-        for (var item : lines(tree)) {
+        for (var item : lines(tree, nested)) {
             out.append(json.write(item)).append('\n');
         }
         return out.toString();
     }
 
-    private static List<?> lines(Object tree) {
+    private static List<?> lines(Object tree, String nested) {
         if (tree instanceof Map<?, ?> map) {
             var lists = map.values().stream().filter(v -> v instanceof List).toList();
             if (lists.size() != 1 || map.values().stream().anyMatch(v -> v instanceof Map)) {
@@ -53,24 +63,12 @@ public final class Renderer {
             tree = lists.get(0);
         }
         var items = (List<?>) tree;
-        var keys = new LinkedHashSet<Object>();
-        for (var item : items) {
-            if (!(item instanceof Map<?, ?> map)) {
-                return items;
-            }
-            var nested = map.entrySet().stream().filter(e -> !isScalar(e.getValue())).toList();
-            if (nested.size() != 1 || !(nested.get(0).getValue() instanceof List<?> list)
-                    || !list.stream().allMatch(inner -> inner instanceof Map)) {
-                return items;
-            }
-            keys.add(nested.get(0).getKey());
-        }
-        if (keys.size() != 1) {
+        if (nested == null) {
             return items;
         }
         // One level only: the sections of a grouped response, never the lists inside its items.
-        var key = keys.iterator().next();
-        return items.stream().flatMap(item -> ((List<?>) ((Map<?, ?>) item).get(key)).stream()).toList();
+        return items.stream().flatMap(item -> item instanceof Map<?, ?> map && map.get(nested) instanceof List<?> list
+                ? list.stream() : Stream.of(item)).toList();
     }
 
     /**

@@ -180,8 +180,7 @@ public final class Lifecycle {
                 throw e;
             }
             throw new ToolException(Problem.rejected("The successor of " + handle(stored) + " breaks the rules of "
-                    + "its type: " + String.join("; ", violations.stream().map(String::valueOf).toList())
-                    + ". Nothing was written.").with("violations", violations));
+                    + "its type: " + Writes.joined(violations, "; ") + ". Nothing was written.").with("violations", violations));
         }
         return view(created, "supersedes", handle(stored));
     }
@@ -210,13 +209,16 @@ public final class Lifecycle {
         return flips;
     }
 
-    /** @throws ToolException rejected (exit 5) with the errors {@code lint} reports for the Document */
+    /**
+     * @throws ToolException rejected (exit 5) with the errors {@code lint} reports for the Document as the write
+     *                       stores it, so a hand edit the write folds in or a hash it fills is no error
+     */
     private void requireClean(Stored stored, String done) {
-        var errors = checks.issues(stored, store.index()).stream().filter(i -> i.severity() == Severity.ERROR)
+        var errors = checks.issues(store.asWritten(stored), store.index()).stream().filter(i -> i.severity() == Severity.ERROR)
                 .map(DocumentIssue::message).toList();
         if (!errors.isEmpty()) {
             throw new ToolException(Problem.rejected(handle(stored) + " cannot be " + done + "; lint reports: "
-                    + String.join("; ", errors) + ". Nothing was written.").with("issues", errors));
+                    + Writes.joined(errors, "; ") + ". Nothing was written.").with("issues", errors));
         }
     }
 

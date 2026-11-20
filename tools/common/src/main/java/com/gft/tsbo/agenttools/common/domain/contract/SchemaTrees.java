@@ -29,7 +29,7 @@ public final class SchemaTrees {
         var enumValues = list(s.get("enum"));
         return new Schema(type(s.get("type")), string(s.get("description")), properties, required, items,
                 enumValues, s.get("default"), string(s.get("x-cli-name")), Boolean.TRUE.equals(s.get("x-cli-map")),
-                string(s.get("format")));
+                string(s.get("format")), Boolean.FALSE.equals(s.get("additionalProperties")));
     }
 
     /** OpenAPI 3.1 and JSON Schema allow {@code type: [string, 'null']}; the first non-null type counts. */

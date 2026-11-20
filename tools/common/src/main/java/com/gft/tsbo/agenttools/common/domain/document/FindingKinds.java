@@ -22,7 +22,7 @@ import java.util.regex.PatternSyntaxException;
 public final class FindingKinds {
 
     public static final Pattern FILE = Pattern.compile("finding\\.kind-([a-z0-9-]+)\\.schema\\.json");
-    private static final Set<String> MERGE_RULES = Set.of("union", "same", "max", "min", "first");
+    private static final List<String> MERGE_RULES = List.of("union", "same", "max", "min", "first");
     private static final List<String> COMMON_FIELDS = List.of("key", "confidence", "evidence");
 
     /**

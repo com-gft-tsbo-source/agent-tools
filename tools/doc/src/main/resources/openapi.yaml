@@ -326,9 +326,10 @@ paths:
         - name: type
           in: query
           description: Only these types (repeatable); fields in --filter are checked against their schemas.
+          x-cli-values: spec-types
           schema:
             type: array
-            items: {type: string, enum: [spec, adr]}
+            items: {type: string}
         - name: filter
           in: query
           description: A Filter Expression over the fields of specs and ADRs (repeatable, combined with and), e.g. "status = draft and mtime < 1d".
@@ -742,6 +743,7 @@ components:
   schemas:
     NewDocument:
       type: object
+      additionalProperties: false
       required: [type, title]
       properties:
         type: {type: string, description: 'The Document Type, e.g. analysis.'}
@@ -765,6 +767,7 @@ components:
           description: 'The type''s own fields, e.g. kind=creation; a flag gives text, lists and numbers go in --body.'
     NewReview:
       type: object
+      additionalProperties: false
       required: [task, verdict]
       properties:
         task: {type: string, description: 'The Task under review, by Handle or Document ID; the reviews ref names it as given.'}

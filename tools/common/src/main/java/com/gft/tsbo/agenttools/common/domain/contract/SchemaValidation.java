@@ -6,7 +6,8 @@ import java.util.Map;
 
 /**
  * Checks a JSON tree against the part of a schema the contract model keeps: type, enum, required
- * properties and the schemas of properties and array items, at any depth. Every adapter validates
+ * properties, undeclared ones where {@code additionalProperties} is false, and the schemas of properties and array
+ * items, at any depth. Every adapter validates
  * request bodies with it, so handlers receive only well-shaped values.
  */
 public final class SchemaValidation {
@@ -40,6 +41,11 @@ public final class SchemaValidation {
                 if (!map.containsKey(required)) {
                     violations.add(path + "." + required + " is required.");
                 }
+            }
+            var undeclared = map.keySet().stream().map(String::valueOf)
+                    .filter(key -> !schema.properties().containsKey(key)).toList();
+            if (schema.closed() && !undeclared.isEmpty()) {
+                violations.add(path + " has no " + undeclared + "; it takes " + schema.properties().keySet() + ".");
             }
             for (var property : schema.properties().entrySet()) {
                 if (map.containsKey(property.getKey())) {

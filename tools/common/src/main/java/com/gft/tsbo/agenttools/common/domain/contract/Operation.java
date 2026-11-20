@@ -19,6 +19,8 @@ import java.util.Optional;
  * @param text        the {@code x-cli-text} property printed raw with {@code --format text|md}, or {@code null}
  * @param fence       the {@code x-cli-fence} language the {@code x-cli-text} output is fenced in with
  *                    {@code --format md}, or {@code null}
+ * @param lines       the {@code x-cli-lines} key: {@code --format jsonl} prints the elements of each item's list
+ *                    under it, one per line, instead of the items, or {@code null}
  * @param objects     {@code x-cli-objects: true}: returns Tasks, Groups or Documents, so it takes
  *                    {@code --format fields:} and {@code print:}
  * @param agent       {@code x-agent: true}: an Agent Command, the only kind Prompt Templates may use
@@ -27,7 +29,7 @@ import java.util.Optional;
 public record Operation(String id, String method, String path, String summary, String description,
                         List<String> tags, List<Parameter> parameters, Schema body, boolean bodyRequired,
                         Map<String, List<String>> responses, String stream, Schema result, String text,
-                        String fence, boolean objects, boolean agent, String executable) {
+                        String fence, String lines, boolean objects, boolean agent, String executable) {
 
     public static final String STREAM_NDJSON = "ndjson";
 
@@ -40,7 +42,7 @@ public record Operation(String id, String method, String path, String summary, S
     /** The operation as {@code executable} exposes it, which decides its {@link #words()}. */
     public Operation in(String executable) {
         return new Operation(id, method, path, summary, description, tags, parameters, body, bodyRequired, responses,
-                stream, result, text, fence, objects, agent, executable);
+                stream, result, text, fence, lines, objects, agent, executable);
     }
 
     /**

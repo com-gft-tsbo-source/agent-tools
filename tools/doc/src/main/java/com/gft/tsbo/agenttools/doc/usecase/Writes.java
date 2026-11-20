@@ -8,12 +8,14 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * What every write of the doc Tool checks before it changes a Document (Document lifecycle details; Supersede
@@ -22,6 +24,13 @@ import java.util.Set;
 final class Writes {
 
     private Writes() {
+    }
+
+    /** The messages joined by {@code separator}, each without its closing period, so that a sentence can follow. */
+    static String joined(Collection<?> messages, String separator) {
+        return messages.stream().map(String::valueOf)
+                .map(m -> m.endsWith(".") ? m.substring(0, m.length() - 1) : m)
+                .collect(Collectors.joining(separator));
     }
 
     /**

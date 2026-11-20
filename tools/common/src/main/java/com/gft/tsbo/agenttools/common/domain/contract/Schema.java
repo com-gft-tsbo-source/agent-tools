@@ -18,10 +18,11 @@ import java.util.Map;
  * @param cliName     the {@code x-cli-name} of a body property, or {@code null}
  * @param cliMap      {@code x-cli-map}: a free-form object offered as a repeatable {@code key=value} flag
  * @param format      the {@code format}, e.g. {@code date-time} for a timestamp, or {@code null}
+ * @param closed      {@code additionalProperties: false}: an object takes only the properties it declares
  */
 public record Schema(String type, String description, Map<String, Schema> properties, List<String> required,
                      Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap,
-                     String format) {
+                     String format, boolean closed) {
 
     public Schema {
         properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
@@ -31,7 +32,7 @@ public record Schema(String type, String description, Map<String, Schema> proper
 
     public Schema(String type, String description, Map<String, Schema> properties, List<String> required,
                   Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap) {
-        this(type, description, properties, required, items, enumValues, defaultValue, cliName, cliMap, null);
+        this(type, description, properties, required, items, enumValues, defaultValue, cliName, cliMap, null, false);
     }
 
     public static Schema ofType(String type) {

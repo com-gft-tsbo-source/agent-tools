@@ -145,7 +145,7 @@ public final class Cli {
                 services.stdout().print(op.fence() != null && format == OutputFormat.MD
                         ? "```" + op.fence() + "\n" + raw + "```\n" : raw);
             } else {
-                services.stdout().print(renderer.render(body, format));
+                services.stdout().print(renderer.render(body, format, op.lines()));
             }
             return 0;
         } catch (ToolException e) {

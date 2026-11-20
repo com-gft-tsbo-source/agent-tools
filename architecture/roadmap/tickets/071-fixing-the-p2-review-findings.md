@@ -13,6 +13,8 @@ Detailing T-0030: the human decided to fix findings 1, 2, 3, 4, 7 and 8 of the [
 
 ## Resolution
 
+> Amended while working on T-0030, decided by the human: item 5's help shows `--type <type> ...` and the line "Values of --type: adr, spec" (`x-cli-values: spec-types`), as `at-doc` does, not `--type <spec|adr>`: a parameter with `x-cli-values` has no such placeholder.
+
 Decided by the human while detailing P2 Task T-0030. Amends [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (item 6). Decides the Review Report's skeleton, which no ticket had decided (only T-0013's History). No new term, no ADR.
 
 1. **One Task**: T-0030 fixes all six findings and the amendment, test-first, one commit per finding, on branch `p2/review-fixes`. The "Decision:" lines of the review file stay empty; T-0029 records the outcomes.

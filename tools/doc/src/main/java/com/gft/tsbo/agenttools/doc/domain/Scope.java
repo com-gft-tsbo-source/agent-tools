@@ -63,7 +63,7 @@ public record Scope(String executable, Set<String> types) {
      * SPEC-0001.}
      */
     public String refusal(String handle, String type, String command) {
-        return handle + " is a " + type + ", which " + executable + " does not cover. "
+        return handle + " is " + ("aeiou".indexOf(type.charAt(0)) >= 0 ? "an " : "a ") + type + ", which " + executable + " does not cover. "
                 + use(type, command + " " + handle, command + " " + handle);
     }
 

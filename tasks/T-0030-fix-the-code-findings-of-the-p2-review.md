@@ -3,10 +3,10 @@ id: T-01M7WEH8TXRPJJ7Q6YBJM0KBEJ
 handle: T-0030
 type: task
 title: Fix the code findings of the P2 review
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-11-20T12:22:38.191667800Z
-updated: 2026-11-20T13:07:47.592632800Z
+updated: 2026-11-20T13:36:37.826399300Z
 author: agent:meta
 refs:
   - id: T-01M75EDED889TJS6PYN1ATKPAT
@@ -73,3 +73,13 @@ Check the `--format md` output of `at-task list`, `at-doc find --fields refs` an
 - 2026-11-20T12:38:49.574053600Z agent:meta — updated description
 - 2026-11-20T13:07:31.364073100Z agent:meta — updated description, inputs, outputs
 - 2026-11-20T13:07:47.588900500Z agent:meta — updated description
+- 2026-11-20T13:10:18.250054100Z agent:coder [open → in-progress] — started
+- 2026-11-20T13:13:49.865897600Z agent:coder — Finding 1: x-cli-lines on at-task list; jsonl no longer flattens Document summaries (RendererTest, DocCliTest, contract check).
+- 2026-11-20T13:17:17.239469600Z agent:coder — Finding 2: submit/approve lint DocumentStore.asWritten; lint ignores a missing hash, reads numeric lines (LifecycleCliTest, 3 tests).
+- 2026-11-20T13:20:10.809267100Z agent:coder — Finding 3: additionalProperties false in Schema/SchemaValidation, declared on NewDocument and NewReview (SchemaValidationTest, DocCliTest).
+- 2026-11-20T13:22:47.989465500Z agent:coder — Finding 4: spec.list type uses x-cli-values spec-types, refusal in the 065 form; human chose the values line over <spec|adr> (noted in ticket 071).
+- 2026-11-20T13:25:12.024683200Z agent:coder — Finding 7: Writes.joined drops closing periods in Lifecycle, Drafts, Imports; Scope.refusal says an before a vowel; fails helpers guard every detail against a doubled period.
+- 2026-11-20T13:26:04.119228800Z agent:coder — Finding 8: BuiltInTypesTest refuses x-merge r; MERGE_RULES ordered.
+- 2026-11-20T13:29:48.743407700Z agent:coder — Amendment: review-report.approved.body.md picked by verdict approved in Drafts.create; mvn verify green; md/jsonl output checked in a scratch Workspace.
+- 2026-11-20T13:29:51.093855400Z agent:coder [in-progress → in-review] — finished: Fixed P2 review findings 1, 2, 3, 4, 7, 8 and added the approved Review Report skeleton; beyond the outputs see Operation/LoadContract/ContractChecks/Cli (x-cli-lines), DocumentStore.asWritten and its lint change, Schema.closed and TypeRegistry's open checked schema, DocModule spec-types, Writes.joined, Drafts.skeletonName, the changed fixtures (DocCliTest SPEC-0001 got a stale hash; the body.md override test now uses changes-requested), ticket 071's amended note and tools/CLAUDE.md.; waiting for review
+- 2026-11-20T13:36:37.826399300Z human:tsbo [in-review → done] — approved in REVIEW-0032
