@@ -3,10 +3,10 @@ id: T-01M841P6VYPP3WGEX4D64J3JCK
 handle: T-0033
 type: task
 title: 'Detail P2b: settle the P2b Tasks'
-status: in-review
-revision: 3
+status: done
+revision: 4
 created: 2026-11-23T11:12:03.974781700Z
-updated: 2026-11-23T11:12:50.713277600Z
+updated: 2026-11-23T11:28:35.895690900Z
 author: agent:meta
 refs: []
 group: p2b
@@ -33,3 +33,4 @@ Written in the session, before this Task was started, so it names no outputs: ti
 - 2026-11-23T11:12:03.960706000Z agent:meta — created
 - 2026-11-23T11:12:49.330732900Z agent:meta [open → in-progress] — started
 - 2026-11-23T11:12:50.713277600Z agent:meta [in-progress → in-review] — finished: Detailed P2b with the human on 2026-11-23: ticket 076, Group p2b, T-0034 to T-0049, phase file with deliverables and done when. Reviewer: check the Tasks against 058, 059 and 076, and the dependency order.; waiting for review
+- 2026-11-23T11:28:35.895690900Z human:tsbo [in-review → done] — approved in REVIEW-0036
