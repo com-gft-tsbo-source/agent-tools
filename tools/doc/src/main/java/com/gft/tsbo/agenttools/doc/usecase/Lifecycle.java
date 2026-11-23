@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue.Severity;
+import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
@@ -61,7 +62,7 @@ public final class Lifecycle {
     public Map<String, Object> revise(Scope scope, String idOrHandle, long revision) {
         var stored = Writes.writable(store, scope, idOrHandle, "revise");
         Writes.requireOpenDraft(store.index(), stored, "revised");
-        Writes.requireRevision(stored, revision);
+        Revisions.require(stored.entry().handle(), stored.revision(), revision);
         if (store.handEdit(stored).filter(edit -> !edit.edited()).isPresent()) {
             return view(stored, "changed", false);
         }
@@ -76,7 +77,7 @@ public final class Lifecycle {
     public Map<String, Object> submit(Scope scope, String idOrHandle, long revision) {
         var stored = Writes.writable(store, scope, idOrHandle, "submit");
         Writes.requireStatus(stored, "submit", "draft");
-        Writes.requireRevision(stored, revision);
+        Revisions.require(stored.entry().handle(), stored.revision(), revision);
         requireClean(stored, "submitted");
         return view(store.update(handle(stored), revision, transition("review", "submitted", revision + 1)));
     }
@@ -92,7 +93,7 @@ public final class Lifecycle {
     public Map<String, Object> approve(Scope scope, String idOrHandle, long revision) {
         var stored = Writes.writable(store, scope, idOrHandle, "approve");
         Writes.requireStatus(stored, "approve", "draft", "review");
-        Writes.requireRevision(stored, revision);
+        Revisions.require(stored.entry().handle(), stored.revision(), revision);
         var flips = flips(stored);
         for (var flip : flips) {
             Writes.refuseToolFieldEdits(store, flip.predecessor(), ", which " + handle(stored) + " supersedes,");
@@ -124,7 +125,7 @@ public final class Lifecycle {
     public Map<String, Object> rework(Scope scope, String idOrHandle, long revision) {
         var stored = Writes.writable(store, scope, idOrHandle, "rework");
         Writes.requireStatus(stored, "rework", "review");
-        Writes.requireRevision(stored, revision);
+        Revisions.require(stored.entry().handle(), stored.revision(), revision);
         return view(store.update(handle(stored), revision, transition("draft", "reworked", revision + 1)));
     }
 
@@ -140,7 +141,7 @@ public final class Lifecycle {
     public Map<String, Object> supersede(Scope scope, String idOrHandle, long revision) {
         var stored = Writes.writable(store, scope, idOrHandle, "supersede");
         Writes.requireStatus(stored, "supersede", "draft", "review", "approved");
-        Writes.requireRevision(stored, revision);
+        Revisions.require(stored.entry().handle(), stored.revision(), revision);
         var open = Writes.openSuccessor(store.index(), stored.entry());
         if (open.isPresent()) {
             throw new ToolException(Problem.rejected(handle(stored) + " already has the open successor "
@@ -163,7 +164,7 @@ public final class Lifecycle {
         refs.add(supersedes);
         var fields = new LinkedHashMap<String, Object>();
         fm.forEach((key, value) -> {
-            if (!DocumentStore.TOOL_FIELDS.contains(key) && !NOT_COPIED.contains(key)) {
+            if (!DocumentPolicy.TOOL_FIELDS.contains(key) && !NOT_COPIED.contains(key)) {
                 fields.put(key, value);
             }
         });

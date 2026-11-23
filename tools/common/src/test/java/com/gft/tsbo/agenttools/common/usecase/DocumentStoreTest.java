@@ -13,6 +13,7 @@ import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue.Severity;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +52,9 @@ class DocumentStoreTest {
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-11T09:00:00Z"), ZoneOffset.UTC);
+    /** The test Tool's policy: frozen once no longer a draft, no rules of its own. */
+    private StorePolicy policy = new StorePolicy(StorePolicy.STORE_FIELDS,
+            fm -> !"draft".equals(fm.get("status")), (stored, frozen) -> List.of());
 
     @BeforeEach
     void setUp() throws IOException {
@@ -66,8 +71,8 @@ class DocumentStoreTest {
 
     private DocumentStore store() {
         var types = new LoadTypes(files, json).load(Optional.of(installation), Optional.of(workspace));
-        return new DocumentStore(workspace, "notes", List.of(workspace.root().resolve("notes")), files, codec, json,
-                types, clock, new Random(3));
+        return new DocumentStore(workspace, "notes", List.of(workspace.root().resolve("notes")), policy, files, codec,
+                json, types, clock, new Random(3));
     }
 
     private static NewDocument note(String title, List<Map<String, Object>> refs, Map<String, Object> fields,
@@ -299,6 +304,23 @@ class DocumentStoreTest {
         }
 
         @Test
+        void aFieldThePolicyNamesIsAToolFieldOfItsOwn() throws IOException {
+            var fields = new ArrayList<>(StorePolicy.STORE_FIELDS);
+            fields.add("summary");
+            policy = new StorePolicy(fields, policy.frozen(), policy.lint());
+            store().create(note("One", List.of(), Map.of("summary", "short"), "Body.\n",
+                    workspace.root().resolve("notes")));
+            var path = workspace.root().resolve("notes/NOTE-0001-one.md");
+            Files.writeString(path, Files.readString(path).replace("summary: short", "summary: long"));
+            var store = store();
+            store.refresh();
+
+            var edit = store.handEdit(store.read("NOTE-0001")).orElseThrow();
+
+            assertEquals(Map.of("summary", "short"), edit.toolFields());
+        }
+
+        @Test
         void refreshPicksUpHandEditsNewAndDeletedFiles() throws IOException {
             var store = store();
             createNote(store, "One");
@@ -402,6 +424,40 @@ class DocumentStoreTest {
             assertEquals(1, issues.size(), issues.toString());
             assertEquals(Severity.ERROR, issues.get(0).severity());
             assertTrue(issues.get(0).message().startsWith("stale-evidence: legacy.c has changed"));
+        }
+
+        @Test
+        void aChangedAnchorIsAWarningInADocumentThePolicyCallsFrozen() throws IOException {
+            policy = new StorePolicy(StorePolicy.STORE_FIELDS, fm -> true, policy.lint());
+            var store = store();
+            store.create(note("Anchored", List.of(), Map.of("evidence", List.of(Map.of("path", "legacy.c"))),
+                    "Body.\n", workspace.root().resolve("notes")));
+            Files.writeString(workspace.root().resolve("legacy.c"), "changed\n");
+
+            var issues = store.lint(store.read("NOTE-0001"));
+
+            assertEquals(1, issues.size(), issues.toString());
+            assertEquals(Severity.WARNING, issues.get(0).severity());
+        }
+
+        @Test
+        void thePolicysRulesRunAfterTheRefChecksAndBeforeTheAnchors() throws IOException {
+            policy = new StorePolicy(StorePolicy.STORE_FIELDS, policy.frozen(), (stored, frozen) -> List.of(
+                    DocumentIssue.error(stored.entry().handle().toString(), "rule: frozen=" + frozen)));
+            var store = store();
+            store.create(note("Anchored", List.of(), Map.of("evidence", List.of(Map.of("path", "legacy.c"))),
+                    "Body.\n", workspace.root().resolve("notes")));
+            Files.writeString(workspace.root().resolve("legacy.c"), "changed\n");
+            var path = workspace.root().resolve("notes/NOTE-0001-anchored.md");
+            Files.writeString(path, Files.readString(path).replace("refs: []",
+                    "refs:\n- {id: NOPE-0001, rel: depends-on}"));
+
+            var messages = store.lint(store.read("NOTE-0001")).stream().map(DocumentIssue::message).toList();
+
+            assertEquals(3, messages.size(), messages.toString());
+            assertTrue(messages.get(0).startsWith("refs names NOPE-0001"), messages.toString());
+            assertEquals("rule: frozen=false", messages.get(1));
+            assertTrue(messages.get(2).startsWith("stale-evidence: legacy.c"), messages.toString());
         }
 
         @Test

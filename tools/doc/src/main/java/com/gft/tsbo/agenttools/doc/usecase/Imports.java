@@ -3,7 +3,6 @@ package com.gft.tsbo.agenttools.doc.usecase;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
-import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
@@ -301,8 +300,7 @@ public final class Imports {
                 out.add(ref);
                 continue;
             }
-            var prefix = DocumentId.parse(id).map(DocumentId::prefix).or(() -> asHandle.map(Handle::prefix));
-            var type = prefix.flatMap(store.types()::byPrefix);
+            var type = store.types().typeOf(id);
             if (type.isEmpty()) {
                 s.violations.add("refs names " + id + ", which is no Handle or Document ID of a known type");
             } else if (Scope.stored(type.get().name()) && index.find(id).isEmpty()) {

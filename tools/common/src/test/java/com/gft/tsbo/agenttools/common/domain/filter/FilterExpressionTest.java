@@ -52,8 +52,12 @@ class FilterExpressionTest {
     private static final Schema LOOP = object(Map.of("status", Schema.ofType("string"),
             "title", Schema.ofType("string")));
 
+    /** A Virtual Field whose open sub-states share the rank of {@code open}, as a Tool gives it. */
+    private static final FieldKind STATE = FieldKind.ranked(List.of(List.of("waiting", "ready", "blocked", "open"),
+            List.of("in-progress"), List.of("in-review"), List.of("done"), List.of("cancelled")));
+
     private static final List<FilterType> SCOPE = List.of(
-            new FilterType("task", TASK, Map.of("state", FieldKind.STATE, "path", FieldKind.TEXT)),
+            new FilterType("task", TASK, Map.of("state", STATE, "path", FieldKind.TEXT)),
             new FilterType("loop", LOOP, Map.of("path", FieldKind.TEXT)));
 
     private static Subject task(Map<String, Object> frontmatter) {
@@ -213,6 +217,13 @@ class FilterExpressionTest {
             assertFalse(matches("state < ready", OPEN));
             assertTrue(matches("state <= waiting", OPEN));
             assertTrue(matches("state > blocked", DONE));
+        }
+
+        @Test
+        void rankedGroupsShareARankAndRankAsListed() {
+            assertEquals(Map.of("a", 0, "b", 0, "c", 1), FieldKind.ranked(List.of(List.of("a", "b"),
+                    List.of("c"))).ranks());
+            assertTrue(FieldKind.ranked(List.of(List.of("a"))).ordered());
         }
 
         @Test

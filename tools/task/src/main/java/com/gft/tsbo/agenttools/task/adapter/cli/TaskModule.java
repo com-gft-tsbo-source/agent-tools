@@ -14,6 +14,7 @@ import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
+import com.gft.tsbo.agenttools.common.usecase.StorePolicy;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.adapter.doc.AtDocDocuments;
@@ -32,8 +33,20 @@ import java.util.function.BiFunction;
  */
 public final class TaskModule implements ToolModule, TaskPrompts {
 
+    /**
+     * The Task List's {@link StorePolicy} (Detailing the neutral store): only the fields the store writes, and
+     * every Task frozen in {@code lint}, since a Task never is a draft.
+     */
+    private static final StorePolicy POLICY = new StorePolicy(StorePolicy.STORE_FIELDS, fm -> true,
+            (stored, frozen) -> List.of());
+
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
+
+    @Override
+    public Map<String, String> graphClasses() {
+        return TaskList.graphClasses();
+    }
 
     @Override
     public String name() {
@@ -50,34 +63,34 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     public Map<String, OperationHandler> handlers() {
         var h = new LinkedHashMap<String, OperationHandler>();
         h.put("create", ok((list, r) -> list.create(r.bodyObject())));
-        h.put("list", (r, c) -> taskList(c).list(strings(r.parameter("filter").orElse(List.of())), r.page()));
+        h.put("list", (r, c) -> taskList(c).list(r.strings("filter"), r.page()));
         h.put("show", (r, c) -> taskList(c).show(task(r)));
-        h.put("update", ok((list, r) -> list.update(task(r), revision(r), r.bodyObject())));
-        h.put("cancel", ok((list, r) -> list.cancel(task(r), revision(r), r.string("reason").orElse(null))));
+        h.put("update", ok((list, r) -> list.update(task(r), r.revision(), r.bodyObject())));
+        h.put("cancel", ok((list, r) -> list.cancel(task(r), r.revision(), r.string("reason").orElse(null))));
         h.put("reorder", ok((list, r) -> list.reorder(task(r), r.string("before").orElse(null),
                 r.string("after").orElse(null))));
-        h.put("start", ok((list, r) -> list.start(task(r), revision(r), r.string("run").orElse(null))));
+        h.put("start", ok((list, r) -> list.start(task(r), r.revision(), r.string("run").orElse(null))));
         h.put("log", ok((list, r) -> list.log(task(r), r.string("message").orElseThrow())));
         h.put("finish", ok((list, r) -> list.finish(task(r), r.string("summary").orElse(null))));
         h.put("blocker.add", ok((list, r) -> list.addBlocker(task(r), r.string("question").orElseThrow())));
         h.put("blocker.resolve", ok((list, r) -> list.resolveBlocker(task(r), r.string("blocker").orElseThrow(),
                 r.string("answer").orElseThrow())));
-        h.put("review.request", ok((list, r) -> list.requestReview(task(r), revision(r),
+        h.put("review.request", ok((list, r) -> list.requestReview(task(r), r.revision(),
                 r.string("review").orElseThrow(), r.string("reason").orElse(null))));
         h.put("review.submit", ok((list, r) -> list.submitReview(task(r), r.string("report").orElseThrow())));
         h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null)));
         h.put("ready", (r, c) -> taskList(c).ready());
         h.put("group.create", ok((list, r) -> list.createGroup(r.bodyObject())));
-        h.put("group.list", (r, c) -> taskList(c).groups(strings(r.parameter("filter").orElse(List.of())),
+        h.put("group.list", (r, c) -> taskList(c).groups(r.strings("filter"),
                 r.page()));
         h.put("group.show", (r, c) -> taskList(c).showGroup(group(r)));
-        h.put("group.update", ok((list, r) -> list.updateGroup(group(r), revision(r), r.bodyObject())));
-        h.put("group.disable", ok((list, r) -> list.disableGroup(group(r), revision(r),
+        h.put("group.update", ok((list, r) -> list.updateGroup(group(r), r.revision(), r.bodyObject())));
+        h.put("group.disable", ok((list, r) -> list.disableGroup(group(r), r.revision(),
                 r.string("reason").orElse(null))));
-        h.put("group.enable", ok((list, r) -> list.enableGroup(group(r), revision(r))));
+        h.put("group.enable", ok((list, r) -> list.enableGroup(group(r), r.revision())));
         h.put("group.delete", ok((list, r) -> list.deleteGroup(group(r), r.flag("cleanup"), r.flag("dry-run"))));
-        h.put("graph", (r, c) -> Result.ok(taskList(c).graph(strings(r.parameter("filter").orElse(List.of())),
-                r.flag("inputs"), r.flag("outputs"), c.config())));
+        h.put("graph", (r, c) -> Result.ok(taskList(c).graph(r.strings("filter"),
+                r.flag("inputs"), r.flag("outputs"), c.config(), c.graphClasses())));
         h.put("progress", ok((list, r) -> list.progress()));
         h.put("reindex", ok((list, r) -> list.reindex()));
         h.put("lint", ok((list, r) -> list.lint()));
@@ -85,7 +98,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
         h.put("recover", ok((list, r) -> list.recover()));
         h.put("redo", ok((list, r) -> list.redo(r.string("entry").orElse(null), r.string("group").orElse(null),
-                strings(r.parameter("status").orElse(List.of())), r.flag("dry-run"))));
+                r.strings("status"), r.flag("dry-run"))));
         return h;
     }
 
@@ -119,8 +132,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         var files = context.files();
         var random = new SecureRandom();
         var types = loadTypes(context);
-        var taskStore = new DocumentStore(workspace, "tasks", List.of(TaskList.directory(workspace)), files, codec,
-                json, types, context.clock(), random);
+        var taskStore = new DocumentStore(workspace, "tasks", List.of(TaskList.directory(workspace)), POLICY, files,
+                codec, json, types, context.clock(), random);
         var documents = new AtDocDocuments(context);
         var searchPath = new TemplateSearchPath(files, workspace.root(), context.environment().installation(),
                 TemplateSearchPath.configured(context.config()), List.of());
@@ -135,12 +148,10 @@ public final class TaskModule implements ToolModule, TaskPrompts {
 
     private static TaskList.Settings settings(InvocationContext context) {
         Config config = context.config();
-        String author = config.getString(Config.COMMON, "author").orElseGet(() -> "human:"
-                + context.environment().variable("USERNAME")
-                        .or(() -> context.environment().variable("USER")).orElse("unknown"));
         Map<String, Object> vars = config.get(Config.COMMON, "vars").map(Entry::map).orElse(Map.of());
-        return new TaskList.Settings(author, number(config, "attempts-limit", 2), number(config, "rework-limit", 2),
-                number(config, "lease-minutes", 120), config.getString("task", "shell").orElse("bash"), vars);
+        return new TaskList.Settings(context.author(), number(config, "attempts-limit", 2),
+                number(config, "rework-limit", 2), number(config, "lease-minutes", 120),
+                config.getString("task", "shell").orElse("bash"), vars);
     }
 
     /** A {@code task.<key>} number; environment variables arrive as text. */
@@ -162,11 +173,4 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         return request.string("group").orElseThrow();
     }
 
-    private static long revision(OperationRequest request) {
-        return ((Number) request.parameter("revision").orElseThrow()).longValue();
-    }
-
-    private static List<String> strings(Object raw) {
-        return raw instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.of(String.valueOf(raw));
-    }
 }

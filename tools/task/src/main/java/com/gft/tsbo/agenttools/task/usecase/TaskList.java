@@ -189,9 +189,19 @@ public final class TaskList {
         return read.list(filter, page);
     }
 
-    /** The Task graph as Mermaid, styled by the style catalogue and {@code common.graph.styles} of {@code config}. */
-    public Map<String, Object> graph(List<String> filter, boolean inputs, boolean outputs, Config config) {
-        return graph.graph(filter, inputs, outputs, GraphStyles.of(config));
+    /** The Task graph's own style classes, for {@code ToolModule.graphClasses}. */
+    public static Map<String, String> graphClasses() {
+        return TaskGraph.CLASSES;
+    }
+
+    /**
+     * The Task graph as Mermaid, styled by the style catalogue and {@code common.graph.styles} of {@code config}.
+     *
+     * @param graphClasses the style classes of all installed Tools
+     */
+    public Map<String, Object> graph(List<String> filter, boolean inputs, boolean outputs, Config config,
+            Map<String, String> graphClasses) {
+        return graph.graph(filter, inputs, outputs, GraphStyles.of(config, graphClasses));
     }
 
     public Map<String, Object> progress() {

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -161,6 +162,29 @@ class TypeRegistryTest {
         void anUnknownTypeIsReported() {
             assertEquals(List.of("frontmatter.type 'memo' is not a known Document Type."),
                     registry.check(Map.of("type", "memo")));
+        }
+    }
+
+    @Nested
+    class Prefixes {
+
+        private final TypeRegistry registry = TypeRegistry.build(builtIns());
+
+        @Test
+        void theTypePrefixOfADocumentIdOrAHandle() {
+            assertEquals(Optional.of("NOTE"), TypeRegistry.prefixOf("NOTE-01JDXK3R5Q8MZ7T2V9W4C6B0NA"));
+            assertEquals(Optional.of("SPEC"), TypeRegistry.prefixOf("SPEC-0007"));
+            assertEquals(Optional.empty(), TypeRegistry.prefixOf("spec-0007"));
+            assertEquals(Optional.empty(), TypeRegistry.prefixOf("no handle"));
+        }
+
+        @Test
+        void theTypeAnIdOrHandleNamesByItsPrefix() {
+            assertEquals("spec", registry.typeOf("SPEC-0007").map(DocumentType::name).orElseThrow());
+            assertEquals("note", registry.typeOf("NOTE-01JDXK3R5Q8MZ7T2V9W4C6B0NA").map(DocumentType::name)
+                    .orElseThrow());
+            assertEquals(Optional.empty(), registry.typeOf("NOPE-0001"));
+            assertEquals(Optional.empty(), registry.typeOf("no handle"));
         }
     }
 }

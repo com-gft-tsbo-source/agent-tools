@@ -5,6 +5,7 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.task.domain.Entry;
@@ -176,10 +177,7 @@ final class Transitions {
     Map<String, Object> start(String ref, long revision, String run) {
         recovery.releaseExpired();
         var t = context.task(ref);
-        if (t.revision() != revision) {
-            throw new ToolException(Problem.conflict(t.handle() + " is at revision " + t.revision() + ", not "
-                    + revision + "; read it again.").with("revision", t.revision()));
-        }
+        Revisions.require(t.handle(), t.revision(), revision);
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         List<String> reasons;
@@ -440,10 +438,7 @@ final class Transitions {
      */
     Map<String, Object> requestReview(String ref, long revision, String review, String reason) {
         var t = context.task(ref);
-        if (t.revision() != revision) {
-            throw new ToolException(Problem.conflict(t.handle() + " is at revision " + t.revision() + ", not "
-                    + revision + "; read it again.").with("revision", t.revision()));
-        }
+        Revisions.require(t.handle(), t.revision(), revision);
         boolean done = t.state() == TaskState.DONE;
         boolean failed = t.state() == TaskState.OPEN
                 && History.lastRunFailed(context.tasks().read(t.id()).document().body());

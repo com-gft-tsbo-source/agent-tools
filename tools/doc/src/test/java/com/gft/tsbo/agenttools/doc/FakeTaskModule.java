@@ -58,6 +58,12 @@ public final class FakeTaskModule implements ToolModule {
         return "fake-task";
     }
 
+    /** A Task graph class, as at-task brings it, so a class only another Tool draws can be configured. */
+    @Override
+    public Map<String, String> graphClasses() {
+        return Map.of("ready", "fill:#dbeafe,stroke:#2563eb,color:#1e3a8a");
+    }
+
     @Override
     public Map<String, OperationHandler> handlers() {
         return Map.of(

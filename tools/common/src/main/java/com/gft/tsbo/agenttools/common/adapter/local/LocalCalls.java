@@ -77,6 +77,16 @@ public final class LocalCalls {
     }
 
     /**
+     * The graph style classes of every Tool on the class path ({@link ToolModule#graphClasses}), the first
+     * declaration of a class winning.
+     */
+    public Map<String, String> graphClasses() {
+        var classes = new LinkedHashMap<String, String>();
+        modules.get().forEach(m -> m.graphClasses().forEach(classes::putIfAbsent));
+        return classes;
+    }
+
+    /**
      * @param parameters typed values by the contract's parameter names
      * @param body       the request body, or {@code null}
      * @return the response body as {@code Map}, {@code List}, {@code String}, {@code Long}, {@code Double},
@@ -222,6 +232,11 @@ public final class LocalCalls {
         @Override
         public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
             return calls.call(executable, operationId, parameters, body);
+        }
+
+        @Override
+        public Map<String, String> graphClasses() {
+            return calls.graphClasses();
         }
     }
 }

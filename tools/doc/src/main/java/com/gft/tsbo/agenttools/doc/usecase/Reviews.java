@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
+import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
 import com.gft.tsbo.agenttools.doc.port.Tasks;
@@ -99,7 +100,7 @@ public final class Reviews {
                     + successor.map(s -> "Submit its successor " + s.handle() + " instead.")
                             .orElse("Submit its successor instead.")));
         }
-        Writes.requireRevision(stored, revision);
+        Revisions.require(stored.entry().handle(), stored.revision(), revision);
         var reviewed = reviewed(stored.document().frontmatter());
         if (reviewed.size() != 1) {
             throw new ToolException(Problem.rejected(handle + " has " + reviewed.size() + " 'reviews' references; "

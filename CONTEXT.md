@@ -103,6 +103,10 @@ _Avoid_: short id, alias, number
 An additive addition to a built-in Document Type, contributed by the framework or a Workspace: it adds optional fields or relation kinds, never changes the built-in ones.
 _Avoid_: custom field, plugin, override
 
+**Effective schema**:
+A Document Type's schema with its Type Extensions merged in: what `validate`, `lint`, `finish` and Filter Expressions check against, and what `schema <type>` prints.
+_Avoid_: merged schema, full schema, extended schema
+
 **Reference**:
 A typed relation from one Document to another; the five built-in relation kinds (derives-from, implements, supersedes, reviews, depends-on) can be supplemented per Document Type.
 _Avoid_: link, dependency
@@ -186,6 +190,10 @@ The Group every Task List has automatically, holding all Tasks created without a
 An entry in the Task List holding a frozen list of items calculated by a Generator — statically once, at its position, or dynamically each time a Loop uses it.
 _Avoid_: list, collection, set task
 
+**Snapshot**:
+One frozen list of a Set's items, produced once and never changed; a dynamic Set gets a new one each time a Loop uses it, and deleting a Group deletes its Snapshots.
+_Avoid_: item list, run snapshot (the copies a Run starts from)
+
 **Generator**:
 The part of a Set that calculates its items: a shell command, a callable Command Task, a template, an inline list, or the outputs of a Loop.
 _Avoid_: producer, source
@@ -245,6 +253,10 @@ _Avoid_: verify, review
 **Run**:
 One recorded execution of an Agent by the prompt-runner Tool.
 _Avoid_: session, call, execution
+
+**Run Snapshot**:
+The copy of each `enrich` target a Task's `start` writes to `runs/<key>/before/`, for people and the retry diff; the key is `--run`, else the Handle plus the started instant, and no Run's Run Snapshot is overwritten or deleted.
+_Avoid_: snapshot (used for Set items), backup, before copy
 
 **Aborted Run**:
 A Run that ended early for a reason outside its Task (credits or usage limit, interruption, machine failure, expired Lease); it does not count as an attempt.
