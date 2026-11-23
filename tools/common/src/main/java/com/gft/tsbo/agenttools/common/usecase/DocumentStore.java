@@ -15,6 +15,7 @@ import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions.Link;
+import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.domain.document.Ulid;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
@@ -41,16 +42,10 @@ import java.util.stream.Stream;
  * the Tool's rebuildable index. Every write assigns identity, raises {@code revision}, normalises Handles in
  * {@code refs} to Document IDs, fills Evidence Anchor hashes, regenerates the body's link definitions and
  * validates the frontmatter against its type; a violation rejects the write (exit 5). Every write records the
- * Document's written state in its index entry, so {@link #handEdit} can tell hand edits apart.
+ * Document's written state in its index entry, so {@link #handEdit} can tell hand edits apart. What is
+ * particular to the Tool comes from its {@link StorePolicy}.
  */
 public final class DocumentStore {
-
-    /**
-     * The fields only Tools change (Document lifecycle details): identity, {@code revision}, {@code created},
-     * {@code author}, {@code status} and the transition fields.
-     */
-    public static final List<String> TOOL_FIELDS = List.of("id", "handle", "type", "revision", "created", "author",
-            "status", "submitted", "reworked", "approved", "superseded");
 
     /**
      * What a caller gives to create a Document; identity, revision and timestamps are added.
@@ -107,6 +102,7 @@ public final class DocumentStore {
     private final Workspace workspace;
     private final String indexName;
     private final List<Path> directories;
+    private final StorePolicy policy;
     private final TextFiles files;
     private final DocumentCodec codec;
     private final JsonCodec json;
@@ -117,14 +113,17 @@ public final class DocumentStore {
     private Reindexed opened;
 
     /**
-     * @param indexName   e.g. {@code tasks} for {@code .agent-tools/index/tasks.json}
+     * @param indexName   e.g. {@code notes} for {@code .agent-tools/index/notes.json}
      * @param directories where the Tool keeps its Documents; {@link #reindex()} scans them
+     * @param policy      the Tool's fields, when its Documents are frozen and its own {@code lint} rules
      */
-    public DocumentStore(Workspace workspace, String indexName, List<Path> directories, TextFiles files,
-            DocumentCodec codec, JsonCodec json, TypeRegistry types, Clock clock, RandomGenerator random) {
+    public DocumentStore(Workspace workspace, String indexName, List<Path> directories, StorePolicy policy,
+            TextFiles files, DocumentCodec codec, JsonCodec json, TypeRegistry types, Clock clock,
+            RandomGenerator random) {
         this.workspace = workspace;
         this.indexName = Objects.requireNonNull(indexName);
         this.directories = List.copyOf(directories);
+        this.policy = Objects.requireNonNull(policy);
         this.files = files;
         this.codec = codec;
         this.json = json;
@@ -274,7 +273,7 @@ public final class DocumentStore {
 
     /**
      * Changes a Document without a revision check or bump, for appends that must not invalidate a reader's
-     * revision ({@code at-task log}). The rules are still checked.
+     * revision (e.g. a log entry). The rules are still checked.
      */
     public Stored amend(String idOrHandle, UnaryOperator<Document> change) {
         var stored = read(idOrHandle);
@@ -303,7 +302,7 @@ public final class DocumentStore {
     }
 
     /**
-     * Creates a Document under a chosen Handle, e.g. the Default Group {@code G-0000}.
+     * Creates a Document under a chosen Handle, e.g. a well-known Handle a Tool reserves.
      *
      * @param handle {@code null} allocates the next one
      * @throws IllegalArgumentException when the Handle is taken or has another type's prefix
@@ -457,11 +456,7 @@ public final class DocumentStore {
      */
     public Stored update(String idOrHandle, long expectedRevision, UnaryOperator<Document> change) {
         var stored = read(idOrHandle);
-        if (stored.revision() != expectedRevision) {
-            throw new ToolException(Problem.conflict(stored.entry().handle() + " is at revision "
-                    + stored.revision() + ", not " + expectedRevision + "; read it again.")
-                    .with("revision", stored.revision()));
-        }
+        Revisions.require(stored.entry().handle(), stored.revision(), expectedRevision);
         var changed = change.apply(stored.document());
         var fm = new LinkedHashMap<>(changed.frontmatter());
         fm.put("id", stored.entry().id().toString());
@@ -524,7 +519,7 @@ public final class DocumentStore {
         files.write(path, text);
         var stamp = files.stamp(path);
         var toolFields = new LinkedHashMap<String, Object>();
-        TOOL_FIELDS.stream().filter(fm::containsKey).forEach(f -> toolFields.put(f, fm.get(f)));
+        policy.toolFields().stream().filter(fm::containsKey).forEach(f -> toolFields.put(f, fm.get(f)));
         var entry = new Entry(id, handle, String.valueOf(fm.get("type")), workspace.relativize(path), fm,
                 stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> Timestamps.format(s.modified())).orElse(null),
                 new Written(hash(text), toolFields));
@@ -547,7 +542,7 @@ public final class DocumentStore {
         }
         var fm = stored.document().frontmatter();
         var changed = new LinkedHashMap<String, Object>();
-        for (var field : TOOL_FIELDS) {
+        for (var field : policy.toolFields()) {
             var recorded = written.fields().get(field);
             if (!plain(recorded).equals(plain(fm.get(field)))) {
                 changed.put(field, recorded);
@@ -708,22 +703,22 @@ public final class DocumentStore {
     // --- lint
 
     /**
-     * Problems a write does not catch, or that arose since: stale anchors, the form of refs, hand edits, Findings
-     * that no longer fit their kind. Whether refs resolve is left to the caller, which knows the Tools' stores. A
-     * stale anchor or a Finding Kind mismatch is an error in a draft and a warning in a frozen Document.
+     * Problems a write does not catch, or that arose since: stale anchors, the form of refs, hand edits, and the
+     * Tool's own rules from its {@link StorePolicy}. Whether refs resolve is left to the caller, which knows the
+     * Tools' stores. A stale anchor is an error, and a warning in a Document the policy calls frozen.
      */
     public List<DocumentIssue> lint(Stored stored) {
         var issues = new ArrayList<DocumentIssue>();
         String handle = stored.entry().handle().toString();
         var fm = stored.document().frontmatter();
         types.check(fm).forEach(v -> issues.add(DocumentIssue.error(handle, v)));
-        boolean draft = "draft".equals(fm.get("status"));
+        boolean frozen = policy.frozen().test(fm);
         for (var ref : maps(fm.get("refs"))) {
             if (!(ref.get("id") instanceof String id)) {
                 continue;
             }
             var asHandle = Handle.parse(id);
-            var prefix = DocumentId.parse(id).map(DocumentId::prefix).or(() -> asHandle.map(Handle::prefix));
+            var prefix = TypeRegistry.prefixOf(id);
             if (prefix.isEmpty()) {
                 issues.add(DocumentIssue.error(handle, "refs names '" + id + "', which is neither a Document ID "
                         + "nor a Handle."));
@@ -734,12 +729,7 @@ public final class DocumentStore {
                         + "replaces it by its Document ID."));
             }
         }
-        if ("finding".equals(fm.get("type"))) {
-            for (var violation : types.findingKinds().check(fm, null)) {
-                String message = "kind-mismatch: " + violation;
-                issues.add(draft ? DocumentIssue.error(handle, message) : DocumentIssue.warning(handle, message));
-            }
-        }
+        issues.addAll(policy.lint().apply(stored, frozen));
         var documentPaths = new HashSet<String>();
         index().entries().forEach(e -> documentPaths.add(e.path()));
         for (var anchor : maps(fm.get("evidence"))) {
@@ -758,7 +748,7 @@ public final class DocumentStore {
             if (actual.isEmpty() || anchor.get("hash") != null && !actual.get().equals(anchor.get("hash"))) {
                 String message = "stale-evidence: " + path + (anchor.get("lines") == null ? "" : " lines "
                         + anchor.get("lines")) + (actual.isEmpty() ? " no longer exists." : " has changed.");
-                issues.add(draft ? DocumentIssue.error(handle, message) : DocumentIssue.warning(handle, message));
+                issues.add(frozen ? DocumentIssue.warning(handle, message) : DocumentIssue.error(handle, message));
             }
         }
         var declared = names(fm);

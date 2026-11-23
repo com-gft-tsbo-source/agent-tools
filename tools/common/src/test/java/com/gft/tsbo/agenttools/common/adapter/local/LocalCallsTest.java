@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,24 @@ class LocalCallsTest {
 
     private LocalCalls calls() {
         return calls(Optional.empty());
+    }
+
+    /** A Tool drawing a graph with the given style classes. */
+    private static ToolModule drawing(Map<String, String> classes) {
+        return new SampleModule() {
+            @Override
+            public Map<String, String> graphClasses() {
+                return classes;
+            }
+        };
+    }
+
+    @Test
+    void graphClassesAreTheUnionOverAllToolsTheFirstDeclarationWinning() {
+        var calls = new LocalCalls(() -> List.of(drawing(Map.of("open", "fill:#fff")), new CallsModule(),
+                drawing(Map.of("open", "fill:#000", "closed", "fill:#111"))), null, List.of());
+
+        assertEquals(Map.of("open", "fill:#fff", "closed", "fill:#111"), calls.graphClasses());
     }
 
     private ToolException failure(LocalCalls calls, String executable, String operation, Map<String, Object> parameters,

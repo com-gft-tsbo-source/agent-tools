@@ -62,6 +62,14 @@ public interface ToolModule {
         }
     }
 
+    /**
+     * The style classes the Tool's graphs draw beyond {@code GraphStyles.SHARED}, with their built-in styles; every
+     * graph of every Tool styles from the union over all installed Tools. Empty when the Tool draws no graph.
+     */
+    default Map<String, String> graphClasses() {
+        return Map.of();
+    }
+
     /** The jar version from the manifest, or {@code dev} when running from classes. */
     default String version() {
         var version = getClass().getPackage().getImplementationVersion();

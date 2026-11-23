@@ -1,0 +1,33 @@
+package com.gft.tsbo.agenttools.common.usecase;
+
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BiFunction;
+import java.util.function.Predicate;
+
+/**
+ * What a Tool tells its {@link DocumentStore} about its own Documents (Detailing the neutral store), so the store
+ * names no Tool's fields, statuses or types.
+ *
+ * @param toolFields the fields only the Tool changes, {@link #STORE_FIELDS} among them; a hand edit of one is
+ *                   reported by {@link DocumentStore#handEdit}
+ * @param frozen     whether a Document, given its frontmatter, is frozen: {@link DocumentStore#lint} then reports
+ *                   a stale anchor as a warning instead of an error
+ * @param lint       the Tool's own {@code lint} rules, given the Document and whether it is frozen
+ */
+public record StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
+        BiFunction<Stored, Boolean, List<DocumentIssue>> lint) {
+
+    /** The fields the store itself writes: identity, {@code revision}, {@code created}, {@code author}, {@code status}. */
+    public static final List<String> STORE_FIELDS = List.of("id", "handle", "type", "revision", "created", "author",
+            "status");
+
+    public StorePolicy {
+        toolFields = List.copyOf(toolFields);
+        Objects.requireNonNull(frozen);
+        Objects.requireNonNull(lint);
+    }
+}

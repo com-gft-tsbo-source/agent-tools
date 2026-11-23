@@ -243,8 +243,7 @@ public final class Checks {
                     + "Report reviews one Task."));
         }
         var id = reviewed.get(0);
-        var prefix = DocumentId.parse(id).map(DocumentId::prefix).or(() -> Handle.parse(id).map(Handle::prefix));
-        if (prefix.flatMap(p -> store.types().byPrefix(p)).filter(t -> t.name().equals("task")).isEmpty()) {
+        if (store.types().typeOf(id).filter(t -> t.name().equals("task")).isEmpty()) {
             return List.of(DocumentIssue.error(handle, "its 'reviews' reference names " + id + ", which is no Task."));
         }
         return List.of();
@@ -315,8 +314,7 @@ public final class Checks {
             if (!(ref instanceof Map<?, ?> m) || !(m.get("id") instanceof String id)) {
                 continue;
             }
-            var prefix = DocumentId.parse(id).map(DocumentId::prefix).or(() -> Handle.parse(id).map(Handle::prefix));
-            var type = prefix.flatMap(p -> store.types().byPrefix(p));
+            var type = store.types().typeOf(id);
             if (type.isPresent() && Scope.stored(type.get().name()) && index.find(id).isEmpty()) {
                 issues.add(DocumentIssue.error(handle, "refs names " + id + ", which is no Document in the store."));
             }

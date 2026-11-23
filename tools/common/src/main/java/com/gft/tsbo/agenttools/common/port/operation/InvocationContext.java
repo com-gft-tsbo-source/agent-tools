@@ -31,6 +31,15 @@ public interface InvocationContext {
 
     TextFiles files();
 
+    /** The graph style classes of all installed Tools ({@link ToolModule#graphClasses}), for {@code GraphStyles.of}. */
+    Map<String, String> graphClasses();
+
+    /** Who acts: {@code common.author}, else {@code human:} and the user name ({@code USERNAME}, {@code USER}). */
+    default String author() {
+        return config().getString(Config.COMMON, "author").orElseGet(() -> "human:"
+                + environment().variable("USERNAME").or(() -> environment().variable("USER")).orElse("unknown"));
+    }
+
     /**
      * The whole of stdin as text, read on the first call. Only for a parameter whose value is {@code -}; never read
      * implicitly.

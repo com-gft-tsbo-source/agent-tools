@@ -42,11 +42,6 @@ public record FieldKind(Shape shape, Map<String, Integer> ranks) {
     public static final FieldKind BOOLEAN = new FieldKind(Shape.BOOLEAN, Map.of());
     public static final FieldKind STRUCTURE = new FieldKind(Shape.STRUCTURE, Map.of());
 
-    /** The Virtual Field {@code state}: a Task's status, whose open sub-states share the rank of {@code open}. */
-    public static final FieldKind STATE = new FieldKind(Shape.ENUM, ranked(List.of(
-            List.of("waiting", "ready", "blocked", "open"), List.of("in-progress"), List.of("in-review"),
-            List.of("done"), List.of("cancelled"))));
-
     private static final Pattern DURATION = Pattern.compile("(\\d+)([smhdw])");
 
     public FieldKind {
@@ -55,7 +50,15 @@ public record FieldKind(Shape shape, Map<String, Integer> ranks) {
 
     /** An enum ordered as listed. */
     public static FieldKind enumOf(List<?> values) {
-        return new FieldKind(Shape.ENUM, ranked(values.stream().map(v -> List.of(String.valueOf(v))).toList()));
+        return new FieldKind(Shape.ENUM, ranks(values.stream().map(v -> List.of(String.valueOf(v))).toList()));
+    }
+
+    /**
+     * An enum ordered by groups: the values of one group share a rank, the groups rank as listed. A Tool gives the
+     * order of a Virtual Field this way, e.g. states whose sub-states rank as their parent.
+     */
+    public static FieldKind ranked(List<List<String>> groups) {
+        return new FieldKind(Shape.ENUM, ranks(groups));
     }
 
     /** The kind of a field with this schema; a free-form object (no properties) and anything below it is text. */
@@ -146,7 +149,7 @@ public record FieldKind(Shape shape, Map<String, Integer> ranks) {
         });
     }
 
-    private static Map<String, Integer> ranked(List<List<String>> groups) {
+    private static Map<String, Integer> ranks(List<List<String>> groups) {
         var ranks = new LinkedHashMap<String, Integer>();
         for (int i = 0; i < groups.size(); i++) {
             for (var value : groups.get(i)) {

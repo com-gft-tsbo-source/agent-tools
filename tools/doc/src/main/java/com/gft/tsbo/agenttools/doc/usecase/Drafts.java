@@ -3,7 +3,6 @@ package com.gft.tsbo.agenttools.doc.usecase;
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
-import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
@@ -96,8 +95,7 @@ public final class Drafts {
         var missing = new ArrayList<String>();
         for (var ref : refs) {
             String id = String.valueOf(ref.get("id"));
-            var prefix = DocumentId.parse(id).map(DocumentId::prefix).or(() -> Handle.parse(id).map(Handle::prefix));
-            var target = prefix.flatMap(types::byPrefix);
+            var target = types.typeOf(id);
             if (target.isEmpty()) {
                 missing.add(id + " is no Handle or Document ID of a known type");
             } else if (Scope.stored(target.get().name()) && index.find(id).isEmpty()) {

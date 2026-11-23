@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -24,12 +25,41 @@ import java.util.Set;
  */
 final class TaskGraph {
 
+    /** The Task graph's own style classes with their built-in styles; {@code stub} and {@code depends-on} are shared. */
+    static final Map<String, String> CLASSES = Collections.unmodifiableMap(classes());
+
     private final TaskListContext context;
     private final ReadModel read;
 
     TaskGraph(TaskListContext context, ReadModel read) {
         this.context = context;
         this.read = read;
+    }
+
+    private static Map<String, String> classes() {
+        var styles = new LinkedHashMap<String, String>();
+        // nodes
+        styles.put("ready", "fill:#dbeafe,stroke:#2563eb,color:#1e3a8a");
+        styles.put("waiting", "fill:#f3f4f6,stroke:#6b7280,color:#111827");
+        styles.put("blocked", "fill:#fee2e2,stroke:#dc2626,color:#7f1d1d");
+        styles.put("in-progress", "fill:#fef3c7,stroke:#d97706,color:#78350f");
+        styles.put("in-review", "fill:#ede9fe,stroke:#7c3aed,color:#4c1d95");
+        styles.put("done", "fill:#dcfce7,stroke:#16a34a,color:#14532d");
+        styles.put("cancelled", "fill:#f3f4f6,stroke:#9ca3af,color:#6b7280,stroke-dasharray:4 2");
+        styles.put("set", "stroke-width:3px");
+        styles.put("loop", "stroke-width:3px");
+        styles.put("file", "fill:#f9fafb,stroke:#6b7280,color:#111827");
+        styles.put("document", "fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e");
+        styles.put("placeholder", "fill:#ffffff,stroke:#0284c7,color:#0c4a6e,stroke-dasharray:4 2");
+        styles.put("shared", "fill:#ffedd5,stroke:#ea580c,stroke-width:2px");
+        // edges
+        styles.put("owns", "stroke:#374151,stroke-width:3px");
+        styles.put("writes", "stroke:#374151,stroke-width:1.5px");
+        styles.put("reads", "stroke:#9ca3af,stroke-width:1px");
+        styles.put("derived", "stroke:#9ca3af,stroke-width:1px");
+        styles.put("against-order", "stroke:#dc2626,stroke-width:2px");
+        styles.put("structural", "stroke:#9ca3af,stroke-width:1px");
+        return styles;
     }
 
     /** {@code {mermaid}}: the graph of the entries matching {@code expressions}, styled by {@code styles}. */

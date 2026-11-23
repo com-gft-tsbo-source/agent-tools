@@ -341,6 +341,14 @@ public final class Cli {
             return calls.call(executable, operationId, parameters, body);
         }
 
+        /** The Tool's own classes first, then those of every Tool on the class path. */
+        @Override
+        public Map<String, String> graphClasses() {
+            var classes = new LinkedHashMap<>(module.graphClasses());
+            calls.graphClasses().forEach(classes::putIfAbsent);
+            return classes;
+        }
+
         @Override
         public Environment environment() {
             return services.environment();

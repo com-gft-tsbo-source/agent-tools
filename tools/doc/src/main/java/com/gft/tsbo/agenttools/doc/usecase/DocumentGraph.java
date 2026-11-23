@@ -1,6 +1,5 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
-import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
@@ -13,6 +12,8 @@ import com.gft.tsbo.agenttools.common.domain.graph.Mermaid;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
 import java.time.Clock;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,6 +27,12 @@ import java.util.Set;
  */
 public final class DocumentGraph {
 
+    /**
+     * The Document graph's own style classes with their built-in styles; {@code stub}, {@code missing} and
+     * {@code depends-on} are shared.
+     */
+    public static final Map<String, String> CLASSES = Collections.unmodifiableMap(classes());
+
     private static final Set<String> STATUSES = Set.of("draft", "review", "approved", "superseded");
 
     private final DocumentStore store;
@@ -34,6 +41,22 @@ public final class DocumentGraph {
     public DocumentGraph(DocumentStore store, Clock clock) {
         this.store = store;
         this.documents = new Documents(store, clock);
+    }
+
+    private static Map<String, String> classes() {
+        var styles = new LinkedHashMap<String, String>();
+        // nodes
+        styles.put("draft", "fill:#f3f4f6,stroke:#6b7280,color:#111827");
+        styles.put("review", "fill:#ede9fe,stroke:#7c3aed,color:#4c1d95");
+        styles.put("approved", "fill:#dcfce7,stroke:#16a34a,color:#14532d");
+        styles.put("superseded", "fill:#f3f4f6,stroke:#9ca3af,color:#6b7280,stroke-dasharray:4 2");
+        // edges
+        styles.put("derives-from", "stroke:#0284c7,stroke-width:1.5px");
+        styles.put("implements", "stroke:#2563eb,stroke-width:1.5px");
+        styles.put("supersedes", "stroke:#6b7280,stroke-width:3px");
+        styles.put("reviews", "stroke:#7c3aed,stroke-width:1.5px");
+        styles.put("rel", "stroke:#9ca3af,stroke-width:1.5px");
+        return styles;
     }
 
     /** {@code {mermaid}}: the graph of the Documents {@code filters} select, styled by {@code styles}. */
@@ -77,7 +100,6 @@ public final class DocumentGraph {
 
     /** The type an id or Handle names by its prefix. */
     private Optional<String> type(String id) {
-        return DocumentId.parse(id).map(DocumentId::prefix).or(() -> Handle.parse(id).map(Handle::prefix))
-                .flatMap(p -> store.types().byPrefix(p)).map(DocumentType::name);
+        return store.types().typeOf(id).map(DocumentType::name);
     }
 }

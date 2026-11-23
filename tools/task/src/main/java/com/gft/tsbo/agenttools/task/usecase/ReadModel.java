@@ -174,7 +174,7 @@ final class ReadModel {
                 var virtuals = new LinkedHashMap<>(FieldData.commonKinds());
                 virtuals.put(FieldData.DESCRIPTION, FieldKind.TEXT);
                 if (!name.equals("group")) {
-                    virtuals.put(FieldData.STATE, FieldKind.STATE);
+                    virtuals.put(FieldData.STATE, TaskState.KIND);
                 }
                 out.add(new FilterType(name, type.schema(), virtuals));
             });

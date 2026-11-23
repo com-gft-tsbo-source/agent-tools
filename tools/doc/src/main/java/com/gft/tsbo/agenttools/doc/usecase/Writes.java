@@ -79,15 +79,6 @@ final class Writes {
         return String.join(", ", parts);
     }
 
-    /** @throws ToolException conflict (exit 4) when the Document is at another revision */
-    static void requireRevision(Stored stored, long revision) {
-        if (stored.revision() != revision) {
-            throw new ToolException(Problem.conflict(stored.entry().handle() + " is at revision "
-                    + stored.revision() + ", not " + revision + "; read it again.")
-                    .with("revision", stored.revision()));
-        }
-    }
-
     /** @throws ToolException rejected (exit 5) when the Document's status is none of {@code from} */
     static void requireStatus(Stored stored, String command, String... from) {
         var status = String.valueOf(stored.document().frontmatter().get("status"));

@@ -5,6 +5,7 @@ import com.gft.tsbo.agenttools.common.domain.contract.Operation;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -33,6 +34,17 @@ public record OperationRequest(Operation operation, Map<String, Object> paramete
 
     public boolean flag(String name) {
         return Boolean.TRUE.equals(parameters.get(name));
+    }
+
+    /** The {@code revision} parameter of a write: the revision the caller last read. */
+    public long revision() {
+        return ((Number) parameter("revision").orElseThrow()).longValue();
+    }
+
+    /** A parameter as a list of texts: empty when absent, one element for a single value. */
+    public List<String> strings(String name) {
+        return parameter(name).map(raw -> raw instanceof List<?> l ? l.stream().map(String::valueOf).toList()
+                : List.of(String.valueOf(raw))).orElse(List.<String>of());
     }
 
     /**

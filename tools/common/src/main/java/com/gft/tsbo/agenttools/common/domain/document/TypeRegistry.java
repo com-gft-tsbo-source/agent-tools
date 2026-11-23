@@ -55,6 +55,17 @@ public final class TypeRegistry {
         return Optional.ofNullable(byPrefix.get(prefix));
     }
 
+    /** The type prefix of a Document ID or Handle; empty for text that is neither. */
+    public static Optional<String> prefixOf(String idOrHandle) {
+        return DocumentId.parse(idOrHandle).map(DocumentId::prefix)
+                .or(() -> Handle.parse(idOrHandle).map(Handle::prefix));
+    }
+
+    /** The type a Document ID or Handle names by its prefix. */
+    public Optional<DocumentType> typeOf(String idOrHandle) {
+        return prefixOf(idOrHandle).flatMap(this::byPrefix);
+    }
+
     public Collection<DocumentType> types() {
         return types.values();
     }
@@ -327,9 +338,7 @@ public final class TypeRegistry {
         if (definition == null || definition.targets().isEmpty() || !(id instanceof String text)) {
             return;
         }
-        String prefix = DocumentId.parse(text).map(DocumentId::prefix)
-                .or(() -> Handle.parse(text).map(Handle::prefix)).orElse(null);
-        var target = prefix == null ? null : byPrefix.get(prefix);
+        var target = typeOf(text).orElse(null);
         if (target != null && !definition.targets().contains(target.name())) {
             violations.add(at + ": rel '" + rel + "' may only point to " + definition.targets() + ", not to '"
                     + target.name() + "'.");
