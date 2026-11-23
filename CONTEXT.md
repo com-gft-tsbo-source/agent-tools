@@ -281,6 +281,10 @@ _Avoid_: command (that is one operation), binary, launcher
 An Executable that covers a subset of another Executable's Document Types over the same store, in the vocabulary of one context, for humans; it has no Agent Commands and refuses types outside its subset. `at-spec` and `at-review` are Frontends of `at-doc`.
 _Avoid_: facade (a code-level term here), view, wrapper
 
+**Stub Owner**:
+An Executable that owns a Document Type before its Tool is built: it only answers whether a reference to that type has a valid form, echoing it back unchecked, so references to the type can be resolved like any other. `at-prompt-runner` is a Stub Owner until P3.
+_Avoid_: dummy tool, placeholder, mock
+
 **Orchestrator**:
 The Agent that drives a Transformation: it delegates tasks to sub-agents via Tools, has Meta-Agents build those tasks, and loops in the human when information is missing, a blocker is raised, or a review state is reached.
 _Avoid_: controller, scheduler

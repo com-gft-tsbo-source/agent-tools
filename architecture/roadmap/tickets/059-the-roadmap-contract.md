@@ -16,7 +16,7 @@ The operation set agreed in the session, Agent Commands marked ★:
 - **Ticket**: `ticket create` (type, question, `--blocked-by`), `ticket update` (including blocking edges for the second pass), `ticket show`★.
 - **Work**: `frontier`★, `next --claim`★, `claim`★, `resolve`★ (Resolution, `gist`, refs), `log`★, `release`, `recover`.
 - **Scope**: `rule-out` (to `out-of-scope` with a reason; the Out of scope line is generated).
-- **Checks**: `graph`, `lint` (including references into other stores), `reindex`.
+- **Checks**: `graph`, `lint` (including references into other stores), `reindex`, `resolve` (the batch leaf operation every owning Executable offers, per [Moving shared machinery into common](058-moving-shared-machinery-into-common.md) item 5; `roadmap` and `ticket` carry `x-owner: at-roadmap`).
 
 **Frontier and graph serve different readers.** Wayfinder uses the frontier twice: the Agent takes "the open, unblocked, unclaimed children, first in order", and the human sees what is takeable "visually, without opening the map". `graph` is the human's view only: Mermaid has to be parsed, carries no order, draws resolved, claimed and blocked tickets alongside, and gives no stop signal. The Agent reads `frontier`. Proposed shape:
 
