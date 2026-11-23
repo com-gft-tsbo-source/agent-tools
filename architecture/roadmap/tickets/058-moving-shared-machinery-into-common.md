@@ -15,6 +15,8 @@ Candidates: the generic Document store (files, index, revisions, Handles, refs, 
 
 ## Resolution
 
+> Amended by [Detailing the neutral store](077-detailing-the-neutral-store.md): item 1: the Task state order lives in `task` (`TaskState.KIND`), passed through `FilterType`'s existing Virtual Fields, and the graph classes reach `GraphStyles` through `ToolModule.graphClasses()`; item 9: four revision checks (`Transitions.requestReview` too) and seven copies of the type prefix of an ID or Handle (none a prefix match).
+
 Grilled with the human on 2026-11-23, after a survey of `common`, `task` and `doc`. Amends [Checking Documents](029-checking-documents.md) (item 2: refs to other Tools' types are resolved through their owner, no longer checked by form only). New term in `CONTEXT.md`: Stub Owner. ADR: one, "One Handle namespace; refs resolved across stores through the owning Tool" (items 4–7), written by the step that builds them.
 
 Much is already in `common`: the generic Document store (`DocumentStore`, `DocumentCodec`, the index, Handles, Document IDs, the one `TypeRegistry` with Type Extensions, which already rejects a duplicate prefix Workspace-wide), filters, output fields, Print Templates, the graph primitives and the in-process calls (`LocalCalls`). No Tool depends on another at compile time. What is missing is a store that names no Tool, an owner per type, references across stores, and the parts of readiness and Run and Lease that `roadmap` would otherwise copy.
