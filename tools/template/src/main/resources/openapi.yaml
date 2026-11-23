@@ -80,11 +80,21 @@ paths:
       operationId: lint
       tags: [at-template]
       summary: Check Prompt Templates - frontmatter, syntax, partials, Agent-Command-only usage.
-      description: Without --dir, the templates under prompts/ of the Workspace and of the installation. Errors exit 5.
+      description: >-
+        Without arguments or --dir, the templates under prompts/ of the Workspace and of the installation. Each
+        argument is a template name looked up along the search path, path:<file>, or - for stdin (once); an
+        unknown one exits 3. Arguments and --dir exclude each other. Errors exit 5.
       parameters:
+        - name: templates
+          in: query
+          x-cli-rest: true
+          description: Template names, path:<file> or - for stdin; all under prompts/ without one.
+          schema:
+            type: array
+            items: {type: string}
         - name: dir
           in: query
-          description: Directory to check, searched recursively for *.md.
+          description: Directory to check, searched recursively for *.md; not with template arguments.
           schema: {type: string}
         - $ref: '#/components/parameters/TemplatePath'
       responses:

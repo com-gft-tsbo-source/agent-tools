@@ -23,11 +23,13 @@ import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /** The views of the Task List: summaries with the derived state, details, progress, lint and the Prompt data. */
@@ -163,6 +165,9 @@ final class ReadModel {
     /** The entry type {@code group list} filters. */
     static final List<String> GROUPS = List.of("group");
 
+    /** The statuses {@code list} leaves out without {@code --all} (Listing and linting by name). */
+    static final Set<String> FINISHED = Set.of("done", "cancelled");
+
     /**
      * The types as a Filter Expression sees them: the effective schema plus the Virtual Fields {@code path},
      * {@code mtime}, {@code ctime}, {@code ftime} and {@code description}, and {@code state} unless a Group.
@@ -202,7 +207,8 @@ final class ReadModel {
      * The matching Tasks, Sets and Loops under their Groups, both in Planned Order. The page counts them across
      * Groups; a Group's {@code total} counts all its matches. A Group without matches on the page is left out.
      */
-    Result list(List<String> expressions, Page page) {
+    /** @param all also entries that are done or cancelled; without it, a filter never brings them back */
+    Result list(List<String> expressions, boolean all, Page page) {
         var filter = filter(expressions, LISTED);
         var entries = context.entries();
         var order = new PlannedOrder(entries);
@@ -214,7 +220,7 @@ final class ReadModel {
             long total = 0;
             var tasks = new ArrayList<Object>();
             for (var t : order.tasks()) {
-                if (!t.group().equals(g.group())) {
+                if (!t.group().equals(g.group()) || !all && FINISHED.contains(t.status())) {
                     continue;
                 }
                 var view = summary(t, byId, order);
@@ -324,14 +330,23 @@ final class ReadModel {
         return Map.of("entries", (long) result.index().entries().size(), "skipped", result.skipped());
     }
 
-    /** All issues; errors make the operation fail with exit 5. */
-    List<Object> lint() {
+    /**
+     * The issues of the entries {@code refs}, of all without one; errors make the operation fail with exit 5.
+     *
+     * @throws ToolException not found (exit 3) for a ref that names no entry
+     */
+    List<Object> lint(List<String> refs) {
         var tasks = context.tasks();
         var issues = new ArrayList<DocumentIssue>();
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
+        var named = new HashSet<String>();
+        refs.forEach(ref -> named.add(context.entry(ref).id()));
         for (var e : entries) {
+            if (!named.isEmpty() && !named.contains(e.id())) {
+                continue;
+            }
             Stored stored;
             try {
                 stored = tasks.read(e.id());
@@ -376,7 +391,8 @@ final class ReadModel {
         issues.forEach(i -> views.add(Map.of("severity", i.severity().name().toLowerCase(Locale.ROOT),
                 "handle", i.handle(), "message", i.message())));
         if (issues.stream().anyMatch(i -> i.severity() == DocumentIssue.Severity.ERROR)) {
-            throw new ToolException(Problem.rejected("The Task List has errors.").with("issues", views));
+            throw new ToolException(Problem.rejected(refs.isEmpty() ? "The Task List has errors."
+                    : String.join(", ", refs) + " have errors.").with("issues", views));
         }
         return views;
     }

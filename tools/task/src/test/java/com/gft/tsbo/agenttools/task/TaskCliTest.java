@@ -851,4 +851,69 @@ class TaskCliTest {
         ((List<Map<String, Object>>) tree.get("documents")).forEach(d -> d.remove("written"));
         return tree;
     }
+
+    /** Listing without finished entries and linting what is named (Listing and linting by name). */
+    @Nested
+    class ByName {
+
+        /** T-0001 done, T-0002 cancelled, T-0003 open. */
+        private void oneOfEach() {
+            ok("create", "--title", "Done");
+            ok("start", "T-0001", "--revision", String.valueOf(revision("T-0001")));
+            ok("finish", "T-0001");
+            ok("create", "--title", "Dropped");
+            ok("cancel", "T-0002", "--revision", String.valueOf(revision("T-0002")));
+            ok("create", "--title", "Open");
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<Object> handles(String... args) {
+            var groups = (List<Map<String, Object>>) json(args).get("groups");
+            return groups.stream().flatMap(g -> ((List<Map<String, Object>>) g.get("tasks")).stream())
+                    .map(t -> t.get("handle")).toList();
+        }
+
+        @Test
+        void listLeavesOutDoneAndCancelledEntriesUnlessAll() {
+            oneOfEach();
+
+            assertEquals(List.of("T-0003"), handles("list"));
+            assertEquals(List.of("T-0001", "T-0002", "T-0003"), handles("list", "--all"));
+            var md = ok("list", "--format", "md").stdout();
+            assertTrue(md.contains("T-0003") && !md.contains("T-0001"), md);
+        }
+
+        @Test
+        void aFilterNeverBringsFinishedEntriesBack() {
+            oneOfEach();
+
+            assertEquals(List.of(), handles("list", "--filter", "state = done"));
+            assertEquals(List.of("T-0001"), handles("list", "--all", "--filter", "state = done"));
+        }
+
+        @Test
+        void lintChecksOnlyTheNamedEntries() throws IOException {
+            ok("create", "--body", "{\"title\": \"Broken\", \"outputs\": [{\"path\": \"a.md\"}]}");
+            var task = ws.resolve("tasks/T-0001-broken.md");
+            Files.writeString(task, Files.readString(task).replace("path: a.md", "glob: src/**"));
+            ok("create", "--title", "Clean", "--review", "human");
+
+            assertEquals(List.of(), ok("lint", "T-0002").json());
+            assertEquals(List.of(), ok("lint", "G-0000").json());
+            ok("lint", "T-0002", "--format", "md");
+            var run = cli.run("at-task", "lint", "T-0002", "T-0001");
+            assertEquals(5, run.exit(), run.stderr());
+            assertTrue(String.valueOf(run.problem().get("detail")).contains("T-0002, T-0001"), run.stderr());
+            assertTrue(run.problem().get("issues").toString().contains("output src/** is a glob"), run.stderr());
+        }
+
+        @Test
+        void lintOfAnUnknownEntryIsNotFound() {
+            ok("create", "--title", "One");
+
+            var run = cli.run("at-task", "lint", "T-0099");
+
+            assertEquals(3, run.exit(), run.stderr());
+        }
+    }
 }

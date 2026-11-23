@@ -3,10 +3,10 @@ id: T-01M849FXC145WY8SJD9W5928D9
 handle: T-0050
 type: task
 title: Hide finished Tasks in list; lint named entries and templates
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-11-23T13:28:26.260829800Z
-updated: 2026-11-23T13:39:25.351690100Z
+updated: 2026-11-23T13:54:43.002986300Z
 author: agent:meta
 refs:
   - id: T-01M841P8D0GMR24V08B1DHJQVD
@@ -60,3 +60,8 @@ Test-first, end to end through `CliHarness` in a scratch Workspace (078 item 6):
 - 2026-11-23T13:28:30.930270900Z agent:meta — moved before T-0035
 - 2026-11-23T13:39:12.428937200Z agent:meta — updated title, description, inputs, outputs
 - 2026-11-23T13:39:25.350704600Z agent:meta — updated title, description, inputs, outputs
+- 2026-11-23T13:44:24.496941700Z agent:coder [open → in-progress] — started
+- 2026-11-23T13:46:43.931263300Z agent:coder — Parts 1 and 2: list hides done and cancelled unless --all; lint takes entries (exit 3 for unknown ones). SetsAndLoopsCliTest's list helper gets --all.
+- 2026-11-23T13:51:08.420636500Z agent:coder — Part 3 and docs: at-template lint takes templates (name, path:, -), exclusive with --dir, unknown exit 3; tools/CLAUDE.md names it. mvn verify green; md output of list, lint and template lint checked.
+- 2026-11-23T13:51:10.571079300Z agent:coder [in-progress → in-review] — finished: at-task list hides done and cancelled entries unless --all, at-task lint and at-template lint take what to lint by name (stdin included); beyond the outputs, review ReadModel.lint's selection by entry ID, PromptTemplates.lint(names, stdin, ...) and its split into lintFile/lintText, the new CLI tests in TaskCliTest.ByName and TemplateCliTest, the --all added to SetsAndLoopsCliTest's list helper (the one existing test change, by 078), and the tools/CLAUDE.md line on at-template.; waiting for review
+- 2026-11-23T13:54:43.002986300Z human:tsbo [in-review → done] — approved in REVIEW-0038

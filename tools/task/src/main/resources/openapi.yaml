@@ -34,7 +34,12 @@ paths:
       x-cli-objects: true
       x-cli-lines: tasks
       summary: List Tasks, Sets and Loops in Planned Order, under their Groups.
+      description: Without --all, entries that are done or cancelled are left out; a --filter never brings them back.
       parameters:
+        - name: all
+          in: query
+          description: Also entries that are done or cancelled.
+          schema: {type: boolean}
         - name: filter
           in: query
           description: A Filter Expression over the fields of Tasks, Sets and Loops and the Virtual Fields (repeatable, combined with and), e.g. "group = p2 and state <= in-review".
@@ -527,7 +532,16 @@ paths:
     get:
       operationId: lint
       tags: [at-task]
-      summary: Check every entry of the Task List; exit 5 when there are errors.
+      summary: Check entries of the Task List; exit 5 when there are errors.
+      description: Without arguments, every entry. Dependencies and Groups are resolved against the whole Task List.
+      parameters:
+        - name: entries
+          in: query
+          x-cli-rest: true
+          description: Handles or Document IDs of Tasks, Sets, Loops or Groups; all without one.
+          schema:
+            type: array
+            items: {type: string}
       responses:
         '200':
           description: The issues found (warnings only).

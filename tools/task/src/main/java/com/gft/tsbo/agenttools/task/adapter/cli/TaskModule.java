@@ -63,7 +63,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     public Map<String, OperationHandler> handlers() {
         var h = new LinkedHashMap<String, OperationHandler>();
         h.put("create", ok((list, r) -> list.create(r.bodyObject())));
-        h.put("list", (r, c) -> taskList(c).list(r.strings("filter"), r.page()));
+        h.put("list", (r, c) -> taskList(c).list(r.strings("filter"), r.flag("all"), r.page()));
         h.put("show", (r, c) -> taskList(c).show(task(r)));
         h.put("update", ok((list, r) -> list.update(task(r), r.revision(), r.bodyObject())));
         h.put("cancel", ok((list, r) -> list.cancel(task(r), r.revision(), r.string("reason").orElse(null))));
@@ -93,7 +93,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.flag("inputs"), r.flag("outputs"), c.config(), c.graphClasses())));
         h.put("progress", ok((list, r) -> list.progress()));
         h.put("reindex", ok((list, r) -> list.reindex()));
-        h.put("lint", ok((list, r) -> list.lint()));
+        h.put("lint", ok((list, r) -> list.lint(r.strings("entries"))));
         h.put("release", ok((list, r) -> list.release(task(r), r.string("run").orElse(null),
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
         h.put("recover", ok((list, r) -> list.recover()));
