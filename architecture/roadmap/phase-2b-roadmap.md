@@ -10,7 +10,7 @@
 
 ## Deliverables
 
-1. **A neutral store and shared helpers** (058 items 1, 9): a `StorePolicy` per Tool (its own fields, when a Document is frozen, extra `lint` rules), the state order as a parameter of `FilterType`, `GraphStyles` classes per Tool; the revision check, `author()`, the request helpers and "prefix of an ID or Handle" in `common`. A pure refactor.
+1. **A neutral store and shared helpers** (058 items 1, 9, detailed in [Detailing the neutral store](tickets/077-detailing-the-neutral-store.md)): a `StorePolicy` per Tool (its own fields, when a Document is frozen, extra `lint` rules), the Task state order in `task`, `GraphStyles` classes per Tool; the revision check, `author()`, the request helpers and "prefix of an ID or Handle" in `common`. A pure refactor.
 2. **Readiness in `common`** (058 item 2): a generic computation of ready and blocked over blocking edges, with a per-type set of closing statuses; `task` uses it and keeps its own rules on top. A pure refactor.
 3. **Run and Lease in `common`** (058 item 3): claim with a Run, `lease-until`, expiry, `release`, attempts and `recover`, fields and statuses per type, with an option to renew the Lease on a logged step that `at-task` does not use. A pure refactor for `task`.
 4. **References across stores** (058 items 4–8): `x-owner: <Executable>` in each type's schema; a batch leaf operation `resolve` in `at-doc` and `at-task`; a `References` port calling it once per owner; the Stub Owner `at-prompt-runner` (`tools/prompt-runner/`, only `resolve`) owning `run`; refs written as `{id, rel, handle}`, `reindex` filling `handle` into the index only; `lint` across stores. ADR "One Handle namespace; refs resolved across stores through the owning Tool".
