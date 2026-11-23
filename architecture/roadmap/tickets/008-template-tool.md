@@ -13,6 +13,8 @@ What does the template Tool render and how: placeholder syntax, variable sources
 
 ## Resolution
 
+> Amended by [Listing and linting by name](078-listing-and-linting-by-name.md): `lint [<templates>...]` takes templates in the forms of `render --template` (name, `path:<file>`, `-`), exclusive with `--dir`; an unknown one is exit 3.
+
 > Amended by [Templates from stdin and overrides in at-template render](064-template-stdin-and-overrides.md): `render --template -` reads the template from stdin, `-` is never looked up as a name, and `template` in the output is then `-` (items 4, 6); `--set <path>=<value>` overrides any path of the data after `--var`.
 
 > Amended by [Raw text output of one response field](021-raw-text-output.md): `render` marks `prompt` with `x-cli-text`, which is how `--format text` emits the raw Prompt.
