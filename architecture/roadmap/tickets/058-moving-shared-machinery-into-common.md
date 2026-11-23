@@ -15,6 +15,8 @@ Candidates: the generic Document store (files, index, revisions, Handles, refs, 
 
 ## Resolution
 
+> Amended by [Resolving refs through their owner](076-resolving-refs-through-their-owner.md): `x-owner: <Executable>` replaces `x-store` (item 4); `References` calls a batch leaf operation `resolve` once per owner instead of `show` (item 5); `reindex` fills `handle` into the index only, and `lint` warns on a stale `handle` (item 7); the type `run` is owned by the Stub Owner `at-prompt-runner`, whose answers `lint` reports as an info, replacing the warning for an absent owner (item 8).
+
 Grilled with the human on 2026-11-20 while detailing P2b. Amends [Checking Documents](029-checking-documents.md) (item 2: refs to other Tools' types are resolved, no longer checked by form only; the open point on which Executable writes a Workspace type is settled by item 4). Details of the P2b Tasks are in [Detailing P2b](075-detailing-p2b.md). No new term. ADR: one, "One Handle namespace; refs resolved across stores through the owning Tool", written by the Task of item 3.
 
 Much is already in `common`: the generic Document store (`DocumentStore`, `DocumentCodec`, the index, Handles, `TypeRegistry` with Type Extensions), filters, output fields, the `Renderer`, the graph primitives (`common.domain.graph`) and the in-process calls (`LocalCalls`). No Tool depends on another at compile time.

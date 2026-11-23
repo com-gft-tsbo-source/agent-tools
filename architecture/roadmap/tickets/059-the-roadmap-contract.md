@@ -28,6 +28,8 @@ To settle: the Document Types and their schemas (`roadmap`/Map, `ticket`), Handl
 
 ## Resolution
 
+> Amended by [Resolving refs through their owner](076-resolving-refs-through-their-owner.md): `at-roadmap` also offers `resolve`, the batch leaf operation every owning Executable has; `roadmap` and `ticket` carry `x-owner: at-roadmap` (item 1).
+
 Grilled with the human on 2026-11-20 while detailing P2b, after [Moving shared machinery into common](058-moving-shared-machinery-into-common.md). Amends [The Build Roadmap as Documents](047-the-build-roadmap-as-documents.md) (item 6: a fourth end state `withdrawn`; item 8: Out of scope is hand-kept with generated lines added; item 11: the Lease is renewed by `log`). The import of wayfinder Markdown and the P2b Tasks are in [Detailing P2b](075-detailing-p2b.md). No new term. ADR: one, "Deciding is kept apart from implementing" (the `roadmap` Tool, its own store, the roles of the three Tools, 047 items 1–3), written by the Task that builds the store.
 
 The operation set of the Question stands, with `ticket withdraw` added (item 6).
