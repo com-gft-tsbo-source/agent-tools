@@ -4,12 +4,14 @@ handle: T-0035
 type: task
 title: Move Readiness into common
 status: open
-revision: 1
+revision: 2
 created: 2026-11-23T11:12:07.443907900Z
-updated: 2026-11-23T11:12:07.443907900Z
+updated: 2026-11-23T13:28:32.218557100Z
 author: agent:meta
 refs:
   - id: T-01M841P8D0GMR24V08B1DHJQVD
+    rel: depends-on
+  - id: T-01M849FXC145WY8SJD9W5928D9
     rel: depends-on
 group: p2b
 role: coder
@@ -41,3 +43,4 @@ The human runs 'Detail T-0035' before 'Work on T-0035' ([Detailing P2b](architec
 ## History
 
 - 2026-11-23T11:12:07.426142000Z agent:meta — created
+- 2026-11-23T13:28:32.218557100Z agent:meta — updated depends-on

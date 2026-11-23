@@ -6,6 +6,8 @@
 
 **Not in P2b**: `awaiting-human`, `consult` and `dialogue` in `at-task` ([Planned dialogues with the human](tickets/057-planned-dialogues-with-the-human.md), with the Preflight in P3); grilling's recording with `at-task dialogue` and the rest of `prototype` (P3); launchers in `plugins/core/` (the release step); Prompt Templates for Roadmap work and prompt-runner driving tickets (P3, per [Re-scoping P3 and P5 to the Roadmap](tickets/061-re-scoping-p3-and-p5-to-the-roadmap.md)); Frontends `at-map`/`at-ticket`.
 
+**In between** ([Listing and linting by name](tickets/078-listing-and-linting-by-name.md), T-0050 before T-0035): `at-task list` hides finished entries unless `--all`; `at-task lint` and `at-template lint` take what to lint by name.
+
 **Deferred from the P2 review** ([P2 review](reviews/phase-2-review.md), findings 17, 18, 21), each done by the Task that makes it true: "Snapshot" and "effective schema" in `CONTEXT.md` (deliverable 1); the `roadmap` Tool with `at-roadmap` in the Tools table of `architecture/README.md` (deliverable 5); the `plugins/core/` and `plugins/framework/` lines of its layout in line with what P2b builds (deliverable 11).
 
 ## Deliverables

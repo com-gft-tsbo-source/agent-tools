@@ -13,6 +13,8 @@ blocked_by: [4, 17, 24, 27, 48]
 
 ## Resolution
 
+> Amended by [Listing and linting by name](078-listing-and-linting-by-name.md): `at-task list` leaves out `done` and `cancelled` entries unless `--all` is given; a `--filter` never brings them back, as for `superseded`.
+
 > Amended by [Output fields and Print Templates](050-output-fields-and-print-templates.md): `--fields` stays (item 7); in a Print Template every field declared for the object's type is present, nil when absent.
 
 Grilled with the human while detailing T-0021. Amends [Task model](007-task-model.md), [OpenAPI to CLI mapping](004-openapi-cli-mapping.md), [Document queries](017-document-queries.md), [Managing Groups](024-managing-groups.md) and [Limiting list output](027-limiting-list-output.md). Terms added to `CONTEXT.md`: Filter Expression, Virtual Field. No ADR; ADR-0002 is unchanged.
