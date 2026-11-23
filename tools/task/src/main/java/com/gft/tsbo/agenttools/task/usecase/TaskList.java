@@ -185,8 +185,9 @@ public final class TaskList {
         return FilterHelp.lines(ReadModel.filterTypes(types, groups ? ReadModel.GROUPS : ReadModel.LISTED));
     }
 
-    public Result list(List<String> filter, Page page) {
-        return read.list(filter, page);
+    /** @param all also entries that are done or cancelled */
+    public Result list(List<String> filter, boolean all, Page page) {
+        return read.list(filter, all, page);
     }
 
     /** The Task graph's own style classes, for {@code ToolModule.graphClasses}. */
@@ -213,7 +214,8 @@ public final class TaskList {
     }
 
     /** All issues; errors make the operation fail with exit 5. */
-    public List<Object> lint() {
-        return read.lint();
+    /** The issues of the entries {@code refs}, of the whole Task List without one. */
+    public List<Object> lint(List<String> refs) {
+        return read.lint(refs);
     }
 }

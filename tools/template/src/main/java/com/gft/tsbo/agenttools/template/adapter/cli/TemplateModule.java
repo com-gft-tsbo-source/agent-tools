@@ -136,14 +136,26 @@ public final class TemplateModule implements ToolModule {
 
     private Result lint(OperationRequest request, InvocationContext context) {
         var base = base(context);
-        var dirs = new ArrayList<Path>();
-        request.string("dir").ifPresentOrElse(d -> dirs.add(context.environment().workingDirectory().resolve(d)),
-                () -> {
-                    dirs.add(base.resolve("prompts"));
-                    context.environment().installation().map(i -> i.resolve("prompts")).ifPresent(dirs::add);
-                });
+        var names = request.strings("templates");
+        if (!names.isEmpty() && request.string("dir").isPresent()) {
+            throw ToolException.usage("Name templates or give --dir, not both.");
+        }
+        if (names.stream().filter(PromptTemplates.STDIN::equals).count() > 1) {
+            throw ToolException.usage("'-' reads stdin and may be given once.");
+        }
         var types = types(context);
-        var issues = templates(request, context).lint(dirs.stream().distinct().toList(), base, types);
+        List<DocumentIssue> issues;
+        if (!names.isEmpty()) {
+            issues = templates(request, context).lint(names, context::stdin, base, types);
+        } else {
+            var dirs = new ArrayList<Path>();
+            request.string("dir").ifPresentOrElse(d -> dirs.add(context.environment().workingDirectory().resolve(d)),
+                    () -> {
+                        dirs.add(base.resolve("prompts"));
+                        context.environment().installation().map(i -> i.resolve("prompts")).ifPresent(dirs::add);
+                    });
+            issues = templates(request, context).lint(dirs.stream().distinct().toList(), base, types);
+        }
         var views = new ArrayList<Object>();
         issues.forEach(i -> views.add(Map.of("severity", i.severity().name().toLowerCase(Locale.ROOT),
                 "template", i.handle(), "message", i.message())));

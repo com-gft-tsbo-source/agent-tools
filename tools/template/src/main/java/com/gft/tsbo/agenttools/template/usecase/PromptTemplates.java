@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /** Finds, renders and checks Prompt Templates (Template tool syntax and features). */
@@ -174,17 +175,43 @@ public final class PromptTemplates {
         var issues = new ArrayList<DocumentIssue>();
         for (var dir : dirs) {
             for (var file : files.glob(dir, "**/*.md")) {
-                String where = base.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
-                lintOne(file, where, types, issues);
+                lintFile(file, base, types, issues);
             }
         }
         return issues;
     }
 
-    private void lintOne(Path file, String where, TypeRegistry types, List<DocumentIssue> issues) {
+    /**
+     * Checks the templates {@code names} (Listing and linting by name): each a name along the search path,
+     * {@code path:<file>}, or {@link #STDIN} for the text {@code stdin} gives, reported as {@code -} and checked as
+     * a template, not a partial.
+     *
+     * @throws ToolException not found (exit 3) for a name no template answers, before anything is checked
+     */
+    public List<DocumentIssue> lint(List<String> names, Supplier<String> stdin, Path base, TypeRegistry types) {
+        var found = new LinkedHashMap<String, Path>();
+        names.stream().filter(n -> !n.equals(STDIN)).forEach(n -> found.put(n, find(n, Map.of())));
+        var issues = new ArrayList<DocumentIssue>();
+        for (var name : names) {
+            if (name.equals(STDIN)) {
+                lintText(stdin.get(), STDIN, false, types, issues);
+            } else {
+                lintFile(found.get(name), base, types, issues);
+            }
+        }
+        return issues;
+    }
+
+    private void lintFile(Path file, Path base, TypeRegistry types, List<DocumentIssue> issues) {
+        String where = base.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
+        lintText(files.read(file).orElse(""), where, isPartial(file), types, issues);
+    }
+
+    private void lintText(String text, String where, boolean isPartial, TypeRegistry types,
+            List<DocumentIssue> issues) {
         PromptTemplate template;
         try {
-            template = read(file);
+            template = PromptTemplate.of(codec.parse(text));
         } catch (IllegalArgumentException e) {
             issues.add(DocumentIssue.error(where, e.getMessage()));
             return;
@@ -228,7 +255,7 @@ public final class PromptTemplates {
             if (!isAgentCommand(command)) {
                 issues.add(DocumentIssue.error(where, "uses '" + command + "', which is a command for humans; "
                         + "Prompt Templates may use only Agent Commands."));
-            } else if (!template.agentCommands().contains(command) && !isPartial(file)) {
+            } else if (!template.agentCommands().contains(command) && !isPartial) {
                 issues.add(DocumentIssue.warning(where, "uses '" + command + "' without listing it in "
                         + "agent-commands."));
             }

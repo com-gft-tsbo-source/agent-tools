@@ -361,4 +361,40 @@ class TemplateCliTest {
         // role, kind, missing partial, human command; plus a warning for the unlisted Agent Command
         assertEquals(5, issues.size(), run.stderr());
     }
+
+    /** Templates named on the command line (Listing and linting by name). */
+    @Test
+    void lintChecksTheTemplatesItIsGivenByNamePathOrStdin() throws IOException {
+        Files.createDirectories(ws.resolve("prompts/_partials"));
+        Files.writeString(ws.resolve("prompts/good.md"), """
+                ---
+                agent-commands: [at-doc schema]
+                ---
+                Run `at-doc schema finding --kind note` first.""");
+        Files.writeString(ws.resolve("prompts/bad.md"), """
+                ---
+                role: wizard
+                ---
+                Bad.""");
+        Files.writeString(ws.resolve("prompts/_partials/bit.md"), "Run `at-task next`.");
+
+        assertEquals(List.of(), ok(template, "at-template", "lint", "good").json());
+        assertEquals(List.of(), ok(template, "at-template", "lint", "_partials/bit").json());
+        ok(template, "at-template", "lint", "good", "--format", "md");
+        var bad = template.run("at-template", "lint", "good", "path:prompts/bad.md");
+        assertEquals(5, bad.exit(), bad.stderr());
+        assertTrue(bad.problem().get("issues").toString().contains("prompts/bad.md"), bad.stderr());
+
+        template.stdin("---\nrole: wizard\n---\nFrom stdin.\n");
+        var piped = template.run("at-template", "lint", "-");
+        assertEquals(5, piped.exit(), piped.stderr());
+        assertTrue(piped.problem().get("issues").toString().contains("template=-"), piped.stderr());
+    }
+
+    @Test
+    void lintRefusesUnknownTemplatesTwoStdinsAndNamesWithDir() {
+        assertEquals(3, template.run("at-template", "lint", "nowhere").exit());
+        assertEquals(2, template.run("at-template", "lint", "-", "-").exit());
+        assertEquals(2, template.run("at-template", "lint", "nowhere", "--dir", "prompts").exit());
+    }
 }

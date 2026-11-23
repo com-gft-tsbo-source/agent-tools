@@ -64,7 +64,7 @@ class SetsAndLoopsCliTest {
 
     /** All Tasks in Planned Order, across their Groups. */
     private List<?> list() {
-        var groups = (List<?>) ok("list").jsonObject().get("groups");
+        var groups = (List<?>) ok("list", "--all").jsonObject().get("groups");
         return groups.stream().flatMap(g -> ((List<?>) ((Map<?, ?>) g).get("tasks")).stream()).toList();
     }
 
