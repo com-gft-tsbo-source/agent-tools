@@ -15,6 +15,8 @@ Candidates: the generic Document store (files, index, revisions, Handles, refs, 
 
 ## Resolution
 
+> Amended by [Detailing Readiness in common](079-detailing-readiness-in-common.md): item 2: closing is a predicate `closed(node)`, built from the per-type status sets by `byStatus` or given by the Tool (`task`'s Loops); the generic part returns the open blocking targets and the cycle check, `task`'s class becomes `TaskReadiness`.
+
 > Amended by [Detailing the neutral store](077-detailing-the-neutral-store.md): item 1: the Task state order lives in `task` (`TaskState.KIND`), passed through `FilterType`'s existing Virtual Fields, and the graph classes reach `GraphStyles` through `ToolModule.graphClasses()`; item 9: four revision checks (`Transitions.requestReview` too) and seven copies of the type prefix of an ID or Handle (none a prefix match).
 
 Grilled with the human on 2026-11-23, after a survey of `common`, `task` and `doc`. Amends [Checking Documents](029-checking-documents.md) (item 2: refs to other Tools' types are resolved through their owner, no longer checked by form only). New term in `CONTEXT.md`: Stub Owner. ADR: one, "One Handle namespace; refs resolved across stores through the owning Tool" (items 4–7), written by the step that builds them.
