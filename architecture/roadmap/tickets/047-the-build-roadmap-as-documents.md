@@ -25,6 +25,8 @@ What the doc store offers: Handles, references by Handle that `lint` checks, `li
 
 ## Resolution
 
+> Amended by [Detailing P2b](076-detailing-p2b.md): this repository's Roadmap migrates into the `roadmap` store in P2b, through a generic `at-roadmap import`, the old files deleted only behind a gate (item 17).
+
 > Amended by [The roadmap contract](059-the-roadmap-contract.md): a fourth end state `withdrawn` for obsolete tickets (item 6); Out of scope is kept by hand, with one generated line per ruled-out ticket (item 8); `log` renews the Lease (item 11); a ticket names its Map with a `part-of` ref, exactly one and first in `refs`.
 
 > Amended by [The framework's Transformation Plan](069-the-framework-s-transformation-plan.md): the phases are the Groups of the self-hosting Transformation Plan already now (item 5), as an outline that links each phase file; the phase files stay the authority until the migration of item 17.

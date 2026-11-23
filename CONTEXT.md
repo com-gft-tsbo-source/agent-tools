@@ -210,6 +210,10 @@ _Avoid_: refresh task
 A lightweight Document holding one Instance Task's result, approved automatically and used only as input for combining results.
 _Avoid_: partial, interim result
 
+**Research Note**:
+A Document holding what a research ticket found: the question, the findings with the source of each claim, and the sources; written by the research subagent, referenced by the ticket's Resolution.
+_Avoid_: research (that is a ticket kind), report, study
+
 **Finding Kind**:
 A registered kind of Finding that fixes the shape of the claims it carries, so that Findings of one kind can be combined by a Tool.
 _Avoid_: finding type, finding schema, subtype
