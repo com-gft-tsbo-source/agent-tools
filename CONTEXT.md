@@ -306,8 +306,12 @@ An Executable that covers a subset of another Executable's Document Types over t
 _Avoid_: facade (a code-level term here), view, wrapper
 
 **Stub Owner**:
-An Executable that owns a Document Type before its Tool is built: it only answers whether a reference to that type has a valid form, echoing it back unchecked, so references to the type can be resolved like any other. `at-prompt-runner` is a Stub Owner until P3.
+An Executable that owns a Document Type before its Tool is built: its `resolve` only answers whether a reference to that type has a valid form, echoing it back unchecked, so references to the type can be resolved like any other. `at-prompt-runner` is a Stub Owner until P3.
 _Avoid_: dummy tool, placeholder, mock
+
+**Leaf operation**:
+An operation that calls no other Tool (`x-leaf` in its contract), so another Tool may call it even when its Executable is already in the chain of calls; every owner's `resolve` is one.
+_Avoid_: pure operation, terminal call
 
 **Orchestrator**:
 The Agent that drives a Transformation: it delegates tasks to sub-agents via Tools, has Meta-Agents build those tasks, and loops in the human when information is missing, a blocker is raised, or a review state is reached.

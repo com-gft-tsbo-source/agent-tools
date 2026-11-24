@@ -323,13 +323,14 @@ class TaskCliTest {
             ok("create", "--title", "Three", "--depends-on", "T-0001");
             String id1 = (String) json("show", "T-0001").get("id");
             String id2 = (String) json("show", "T-0002").get("id");
-            assertTrue(file("T-0003").contains("refs:\n  - id: " + id1 + "\n    rel: depends-on\n"), file("T-0003"));
+            assertTrue(file("T-0003").contains("refs:\n  - id: " + id1 + "\n    rel: depends-on\n    handle: T-0001\n"),
+                    file("T-0003"));
 
             ok("update", "T-0003", "--revision", String.valueOf(revision("T-0003")), "--depends-on", "T-0001",
                     "--depends-on", "T-0002");
             String updated = file("T-0003");
-            assertTrue(updated.contains("refs:\n  - id: " + id1 + "\n    rel: depends-on\n  - id: " + id2
-                    + "\n    rel: depends-on\n"), updated);
+            assertTrue(updated.contains("refs:\n  - id: " + id1 + "\n    rel: depends-on\n    handle: T-0001\n  - id: "
+                    + id2 + "\n    rel: depends-on\n    handle: T-0002\n"), updated);
 
             ok("update", "T-0003", "--revision", String.valueOf(revision("T-0003")), "--title", "Drei");
             assertEquals(refsBlock(updated), refsBlock(file("T-0003")));

@@ -91,7 +91,7 @@ public final class DocumentGraph {
             var type = found.map(Entry::type).or(() -> type(id));
             type.ifPresent(t -> graph.subgraph(t, t));
             graph.node(key, id, Shape.BOX, "stub", type.orElse(null));
-            if (found.isEmpty() && type.filter(Scope::stored).isPresent()) {
+            if (found.isEmpty() && type.filter(store::owns).isPresent()) {
                 graph.addClass(key, "missing");
             }
         }

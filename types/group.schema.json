@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Group: a Task List entry defined before its Tasks, carrying variables and default Task fields; never returned by next/ready, no Run.",
   "x-prefix": "G",
+  "x-owner": "at-task",
   "properties": {
     "status": {"type": "string", "enum": ["enabled", "disabled"], "description": "enabled, or disabled by group disable: its Tasks keep their states but are not started."},
     "reason": {"type": "string", "description": "The reason given to group disable; removed by group enable."},

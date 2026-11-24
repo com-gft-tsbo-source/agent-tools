@@ -1,5 +1,7 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
+import java.util.Set;
+import com.gft.tsbo.agenttools.doc.domain.Scope;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
@@ -31,7 +33,7 @@ public final class DocumentPolicy {
      */
     public static StorePolicy of(TypeRegistry types) {
         return new StorePolicy(TOOL_FIELDS, fm -> !"draft".equals(fm.get("status")),
-                (stored, frozen) -> kindMismatches(types, stored, frozen));
+                (stored, frozen) -> kindMismatches(types, stored, frozen), Set.of(Scope.DOC.executable()));
     }
 
     private static List<DocumentIssue> kindMismatches(TypeRegistry types, Stored stored, boolean frozen) {

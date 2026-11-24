@@ -34,6 +34,8 @@ class DocCliTest {
         Files.createDirectories(ws.resolve("src"));
         Files.writeString(ws.resolve("src/parser.c"), "int a;\n".repeat(30));
         cli = new CliHarness(new DocModule(), ws, dir.resolve("home"));
+        FakeTaskModule.reset();
+        FakeTaskModule.task("T-0013", "T-" + ULID + "13", "in-review");
         document("spec", "SPEC-0001", "A1", "approved", "Parser", """
                 evidence: [{path: src/parser.c, lines: '10-20', hash: 'sha256:00'}]
                 """, "The parser reads tokens.\n");
@@ -445,6 +447,7 @@ class DocCliTest {
                     | documents | 5     |
                     | errors    | 0     |
                     | warnings  | 1     |
+                    | infos     | 0     |
 
                     ## issues
 
@@ -476,21 +479,19 @@ class DocCliTest {
 
             assertEquals(5, run.exit(), run.stderr());
             assertEquals("", run.stdout());
-            assertTrue(String.valueOf(run.problem().get("detail")).contains("8 errors and 2 warnings"),
+            assertTrue(String.valueOf(run.problem().get("detail")).contains("9 errors and 1 warning"),
                     run.stderr());
             var lines = lines(run.problem());
             contains(lines, "error BRIEF-0002: frontmatter.colour is not a field of type 'brief'");
             contains(lines, "error BRIEF-0002: refs names SPEC-" + ULID + "ZZ, which is no Document");
-            contains(lines, "warning BRIEF-0002: refs names SPEC-0001 by Handle");
+            contains(lines, "error BRIEF-0002: refs names T-" + ULID + "A1, which is no Document in at-task's store.");
             contains(lines, "error BRIEF-0002: refs names SPEC-0099, which is no Document in the store.");
-            assertTrue(lines.stream().noneMatch(l -> l.contains("SPEC-0099 by Handle")), "only a resolvable Handle "
-                    + "is replaced by the next write");
+            assertTrue(lines.stream().noneMatch(l -> l.contains("refs names SPEC-0001")), "a Handle in id is valid");
             contains(lines, "error BRIEF-0002: refs names NOPE-0001, whose prefix is no Document Type's");
             contains(lines, "error BRIEF-0002: stale-evidence: src/parser.c lines 1-2 has changed.");
             contains(lines, "error BRIEF-0002: evidence points at the Document docs/spec/SPEC-0001.md");
             contains(lines, "error BRIEF-0002: stale-evidence: src/gone.c no longer exists.");
             contains(lines, "error BRIEF-0002: The body cites [spec], which no refs or evidence entry names.");
-            assertTrue(lines.stream().noneMatch(l -> l.contains("T-" + ULID)), "a Task ref is checked by form only");
         }
 
         @Test
@@ -795,7 +796,8 @@ class DocCliTest {
             assertEquals("draft", fm.get("status"));
             assertEquals(1L, fm.get("revision"));
             assertTrue(String.valueOf(fm.get("author")).startsWith("human:"), String.valueOf(fm.get("author")));
-            assertEquals(List.of(Map.of("id", "T-0013", "rel", "derives-from")), fm.get("refs"));
+            assertEquals(List.of(Map.of("id", "T-" + ULID + "13", "rel", "derives-from", "handle", "T-0013")),
+                    fm.get("refs"));
             passesLintAndValidate("ANALYSIS-0001");
             assertEquals("ANALYSIS-0002", ok("at-doc", "create", "--type", "analysis", "--title", "Second")
                     .jsonObject().get("handle"));
@@ -820,8 +822,9 @@ class DocCliTest {
                     .get("path");
 
             var refs = (List<Map<String, Object>>) frontmatter("ANALYSIS-0001").get("refs");
-            assertEquals(List.of(Map.of("id", "SPEC-" + ULID + "A1", "rel", "derives-from", "name", "parser"),
-                    Map.of("id", "ADR-" + ULID + "B1", "rel", "depends-on")), refs);
+            assertEquals(List.of(Map.of("id", "SPEC-" + ULID + "A1", "rel", "derives-from", "handle", "SPEC-0001",
+                    "name", "parser"), Map.of("id", "ADR-" + ULID + "B1", "rel", "depends-on", "handle", "ADR-0001")),
+                    refs);
             assertEquals("docs/analysis/ANALYSIS-0001-parser-analysis.md", path);
             passesLintAndValidate("ANALYSIS-0001");
         }
@@ -966,7 +969,8 @@ class DocCliTest {
             assertEquals("approved", fm.get("status"));
             assertEquals("human:Thomas Brunko", fm.get("author"));
             assertEquals("2026-11-10T00:00:00.000000000Z", fm.get("created"));
-            assertEquals(List.of(Map.of("id", listed.get(0).get("id"), "rel", "depends-on")), fm.get("refs"));
+            assertEquals(List.of(Map.of("id", listed.get(0).get("id"), "rel", "depends-on", "handle", "ADR-0002")),
+                    fm.get("refs"));
             assertTrue(body("ADR-0005").contains("([ADR 0002](ADR-0002-the-cli-is-derived-from-openapi.md))"),
                     body("ADR-0005"));
             assertTrue(body("ADR-0002").contains("(../../incoming/roadmap/tickets/005-cli-conventions.md)"),
@@ -1022,7 +1026,8 @@ class DocCliTest {
             var fm = frontmatter("BRIEF-0002");
             assertEquals("2026-11-09T08:00:00.000000000Z", fm.get("created"));
             assertEquals("migration", fm.get("kind"));
-            assertEquals(List.of(Map.of("id", "SPEC-" + ULID + "A1", "rel", "derives-from")), fm.get("refs"));
+            assertEquals(List.of(Map.of("id", "SPEC-" + ULID + "A1", "rel", "derives-from", "handle", "SPEC-0001")),
+                    fm.get("refs"));
             passesLintAndValidate("BRIEF-0002");
         }
 

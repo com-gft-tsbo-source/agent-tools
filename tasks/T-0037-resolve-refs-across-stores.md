@@ -3,14 +3,15 @@ id: T-01M841PEEBKY3TWK0J8TB8SQZK
 handle: T-0037
 type: task
 title: Resolve refs across stores
-status: open
-revision: 2
+status: done
+revision: 8
 created: 2026-11-23T11:12:11.747574100Z
-updated: 2026-11-24T12:14:30.238816900Z
+updated: 2026-11-24T12:55:13.058101500Z
 author: agent:meta
 refs:
   - id: T-01M841PC8JHXZGB71XZ7NQDSMH
     rel: depends-on
+    handle: T-0036
 group: p2b
 role: coder
 template: work-on-task
@@ -40,7 +41,19 @@ outputs:
   - type: adr
 rework: 0
 attempts: 0
-blockers: []
+blockers:
+  - id: B1
+    question: Please run 'dist/bin/at-doc supersede ADR-0006 --revision 1' (supersede
+      is a human command). It starts the draft of ADR-0006's successor; I then add
+      the leaf exception (082 item 4), revise and submit it, point ADR-0007's depends-on
+      ref at it, submit ADR-0007 and finish T-0037. Everything else is built and mvn
+      verify is green.
+    raised-by: agent:coder
+    raised: 2026-11-24T12:47:58.135242000Z
+    answer: 'Done: at-doc supersede ADR-0006 started ADR-0008 (ADR-01M86SNBT4XJ4ANC7AAGX6F0YT),
+      a draft with ADR-0006''s text.'
+    resolved-by: human:tsbo
+    resolved: 2026-11-24T12:50:23.366977000Z
 ---
 Resolve references across stores through the owning Executable, as [Moving shared machinery into common](architecture/roadmap/tickets/058-moving-shared-machinery-into-common.md) items 4-8 decide (input `decision`) and [Detailing references across stores](architecture/roadmap/tickets/082-detailing-references-across-stores.md) details (input `detail-refs`, its items are the rules where they amend 058). It reverses item 2 of [Checking Documents](architecture/roadmap/tickets/029-checking-documents.md) (input `checks`). The doc Tool's Frontends are decided in [Expressive Executables for humans](architecture/roadmap/tickets/054-expressive-executables-for-humans.md) (input `frontends`); in-process calls in ADR-0006 (input `calls-adr`). Unlike T-0034 to T-0036 this is not a pure refactor: behaviour changes where 082 says so, and nowhere else.
 
@@ -66,3 +79,15 @@ The human runs 'Detail T-0037' before 'Work on T-0037' ([Detailing P2b](architec
 
 - 2026-11-23T11:12:11.698349800Z agent:meta — created
 - 2026-11-24T12:14:30.237807300Z agent:meta — updated description, inputs, outputs
+- 2026-11-24T12:19:07.104735200Z agent:coder [open → in-progress] — started
+- 2026-11-24T12:21:34.883880700Z agent:coder — Leaf operations: x-leaf in the contract model and checks; LocalCalls lets a leaf be re-entered, refuses calls from a leaf (CLI and in-process) and lists the installed executables (InvocationContext.executables); LocalCallsTest green.
+- 2026-11-24T12:29:31.823881200Z agent:coder — common: x-owner per type (TypeRegistry.owner/ownedBy, refused when not installed, Workspace types only at-doc), StorePolicy.owners, References port + OwnerReferences (own local, one resolve per owner), DocumentStore resolve/normalise with handle/lint across stores (info for stubs, no Handle warning)/reindex filling handle into the index; INFO severity; x-owner in types/; tests green.
+- 2026-11-24T12:39:27.951415400Z agent:coder — prompt-runner module (Stub Owner, only resolve, x-leaf) with OtherOwnersModule stand-in; doc: Scope reads owners, resolve operation, store on owned types with OwnerReferences, Drafts/Imports/Checks through References, infos in lint reports, Review Reports name their Task by the ref's handle; doc tests adapted (handle in refs, Tasks registered in FakeTaskModule) plus ReferencesCliTest; green.
+- 2026-11-24T12:45:01.751474500Z agent:coder — task: owners, resolve (leaf), store with OwnerReferences; ReferencesCliTest incl. the chain finish -> at-doc lint -> at-task resolve; assembly OwnersInstalledTest; mvn verify green; at-doc lint of this repo clean (48 Documents, Handle refs to Tasks resolve).
+- 2026-11-24T12:47:50.687016800Z agent:coder — Docs: tools/CLAUDE.md (owners and test deps, x-leaf, References/OwnerReferences, prompt-runner), CONTEXT.md (Leaf operation, Stub Owner's resolve), architecture/README.md (prompt-runner row, resolve). ADR-0007 'One Handle namespace; refs resolved across stores through the owning Tool' drafted and revised; it depends on ADR-0006 until its successor exists.
+- 2026-11-24T12:47:58.135242000Z agent:coder [in-progress → open] — blocker raised: Please run 'dist/bin/at-doc supersede ADR-0006 --revision 1' (supersede is a human command). It starts the draft of ADR-0006's successor; I then add the leaf exception (082 item 4), revise and submit it, point ADR-0007's depends-on ref at it, submit ADR-0007 and finish T-0037. Everything else is built and mvn verify is green.
+- 2026-11-24T12:50:23.366977000Z human:tsbo — blocker B1 resolved: Done: at-doc supersede ADR-0006 started ADR-0008 (ADR-01M86SNBT4XJ4ANC7AAGX6F0YT), a draft with ADR-0006's text.
+- 2026-11-24T12:50:28.727090200Z agent:coder [open → in-progress] — started
+- 2026-11-24T12:51:09.544217800Z agent:coder — ADR-0008 (successor of ADR-0006) gets the leaf exception and a derives-from ref; ADR-0007 depends on it; both revised, lint clean and submitted.
+- 2026-11-24T12:51:12.506337800Z agent:coder [in-progress → in-review] — finished: Refs resolve across stores: x-owner per type, the leaf resolve in at-doc, at-task and the Stub Owner at-prompt-runner, References/OwnerReferences in common replacing doc's three checks, refs written as {id, rel, handle}, lint with infos, reindex filling handles into the index; ADR-0007 and ADR-0008 submitted. Beyond the outputs, review DocumentStore (normalising on every write, lint, fillHandles), LocalCalls/Cli (leaf), doc's Scope, Reviews.reviewed (reads the ref's handle), and the changed tests (handle in refs, Tasks registered in FakeTaskModule, ScopeTest, the dropped Handle warning, aReportByTaskIdIsLinkedByTheHandleItsRefCarries).; waiting for review
+- 2026-11-24T12:55:13.057080400Z human:tsbo [in-review → done] — approved in REVIEW-0041

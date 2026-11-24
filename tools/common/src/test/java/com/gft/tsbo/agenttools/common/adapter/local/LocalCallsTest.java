@@ -132,6 +132,26 @@ class LocalCallsTest {
     }
 
     @Test
+    void aLeafMayBeCalledWhileItsExecutableIsInTheChain() {
+        assertEquals(Map.of("leaf", true), calls(Optional.empty(), "at-sample", "at-calls")
+                .call("at-calls", "leaf", Map.of(), null));
+    }
+
+    @Test
+    void aLeafCallsNoTool() {
+        var e = failure(calls(), "at-calls", "leaf-calling", Map.of(), null);
+
+        assertEquals(1, e.problem().exit().code());
+        assertTrue(e.problem().detail().contains("at-calls leaf-calling is a leaf operation and calls no Tool"),
+                e.problem().detail());
+    }
+
+    @Test
+    void executablesAreThoseOfEveryToolOnTheClassPath() {
+        assertEquals(java.util.Set.of("at-calls", "at-sample", "at-sample-admin"), calls().executables());
+    }
+
+    @Test
     void streamingAndStoppingOperationsCannotBeCalled() {
         assertEquals(1, failure(calls(), "at-sample", "run", Map.of("until", "done"), null).problem().exit().code());
         assertEquals(1, failure(calls(), "at-sample", "note", Map.of("busy", true), null).problem().exit().code());

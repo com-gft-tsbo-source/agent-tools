@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Run record: one recorded execution, written once in <ws>/runs/ and never edited; the body keeps the rendered Task the Agent saw.",
   "x-prefix": "RUN",
+  "x-owner": "at-prompt-runner",
   "properties": {
     "status": {
       "type": "string",

@@ -398,7 +398,7 @@ class LifecycleCliTest {
             assertEquals(old, result.get("supersedes"));
             var fm = fm(successor);
             assertEquals("Use records", fm.get("title"));
-            assertEquals(List.of(Map.of("id", oldId, "rel", "supersedes")), fm.get("refs"));
+            assertEquals(List.of(Map.of("id", oldId, "rel", "supersedes", "handle", old)), fm.get("refs"));
             assertTrue(Files.readString(file(successor)).contains("Records are values."));
             assertTrue(Files.readString(file(successor)).contains("refs:\n  - id: " + oldId + "\n    rel: supersedes\n"),
                     Files.readString(file(successor)));
@@ -447,7 +447,7 @@ class LifecycleCliTest {
             var c = (String) ok("at-spec", "supersede", b, "--revision", "1").get("handle");
 
             fails(5, b, "at-spec", "supersede", a, "--revision", "2");
-            assertEquals(List.of(Map.of("id", fm(b).get("id"), "rel", "supersedes")), fm(c).get("refs"));
+            assertEquals(List.of(Map.of("id", fm(b).get("id"), "rel", "supersedes", "handle", b)), fm(c).get("refs"));
 
             var approved = ok("at-spec", "approve", c, "--revision", "1");
 

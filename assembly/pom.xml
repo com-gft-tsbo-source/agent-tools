@@ -37,6 +37,22 @@
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>doc</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>prompt-runner</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>common</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

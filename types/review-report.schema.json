@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Review Report: a Review-Agent's or human's verdict on a Task's output; carries a reviews reference to the Task.",
   "x-prefix": "REVIEW",
+  "x-owner": "at-doc",
   "properties": {
     "status": {"$ref": "#/$defs/lifecycle-status"},
     "verdict": {

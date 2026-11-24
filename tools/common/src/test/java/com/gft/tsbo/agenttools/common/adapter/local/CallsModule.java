@@ -14,7 +14,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Map;
 
-/** A Tool over {@code contracts/calls.yaml} for testing calls: it fails on request, calls itself, shows its context. */
+/**
+ * A Tool over {@code contracts/calls.yaml} for testing calls: it fails on request, calls itself, shows its context,
+ * answers as a leaf and tries to call from one.
+ */
 class CallsModule implements ToolModule {
 
     @Override
@@ -51,6 +54,8 @@ class CallsModule implements ToolModule {
                     throw new ToolException(Problem.of(code, "Failed as asked.").with("revision", 3L));
                 },
                 "back", (request, context) -> Result.ok(context.call("at-calls", "back", Map.of(), null)),
+                "leaf", (request, context) -> Result.ok(Map.of("leaf", true)),
+                "leaf-calling", (request, context) -> Result.ok(context.call("at-sample", "item.list", Map.of(), null)),
                 "stdin", (request, context) -> Result.ok(Map.of("stdin", context.stdin())),
                 "context", (request, context) -> Result.ok(Map.of(
                         "logger", context.logger().getName(),

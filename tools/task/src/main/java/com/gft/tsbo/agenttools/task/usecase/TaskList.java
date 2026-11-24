@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
@@ -211,6 +212,11 @@ public final class TaskList {
 
     public Map<String, Object> reindex() {
         return read.reindex();
+    }
+
+    /** The Task List's answer for each ref, in the order given: {@code resolve}, from the index alone. */
+    public List<Resolution> resolve(List<String> refs) {
+        return read.resolve(refs);
     }
 
     /** All issues; errors make the operation fail with exit 5. */

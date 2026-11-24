@@ -63,12 +63,12 @@ agent-tools/
 
 | Tool | Executable | Job | Phase |
 |---|---|---|---|
-| task | `at-task` | Tasks and Groups (create, disable/enable, delete), dependencies, input/output document checks, Blockers, Reviews, progress | P1 |
+| task | `at-task` | Tasks and Groups (create, disable/enable, delete), dependencies, input/output document checks, Blockers, Reviews, progress, `resolve` (refs from other Tools) | P1 |
 | template | `at-template` | Renders Prompt Templates into Prompts | P1 |
-| doc | `at-doc` | Writing every Document of the store (`create`, `revise`, lifecycle, `reanchor`, `import`), plus store-wide reading and checking: `find`/`show`/`list` by any frontmatter field, link and evidence, `lint`/`validate`/`schema`, `reindex`, `graph`; the Agents' Executable | P2 |
+| doc | `at-doc` | Writing every Document of the store (`create`, `revise`, lifecycle, `reanchor`, `import`), plus store-wide reading and checking: `find`/`show`/`list` by any frontmatter field, link and evidence, `lint`/`validate`/`schema`, `reindex`, `graph`, `resolve` (refs from other Tools); the Agents' Executable | P2 |
 | | `at-spec` | Frontend for humans: writing specs and ADRs: `create`, `revise`, lifecycle (`submit`, `approve`, `rework`, `supersede`), `reanchor`, `import`; `show`/`list`/`lint` of its own types | P2 |
 | | `at-review` | Frontend for humans: writing Review Reports: `create --task --verdict`, `revise`, lifecycle, `reanchor`; `submit` also links the report to its Task through `at-task review submit`; `show`/`list`/`lint` of its own type | P2 |
-| prompt-runner | `at-prompt-runner` | Runs one Agent (or the Orchestrator loop) via a pluggable AI-CLI adapter; records each Run | P3 |
+| prompt-runner | `at-prompt-runner` | Runs one Agent (or the Orchestrator loop) via a pluggable AI-CLI adapter; records each Run. Stub Owner of `run` since P2b (only `resolve`), built in P3 | P3 |
 | workspace | `at-workspace` | `init` / `status` of a Transformation Workspace | P3 |
 | facts | `at-source-inventory` | Scans of source trees into Facts (files, languages, sizes, build units, module graph); drift, summary, `find` | P3 |
 | | `at-facts` | Questions about the Fact Base: `find`, `show`, relation traversal, diff between Scans | P7 |

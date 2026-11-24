@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
@@ -328,6 +329,11 @@ final class ReadModel {
     Map<String, Object> reindex() {
         var result = context.tasks().reindex();
         return Map.of("entries", (long) result.index().entries().size(), "skipped", result.skipped());
+    }
+
+    /** The answer of the Task List's index for each ref, in the order given; it calls no Tool. */
+    List<Resolution> resolve(List<String> refs) {
+        return context.tasks().resolve(refs);
     }
 
     /**

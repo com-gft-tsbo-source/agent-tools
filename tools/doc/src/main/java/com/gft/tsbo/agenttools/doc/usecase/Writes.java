@@ -39,12 +39,17 @@ final class Writes {
      * @throws ToolException not found (exit 3), usage (exit 2) for a type the scope does not cover, rejected
      *                       (exit 5) for a hand edit of a Tool field
      */
+    /** The executable owning a type of the registry ({@code x-owner}). */
+    static String owner(DocumentStore store, String type) {
+        return store.types().owner(type).orElse(Scope.DOC.executable());
+    }
+
     static Stored writable(DocumentStore store, Scope scope, String idOrHandle, String command) {
         var stored = store.read(idOrHandle);
         var handle = stored.entry().handle().toString();
         var type = stored.entry().type();
-        if (!scope.covers(type)) {
-            throw ToolException.usage(scope.refusal(handle, type, command));
+        if (!scope.covers(type, owner(store, type))) {
+            throw ToolException.usage(scope.refusal(handle, type, owner(store, type), command));
         }
         refuseToolFieldEdits(store, stored, "");
         return stored;

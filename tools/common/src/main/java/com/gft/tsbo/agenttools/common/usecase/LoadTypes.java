@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Builds the Type Registry from {@code <installation>/types/} and {@code <ws>/.agent-tools/types/}. */
 public final class LoadTypes {
@@ -25,8 +26,11 @@ public final class LoadTypes {
         this.json = json;
     }
 
-    /** @throws TypeLoadException when a schema is unreadable or the schemas conflict */
-    public TypeRegistry load(Optional<Path> installation, Optional<Workspace> workspace) {
+    /**
+     * @param installed the executables of the installed Tools, the possible owners of a type
+     * @throws TypeLoadException when a schema is unreadable, the schemas conflict or an owner is not installed
+     */
+    public TypeRegistry load(Optional<Path> installation, Optional<Workspace> workspace, Set<String> installed) {
         if (installation.isEmpty()) {
             throw new TypeLoadException(List.of("The installation directory is unknown, so the built-in types "
                     + "cannot be found; run the Tool through its launcher."));
@@ -38,16 +42,16 @@ public final class LoadTypes {
         if (!violations.isEmpty()) {
             throw new TypeLoadException(violations);
         }
-        return TypeRegistry.build(schemaFiles);
+        return TypeRegistry.build(schemaFiles, installed);
     }
 
     /**
      * {@link #load}, with conflicting or missing schemas as an internal error (exit 1) listing the violations:
      * every Document command fails until they are fixed.
      */
-    public TypeRegistry require(Optional<Path> installation, Optional<Workspace> workspace) {
+    public TypeRegistry require(Optional<Path> installation, Optional<Workspace> workspace, Set<String> installed) {
         try {
-            return load(installation, workspace);
+            return load(installation, workspace, installed);
         } catch (TypeLoadException e) {
             throw new ToolException(Problem.internal(e.getMessage()).with("violations", e.violations()));
         }

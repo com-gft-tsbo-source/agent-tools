@@ -24,6 +24,9 @@ public final class ContractChecks {
     /** The violation of a wrong {@code x-cli-objects}. */
     public static final String OBJECTS = "x-cli-objects must be true, on an operation that does not stream.";
 
+    /** The violation of a wrong {@code x-leaf}. */
+    public static final String LEAF = "x-leaf must be true, on an operation that does not stream.";
+
     private ContractChecks() {
     }
 
@@ -162,6 +165,9 @@ public final class ContractChecks {
         }
         if (op.objects() && op.stream() != null) {
             violations.add(where + ": " + OBJECTS);
+        }
+        if (op.leaf() && op.stream() != null) {
+            violations.add(where + ": " + LEAF);
         }
         if (!op.responses().containsKey("default")) {
             violations.add(where + ": has no 'default' (problem details) error response.");

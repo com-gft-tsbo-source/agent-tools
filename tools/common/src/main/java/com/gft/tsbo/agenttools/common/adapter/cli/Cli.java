@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -100,6 +101,9 @@ public final class Cli {
             var calls = new LocalCalls(LocalCalls::serviceLoader, new LocalCalls.Scope(services.environment(),
                     services.files(), services.yaml(), services.json(), services.clock(), workspace, configFile,
                     logging::logger), List.of(executable));
+            if (op.leaf()) {
+                calls = calls.forLeaf(executable + " " + String.join(" ", op.words()));
+            }
             var context = new Context(config, workspace, logger, op, format, calls);
             if (line.help()) {
                 services.stdout().print(HelpWriter.operation(executable, op, values(op, context, logger)));
@@ -347,6 +351,11 @@ public final class Cli {
             var classes = new LinkedHashMap<>(module.graphClasses());
             calls.graphClasses().forEach(classes::putIfAbsent);
             return classes;
+        }
+
+        @Override
+        public Set<String> executables() {
+            return calls.executables();
         }
 
         @Override

@@ -11,11 +11,12 @@ import java.util.Map;
  * all its Type Extensions. The schema is closed: a top-level field it does not declare is an error.
  *
  * @param prefix  the Handle and Document ID prefix, e.g. {@code T} or {@code SPEC}
+ * @param owner   the executable owning the type ({@code x-owner}), e.g. {@code at-task}
  * @param rels    the rels declared by the type and its extensions (built-ins excluded)
  * @param sources the schema files the type was built from, for messages
  * @param schemaTree the effective schema as a JSON tree, for printing to Agents
  */
-public record DocumentType(String name, String prefix, String description, Schema schema,
+public record DocumentType(String name, String prefix, String owner, String description, Schema schema,
                            Map<String, RelDefinition> rels, List<String> sources, Map<String, Object> schemaTree) {
 
     public DocumentType {

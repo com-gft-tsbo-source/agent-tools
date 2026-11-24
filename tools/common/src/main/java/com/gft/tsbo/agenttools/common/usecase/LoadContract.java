@@ -133,12 +133,15 @@ public final class LoadContract {
             if (op.containsKey("x-cli-objects") && !Boolean.TRUE.equals(op.get("x-cli-objects"))) {
                 violations.add(where + ": " + ContractChecks.OBJECTS);
             }
+            if (op.containsKey("x-leaf") && !Boolean.TRUE.equals(op.get("x-leaf"))) {
+                violations.add(where + ": " + ContractChecks.LEAF);
+            }
             return new Operation(id, method, path, string(op.get("summary")), string(op.get("description")), tags,
                     List.copyOf(parameters.values()), body, bodyRequired, responses, string(op.get("x-cli-stream")),
                     result, string(op.get("x-cli-text")), string(op.get("x-cli-fence")),
                     string(op.get("x-cli-lines")),
                     Boolean.TRUE.equals(op.get("x-cli-objects")),
-                    Boolean.TRUE.equals(op.get("x-agent")), null);
+                    Boolean.TRUE.equals(op.get("x-agent")), Boolean.TRUE.equals(op.get("x-leaf")), null);
         }
 
         private Parameter parameter(Map<String, Object> p, String where) {

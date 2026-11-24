@@ -1,5 +1,8 @@
 package com.gft.tsbo.agenttools.task.adapter.cli;
 
+import java.util.Set;
+import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
@@ -33,12 +36,15 @@ import java.util.function.BiFunction;
  */
 public final class TaskModule implements ToolModule, TaskPrompts {
 
+    /** The task Tool's executable, the owner of {@code task}, {@code group}, {@code set} and {@code loop}. */
+    private static final String EXECUTABLE = "at-task";
+
     /**
      * The Task List's {@link StorePolicy} (Detailing the neutral store): only the fields the store writes, and
-     * every Task frozen in {@code lint}, since a Task never is a draft.
+     * every Task frozen in {@code lint}, since a Task never is a draft; it keeps the types {@code at-task} owns.
      */
     private static final StorePolicy POLICY = new StorePolicy(StorePolicy.STORE_FIELDS, fm -> true,
-            (stored, frozen) -> List.of());
+            (stored, frozen) -> List.of(), Set.of(EXECUTABLE));
 
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
@@ -93,6 +99,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.flag("inputs"), r.flag("outputs"), c.config(), c.graphClasses())));
         h.put("progress", ok((list, r) -> list.progress()));
         h.put("reindex", ok((list, r) -> list.reindex()));
+        h.put("resolve", ok((list, r) -> Map.of("results", list.resolve(r.strings("refs")).stream()
+                .map(Resolution::toTree).toList())));
         h.put("lint", ok((list, r) -> list.lint(r.strings("entries"))));
         h.put("release", ok((list, r) -> list.release(task(r), r.string("run").orElse(null),
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
@@ -133,7 +141,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         var random = new SecureRandom();
         var types = loadTypes(context);
         var taskStore = new DocumentStore(workspace, "tasks", List.of(TaskList.directory(workspace)), POLICY, files,
-                codec, json, types, context.clock(), random);
+                codec, json, types, context.clock(), random,
+                own -> new OwnerReferences(types, Set.of(EXECUTABLE), own, context));
         var documents = new AtDocDocuments(context);
         var searchPath = new TemplateSearchPath(files, workspace.root(), context.environment().installation(),
                 TemplateSearchPath.configured(context.config()), List.of());
@@ -143,7 +152,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
 
     private TypeRegistry loadTypes(InvocationContext context) {
         return new LoadTypes(context.files(), json).require(context.environment().installation(),
-                context.workspace());
+                context.workspace(), context.executables());
     }
 
     private static TaskList.Settings settings(InvocationContext context) {

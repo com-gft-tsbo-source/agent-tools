@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Spec: a specification of a target component or its acceptance criteria.",
   "x-prefix": "SPEC",
+  "x-owner": "at-doc",
   "properties": {
     "status": {"$ref": "#/$defs/lifecycle-status"}
   },

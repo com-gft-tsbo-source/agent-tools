@@ -9,6 +9,7 @@ import com.gft.tsbo.agenttools.common.port.TextFiles;
 import java.time.Clock;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.logging.Logger;
 
 /** What a handler may use besides its request. */
@@ -33,6 +34,9 @@ public interface InvocationContext {
 
     /** The graph style classes of all installed Tools ({@link ToolModule#graphClasses}), for {@code GraphStyles.of}. */
     Map<String, String> graphClasses();
+
+    /** The executables of all installed Tools, as their contracts declare them: the possible owners of a type. */
+    Set<String> executables();
 
     /** Who acts: {@code common.author}, else {@code human:} and the user name ({@code USERNAME}, {@code USER}). */
     default String author() {

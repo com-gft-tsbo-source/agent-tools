@@ -102,13 +102,13 @@ public final class Imports {
         var foreign = new ArrayList<Object>();
         var refusals = new ArrayList<String>();
         for (var s : sources) {
-            if (s.type != null && !scope.covers(s.type.name())) {
+            if (s.type != null && !scope.covers(s.type.name(), s.type.owner())) {
                 var view = new LinkedHashMap<String, Object>();
                 view.put("source", s.name);
                 view.put("type", s.type.name());
-                view.put("executable", Scope.writers(s.type.name()).get(0));
+                view.put("executable", Scope.writers(s.type.name(), s.type.owner()).get(0));
                 foreign.add(view);
-                refusals.add(scope.importRefusal(s.name, s.type.name()));
+                refusals.add(scope.importRefusal(s.name, s.type.name(), s.type.owner()));
             }
         }
         if (!foreign.isEmpty()) {
@@ -134,7 +134,7 @@ public final class Imports {
             if (!s.violations.isEmpty()) {
                 continue;
             }
-            var refs = refs(s, renamed, index);
+            var refs = refs(s, renamed);
             var fields = new LinkedHashMap<String, Object>();
             s.frontmatter.forEach((key, value) -> {
                 if (!OWN.contains(key)) {
@@ -279,14 +279,15 @@ public final class Imports {
     }
 
     /**
-     * The source's refs, a Handle given in the source following its renumbering. A ref to a type of the store must
-     * name a Document there or in the source.
+     * The source's refs, a Handle given in the source following its renumbering. Any other ref must name a Document
+     * its owner knows: in the store, the source or another Tool's store.
      */
-    private List<Map<String, Object>> refs(Source s, Map<Handle, Handle> renamed, DocumentIndex index) {
+    private List<Map<String, Object>> refs(Source s, Map<Handle, Handle> renamed) {
         var out = new ArrayList<Map<String, Object>>();
         if (!(s.frontmatter.get("refs") instanceof List<?> raw)) {
             return out;
         }
+        var checked = new ArrayList<String>();
         for (var item : raw) {
             if (!(item instanceof Map<?, ?> m)) {
                 continue;
@@ -297,16 +298,20 @@ public final class Imports {
             var asHandle = Handle.parse(id);
             if (asHandle.isPresent() && renamed.containsKey(asHandle.get())) {
                 ref.put("id", renamed.get(asHandle.get()).toString());
-                out.add(ref);
-                continue;
+            } else {
+                checked.add(id);
             }
+            out.add(ref);
+        }
+        var answers = store.references().resolve(checked);
+        for (var id : checked) {
             var type = store.types().typeOf(id);
             if (type.isEmpty()) {
                 s.violations.add("refs names " + id + ", which is no Handle or Document ID of a known type");
-            } else if (Scope.stored(type.get().name()) && index.find(id).isEmpty()) {
-                s.violations.add("refs names " + id + ", which is no Document in the store or the source");
+            } else if (answers.get(id).isMissing()) {
+                s.violations.add("refs names " + id + ", which is no Document in " + (Scope.stored(type.get().owner())
+                        ? "the store or the source" : type.get().owner() + "'s store"));
             }
-            out.add(ref);
         }
         return out;
     }

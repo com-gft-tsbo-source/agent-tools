@@ -29,6 +29,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -57,18 +59,29 @@ public final class LocalCalls {
     private final Scope scope;
     private final List<String> chain;
     private final Map<String, Callee> callees;
+    private final String leaf;
 
     /** @param chain the executables of the calls this one is part of, outermost first */
     public LocalCalls(Supplier<List<ToolModule>> modules, Scope scope, List<String> chain) {
-        this(modules, scope, chain, new HashMap<>());
+        this(modules, scope, chain, new HashMap<>(), null);
     }
 
     private LocalCalls(Supplier<List<ToolModule>> modules, Scope scope, List<String> chain,
-            Map<String, Callee> callees) {
+            Map<String, Callee> callees, String leaf) {
         this.modules = modules;
         this.scope = scope;
         this.chain = List.copyOf(chain);
         this.callees = callees;
+        this.leaf = leaf;
+    }
+
+    /**
+     * These calls as a leaf operation ({@code x-leaf}) makes them: every {@link #call} is refused (exit 1).
+     *
+     * @param call the leaf, e.g. {@code at-doc resolve}
+     */
+    public LocalCalls forLeaf(String call) {
+        return new LocalCalls(modules, scope, chain, callees, call);
     }
 
     /** The Tool modules on the class path. */
@@ -95,16 +108,20 @@ public final class LocalCalls {
      *                       problem under {@code problem}; exit 1 for anything else
      */
     public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
-        if (chain.contains(executable)) {
-            var cycle = new ArrayList<>(chain);
-            cycle.add(executable);
-            throw new ToolException(Problem.internal("A call cycle is refused: " + String.join(" → ", cycle) + "."));
+        if (leaf != null) {
+            throw new ToolException(Problem.internal(leaf + " is a leaf operation and calls no Tool, not "
+                    + executable + " " + operationId + "."));
         }
         var callee = callee(executable);
         var operation = callee.contract().operationsOf(executable).stream()
                 .filter(op -> op.id().equals(operationId)).findFirst()
                 .orElseThrow(() -> new ToolException(Problem.internal(executable + " has no operation '"
                         + operationId + "'.")));
+        if (chain.contains(executable) && !operation.leaf()) {
+            var cycle = new ArrayList<>(chain);
+            cycle.add(executable);
+            throw new ToolException(Problem.internal("A call cycle is refused: " + String.join(" → ", cycle) + "."));
+        }
         String call = executable + " " + String.join(" ", operation.words());
         if (operation.isStreaming()) {
             throw new ToolException(Problem.internal(call + " streams; only operations with one response can be "
@@ -140,8 +157,24 @@ public final class LocalCalls {
         }
         var inner = new ArrayList<>(chain);
         inner.add(executable);
-        return handler.handle(new OperationRequest(operation, all, body),
-                new Context(callee.module(), new LocalCalls(modules, scope, inner, callees)));
+        var calls = new LocalCalls(modules, scope, inner, callees, null);
+        return handler.handle(new OperationRequest(operation, all, body), new Context(callee.module(),
+                operation.leaf() ? calls.forLeaf(executable + " " + String.join(" ", operation.words())) : calls));
+    }
+
+    /** The executables of every Tool on the class path, as their contracts declare them. */
+    public Set<String> executables() {
+        var executables = new TreeSet<String>();
+        var loader = new LoadContract(scope.yaml());
+        for (var module : modules.get()) {
+            try {
+                executables.addAll(loader.load(module.contract(), module.contractLocation().toString())
+                        .executables());
+            } catch (InvalidContractException e) {
+                throw new ToolException(Problem.internal(e.getMessage()).with("violations", e.violations()));
+            }
+        }
+        return executables;
     }
 
     private Callee callee(String executable) {
@@ -237,6 +270,11 @@ public final class LocalCalls {
         @Override
         public Map<String, String> graphClasses() {
             return calls.graphClasses();
+        }
+
+        @Override
+        public Set<String> executables() {
+            return calls.executables();
         }
     }
 }

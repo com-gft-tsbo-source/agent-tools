@@ -3,16 +3,23 @@ id: ADR-01M7MR02CTYGYD04HCNCK2QAZX
 handle: ADR-0006
 type: adr
 title: Tools call each other in-process through their contract
-status: approved
-revision: 1
+status: superseded
+revision: 2
 created: 2026-11-17T00:00:00.000000000Z
-updated: 2026-11-17T12:34:04.826089000Z
+updated: 2026-11-24T12:54:03.501602200Z
 author: human:Thomas Brunko
 refs:
   - id: ADR-01M7MR02CRYDMWBS7G4JAJT3ZY
     rel: depends-on
+    handle: ADR-0002
   - id: ADR-01M7MR02CTZT2258X22REBMZYJ
     rel: depends-on
+    handle: ADR-0005
+superseded:
+  by: human:tsbo
+  at: 2026-11-24T12:54:03.501602200Z
+  revision: 2
+  successor: ADR-01M86SNBT4XJ4ANC7AAGX6F0YT
 ---
 
 # Tools call each other in-process through their contract

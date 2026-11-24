@@ -47,6 +47,32 @@ paths:
             application/json:
               schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
+  /leaf:
+    get:
+      operationId: leaf
+      tags: [at-calls]
+      summary: A leaf, answering without a call.
+      x-leaf: true
+      responses:
+        '200':
+          description: The leaf's answer.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /leaf-calling:
+    get:
+      operationId: leaf-calling
+      tags: [at-calls]
+      summary: A leaf that tries to call anyway.
+      x-leaf: true
+      responses:
+        '200':
+          description: Never; a leaf calls no Tool.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
   /stdin:
     get:
       operationId: stdin

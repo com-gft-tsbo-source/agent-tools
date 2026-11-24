@@ -25,9 +25,12 @@ import org.junit.jupiter.api.io.TempDir;
 /** The schemas shipped in {@code types/} load without conflicts, Finding Kinds included. */
 class BuiltInTypesTest {
 
+    /** The executables of the Tools that own the built-in types. */
+    static final Set<String> OWNERS = Set.of("at-doc", "at-task", "at-prompt-runner");
+
     private static TypeRegistry load(Optional<Workspace> workspace) {
         return new LoadTypes(new NioTextFiles(), new GsonJsonCodec())
-                .load(Optional.of(FakeEnvironment.repositoryRoot()), workspace);
+                .load(Optional.of(FakeEnvironment.repositoryRoot()), workspace, OWNERS);
     }
 
     @Test
@@ -38,6 +41,26 @@ class BuiltInTypesTest {
                 registry.types().stream().map(DocumentType::name).collect(Collectors.toSet()));
         assertEquals("T", registry.type("task").orElseThrow().prefix());
         assertEquals(Set.of("note"), registry.findingKinds().names());
+    }
+
+    @Test
+    void eachBuiltInTypeNamesTheExecutableOfItsStore() {
+        var registry = load(Optional.empty());
+        assertEquals(Map.of("brief", "at-doc", "analysis", "at-doc", "spec", "at-doc", "adr", "at-doc",
+                        "transformation-plan", "at-doc", "finding", "at-doc", "review-report", "at-doc",
+                        "group", "at-task", "task", "at-task", "set", "at-task"),
+                registry.types().stream().filter(t -> !Set.of("loop", "run").contains(t.name()))
+                        .collect(Collectors.toMap(DocumentType::name, DocumentType::owner)));
+        assertEquals(Optional.of("at-task"), registry.owner("loop"));
+        assertEquals(Optional.of("at-prompt-runner"), registry.owner("run"));
+    }
+
+    @Test
+    void anUninstalledOwnerRefusesTheTypes() {
+        var e = assertThrows(TypeLoadException.class, () -> new LoadTypes(new NioTextFiles(), new GsonJsonCodec())
+                .load(Optional.of(FakeEnvironment.repositoryRoot()), Optional.empty(), Set.of("at-doc", "at-task")));
+        assertEquals(List.of("run.schema.json: x-owner 'at-prompt-runner' is not installed; no Tool declares that "
+                + "executable."), e.violations());
     }
 
     @Test

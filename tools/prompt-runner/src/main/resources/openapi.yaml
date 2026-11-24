@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info:
+  title: Prompt runner Tool
+  version: 1.0.0
+  x-tool: prompt-runner
+  description: |
+    Runs Agents and records each Run (P3). Until then a Stub Owner: it owns the Document Type run and only
+    answers whether a ref to a Run has a valid form, so refs to Runs resolve like any other.
+tags:
+  - name: at-prompt-runner
+    description: The prompt runner; a Stub Owner of run until P3.
+paths:
+  /resolutions:
+    get:
+      operationId: resolve
+      tags: [at-prompt-runner]
+      x-leaf: true
+      summary: Answer refs to Runs as a Stub Owner, echoing each with its form checked.
+      description: |
+        A ref with the prefix of a type at-prompt-runner owns, as a Handle or Document ID, is echoed as
+        {ref, id, type, stub: true}, id being the ref as given; anything else is {ref, missing: true}. No Run
+        is read: none is recorded before P3.
+      parameters:
+        - $ref: '#/components/parameters/Refs'
+      responses:
+        '200': {$ref: '#/components/responses/Resolutions'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  parameters:
+    Refs:
+      name: refs
+      in: query
+      required: true
+      x-cli-rest: true
+      description: Handles or Document IDs.
+      schema:
+        type: array
+        items: {type: string}
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus an exit code.
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Resolutions:
+      description: '{results: [{ref, id, type, stub} | {ref, missing}]}, one per ref in the order given.'
+      content:
+        application/json:
+          schema: {type: object}
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

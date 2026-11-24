@@ -178,7 +178,7 @@ public final class TemplateModule implements ToolModule {
 
     private TypeRegistry types(InvocationContext context) {
         return new LoadTypes(context.files(), json).require(context.environment().installation(),
-                context.workspace());
+                context.workspace(), context.executables());
     }
 
     /** Every command of every Tool on the class path: executable → operation words → is an Agent Command. */

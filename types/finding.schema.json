@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Finding: one Instance Task's result, approved automatically on finish without Review, used only as input for reduce Tasks.",
   "x-prefix": "FINDING",
+  "x-owner": "at-doc",
   "properties": {
     "status": {"$ref": "#/$defs/lifecycle-status"},
     "kind": {

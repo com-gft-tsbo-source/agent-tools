@@ -77,10 +77,10 @@ paths:
         For every type of the store, spec, adr and review-report included (a Review Report takes
         --ref reviews=<Task> and --field verdict=...; at-review create checks the Task besides); a Task, Group,
         Set, Loop or Run is refused (exit 2) naming the Executable that writes it. The body is the type's skeleton (<ws>/.agent-tools/types/<type>.body.md,
-        else the built-in one; empty without one) with {{.title}} filled in; edit the draft in the file. Refs by
-        Handle are stored as Document IDs, refs to Tasks keep the Handle. A ref to a Document missing from the
-        store or a break of the type's schema is rejected (exit 5) and nothing is written; at-doc schema <type>
-        shows the fields.
+        else the built-in one; empty without one) with {{.title}} filled in; edit the draft in the file. Each ref
+        is resolved through the owner of its type and stored as {id, rel, handle} (the Document ID and Handle); a
+        ref a Stub Owner answers stays as given. A ref to a Document its owner does not know or a break of the
+        type's schema is rejected (exit 5) and nothing is written; at-doc schema <type> shows the fields.
       requestBody:
         required: true
         content:
@@ -128,9 +128,38 @@ paths:
       operationId: reindex
       tags: [at-doc]
       summary: Rebuild the index from the files; files without a valid identity are skipped and named.
+      description: |
+        Only the types at-doc owns (x-owner) are indexed. A ref without a handle gets it in the index when its
+        owner resolves it, never in the file.
       responses:
         '200':
           description: '{documents, skipped}: the number of Documents indexed and the skipped files.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /resolutions:
+    get:
+      operationId: resolve
+      tags: [at-doc]
+      x-leaf: true
+      summary: Answer refs to the Documents of the store, from its index alone.
+      description: |
+        Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status}; otherwise
+        {ref, missing: true}, a ref to another Tool's type too. Other Tools call it to resolve refs into the
+        doc store; it calls no Tool.
+      parameters:
+        - name: refs
+          in: query
+          required: true
+          x-cli-rest: true
+          description: Handles or Document IDs.
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: '{results: [{ref, id, handle, type, title, status} | {ref, missing}]}, one per ref in the order given.'
           content:
             application/json:
               schema: {type: object}
@@ -143,10 +172,11 @@ paths:
       summary: Check Documents against every rule; each issue has a severity, errors exit 5.
       description: |
         Without arguments, the whole store, including files that could not be indexed (no identity, duplicate
-        Handle). Checks the effective schema, that refs resolve (refs to Tasks, Groups and Runs only by form),
+        Handle). Checks the effective schema, that refs resolve through the owner of their type (a missing
+        target is an error, a handle that no longer names it a warning, a ref a Stub Owner answers an info),
         declared rels, body link names, Evidence Anchors (stale-evidence; an error on drafts, a warning
-        otherwise), unnormalised Handles, evidence pointing at Documents and Finding Kinds (kind-mismatch, the
-        same severities as stale-evidence). A Review Report has exactly one reviews ref, to a Task, and a Task
+        otherwise), evidence pointing at Documents and Finding Kinds (kind-mismatch, the same severities as
+        stale-evidence). A Review Report has exactly one reviews ref, to a Task, and a Task
         has one open Review Report (an error on the newer of two in draft or review, by created, then Handle;
         a supersedes chain counts as one).
         With errors, the issues come in the problem details.
@@ -812,7 +842,7 @@ components:
         application/json:
           schema: {type: object}
     Issues:
-      description: '{documents, errors, warnings, issues: [{severity, document, message}]}; document is a Handle, or a path for a file.'
+      description: '{documents, errors, warnings, infos, issues: [{severity, document, message}]}; document is a Handle, or a path for a file; an info never fails.'
       content:
         application/json:
           schema: {type: object}

@@ -1,5 +1,8 @@
 package com.gft.tsbo.agenttools.doc.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
+import java.util.Set;
+import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
@@ -43,6 +46,9 @@ public final class DocModule implements ToolModule {
 
     /** The doc Tool's index: {@code .agent-tools/index/documents.json}. */
     public static final String INDEX = "documents";
+    /** The doc Tool's executables: refs to the types they own resolve from its own index. */
+    private static final Set<String> EXECUTABLES = Set.of(Scope.DOC.executable(), Scope.SPEC.executable(),
+            Scope.REVIEW.executable());
 
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
@@ -66,6 +72,8 @@ public final class DocModule implements ToolModule {
         h.put("graph", (r, context) -> Result.ok(new DocumentGraph(store(context), context.clock())
                 .graph(filters(r), GraphStyles.of(context.config(), context.graphClasses()))));
         h.put("reindex", ok((docs, r) -> docs.reindex()));
+        h.put("resolve", (r, context) -> Result.ok(Map.of("results", store(context).resolve(r.strings("refs"))
+                .stream().map(Resolution::toTree).toList())));
         h.put("lint", checked((checks, r) -> checks.lint(Scope.DOC, r.strings("documents"))));
         h.put("validate", checked((checks, r) -> checks.validate(r.strings("documents"))));
         h.put("schema", checked((checks, r) -> checks.schema(r.strings("types"), r.string("kind").orElse(null))));
@@ -146,7 +154,7 @@ public final class DocModule implements ToolModule {
     @Override
     public List<String> values(String name, InvocationContext context) {
         var types = new LoadTypes(context.files(), json).require(context.environment().installation(),
-                context.workspace()).types();
+                context.workspace(), context.executables()).types();
         return switch (name) {
             case "doc-types" -> Documents.typeNames(Scope.DOC, types);
             case "spec-types" -> Documents.typeNames(Scope.SPEC, types);
@@ -157,14 +165,18 @@ public final class DocModule implements ToolModule {
         };
     }
 
-    /** The Documents of the context's Workspace: every type's directory {@code docs/<type>/}. */
+    /**
+     * The Documents of the context's Workspace: the directory {@code docs/<type>/} of every type {@code at-doc} owns;
+     * refs into other stores resolve through their owners.
+     */
     private DocumentStore store(InvocationContext context) {
         var workspace = context.requireWorkspace();
         var types = new LoadTypes(context.files(), json).require(context.environment().installation(),
-                context.workspace());
-        return new DocumentStore(workspace, INDEX, directories(workspace, types.types().stream()
-                .map(DocumentType::name).toList()), DocumentPolicy.of(types), context.files(), codec, json, types,
-                context.clock(), new SecureRandom());
+                context.workspace(), context.executables());
+        return new DocumentStore(workspace, INDEX, directories(workspace, types.ownedBy(Scope.DOC.executable())
+                .stream().map(DocumentType::name).toList()), DocumentPolicy.of(types), context.files(), codec, json,
+                types, context.clock(), new SecureRandom(),
+                own -> new OwnerReferences(types, EXECUTABLES, own, context));
     }
 
     /** Body skeletons from the Workspace's types, then the built-in ones. */
