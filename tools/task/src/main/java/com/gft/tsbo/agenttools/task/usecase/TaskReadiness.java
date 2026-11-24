@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.usecase.Readiness;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
@@ -10,14 +11,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Whether an open Task is ready: not callable, unblocked, its dependencies done and its inputs satisfied. */
-final class Readiness {
+/**
+ * Whether an open Task is ready: not callable, unblocked, its dependencies done and its inputs satisfied. The
+ * dependencies are checked by {@code common}'s {@link Readiness}; the other rules are the Task List's own.
+ */
+final class TaskReadiness {
 
     private static final List<String> STATUS_RANK = List.of("draft", "review", "approved");
 
     private final TaskListContext context;
 
-    Readiness(TaskListContext context) {
+    TaskReadiness(TaskListContext context) {
         this.context = context;
     }
 
@@ -42,11 +46,9 @@ final class Readiness {
         if (!task.openBlockers().isEmpty()) {
             reasons.add(task.handle() + " has an open Blocker.");
         }
-        for (var dep : task.dependsOn()) {
-            var entry = byId.get(dep);
-            if (entry == null || !order.isDone(entry)) {
-                reasons.add("depends on " + (entry == null ? dep : entry.handle()) + ", which is not done.");
-            }
+        for (var dep : dependencies(order).open(task, byId)) {
+            reasons.add("depends on " + dep.target().map(e -> e.handle().toString()).orElse(dep.ref())
+                    + ", which is not done.");
         }
         if (task.isLoop() && Entry.map(task.fm().get("for-each")).get("set") instanceof String setRef) {
             var set = byId.get(setRef);
@@ -75,6 +77,11 @@ final class Readiness {
             }
         }
         return reasons;
+    }
+
+    /** The {@code depends-on} edges among Tasks, Sets and Loops; one counts as closed once done in the order. */
+    static Readiness<Entry> dependencies(PlannedOrder order) {
+        return new Readiness<>(Entry::id, Entry::dependsOn, order::isDone);
     }
 
     /** A Task's rendered outputs; none when it does not render. */

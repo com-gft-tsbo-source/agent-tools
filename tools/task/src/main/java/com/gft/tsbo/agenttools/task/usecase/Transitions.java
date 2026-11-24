@@ -30,12 +30,12 @@ import java.util.function.Consumer;
 final class Transitions {
 
     private final TaskListContext context;
-    private final Readiness readiness;
+    private final TaskReadiness readiness;
     private final ReadModel read;
     private final Recovery recovery;
     private final Iteration iteration;
 
-    Transitions(TaskListContext context, Readiness readiness, ReadModel read, Recovery recovery,
+    Transitions(TaskListContext context, TaskReadiness readiness, ReadModel read, Recovery recovery,
             Iteration iteration) {
         this.context = context;
         this.readiness = readiness;

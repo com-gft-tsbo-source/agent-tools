@@ -445,7 +445,7 @@ final class Planning {
                 throw new ToolException(Problem.rejected("depends-on " + target.handle() + " is in the later Group '"
                         + target.group() + "'; a Task may depend only on its own or earlier Groups."));
             }
-            if (self != null && (target.id().equals(self.id()) || PlannedOrder.reaches(target, self.id(), byId))) {
+            if (self != null && TaskReadiness.dependencies(order).closesCycle(self, target, byId)) {
                 throw new ToolException(Problem.rejected("depends-on " + target.handle() + " would make a cycle."));
             }
             refs.add(Entry.ordered("id", target.id(), "rel", "depends-on"));

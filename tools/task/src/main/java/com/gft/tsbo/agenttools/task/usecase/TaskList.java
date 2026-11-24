@@ -27,7 +27,7 @@ import java.util.Map;
  * State changes only through the transition methods. Other Documents (inputs, outputs, Review Reports) belong to
  * {@code at-doc} and are reached through the port {@link Documents}.
  *
- * <p>A facade over its parts: {@link ReadModel} (views), {@link Readiness}, {@link Planning} (definitions and
+ * <p>A facade over its parts: {@link ReadModel} (views), {@link TaskReadiness}, {@link Planning} (definitions and
  * order) and {@link Transitions} (Agent Commands, Runs, Blockers, Reviews), which share a {@link TaskListContext}.
  */
 public final class TaskList {
@@ -52,7 +52,7 @@ public final class TaskList {
             Settings settings, TemplateSearchPath searchPath, DocumentCodec codec, JsonCodec json, Shell shell) {
         var context = new TaskListContext(workspace, tasks, documents, files, clock, settings, searchPath, codec,
                 json, shell);
-        var readiness = new Readiness(context);
+        var readiness = new TaskReadiness(context);
         this.read = new ReadModel(context, readiness);
         this.planning = new Planning(context, read);
         this.recovery = new Recovery(context, read);

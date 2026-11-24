@@ -36,9 +36,9 @@ import java.util.function.Supplier;
 final class ReadModel {
 
     private final TaskListContext context;
-    private final Readiness readiness;
+    private final TaskReadiness readiness;
 
-    ReadModel(TaskListContext context, Readiness readiness) {
+    ReadModel(TaskListContext context, TaskReadiness readiness) {
         this.context = context;
         this.readiness = readiness;
     }

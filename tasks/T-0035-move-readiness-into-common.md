@@ -3,10 +3,10 @@ id: T-01M841PA82W49S9J7F7CZERZZ9
 handle: T-0035
 type: task
 title: Move Readiness into common
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-11-23T11:12:07.443907900Z
-updated: 2026-11-23T14:06:20.535865700Z
+updated: 2026-11-23T14:14:19.094705500Z
 author: agent:meta
 refs:
   - id: T-01M841P8D0GMR24V08B1DHJQVD
@@ -55,3 +55,7 @@ The human runs 'Detail T-0035' before 'Work on T-0035' ([Detailing P2b](architec
 - 2026-11-23T11:12:07.426142000Z agent:meta — created
 - 2026-11-23T13:28:32.218557100Z agent:meta — updated depends-on
 - 2026-11-23T14:06:20.535865700Z agent:meta — updated description, inputs, outputs
+- 2026-11-23T14:08:36.863024300Z agent:coder [open → in-progress] — started
+- 2026-11-23T14:10:54.069625200Z agent:coder — Readiness<T> in common with tests (open targets, byStatus, closesCycle); task's class renamed TaskReadiness, its depends-on rule and Planning's cycle check use it; PlannedOrder.reaches removed; tools/CLAUDE.md updated.
+- 2026-11-23T14:12:03.200751600Z agent:coder [in-progress → in-review] — finished: Readiness<T> in common (open blocking targets, byStatus, closesCycle) with its tests; task's rules in TaskReadiness on top, Planning's cycle check through it, PlannedOrder.reaches removed; reviewers should also look at Planning.dependencyRefs, PlannedOrder and tools/CLAUDE.md.; waiting for review
+- 2026-11-23T14:14:19.094705500Z human:tsbo [in-review → done] — approved in REVIEW-0039
