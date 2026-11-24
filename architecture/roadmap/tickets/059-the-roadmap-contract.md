@@ -28,6 +28,8 @@ To settle: the Document Types and their schemas (`roadmap`/Map, `ticket`), Handl
 
 ## Resolution
 
+> Amended by [Detailing the roadmap store](084-detailing-the-roadmap-store.md): item 1: the Map's type is `map`; item 3: `depends-on` points only at tickets and Maps, never into the Task List; item 4: `part-of` and `amends` are declared in `ticket.schema.json`; item 5: for the cycle check a Map depends on its tickets; the ticket's Resolution is written by `ticket resolve`, `resolve` stays the batch leaf operation.
+
 > Amended by [Listing and linting by name](078-listing-and-linting-by-name.md): `lint [<refs>...]` takes Handles or Document IDs, with the rules of `at-doc lint`.
 
 Grilled with the human on 2026-11-20 and, aligned with [Moving shared machinery into common](058-moving-shared-machinery-into-common.md), on 2026-11-23. Amends [The Build Roadmap as Documents](047-the-build-roadmap-as-documents.md) (item 6: a fourth end state `withdrawn`; item 8: Out of scope is hand-kept with generated lines added; item 11: the Lease is renewed by `log`; the Map of a ticket is a `part-of` ref). No new term. ADR: one, "Deciding is kept apart from implementing" (the `roadmap` Tool, its own store, the roles of the three Tools, 047 items 1–3), written by the step that builds the store.
