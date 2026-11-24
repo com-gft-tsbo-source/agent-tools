@@ -18,6 +18,8 @@ Detailing T-0015 ([Submitting a Review Report](030-submitting-a-review-report.md
 
 ## Resolution
 
+> Amended by [Detailing the review submit Pin check](086-detailing-the-review-submit-pin-check.md): after the status come R's `--revision` (exit 4), its `reviews` Pin present (exit 5) and equal to the Task's revision (exit 4), then the verdict (item 3).
+
 > Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): after the status, `review submit` checks the Review Report's `--revision` and its `reviews` pin against the Task's revision (item 3).
 
 > Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): the message names `at-doc submit` again (item 4).
