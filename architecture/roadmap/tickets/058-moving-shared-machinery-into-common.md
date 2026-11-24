@@ -15,6 +15,8 @@ Candidates: the generic Document store (files, index, revisions, Handles, refs, 
 
 ## Resolution
 
+> Amended by [Detailing Run and Lease in common](081-detailing-run-and-lease-in-common.md): item 3: the Lease is a pure class over the frontmatter with `Fields(claimedStatus, releasedStatus, startField)` per type; reading, writing, History and the Blocker stay with each Tool; the renewal is a method `renew` with the length passed by the caller, not a flag.
+
 > Amended by [Detailing Readiness in common](079-detailing-readiness-in-common.md): item 2: closing is a predicate `closed(node)`, built from the per-type status sets by `byStatus` or given by the Tool (`task`'s Loops); the generic part returns the open blocking targets and the cycle check, `task`'s class becomes `TaskReadiness`.
 
 > Amended by [Detailing the neutral store](077-detailing-the-neutral-store.md): item 1: the Task state order lives in `task` (`TaskState.KIND`), passed through `FilterType`'s existing Virtual Fields, and the graph classes reach `GraphStyles` through `ToolModule.graphClasses()`; item 9: four revision checks (`Transitions.requestReview` too) and seven copies of the type prefix of an ID or Handle (none a prefix match).

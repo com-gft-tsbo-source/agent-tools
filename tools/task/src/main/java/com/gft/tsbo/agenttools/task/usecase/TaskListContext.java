@@ -9,6 +9,7 @@ import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
+import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
@@ -35,6 +36,10 @@ import java.util.function.UnaryOperator;
 record TaskListContext(Workspace workspace, DocumentStore tasks, Documents documents, TextFiles files,
                        Clock clock, TaskList.Settings settings, TemplateSearchPath searchPath, DocumentCodec codec,
                        JsonCodec json, Shell shell) {
+
+    /** A Task is claimed as in-progress, with its start in {@code started}. */
+    static final Lease LEASE = new Lease(new Lease.Fields(TaskState.IN_PROGRESS.text(), TaskState.OPEN.text(),
+            "started"));
 
     List<Entry> entries() {
         return tasks.index().entries().stream().map(Entry::new).toList();
