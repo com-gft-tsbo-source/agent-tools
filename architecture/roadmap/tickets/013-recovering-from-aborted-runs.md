@@ -13,6 +13,8 @@ The [Task model](007-task-model.md) has no transition for a Run that ends abnorm
 
 ## Resolution
 
+> Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): new Run outcome `consult`: the Run ended with `at-task consult`; released without counting an attempt.
+
 > Amended by [Snapshot keys and the end of a Run](063-snapshot-keys-and-the-end-of-a-run.md): the snapshot of item 10 goes to `runs/<Run>/before/` only with `start --run`; without it the key is the Handle plus the start instant. No `start` overwrites an earlier Run's snapshot, `run` is removed whenever a Run ends, and old snapshots stay.
 
 > Amended by [Outputs as a contract](041-outputs-as-a-contract.md): no record of the files changed during a Run (item 6) and no "undeclared write" warning (item 7): changes outside the outputs are normal. Two Tasks overlap if they name the same `path` or Document (item 8).

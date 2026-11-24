@@ -13,6 +13,8 @@ blocked_by: [4, 17, 24, 27, 48]
 
 ## Resolution
 
+> Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): the Virtual Field `state` ranks `draft` first; `awaiting-approval` and `awaiting-human` share the rank of `in-progress`.
+
 > Amended by [Listing and linting by name](078-listing-and-linting-by-name.md): `at-task list` leaves out `done` and `cancelled` entries unless `--all` is given; a `--filter` never brings them back, as for `superseded`.
 
 > Amended by [Output fields and Print Templates](050-output-fields-and-print-templates.md): `--fields` stays (item 7); in a Print Template every field declared for the object's type is present, nil when absent.

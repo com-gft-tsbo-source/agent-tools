@@ -15,6 +15,8 @@ Given by [Document identity and types](006-document-identity-and-types.md): a Ta
 
 ## Resolution
 
+> Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): new status `draft` before `open` (dependants wait, no stop); `awaiting-human` never stops the line; a Review Report with `changes-requested` may carry `reopen-to: draft|open`; the answer of `blocker resolve` is optional, and without one nothing of the Blocker enters the next Prompt.
+
 > Amended by [Filter Expressions](049-filter-expressions.md): `list` filters with `--filter '<expr>'` instead of `--status`, `--group`, `--label`; `state` is a Virtual Field of the expression.
 
 > Amended by [Refusing an unsubmitted Review Report](042-refusing-an-unsubmitted-review-report.md): `review submit` accepts only a Review Report in `review` or `approved`; `draft` and `superseded` are refused (exit 5).
