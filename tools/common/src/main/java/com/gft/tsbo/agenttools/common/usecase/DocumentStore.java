@@ -19,6 +19,8 @@ import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.domain.document.Ulid;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
+import com.gft.tsbo.agenttools.common.port.References;
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -33,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.random.RandomGenerator;
 import java.util.stream.Stream;
@@ -109,17 +112,21 @@ public final class DocumentStore {
     private final TypeRegistry types;
     private final Clock clock;
     private final RandomGenerator random;
+    private final References references;
     private DocumentIndex index;
     private Reindexed opened;
 
     /**
      * @param indexName   e.g. {@code notes} for {@code .agent-tools/index/notes.json}
      * @param directories where the Tool keeps its Documents; {@link #reindex()} scans them
-     * @param policy      the Tool's fields, when its Documents are frozen and its own {@code lint} rules
+     * @param policy      the Tool's fields, when its Documents are frozen, its own {@code lint} rules and the
+     *                    executables whose types it keeps
+     * @param references  the Tool's {@link References}, given the store's own: refs into other stores resolve
+     *                    through them ({@link OwnerReferences}); {@code own -> own} for a store on its own
      */
     public DocumentStore(Workspace workspace, String indexName, List<Path> directories, StorePolicy policy,
             TextFiles files, DocumentCodec codec, JsonCodec json, TypeRegistry types, Clock clock,
-            RandomGenerator random) {
+            RandomGenerator random, Function<References, References> references) {
         this.workspace = workspace;
         this.indexName = Objects.requireNonNull(indexName);
         this.directories = List.copyOf(directories);
@@ -130,10 +137,42 @@ public final class DocumentStore {
         this.types = types;
         this.clock = clock;
         this.random = random;
+        this.references = references.apply(this::resolveOwn);
     }
 
     public TypeRegistry types() {
         return types;
+    }
+
+    /** Resolves refs of every store: this one's from its index, the others' through their owners. */
+    public References references() {
+        return references;
+    }
+
+    /**
+     * The answer of this store's index for each ref, in the order given, duplicates included: what the
+     * {@code resolve} operation of the owning executable returns. It calls no Tool.
+     */
+    public List<Resolution> resolve(List<String> refs) {
+        var answers = resolveOwn(refs);
+        return refs.stream().map(answers::get).toList();
+    }
+
+    private Map<String, Resolution> resolveOwn(Collection<String> refs) {
+        var out = new LinkedHashMap<String, Resolution>();
+        for (var ref : refs) {
+            out.put(ref, index().find(ref).filter(e -> owns(e.type()))
+                    .map(e -> new Resolution(ref, e.id().toString(), e.handle().toString(), e.type(),
+                            e.frontmatter().get("title") instanceof String t ? t : null,
+                            e.frontmatter().get("status") instanceof String s ? s : null, false))
+                    .orElseGet(() -> Resolution.missing(ref)));
+        }
+        return out;
+    }
+
+    /** Whether this store keeps the type: its owner is one of the Tool's executables. */
+    public boolean owns(String type) {
+        return types.owner(type).filter(policy.owners()::contains).isPresent();
     }
 
     /**
@@ -157,15 +196,67 @@ public final class DocumentStore {
                 index = null;
             }
         }
-        return index == null ? reindex() : update();
+        return index == null ? rebuild() : update();
     }
 
-    /** Rebuilds the index from the files; files without a valid identity are skipped and named. */
+    /**
+     * Rebuilds the index from the files; files without a valid identity are skipped and named. A ref without a
+     * {@code handle} gets it in the index when it resolves, never in its file.
+     */
     public Reindexed reindex() {
+        var scanned = scan(directories);
+        index = scanned.index();
+        fillHandles();
+        saveIndex();
+        return scanned;
+    }
+
+    /** {@link #reindex} without asking any owner: the index of a store opened without one. */
+    private Reindexed rebuild() {
         var scanned = scan(directories);
         index = scanned.index();
         saveIndex();
         return scanned;
+    }
+
+    /** Puts the {@code handle} of every resolving ref that lacks one into the index entries, asking each owner once. */
+    private void fillHandles() {
+        var ids = new ArrayList<String>();
+        for (var entry : index.entries()) {
+            for (var ref : maps(entry.frontmatter().get("refs"))) {
+                if (!ref.containsKey("handle") && ref.get("id") instanceof String id
+                        && TypeRegistry.prefixOf(id).isPresent()) {
+                    ids.add(id);
+                }
+            }
+        }
+        if (ids.isEmpty()) {
+            return;
+        }
+        var answers = references.resolve(ids);
+        for (var entry : List.copyOf(index.entries())) {
+            var refs = maps(entry.frontmatter().get("refs"));
+            var filled = new ArrayList<Object>();
+            boolean changed = false;
+            for (var ref : refs) {
+                var answer = ref.get("id") instanceof String id && !ref.containsKey("handle") ? answers.get(id)
+                        : null;
+                if (answer != null && answer.isFound()) {
+                    var copy = new LinkedHashMap<>(ref);
+                    copy.put("handle", answer.handle());
+                    filled.add(copy);
+                    changed = true;
+                } else {
+                    filled.add(ref);
+                }
+            }
+            if (changed) {
+                var fm = new LinkedHashMap<>(entry.frontmatter());
+                fm.put("refs", filled);
+                index.put(new Entry(entry.id(), entry.handle(), entry.type(), entry.path(), fm, entry.size(),
+                        entry.modified(), entry.written()));
+            }
+        }
     }
 
     /** Reads the Documents in {@code dirs} into a fresh index without saving it. */
@@ -266,6 +357,10 @@ public final class DocumentStore {
         var handle = Handle.parse(String.valueOf(fm.get("handle")));
         if (id.isEmpty() || handle.isEmpty() || !(fm.get("type") instanceof String type)) {
             throw new IllegalArgumentException("no valid id, handle and type in the frontmatter.");
+        }
+        if (types.type(type).isPresent() && !owns(type)) {
+            throw new IllegalArgumentException("a " + type + ", which " + types.owner(type).orElseThrow()
+                    + " keeps, not this store.");
         }
         return new Entry(id.get(), handle.get(), type, workspace.relativize(path), fm,
                 stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> Timestamps.format(s.modified())).orElse(null));
@@ -411,8 +506,13 @@ public final class DocumentStore {
     }
 
     private DocumentType type(NewDocument spec) {
-        return types.type(spec.type()).orElseThrow(() -> new ToolException(
+        var type = types.type(spec.type()).orElseThrow(() -> new ToolException(
                 Problem.usage("Unknown Document Type '" + spec.type() + "'.")));
+        if (!owns(type.name())) {
+            throw new ToolException(Problem.usage("A " + type.name() + " is kept by " + type.owner()
+                    + ", not by this store."));
+        }
+        return type;
     }
 
     private static Path path(NewDocument spec, Handle handle) {
@@ -604,22 +704,49 @@ public final class DocumentStore {
         files.write(workspace.index(indexName), json.writePretty(index.toTree()) + "\n");
     }
 
-    @SuppressWarnings("unchecked")
+    /**
+     * Refs as they are written: each one that resolves as {@code id} (its Document ID), {@code rel},
+     * {@code handle}, then the rest; one that does not, or that a Stub Owner echoes, as given.
+     */
     private List<Object> normalisedRefs(Object raw) {
         var out = new ArrayList<Object>();
         if (!(raw instanceof List<?> refs)) {
             return out;
         }
+        var answers = references.resolve(refIds(refs));
         for (var item : refs) {
-            if (item instanceof Map<?, ?> ref && ref.get("id") instanceof String id && Handle.parse(id).isPresent()) {
-                var copy = new LinkedHashMap<>((Map<String, Object>) ref);
-                index().find(id).ifPresent(e -> copy.put("id", e.id().toString()));
-                out.add(copy);
+            if (item instanceof Map<?, ?> ref && ref.get("id") instanceof String id && answers.get(id) != null
+                    && answers.get(id).isFound()) {
+                out.add(withHandle(ref, answers.get(id)));
             } else {
                 out.add(item);
             }
         }
         return out;
+    }
+
+    /** The ref with the resolved {@code id} and {@code handle}, in the order {@code id, rel, handle, …}. */
+    private static Map<String, Object> withHandle(Map<?, ?> ref, Resolution resolution) {
+        var copy = new LinkedHashMap<String, Object>();
+        copy.put("id", resolution.id());
+        if (ref.containsKey("rel")) {
+            copy.put("rel", ref.get("rel"));
+        }
+        copy.put("handle", resolution.handle());
+        ref.forEach((k, v) -> copy.putIfAbsent(String.valueOf(k), v));
+        return copy;
+    }
+
+    /** The ids of refs that have the form of a Handle or Document ID. */
+    private static List<String> refIds(List<?> refs) {
+        var ids = new ArrayList<String>();
+        for (var item : refs) {
+            if (item instanceof Map<?, ?> ref && ref.get("id") instanceof String id
+                    && TypeRegistry.prefixOf(id).isPresent()) {
+                ids.add(id);
+            }
+        }
+        return ids;
     }
 
     @SuppressWarnings("unchecked")
@@ -703,9 +830,10 @@ public final class DocumentStore {
     // --- lint
 
     /**
-     * Problems a write does not catch, or that arose since: stale anchors, the form of refs, hand edits, and the
-     * Tool's own rules from its {@link StorePolicy}. Whether refs resolve is left to the caller, which knows the
-     * Tools' stores. A stale anchor is an error, and a warning in a Document the policy calls frozen.
+     * Problems a write does not catch, or that arose since: stale anchors, refs (their form, and through their
+     * owners whether they resolve), hand edits, and the Tool's own rules from its {@link StorePolicy}. A stale anchor
+     * is an error, and a warning in a Document the policy calls frozen. A ref to a missing Document is an error, a
+     * {@code handle} that no longer names its target a warning, a ref a Stub Owner echoes an info.
      */
     public List<DocumentIssue> lint(Stored stored) {
         var issues = new ArrayList<DocumentIssue>();
@@ -713,20 +841,28 @@ public final class DocumentStore {
         var fm = stored.document().frontmatter();
         types.check(fm).forEach(v -> issues.add(DocumentIssue.error(handle, v)));
         boolean frozen = policy.frozen().test(fm);
-        for (var ref : maps(fm.get("refs"))) {
+        var refs = maps(fm.get("refs"));
+        var answers = references.resolve(refIds(refs));
+        for (var ref : refs) {
             if (!(ref.get("id") instanceof String id)) {
                 continue;
             }
-            var asHandle = Handle.parse(id);
-            var prefix = TypeRegistry.prefixOf(id);
-            if (prefix.isEmpty()) {
+            var type = types.typeOf(id);
+            var answer = answers.get(id);
+            if (TypeRegistry.prefixOf(id).isEmpty()) {
                 issues.add(DocumentIssue.error(handle, "refs names '" + id + "', which is neither a Document ID "
                         + "nor a Handle."));
-            } else if (types.byPrefix(prefix.get()).isEmpty()) {
+            } else if (type.isEmpty()) {
                 issues.add(DocumentIssue.error(handle, "refs names " + id + ", whose prefix is no Document Type's."));
-            } else if (asHandle.isPresent() && index().find(id).isPresent()) {
-                issues.add(DocumentIssue.warning(handle, "refs names " + id + " by Handle; the next write "
-                        + "replaces it by its Document ID."));
+            } else if (answer == null || answer.isMissing()) {
+                issues.add(DocumentIssue.error(handle, "refs names " + id + ", which is no Document in "
+                        + (owns(type.get().name()) ? "the store." : type.get().owner() + "'s store.")));
+            } else if (answer.stub()) {
+                issues.add(DocumentIssue.info(handle, "refs names " + id + ", resolved by a Stub Owner ("
+                        + type.get().owner() + ")."));
+            } else if (ref.get("handle") instanceof String named && !named.equals(answer.handle())) {
+                issues.add(DocumentIssue.warning(handle, "refs names " + id + " with the handle " + named
+                        + ", but its Handle is " + answer.handle() + "."));
             }
         }
         issues.addAll(policy.lint().apply(stored, frozen));

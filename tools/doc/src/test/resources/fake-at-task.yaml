@@ -3,7 +3,7 @@ info:
   title: Fake Task Tool
   version: 0.1.0
   x-tool: fake-task
-  description: The two at-task operations at-review calls, answered by FakeTaskModule in the doc Tool's tests.
+  description: The at-task operations at-review and the store call, answered by FakeTaskModule in the doc Tool's tests.
 tags:
   - name: at-task
     description: A stand-in for the Task List.
@@ -31,6 +31,27 @@ paths:
           schema: {type: string}
       responses:
         '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /resolutions:
+    get:
+      operationId: resolve
+      tags: [at-task]
+      x-leaf: true
+      summary: Resolve refs to the Tasks it knows.
+      parameters:
+        - name: refs
+          in: query
+          required: true
+          x-cli-rest: true
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: '{results}.'
+          content:
+            application/json:
+              schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:

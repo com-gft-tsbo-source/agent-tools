@@ -31,8 +31,9 @@
       "items": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "description": "Document ID (a Handle is normalised on the next write)."},
+          "id": {"type": "string", "description": "Document ID; a Handle stays valid and is normalised on the next write that resolves it."},
           "rel": {"type": "string", "description": "derives-from, implements, supersedes, reviews, depends-on, or one the type declares in x-rels."},
+          "handle": {"type": "string", "description": "The target's Handle, written by the Tool when the ref resolves; informational."},
           "name": {"type": "string"}
         },
         "required": ["id", "rel"]

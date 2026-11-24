@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.doc;
 
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
@@ -17,7 +18,8 @@ import java.util.Objects;
 
 /**
  * A stand-in for {@code at-task} in the doc Tool's tests, found by the {@code ServiceLoader} like a real Tool: the
- * Tasks it knows and their states, the calls it got, and a refusal {@code review submit} throws once. The doc Tool
+ * Tasks it knows and their states, the calls it got ({@code resolve} not counted), and a refusal
+ * {@code review submit} throws once. The doc Tool
  * cannot depend on the task Tool, not even in its tests; the real crossing is tested in the task Tool.
  */
 public final class FakeTaskModule implements ToolModule {
@@ -84,7 +86,12 @@ public final class FakeTaskModule implements ToolModule {
                     var done = new LinkedHashMap<>(known(task));
                     done.put("state", "done");
                     return Result.ok(done);
-                });
+                },
+                "resolve", (request, context) -> Result.ok(Map.of("results", request.strings("refs").stream()
+                        .map(ref -> TASKS.containsKey(ref) ? new Resolution(ref, (String) TASKS.get(ref).get("id"),
+                                (String) TASKS.get(ref).get("handle"), "task", null,
+                                (String) TASKS.get(ref).get("state"), false) : Resolution.missing(ref))
+                        .map(Resolution::toTree).toList())));
     }
 
     private static Map<String, Object> known(String task) {

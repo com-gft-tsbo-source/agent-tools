@@ -521,9 +521,37 @@ paths:
       operationId: reindex
       tags: [at-task]
       summary: Rebuild .agent-tools/index/tasks.json from the files.
+      description: |
+        A ref without a handle gets it in the index when its owner resolves it, never in the file.
       responses:
         '200':
           description: The rebuilt index summary.
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /resolutions:
+    get:
+      operationId: resolve
+      tags: [at-task]
+      x-leaf: true
+      summary: Answer refs to Tasks, Groups, Sets and Loops, from the index alone.
+      description: |
+        Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status}; otherwise
+        {ref, missing: true}, a ref to another Tool's type too. Other Tools call it to resolve refs into the
+        Task List; it calls no Tool.
+      parameters:
+        - name: refs
+          in: query
+          required: true
+          x-cli-rest: true
+          description: Handles or Document IDs.
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: '{results: [{ref, id, handle, type, title, status} | {ref, missing}]}, one per ref in the order given.'
           content:
             application/json:
               schema: {type: object}

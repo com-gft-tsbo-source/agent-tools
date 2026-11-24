@@ -1,0 +1,45 @@
+openapi: 3.1.0
+info:
+  title: Other owners
+  version: 0.1.0
+  x-tool: other-owners
+  description: Stand-ins for at-doc and at-task, the owners of the other built-in types, in the prompt runner's tests.
+tags:
+  - name: at-doc
+    description: A stand-in for the doc store.
+  - name: at-task
+    description: A stand-in for the Task List.
+paths:
+  /resolutions:
+    get:
+      operationId: resolve
+      tags: [at-doc, at-task]
+      x-leaf: true
+      summary: Know no ref.
+      parameters:
+        - name: refs
+          in: query
+          required: true
+          x-cli-rest: true
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: '{results: [{ref, missing}]}.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: {type: string}
+  responses:
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

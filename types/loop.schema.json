@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Loop: a Task List entry that repeats its inline steps for each item (or batch) of a Set; never runs itself, expanded by next into Instance Tasks.",
   "x-prefix": "L",
+  "x-owner": "at-task",
   "properties": {
     "status": {
       "type": "string",

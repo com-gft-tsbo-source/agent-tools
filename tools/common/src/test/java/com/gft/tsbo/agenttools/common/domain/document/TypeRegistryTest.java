@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -27,12 +28,15 @@ class TypeRegistryTest {
     private static final Map<String, Object> DEFS = Map.of(
             "$defs", Map.of("confidence", Map.of("type", "string", "enum", List.of("observed", "inferred"))));
 
+    private static final Set<String> INSTALLED = Set.of("at-doc", "at-task");
+
     private static final Map<String, Object> NOTE = Map.of(
             "x-prefix", "NOTE",
+            "x-owner", "at-doc",
             "properties", Map.of("confidence", Map.of("$ref", "#/$defs/confidence")),
             "x-rels", Map.of("explains", Map.of("description", "what it explains", "targets", List.of("spec"))));
 
-    private static final Map<String, Object> SPEC = Map.of("x-prefix", "SPEC");
+    private static final Map<String, Object> SPEC = Map.of("x-prefix", "SPEC", "x-owner", "at-doc");
 
     private static List<SchemaFile> builtIns() {
         var files = new ArrayList<SchemaFile>();
@@ -46,7 +50,7 @@ class TypeRegistryTest {
     private static List<String> loadErrors(SchemaFile... extra) {
         var files = builtIns();
         files.addAll(List.of(extra));
-        return assertThrows(TypeLoadException.class, () -> TypeRegistry.build(files)).violations();
+        return assertThrows(TypeLoadException.class, () -> TypeRegistry.build(files, INSTALLED)).violations();
     }
 
     private static Map<String, Object> note(Object... pairs) {
@@ -65,7 +69,7 @@ class TypeRegistryTest {
 
         @Test
         void mergesCommonFieldsTypeFieldsAndSharedDefinitions() {
-            var note = TypeRegistry.build(builtIns()).type("note").orElseThrow();
+            var note = TypeRegistry.build(builtIns(), INSTALLED).type("note").orElseThrow();
             assertEquals("NOTE", note.prefix());
             assertTrue(note.declares("title"));
             assertEquals(List.of("observed", "inferred"), note.schema().properties().get("confidence").enumValues());
@@ -78,7 +82,7 @@ class TypeRegistryTest {
             files.add(new SchemaFile("note.ext-review.schema.json", false, Map.of(
                     "properties", Map.of("reviewer", Map.of("type", "string")),
                     "x-rels", Map.of("cites", Map.of("description", "cites")))));
-            var note = TypeRegistry.build(files).type("note").orElseThrow();
+            var note = TypeRegistry.build(files, INSTALLED).type("note").orElseThrow();
             assertTrue(note.declares("reviewer"));
             assertTrue(note.allowsRel("cites"));
             assertTrue(note.allowsRel("depends-on"));
@@ -106,6 +110,52 @@ class TypeRegistryTest {
         }
 
         @Test
+        void aTypeNamesItsOwnerAndAnExtensionTakesIt() {
+            var files = builtIns();
+            files.add(new SchemaFile("task.schema.json", true, Map.of("x-prefix", "T", "x-owner", "at-task")));
+            files.add(new SchemaFile("note.ext-review.schema.json", false, Map.of(
+                    "properties", Map.of("reviewer", Map.of("type", "string")))));
+            var registry = TypeRegistry.build(files, INSTALLED);
+            assertEquals(Optional.of("at-task"), registry.owner("task"));
+            assertEquals(Optional.of("at-doc"), registry.owner("note"));
+            assertEquals(List.of("task"), registry.ownedBy("at-task").stream().map(DocumentType::name).toList());
+        }
+
+        @Test
+        void aWorkspaceTypeWithoutOwnerBelongsToAtDoc() {
+            var files = builtIns();
+            files.add(new SchemaFile("memo.schema.json", false, Map.of("x-prefix", "MEMO")));
+            assertEquals(Optional.of("at-doc"), TypeRegistry.build(files, INSTALLED).owner("memo"));
+        }
+
+        @Test
+        void aBuiltInTypeMustNameItsOwner() {
+            var errors = loadErrors(new SchemaFile("memo.schema.json", true, Map.of("x-prefix", "MEMO")));
+            assertTrue(errors.get(0).contains("x-owner must name the executable"), errors.toString());
+        }
+
+        @Test
+        void anOwnerThatIsNotInstalledIsRefused() {
+            var errors = loadErrors(new SchemaFile("run.schema.json", true, Map.of("x-prefix", "RUN",
+                    "x-owner", "at-prompt-runner")));
+            assertEquals(List.of("run.schema.json: x-owner 'at-prompt-runner' is not installed; no Tool declares "
+                    + "that executable."), errors);
+        }
+
+        @Test
+        void aWorkspaceTypeMayNameOnlyAtDoc() {
+            var errors = loadErrors(new SchemaFile("memo.schema.json", false, Map.of("x-prefix", "MEMO",
+                    "x-owner", "at-task")));
+            assertTrue(errors.get(0).contains("only at-doc stores Workspace types"), errors.toString());
+        }
+
+        @Test
+        void anExtensionMayNotSetAnOwner() {
+            var errors = loadErrors(new SchemaFile("note.ext-x.schema.json", false, Map.of("x-owner", "at-doc")));
+            assertTrue(errors.get(0).contains("a Type Extension may not set x-owner"), errors.toString());
+        }
+
+        @Test
         void prefixesAreUniqueAndExtensionsNeedTheirType() {
             var errors = loadErrors(new SchemaFile("memo.schema.json", false, Map.of("x-prefix", "NOTE")),
                     new SchemaFile("nope.ext-x.schema.json", false, Map.of()));
@@ -116,7 +166,7 @@ class TypeRegistryTest {
     @Nested
     class Checking {
 
-        private final TypeRegistry registry = TypeRegistry.build(builtIns());
+        private final TypeRegistry registry = TypeRegistry.build(builtIns(), INSTALLED);
 
         @Test
         void aConformingFrontmatterPasses() {
@@ -168,7 +218,7 @@ class TypeRegistryTest {
     @Nested
     class Prefixes {
 
-        private final TypeRegistry registry = TypeRegistry.build(builtIns());
+        private final TypeRegistry registry = TypeRegistry.build(builtIns(), INSTALLED);
 
         @Test
         void theTypePrefixOfADocumentIdOrAHandle() {

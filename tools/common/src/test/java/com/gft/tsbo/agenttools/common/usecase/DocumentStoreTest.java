@@ -1,5 +1,9 @@
 package com.gft.tsbo.agenttools.common.usecase;
 
+import java.util.function.Function;
+import java.util.Set;
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
+import com.gft.tsbo.agenttools.common.port.References;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -39,8 +43,13 @@ import org.junit.jupiter.api.io.TempDir;
 class DocumentStoreTest {
 
     private static final String NOTE_TYPE = """
-            {"x-prefix": "NOTE", "properties": {"status": {"$ref": "#/$defs/lifecycle-status"},
+            {"x-prefix": "NOTE", "x-owner": "at-notes", "properties": {"status": {"$ref": "#/$defs/lifecycle-status"},
              "summary": {"type": "string"}}}
+            """;
+
+    /** A type of another Tool's store, which the test's {@link #references} answer for. */
+    private static final String MEMO_TYPE = """
+            {"x-prefix": "MEMO", "x-owner": "at-memos"}
             """;
 
     @TempDir
@@ -54,7 +63,21 @@ class DocumentStoreTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-11T09:00:00Z"), ZoneOffset.UTC);
     /** The test Tool's policy: frozen once no longer a draft, no rules of its own. */
     private StorePolicy policy = new StorePolicy(StorePolicy.STORE_FIELDS,
-            fm -> !"draft".equals(fm.get("status")), (stored, frozen) -> List.of());
+            fm -> !"draft".equals(fm.get("status")), (stored, frozen) -> List.of(), Set.of("at-notes"));
+    /** The store's own refs as it answers them; at-memos knows MEMO-0001 and echoes MEMO-0002 as a Stub Owner. */
+    private final Function<References, References> references = own -> refs -> {
+        var mine = own.resolve(refs.stream().filter(r -> !r.startsWith("MEMO")).toList());
+        var out = new LinkedHashMap<String, Resolution>();
+        for (var ref : refs) {
+            out.put(ref, switch (ref) {
+                case "MEMO-0001", "MEMO-01M7MR02CTYGYD04HCNCK2QAZX" -> new Resolution(ref,
+                        "MEMO-01M7MR02CTYGYD04HCNCK2QAZX", "MEMO-0001", "memo", "A memo", "draft", false);
+                case "MEMO-0002" -> Resolution.stub(ref, "memo");
+                default -> mine.getOrDefault(ref, Resolution.missing(ref));
+            });
+        }
+        return out;
+    };
 
     @BeforeEach
     void setUp() throws IOException {
@@ -66,13 +89,15 @@ class DocumentStoreTest {
             Files.copy(repoTypes.resolve(name), installation.resolve("types").resolve(name));
         }
         Files.writeString(installation.resolve("types/note.schema.json"), NOTE_TYPE);
+        Files.writeString(installation.resolve("types/memo.schema.json"), MEMO_TYPE);
         Files.writeString(workspace.root().resolve("legacy.c"), "int a;\nint b;\nint c;\n");
     }
 
     private DocumentStore store() {
-        var types = new LoadTypes(files, json).load(Optional.of(installation), Optional.of(workspace));
+        var types = new LoadTypes(files, json).load(Optional.of(installation), Optional.of(workspace),
+                Set.of("at-notes", "at-memos"));
         return new DocumentStore(workspace, "notes", List.of(workspace.root().resolve("notes")), policy, files, codec,
-                json, types, clock, new Random(3));
+                json, types, clock, new Random(3), references);
     }
 
     private static NewDocument note(String title, List<Map<String, Object>> refs, Map<String, Object> fields,
@@ -109,9 +134,34 @@ class DocumentStoreTest {
                     List.of(Map.of("id", "NOTE-0001", "rel", "derives-from", "name", "first")),
                     Map.of(), "Builds on [the first note][first].\n", workspace.root().resolve("notes")));
             var ref = ((List<?>) second.document().frontmatter().get("refs")).get(0);
-            assertEquals(first.entry().id().toString(), ((Map<?, ?>) ref).get("id"));
+            assertEquals(Map.of("id", first.entry().id().toString(), "rel", "derives-from", "handle", "NOTE-0001",
+                    "name", "first"), ref);
+            assertEquals(List.of("id", "rel", "handle", "name"), List.copyOf(((Map<?, ?>) ref).keySet()));
             assertTrue(second.document().body().endsWith(LinkDefinitions.MARKER
                     + "\n[first]: <NOTE-0001-first.md> \"NOTE-0001\"\n"), second.document().body());
+        }
+
+        @Test
+        void writesRefsIntoOtherStoresWithTheirHandleAndKeepsWhatDoesNotResolve() {
+            var stored = store().create(note("Refs", List.of(
+                            Map.of("id", "MEMO-01M7MR02CTYGYD04HCNCK2QAZX", "rel", "depends-on"),
+                            Map.of("id", "MEMO-0001", "rel", "derives-from"),
+                            Map.of("id", "MEMO-0002", "rel", "depends-on"),
+                            Map.of("id", "MEMO-0009", "rel", "depends-on")),
+                    Map.of(), "Body.\n", workspace.root().resolve("notes")));
+            assertEquals(List.of(
+                            Map.of("id", "MEMO-01M7MR02CTYGYD04HCNCK2QAZX", "rel", "depends-on", "handle", "MEMO-0001"),
+                            Map.of("id", "MEMO-01M7MR02CTYGYD04HCNCK2QAZX", "rel", "derives-from", "handle", "MEMO-0001"),
+                            Map.of("id", "MEMO-0002", "rel", "depends-on"),
+                            Map.of("id", "MEMO-0009", "rel", "depends-on")),
+                    stored.document().frontmatter().get("refs"));
+        }
+
+        @Test
+        void keepsOnlyTheTypesItsToolOwns() {
+            var e = assertThrows(ToolException.class, () -> store().create(new NewDocument("memo", "M", "draft",
+                    "human:tester", null, List.of(), Map.of(), "", workspace.root().resolve("notes"))));
+            assertEquals("A memo is kept by at-memos, not by this store.", e.problem().detail());
         }
 
         @Test
@@ -288,6 +338,38 @@ class DocumentStoreTest {
         }
 
         @Test
+        void reindexFillsAMissingHandleIntoTheIndexOnly() throws IOException {
+            var stored = createNote(store(), "Note");
+            var path = workspace.root().resolve(stored.entry().path());
+            Files.writeString(path, Files.readString(path).replace("refs: []", """
+                    refs:
+                    - {id: MEMO-01M7MR02CTYGYD04HCNCK2QAZX, rel: depends-on}
+                    - {id: MEMO-0002, rel: depends-on}"""));
+            var file = Files.readString(path);
+
+            store().reindex();
+
+            assertEquals(file, Files.readString(path));
+            assertEquals(List.of(Map.of("id", "MEMO-01M7MR02CTYGYD04HCNCK2QAZX", "rel", "depends-on",
+                            "handle", "MEMO-0001"), Map.of("id", "MEMO-0002", "rel", "depends-on")),
+                    store().index().find("NOTE-0001").orElseThrow().frontmatter().get("refs"));
+        }
+
+        @Test
+        void aFileOfATypeAnotherToolOwnsIsSkipped() throws IOException {
+            var stored = createNote(store(), "Note");
+            var path = workspace.root().resolve(stored.entry().path());
+            Files.writeString(workspace.root().resolve("notes/MEMO-0003-stray.md"), Files.readString(path)
+                    .replace(stored.entry().id().toString(), "MEMO-01JDXK3R5Q8MZ7T2V9W4C6B0Z9")
+                    .replace("NOTE-0001", "MEMO-0003").replace("type: note", "type: memo"));
+
+            var skipped = store().reindex().skippedFiles();
+
+            assertEquals(List.of(new DocumentStore.Skipped("notes/MEMO-0003-stray.md",
+                    "a memo, which at-memos keeps, not this store.")), skipped);
+        }
+
+        @Test
         void aHandEditIsToldApartAndNamesTheToolFieldsItChanged() throws IOException {
             createNote(store(), "One");
             var path = workspace.root().resolve("notes/NOTE-0001-one.md");
@@ -307,7 +389,7 @@ class DocumentStoreTest {
         void aFieldThePolicyNamesIsAToolFieldOfItsOwn() throws IOException {
             var fields = new ArrayList<>(StorePolicy.STORE_FIELDS);
             fields.add("summary");
-            policy = new StorePolicy(fields, policy.frozen(), policy.lint());
+            policy = new StorePolicy(fields, policy.frozen(), policy.lint(), policy.owners());
             store().create(note("One", List.of(), Map.of("summary", "short"), "Body.\n",
                     workspace.root().resolve("notes")));
             var path = workspace.root().resolve("notes/NOTE-0001-one.md");
@@ -428,7 +510,7 @@ class DocumentStoreTest {
 
         @Test
         void aChangedAnchorIsAWarningInADocumentThePolicyCallsFrozen() throws IOException {
-            policy = new StorePolicy(StorePolicy.STORE_FIELDS, fm -> true, policy.lint());
+            policy = new StorePolicy(StorePolicy.STORE_FIELDS, fm -> true, policy.lint(), policy.owners());
             var store = store();
             store.create(note("Anchored", List.of(), Map.of("evidence", List.of(Map.of("path", "legacy.c"))),
                     "Body.\n", workspace.root().resolve("notes")));
@@ -443,7 +525,7 @@ class DocumentStoreTest {
         @Test
         void thePolicysRulesRunAfterTheRefChecksAndBeforeTheAnchors() throws IOException {
             policy = new StorePolicy(StorePolicy.STORE_FIELDS, policy.frozen(), (stored, frozen) -> List.of(
-                    DocumentIssue.error(stored.entry().handle().toString(), "rule: frozen=" + frozen)));
+                    DocumentIssue.error(stored.entry().handle().toString(), "rule: frozen=" + frozen)), policy.owners());
             var store = store();
             store.create(note("Anchored", List.of(), Map.of("evidence", List.of(Map.of("path", "legacy.c"))),
                     "Body.\n", workspace.root().resolve("notes")));
@@ -461,14 +543,48 @@ class DocumentStoreTest {
         }
 
         @Test
-        void aHandEditedHandleRefIsAWarning() throws IOException {
+        void aHandleInIdLintsClean() throws IOException {
             var store = store();
             var stored = createNote(store, "Note");
             var path = workspace.root().resolve(stored.entry().path());
             Files.writeString(path, Files.readString(path).replace("refs: []",
-                    "refs:\n- {id: NOTE-0001, rel: depends-on}"));
+                    "refs:\n- {id: NOTE-0001, rel: depends-on}\n- {id: MEMO-0001, rel: depends-on}"));
+            assertEquals(List.of(), store.lint(store.read("NOTE-0001")));
+        }
+
+        @Test
+        void refsAcrossStoresAreCheckedThroughTheirOwners() throws IOException {
+            var store = store();
+            var stored = createNote(store, "Note");
+            var path = workspace.root().resolve(stored.entry().path());
+            Files.writeString(path, Files.readString(path).replace("refs: []", """
+                    refs:
+                    - {id: NOTE-0009, rel: depends-on}
+                    - {id: MEMO-0009, rel: depends-on}
+                    - {id: MEMO-0001, rel: depends-on, handle: MEMO-0007}
+                    - {id: MEMO-0002, rel: depends-on}"""));
+
             var issues = store.lint(store.read("NOTE-0001"));
-            assertEquals(Severity.WARNING, issues.get(0).severity());
+
+            assertEquals(List.of(
+                    DocumentIssue.error("NOTE-0001", "refs names NOTE-0009, which is no Document in the store."),
+                    DocumentIssue.error("NOTE-0001", "refs names MEMO-0009, which is no Document in at-memos's store."),
+                    DocumentIssue.warning("NOTE-0001", "refs names MEMO-0001 with the handle MEMO-0007, but its Handle "
+                            + "is MEMO-0001."),
+                    DocumentIssue.info("NOTE-0001", "refs names MEMO-0002, resolved by a Stub Owner (at-memos).")),
+                    issues);
+        }
+
+        @Test
+        void resolveAnswersFromTheIndexAloneInTheOrderGiven() {
+            var store = store();
+            var one = createNote(store, "One");
+            String id = one.entry().id().toString();
+            assertEquals(List.of(
+                            new Resolution("NOTE-0001", id, "NOTE-0001", "note", "One", "draft", false),
+                            Resolution.missing("MEMO-0001"), Resolution.missing("NOTE-0002"),
+                            new Resolution(id, id, "NOTE-0001", "note", "One", "draft", false)),
+                    store.resolve(List.of("NOTE-0001", "MEMO-0001", "NOTE-0002", id)));
         }
 
         @Test

@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Transformation Brief: the human-authored first input of every Transformation Plan (kind, goals, constraints, target stack, target architecture).",
   "x-prefix": "BRIEF",
+  "x-owner": "at-doc",
   "properties": {
     "status": {"$ref": "#/$defs/lifecycle-status"},
     "kind": {

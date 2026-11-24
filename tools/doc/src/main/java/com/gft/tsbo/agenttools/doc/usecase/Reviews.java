@@ -123,13 +123,16 @@ public final class Reviews {
         return result;
     }
 
-    /** The ids of the {@code reviews} refs in a Review Report's frontmatter, as stored. */
+    /**
+     * The Tasks the {@code reviews} refs in a Review Report's frontmatter name: by the {@code handle} a ref carries,
+     * else by its {@code id} as stored.
+     */
     static List<String> reviewed(Map<String, Object> frontmatter) {
         var ids = new ArrayList<String>();
         if (frontmatter.get("refs") instanceof List<?> refs) {
             for (var ref : refs) {
                 if (ref instanceof Map<?, ?> m && REL.equals(m.get("rel")) && m.get("id") instanceof String id) {
-                    ids.add(id);
+                    ids.add(m.get("handle") instanceof String handle ? handle : id);
                 }
             }
         }

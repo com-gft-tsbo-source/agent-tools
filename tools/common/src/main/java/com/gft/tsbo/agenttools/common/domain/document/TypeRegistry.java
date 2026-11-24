@@ -32,6 +32,8 @@ public final class TypeRegistry {
     }
 
     public static final String COMMON_FILE = "document.schema.json";
+    /** The owner of a Workspace type: the only Executable that stores Workspace types. */
+    public static final String WORKSPACE_OWNER = "at-doc";
     public static final String DEFS_FILE = "defs.schema.json";
     private static final Pattern TYPE_FILE = Pattern.compile("([a-z][a-z0-9-]*)\\.schema\\.json");
     private static final Pattern EXT_FILE = Pattern.compile("([a-z][a-z0-9-]*)\\.ext-([a-z0-9-]+)\\.schema\\.json");
@@ -70,8 +72,21 @@ public final class TypeRegistry {
         return types.values();
     }
 
-    /** @throws TypeLoadException listing every conflict found */
-    public static TypeRegistry build(List<SchemaFile> files) {
+    /** The Executable owning the type ({@code x-owner}): the one whose store keeps it and answers for its refs. */
+    public Optional<String> owner(String type) {
+        return type(type).map(DocumentType::owner);
+    }
+
+    /** The types the executable owns, in load order. */
+    public List<DocumentType> ownedBy(String executable) {
+        return types.values().stream().filter(t -> t.owner().equals(executable)).toList();
+    }
+
+    /**
+     * @param installed the executables of the installed Tools; a type owned by any other is refused
+     * @throws TypeLoadException listing every conflict found
+     */
+    public static TypeRegistry build(List<SchemaFile> files, Set<String> installed) {
         var violations = new ArrayList<String>();
         Map<String, Object> defs = Map.of();
         Map<String, Object> common = null;
@@ -121,7 +136,12 @@ public final class TypeRegistry {
             var matcher = TYPE_FILE.matcher(file.fileName());
             matcher.matches();
             var tree = resolve(file.tree(), defs, file.fileName(), violations);
-            var builder = new Builder(matcher.group(1), commonTree, tree, file.fileName(), violations);
+            var builder = new Builder(matcher.group(1), commonTree, tree, file.fileName(), file.builtIn(),
+                    violations);
+            if (builder.owner != null && !installed.contains(builder.owner)) {
+                violations.add(file.fileName() + ": x-owner '" + builder.owner + "' is not installed; no Tool "
+                        + "declares that executable.");
+            }
             if (builder.prefix != null) {
                 var other = prefixes.putIfAbsent(builder.prefix, builder.name);
                 if (other != null) {
@@ -187,6 +207,7 @@ public final class TypeRegistry {
     private static final class Builder {
         final String name;
         final String prefix;
+        final String owner;
         final String description;
         final Map<String, Object> properties = new LinkedHashMap<>();
         final Set<String> required = new LinkedHashSet<>();
@@ -195,7 +216,7 @@ public final class TypeRegistry {
         final Set<String> ownFields;
         final List<String> violations;
 
-        Builder(String name, Map<String, Object> common, Map<String, Object> tree, String file,
+        Builder(String name, Map<String, Object> common, Map<String, Object> tree, String file, boolean builtIn,
                 List<String> violations) {
             this.name = name;
             this.violations = violations;
@@ -215,6 +236,20 @@ public final class TypeRegistry {
                 violations.add(file + ": x-prefix must be an upper-case Handle prefix such as 'SPEC', not '"
                         + rawPrefix + "'.");
             }
+            Object rawOwner = tree.get("x-owner");
+            if (rawOwner == null && !builtIn) {
+                owner = WORKSPACE_OWNER;
+            } else if (!(rawOwner instanceof String o) || !o.startsWith("at-")) {
+                owner = null;
+                violations.add(file + ": x-owner must name the executable that owns the type, such as 'at-doc', "
+                        + "not '" + rawOwner + "'.");
+            } else if (!builtIn && !o.equals(WORKSPACE_OWNER)) {
+                owner = null;
+                violations.add(file + ": x-owner '" + o + "': only " + WORKSPACE_OWNER + " stores Workspace types; "
+                        + "drop x-owner or name " + WORKSPACE_OWNER + ".");
+            } else {
+                owner = o;
+            }
             addRels(tree, file);
         }
 
@@ -225,6 +260,10 @@ public final class TypeRegistry {
             }
             if (tree.containsKey("x-prefix")) {
                 violations.add(file + ": a Type Extension may not set x-prefix.");
+            }
+            if (tree.containsKey("x-owner")) {
+                violations.add(file + ": a Type Extension may not set x-owner; it takes the owner of '" + name
+                        + "'.");
             }
             map(tree.get("properties")).forEach((field, schema) -> {
                 if (ownFields.contains(field)) {
@@ -280,7 +319,7 @@ public final class TypeRegistry {
             // check names undeclared fields with the schemas consulted, so the checked schema stays open
             var open = new LinkedHashMap<>(tree);
             open.remove("additionalProperties");
-            return new DocumentType(name, prefix, description, SchemaTrees.toSchema(open), rels, sources, tree);
+            return new DocumentType(name, prefix, owner, description, SchemaTrees.toSchema(open), rels, sources, tree);
         }
     }
 

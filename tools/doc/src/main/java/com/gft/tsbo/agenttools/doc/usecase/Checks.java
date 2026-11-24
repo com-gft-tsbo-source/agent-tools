@@ -71,7 +71,8 @@ public final class Checks {
                 var entry = index.find(document)
                         .orElseThrow(() -> new ToolException(Problem.notFound("No Document " + document + ".")));
                 if (!scope.includes(entry.type())) {
-                    throw ToolException.usage(scope.refusal(entry.handle().toString(), entry.type(), "lint"));
+                    throw ToolException.usage(scope.refusal(entry.handle().toString(), entry.type(),
+                            Writes.owner(store, entry.type()), "lint"));
                 }
                 entries.add(entry);
             }
@@ -95,7 +96,6 @@ public final class Checks {
     List<DocumentIssue> issues(DocumentStore.Stored stored, DocumentIndex index) {
         var handle = stored.entry().handle().toString();
         var issues = new ArrayList<>(store.lint(stored));
-        issues.addAll(unresolvedRefs(handle, stored.document().frontmatter(), index));
         if (Reviews.TYPE.equals(stored.entry().type())) {
             issues.addAll(reviewedTask(handle, stored.document().frontmatter()));
             issues.addAll(secondOpenReport(stored.entry(), index));
@@ -301,27 +301,6 @@ public final class Checks {
         }
     }
 
-    /**
-     * Refs to a type kept in the doc Tool's store must name a Document there; refs to another Tool's types (Tasks,
-     * Runs) are checked by form only, by {@link DocumentStore#lint}.
-     */
-    private List<DocumentIssue> unresolvedRefs(String handle, Map<String, Object> fm, DocumentIndex index) {
-        var issues = new ArrayList<DocumentIssue>();
-        if (!(fm.get("refs") instanceof List<?> refs)) {
-            return issues;
-        }
-        for (var ref : refs) {
-            if (!(ref instanceof Map<?, ?> m) || !(m.get("id") instanceof String id)) {
-                continue;
-            }
-            var type = store.types().typeOf(id);
-            if (type.isPresent() && Scope.stored(type.get().name()) && index.find(id).isEmpty()) {
-                issues.add(DocumentIssue.error(handle, "refs names " + id + ", which is no Document in the store."));
-            }
-        }
-        return issues;
-    }
-
     /** The type a file belongs to by its directory, {@code docs/<type>/}. */
     private static String directoryType(String path) {
         var parent = Path.of(path).getParent();
@@ -338,15 +317,18 @@ public final class Checks {
             views.add(view);
         }
         long errors = issues.stream().filter(i -> i.severity() == Severity.ERROR).count();
-        long warnings = issues.size() - errors;
+        long warnings = issues.stream().filter(i -> i.severity() == Severity.WARNING).count();
+        long infos = issues.stream().filter(i -> i.severity() == Severity.INFO).count();
         if (errors > 0) {
             throw new ToolException(Problem.rejected(count(errors, "error") + " and " + count(warnings, "warning")
-                    + " " + where + ".").with("errors", errors).with("warnings", warnings).with("issues", views));
+                    + " " + where + ".").with("errors", errors).with("warnings", warnings).with("infos", infos)
+                    .with("issues", views));
         }
         var result = new LinkedHashMap<String, Object>();
         result.put("documents", (long) documents);
         result.put("errors", errors);
         result.put("warnings", warnings);
+        result.put("infos", infos);
         result.put("issues", views);
         return result;
     }

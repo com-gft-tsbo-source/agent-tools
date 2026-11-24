@@ -14,6 +14,7 @@
 
   <modules>
     <module>tools/common</module>
+    <module>tools/prompt-runner</module>
     <module>tools/hello</module>
     <module>tools/task</module>
     <module>tools/template</module>
@@ -60,6 +61,11 @@
       <dependency>
         <groupId>com.gft.tsbo.agenttools</groupId>
         <artifactId>doc</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.gft.tsbo.agenttools</groupId>
+        <artifactId>prompt-runner</artifactId>
         <version>${project.version}</version>
       </dependency>
 

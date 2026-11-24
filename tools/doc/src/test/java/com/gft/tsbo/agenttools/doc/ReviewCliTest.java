@@ -111,7 +111,7 @@ class ReviewCliTest {
             assertEquals("Review of T-0013", fm.get("title"));
             assertEquals("draft", fm.get("status"));
             assertEquals("agent:reviewer", fm.get("author"));
-            assertEquals(List.of(Map.of("id", T13, "rel", "reviews")), fm.get("refs"));
+            assertEquals(List.of(Map.of("id", T13_ID, "rel", "reviews", "handle", T13)), fm.get("refs"));
             assertEquals("approved", fm.get("verdict"));
             var text = Files.readString(ws.resolve((String) result.get("path")));
             assertTrue(text.endsWith(APPROVED), text);
@@ -255,13 +255,13 @@ class ReviewCliTest {
         }
 
         @Test
-        void aReportByTaskIdIsLinkedToThatId() throws IOException {
+        void aReportByTaskIdIsLinkedByTheHandleItsRefCarries() throws IOException {
             var report = (String) ok("at-review", "create", "--task", T13_ID, "--verdict", "approved")
                     .get("handle");
 
             ok("at-review", "submit", report, "--revision", "1");
 
-            assertTrue(FakeTaskModule.calls().contains("review.submit " + T13_ID + " " + report),
+            assertTrue(FakeTaskModule.calls().contains("review.submit " + T13 + " " + report),
                     FakeTaskModule.calls().toString());
         }
 
@@ -310,6 +310,7 @@ class ReviewCliTest {
         void approveNeverCallsAtTask() {
             var report = report("approved");
             FakeTaskModule.reset();
+            FakeTaskModule.task(T13, T13_ID, "in-review");
 
             ok("at-review", "approve", report, "--revision", "1");
 
@@ -346,7 +347,8 @@ class ReviewCliTest {
             var report = genericReport("T-0014");
 
             assertEquals("draft", fm(report).get("status"));
-            assertEquals(List.of(Map.of("id", "T-0014", "rel", "reviews")), fm(report).get("refs"));
+            assertEquals(List.of(Map.of("id", "T-01M7MWR2BA5AAF4ZFV9R4MQZ5M", "rel", "reviews", "handle", "T-0014")),
+                    fm(report).get("refs"));
             assertEquals(List.of(), lint("at-doc", report));
             ok("at-doc", "revise", report, "--revision", "1");
             assertEquals("review", ok("at-doc", "submit", report, "--revision", "1").get("status"));
@@ -483,13 +485,14 @@ class ReviewCliTest {
             assertTrue(lint("at-doc", report).contains("error: has no 'reviews' reference to a Task."),
                     lint("at-doc", report).toString());
 
-            edit(report, "    rel: depends-on", "    rel: reviews\n  - id: T-0014\n    rel: reviews");
+            edit(report, "    rel: depends-on\n    handle: T-0013", "    rel: reviews\n    handle: T-0013\n"
+                    + "  - id: T-0014\n    rel: reviews");
             assertTrue(lint("at-review", report).contains("error: has 2 'reviews' references; a Review Report "
                     + "reviews one Task."), lint("at-review", report).toString());
 
             ok("at-doc", "create", "--type", "analysis", "--title", "Parser");
             edit(report, "  - id: T-0014\n    rel: reviews\n", "");
-            edit(report, "id: T-0013", "id: ANALYSIS-0001");
+            edit(report, "id: " + T13_ID + "\n    rel: reviews\n    handle: T-0013", "id: ANALYSIS-0001\n    rel: reviews");
             assertTrue(lint("at-doc", report).contains("error: its 'reviews' reference names ANALYSIS-0001, "
                     + "which is no Task."), lint("at-doc", report).toString());
         }

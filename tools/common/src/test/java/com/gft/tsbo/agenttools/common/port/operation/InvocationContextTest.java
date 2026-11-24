@@ -78,6 +78,11 @@ class InvocationContextTest {
             public Map<String, String> graphClasses() {
                 return Map.of();
             }
+
+            @Override
+            public java.util.Set<String> executables() {
+                return java.util.Set.of();
+            }
         };
     }
 

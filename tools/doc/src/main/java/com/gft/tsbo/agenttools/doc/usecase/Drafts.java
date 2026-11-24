@@ -74,8 +74,8 @@ public final class Drafts {
         var type = types.type(draft.type()).orElseThrow(() -> ToolException.usage("Unknown Document Type '"
                 + draft.type() + "'; known are " + new TreeSet<>(types.types().stream().map(DocumentType::name)
                         .toList()) + "."));
-        if (!scope.covers(type.name())) {
-            throw ToolException.usage(scope.refusal(type.name(), "create"));
+        if (!scope.covers(type.name(), type.owner())) {
+            throw ToolException.usage(scope.refusal(type.name(), type.owner(), "create"));
         }
         var reserved = new TreeSet<>(draft.fields().keySet());
         reserved.retainAll(RESERVED);
@@ -91,15 +91,16 @@ public final class Drafts {
                 throw ToolException.usage("--ref " + e.getMessage());
             }
         }
-        var index = store.index();
+        var ids = refs.stream().map(r -> String.valueOf(r.get("id"))).toList();
+        var answers = store.references().resolve(ids);
         var missing = new ArrayList<String>();
-        for (var ref : refs) {
-            String id = String.valueOf(ref.get("id"));
+        for (var id : ids) {
             var target = types.typeOf(id);
             if (target.isEmpty()) {
                 missing.add(id + " is no Handle or Document ID of a known type");
-            } else if (Scope.stored(target.get().name()) && index.find(id).isEmpty()) {
-                missing.add(id + " is no Document in the store");
+            } else if (answers.get(id).isMissing()) {
+                missing.add(id + " is no Document in " + (Scope.stored(target.get().owner()) ? "the store"
+                        : target.get().owner() + "'s store"));
             }
         }
         if (!missing.isEmpty()) {

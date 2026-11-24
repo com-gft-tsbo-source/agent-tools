@@ -24,12 +24,15 @@ import java.util.Optional;
  * @param objects     {@code x-cli-objects: true}: returns Tasks, Groups or Documents, so it takes
  *                    {@code --format fields:} and {@code print:}
  * @param agent       {@code x-agent: true}: an Agent Command, the only kind Prompt Templates may use
+ * @param leaf        {@code x-leaf: true}: calls no other Tool, so it may be called while its executable is already
+ *                    in the chain of calls
  * @param executable  the executable the operation is seen from ({@link #in}), or {@code null} for the contract's view
  */
 public record Operation(String id, String method, String path, String summary, String description,
                         List<String> tags, List<Parameter> parameters, Schema body, boolean bodyRequired,
                         Map<String, List<String>> responses, String stream, Schema result, String text,
-                        String fence, String lines, boolean objects, boolean agent, String executable) {
+                        String fence, String lines, boolean objects, boolean agent, boolean leaf,
+                        String executable) {
 
     public static final String STREAM_NDJSON = "ndjson";
 
@@ -42,7 +45,7 @@ public record Operation(String id, String method, String path, String summary, S
     /** The operation as {@code executable} exposes it, which decides its {@link #words()}. */
     public Operation in(String executable) {
         return new Operation(id, method, path, summary, description, tags, parameters, body, bodyRequired, responses,
-                stream, result, text, fence, lines, objects, agent, executable);
+                stream, result, text, fence, lines, objects, agent, leaf, executable);
     }
 
     /**
