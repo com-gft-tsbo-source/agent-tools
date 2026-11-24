@@ -15,6 +15,8 @@ Facts found while detailing: a reviewer today uses `at-doc create --type review-
 
 ## Resolution
 
+> Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): `create` stamps the Task's revision on the `reviews` ref (item 4); `submit` checks that pin before it moves the report out of `draft` and passes the report's revision to `at-task review submit` (item 5).
+
 > Amended by [Fixing the P2 doc drift](072-fixing-the-p2-doc-drift.md): in item 3, `show` takes no `--filter`, as [Filter Expressions](049-filter-expressions.md) item 7 decides for every `show` and the contract does; only `list` takes it.
 
 > Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): `at-review` is a Frontend without Agent Commands and `at-doc` writes Review Reports too (items 2 and 3); "one open Review Report per Task" is also a lint error; the draft hint of `at-task review submit` names `at-doc submit` again (item 8).

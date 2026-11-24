@@ -18,6 +18,8 @@ How do humans and Agents manage Groups through `at-task` beyond `group.add` / `g
 
 ## Resolution
 
+> Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): `group update` raises the revision of every member Task whose rendered definition changes.
+
 > Amended by [Filter Expressions](049-filter-expressions.md): `list` and `group list` filter with `--filter '<expr>'` instead of `--status` and `--group`.
 
 > Amended by [Limiting list output](027-limiting-list-output.md): `list` and `group list` take `--limit n` and, with it, `--offset m`. `list` counts Tasks across Groups, and a Group's `total` still counts all of its matching Tasks.

@@ -8,6 +8,8 @@
 
 **In between** ([Listing and linting by name](tickets/078-listing-and-linting-by-name.md), T-0050 before T-0035): `at-task list` hides finished entries unless `--all`; `at-task lint` and `at-template lint` take what to lint by name.
 
+**In between** ([Pinning what a ref was read at](tickets/083-pinning-what-a-ref-was-read-at.md), T-0051–T-0054 after T-0037, before T-0038): `reviews` refs and refs to a draft Document carry a Pin of the revision their writer read; writes, `lint` and `review submit` check it; `group update` raises the revisions of the Tasks it re-renders; `finish` approves only the draft Findings of the current round.
+
 **Deferred from the P2 review** ([P2 review](reviews/phase-2-review.md), findings 17, 18, 21), each done by the Task that makes it true: "Snapshot" and "effective schema" in `CONTEXT.md` (deliverable 1); the `roadmap` Tool with `at-roadmap` in the Tools table of `architecture/README.md` (deliverable 5); the `plugins/core/` and `plugins/framework/` lines of its layout in line with what P2b builds (deliverable 11).
 
 ## Deliverables
@@ -28,7 +30,7 @@
 ## Done when
 
 1. `task` and `doc` pass their tests on the neutral store, the Readiness and the Lease of `common`; their behaviour is unchanged; `DocumentStore`, `FieldKind` and `GraphStyles` name no Tool's types or states.
-2. Every Tool resolves refs across stores through `References` and the owners' `resolve`; `at-doc lint` reports a ref to a missing Task; a ref to a Run lints as an info; existing Handle refs still lint clean.
+2. Every Tool resolves refs across stores through `References` and the owners' `resolve`; `at-doc lint` reports a ref to a missing Task; a ref to a Run lints as an info; existing Handle refs still lint clean. A Review Report whose `reviews` Pin is stale is refused by `review submit` (exit 4), and `lint` warns about a stale Pin of an open Document.
 3. `at-roadmap` exists, passes the startup contract checks, and its commands behave as 059 decides, including the `part-of` rule, the refused cycles, the stops, the refusals and the Lease renewal.
 4. `at-roadmap import` imports wayfinder Markdown atomically.
 5. `at-doc` creates, lints and submits a Research Note with a ref to a ticket.
