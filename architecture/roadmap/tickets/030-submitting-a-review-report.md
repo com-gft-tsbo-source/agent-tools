@@ -16,6 +16,8 @@ blocked_by: [7, 23]
 
 ## Resolution
 
+> Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): `review submit` takes the Review Report's `--revision` and refuses a report whose `reviews` pin differs from the Task's revision (exit 4) or that has none (exit 5).
+
 > Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): the draft refusal names `at-doc submit <Handle> --revision n` again, the Agent's path (item 1).
 
 > Amended by [The review Executable](053-the-review-executable.md): the draft refusal names `at-review submit <Handle> --revision n`, which submits the Review Report and links it in one command (item 1).

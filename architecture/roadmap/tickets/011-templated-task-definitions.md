@@ -13,6 +13,8 @@ Change request from the human: Task definitions themselves may use JMustache tem
 
 ## Resolution
 
+> Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): `group update` raises the revision of every member Task whose rendered definition changes, with a History entry.
+
 > Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): `redo` and `reopen` take `--to draft|open`, default `open`.
 
 > Amended by [Group descriptions as templates](074-group-descriptions-as-templates.md): a Group's description is rendered too, when `at-template render --task` builds the Prompt, against the Prompt's data incl. `task.labels`.

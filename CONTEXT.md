@@ -115,6 +115,10 @@ _Avoid_: link, dependency
 A pointer from a Document to a location in source code that is not a Document (a file, optionally a line range), fixed by a content hash so it can be detected as stale.
 _Avoid_: source link, citation
 
+**Pin**:
+The revision of a ref's target that the ref's writer read, kept on the ref so that a later change of the target shows as a stale Pin; carried by `reviews` refs and refs to a draft Document, renewed only deliberately.
+_Avoid_: version lock, snapshot ref
+
 **Confidence**:
 How well a claim is backed: observed (seen in the sources), inferred (derived from observations) or hypothesis (assumed, unconfirmed).
 _Avoid_: certainty, probability

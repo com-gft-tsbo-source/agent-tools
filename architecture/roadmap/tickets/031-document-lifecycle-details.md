@@ -20,6 +20,8 @@ blocked_by: [6, 16, 23, 29, 30]
 
 ## Resolution
 
+> Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): beside `revision`, a Document has the revision of its last content write, which transitions do not raise; a pin on it is stale only below that (item 7).
+
 > Amended by [Supersede chains and the written state](034-supersede-chains-and-written-state.md): approving a successor flips its whole `supersedes` chain and folds the predecessors' hand edits in (a Tool-field edit refuses it); `DocumentStore` records the written state for every store, only the doc Tool checks it; the commands take `<document>` and `--revision`.
 
 Grilled with the human before T-0005 started. Amends [Document identity and types](006-document-identity-and-types.md) (lifecycle: `approve` from `draft`, superseding a `draft` or `review`) and [Spec/ADR tool and document store](023-spec-adr-tool-and-document-store.md) (items 5 and 7). No new term, no ADR.

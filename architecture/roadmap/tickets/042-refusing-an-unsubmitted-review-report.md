@@ -18,6 +18,8 @@ Detailing T-0015 ([Submitting a Review Report](030-submitting-a-review-report.md
 
 ## Resolution
 
+> Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): after the status, `review submit` checks the Review Report's `--revision` and its `reviews` pin against the Task's revision (item 3).
+
 > Amended by [Expressive Executables for humans](054-expressive-executables-for-humans.md): the message names `at-doc submit` again (item 4).
 
 > Amended by [The review Executable](053-the-review-executable.md): the message names `at-review submit` instead of `at-doc submit` (item 4).
