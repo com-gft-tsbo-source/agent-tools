@@ -8,6 +8,7 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
@@ -191,25 +192,18 @@ final class Transitions {
             throw new ToolException(Problem.rejected(t.handle() + " is not ready.").with("reasons", reasons));
         }
         // One instant for both, so the snapshot's key can be found again from started.
-        String started = context.now();
+        Instant now = context.clock().instant();
+        String started = Timestamps.format(now);
         var enriched = snapshotEnriched(t, run != null ? run : t.handle() + "-" + started.replaceAll("[-:]", ""),
                 order);
         // The revisions before the first start; a later Run only needs the targets to exist (Outputs as a contract).
         boolean record = !t.fm().containsKey("enriched") && !enriched.isEmpty()
                 && !History.finishedOnce(context.tasks().read(t.id()).document().body());
         return change(t, revision, "started", fm -> {
-            fm.put("status", TaskState.IN_PROGRESS.text());
             if (record) {
                 fm.put("enriched", enriched);
             }
-            fm.put("started", started);
-            fm.put("lease-until", Timestamps.format(context.clock().instant()
-                    .plus(Duration.ofMinutes(context.settings().leaseMinutes()))));
-            if (run != null) {
-                fm.put("run", run);
-            } else {
-                fm.remove("run");
-            }
+            TaskListContext.LEASE.claim(fm, run, now, Duration.ofMinutes(context.settings().leaseMinutes()));
         });
     }
 
@@ -255,9 +249,7 @@ final class Transitions {
         String history = "finished" + (summary == null ? "" : ": " + summary) + (review ? "; waiting for review" : "");
         return change(t, t.revision(), history, fm -> {
             fm.put("status", (review ? TaskState.IN_REVIEW : TaskState.DONE).text());
-            fm.remove("run");
-            fm.remove("started");
-            fm.remove("lease-until");
+            TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
         });
     }
@@ -364,23 +356,19 @@ final class Transitions {
 
     /** A Failed Run: attempts raised, back to open, the violations in the History; a Blocker above the limit. */
     private void failedRun(Entry t, List<String> violations) {
-        long attempts = t.counter("attempts") + 1;
         long limit = context.settings().attemptsLimit();
+        var released = new Lease.Released[1];
         context.tasks().update(t.id(), t.revision(), context.edited(t, "failed run: " + String.join(" ", violations),
                 fm -> {
-                    fm.put("status", TaskState.OPEN.text());
-                    fm.put("attempts", attempts);
-                    fm.remove("run");
-                    fm.remove("started");
-                    fm.remove("lease-until");
-                    if (attempts > limit) {
+                    released[0] = TaskListContext.LEASE.release(fm, "failed", limit);
+                    if (released[0].overLimit()) {
                         fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), "at-task",
-                                "Failed " + attempts + " times; last: " + String.join(" ", violations)));
+                                "Failed " + released[0].attempts() + " times; last: " + String.join(" ", violations)));
                     }
                 }, null, false));
         var problem = Problem.rejected("The outputs of " + t.handle() + " fail their checks; this Run failed.")
-                .with("violations", violations).with("attempts", attempts);
-        throw new ToolException(attempts > limit ? problem.with("blocked", true) : problem);
+                .with("violations", violations).with("attempts", released[0].attempts());
+        throw new ToolException(released[0].overLimit() ? problem.with("blocked", true) : problem);
     }
 
     private List<Map<String, Object>> withBlocker(List<Map<String, Object>> blockers, String raisedBy,
@@ -391,11 +379,9 @@ final class Transitions {
     private void raiseBlocker(Entry t, String raisedBy, String question) {
         context.tasks().update(t.id(), t.revision(), context.edited(t, "blocker raised: " + question, fm -> {
             fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), raisedBy, question));
-            if (TaskState.IN_PROGRESS.text().equals(fm.get("status"))) {
+            if (TaskListContext.LEASE.claimed(fm)) {
                 fm.put("status", TaskState.OPEN.text());
-                fm.remove("run");
-                fm.remove("started");
-                fm.remove("lease-until");
+                TaskListContext.LEASE.end(fm);
             }
         }, null, false));
     }

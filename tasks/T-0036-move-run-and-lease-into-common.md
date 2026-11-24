@@ -3,10 +3,10 @@ id: T-01M841PC8JHXZGB71XZ7NQDSMH
 handle: T-0036
 type: task
 title: Move Run and Lease into common
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-23T11:12:09.509495100Z
-updated: 2026-11-24T11:00:51.557087400Z
+updated: 2026-11-24T11:16:03.657046300Z
 author: agent:meta
 refs:
   - id: T-01M841PA82W49S9J7F7CZERZZ9
@@ -56,3 +56,8 @@ The human runs 'Detail T-0036' before 'Work on T-0036' ([Detailing P2b](architec
 
 - 2026-11-23T11:12:09.490974200Z agent:meta — created
 - 2026-11-24T11:00:51.557087400Z agent:meta — updated description, inputs, outputs
+- 2026-11-24T11:07:30.882405600Z agent:coder [open → in-progress] — started
+- 2026-11-24T11:09:14.244025800Z agent:coder — common.usecase.Lease and LeaseTest written test-first (claim, expiry, release, checks, end, renew); green.
+- 2026-11-24T11:11:37.117992600Z agent:coder — task claims, ends and releases through common's Lease (TaskListContext.LEASE): Recovery.release/releaseExpired/recover, Transitions.start/finish/failedRun/raiseBlocker; Blocker wording kept in task; tools/CLAUDE.md updated; mvn verify green, task tests unchanged.
+- 2026-11-24T11:11:39.937382100Z agent:coder [in-progress → in-review] — finished: Run and Lease live in common.usecase.Lease (claim, expired, checkRelease, release, end, renew; Fields per type) with LeaseTest, and task's Recovery and Transitions go through it unchanged in behaviour; beyond the outputs, review Recovery.java, Transitions.java (start, finish, failedRun, raiseBlocker) and TaskListContext.LEASE.; waiting for review
+- 2026-11-24T11:16:03.657046300Z human:tsbo [in-review → done] — approved in REVIEW-0040
