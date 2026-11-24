@@ -79,8 +79,12 @@ paths:
         Set, Loop or Run is refused (exit 2) naming the Executable that writes it. The body is the type's skeleton (<ws>/.agent-tools/types/<type>.body.md,
         else the built-in one; empty without one) with {{.title}} filled in; edit the draft in the file. Each ref
         is resolved through the owner of its type and stored as {id, rel, handle} (the Document ID and Handle); a
-        ref a Stub Owner answers stays as given. A ref to a Document its owner does not know or a break of the
-        type's schema is rejected (exit 5) and nothing is written; at-doc schema <type> shows the fields.
+        ref a Stub Owner answers stays as given. A reviews ref to a Task and a ref to a draft Document get a Pin,
+        {id, rel, handle, revision}: the target's revision now, or the one given as <Handle>@<n>, which pins what
+        you read; any ref to a Document may carry one. A ref to a Document its owner does not know, an invalid Pin
+        (above the target's revision, on a Stub Owner's ref, on a ref other than reviews to a Task) or a break of
+        the type's schema is rejected (exit 5) and nothing is written; at-doc schema <type> shows the fields.
+        A Pin whose target moved since is reported in stale-pins and does not stop the write.
       requestBody:
         required: true
         content:
@@ -145,9 +149,11 @@ paths:
       x-leaf: true
       summary: Answer refs to the Documents of the store, from its index alone.
       description: |
-        Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status}; otherwise
-        {ref, missing: true}, a ref to another Tool's type too. Other Tools call it to resolve refs into the
-        doc store; it calls no Tool.
+        Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status, revision,
+        content-revision}; otherwise {ref, missing: true}, a ref to another Tool's type too. content-revision is
+        the revision of the Document's last content write, which transitions do not raise; a Document written
+        before content revisions answers its revision. Other Tools call it to resolve refs into the doc store; it
+        calls no Tool.
       parameters:
         - name: refs
           in: query
@@ -159,7 +165,7 @@ paths:
             items: {type: string}
       responses:
         '200':
-          description: '{results: [{ref, id, handle, type, title, status} | {ref, missing}]}, one per ref in the order given.'
+          description: '{results: [{ref, id, handle, type, title, status, revision, content-revision} | {ref, missing}]}, one per ref in the order given.'
           content:
             application/json:
               schema: {type: object}
@@ -174,6 +180,9 @@ paths:
         Without arguments, the whole store, including files that could not be indexed (no identity, duplicate
         Handle). Checks the effective schema, that refs resolve through the owner of their type (a missing
         target is an error, a handle that no longer names it a warning, a ref a Stub Owner answers an info),
+        Pins (stale-pin, a warning on a draft or reviewed Document whose pinned target moved since: a Document's
+        content revision, a Task's revision above the pin; none on a frozen one; an error for a pin above the
+        target's revision, on a Stub Owner's ref, or on a ref other than reviews to a Task),
         declared rels, body link names, Evidence Anchors (stale-evidence; an error on drafts, a warning
         otherwise), evidence pointing at Documents and Finding Kinds (kind-mismatch, the same severities as
         stale-evidence). A Review Report has exactly one reviews ref, to a Task, and a Task
@@ -257,8 +266,10 @@ paths:
       summary: Record the hand edits of a draft as a new revision; without one nothing changes.
       description: |
         Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
-        revision + 1. Only for a draft without an open successor; a frozen one is refused (exit 5). After a
-        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
+        revision + 1, and content-revision with it. A ref added since the last write gets a Pin as on create; an
+        existing Pin is never renewed: edit its revision (or write <Handle>@<n> as its id) to renew it, then
+        revise. An invalid Pin is rejected (exit 5). Only for a draft without an open successor; a frozen one is refused (exit 5). After a
+        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -273,7 +284,7 @@ paths:
       summary: Submit a draft for review (draft to review), recorded in submitted.
       description: |
         Refused (exit 5) on the errors lint reports for the Document, e.g. stale-evidence, with the issues in the
-        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
+        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -289,7 +300,7 @@ paths:
         Refused (exit 5) on the errors lint reports for the Document, e.g. a hand edit after submit. Every
         Document behind it in its supersedes chain that is not superseded yet becomes superseded, naming its
         direct successor; a hand edit of a Tool field in one of them refuses the approve and nothing is written.
-        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -302,7 +313,7 @@ paths:
       tags: [at-doc]
       summary: Send a reviewed Document back to draft, recorded in reworked.
       description: |
-        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -316,10 +327,11 @@ paths:
       summary: Start a new draft that supersedes a draft, reviewed or approved Document.
       description: |
         The new draft gets a new Handle and copies title, refs, evidence, the type's own fields and the body, plus
-        a supersedes ref; its author is the caller. The old Document stays as it is, frozen, and becomes
+        a supersedes ref; its author is the caller. The refs keep their Pins as they are and get no new ones. The
+        old Document stays as it is, frozen, and becomes
         superseded only when the new one is approved. One open successor at a time: a second one is refused
         (exit 5, naming it). Evidence Anchors are copied with their hashes, so a stale one rejects the
-        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
+        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -337,9 +349,11 @@ paths:
         A taken or missing Handle gets the next free one (renumbered names the one given); refs and relative
         body links among the source's files follow, other relative links are rewritten to stay valid from
         docs/<type>/. The source stays where it is. A source holding a type of another Tool is refused as a
-        whole (exit 2, naming each file and the Executable that writes it). A file without frontmatter or type, with an id or
-        revision of its own, with a ref to a missing Document or breaking its type's schema rejects the import
-        (exit 5, every violation per file); nothing is written then.
+        whole (exit 2, naming each file and the Executable that writes it). A file without frontmatter or type, with an id,
+        revision or content-revision of its own, with a ref to a missing Document, an invalid Pin (as on create,
+        or on a ref to a file of the same import) or breaking its type's schema rejects the import (exit 5, every
+        violation per file); nothing is written then. Refs get no Pin of their own: only one given as
+        revision or <Handle>@<n> is kept, since nobody read the target at import time.
       parameters:
         - $ref: '#/components/parameters/Source'
       responses:
@@ -436,8 +450,10 @@ paths:
       summary: Record the hand edits of a draft spec or ADR as a new revision; without one nothing changes.
       description: |
         Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
-        revision + 1. Only for a draft without an open successor; a frozen one is refused (exit 5). After a
-        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        revision + 1, and content-revision with it. A ref added since the last write gets a Pin as on create; an
+        existing Pin is never renewed: edit its revision (or write <Handle>@<n> as its id) to renew it, then
+        revise. An invalid Pin is rejected (exit 5). Only for a draft without an open successor; a frozen one is refused (exit 5). After a
+        reindex the Tool cannot tell a hand edit and writes. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -451,7 +467,7 @@ paths:
       summary: Submit a draft spec or ADR for review (draft to review), recorded in submitted.
       description: |
         Refused (exit 5) on the errors lint reports for the Document, e.g. stale-evidence, with the issues in the
-        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        problem details; warnings do not block. Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -467,7 +483,7 @@ paths:
         Refused (exit 5) on the errors lint reports for the Document, e.g. a hand edit after submit. Every
         Document behind it in its supersedes chain that is not superseded yet becomes superseded, naming its
         direct successor; a hand edit of a Tool field in one of them refuses the approve and nothing is written.
-        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -480,7 +496,7 @@ paths:
       tags: [at-spec]
       summary: Send a reviewed spec or ADR back to draft, recorded in reworked.
       description: |
-        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -494,10 +510,11 @@ paths:
       summary: Start a new draft that supersedes a draft, reviewed or approved spec or ADR.
       description: |
         The new draft gets a new Handle and copies title, refs, evidence, the type's own fields and the body, plus
-        a supersedes ref; its author is the caller. The old Document stays as it is, frozen, and becomes
+        a supersedes ref; its author is the caller. The refs keep their Pins as they are and get no new ones. The
+        old Document stays as it is, frozen, and becomes
         superseded only when the new one is approved. One open successor at a time: a second one is refused
         (exit 5, naming it). Evidence Anchors are copied with their hashes, so a stale one rejects the
-        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        new draft (exit 5); drop its hash in the old file to re-anchor it. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -608,7 +625,7 @@ paths:
       summary: Record the hand edits of a draft Review Report as a new revision; without one nothing changes.
       description: |
         Validates, normalises Handles in refs, fills Evidence Anchor hashes and regenerates link definitions,
-        revision + 1; a changed verdict is recorded this way. Only for a draft without an open successor; a frozen one is refused (exit 5). Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        revision + 1; a changed verdict is recorded this way. Only for a draft without an open successor; a frozen one is refused (exit 5). Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -645,7 +662,7 @@ paths:
       description: |
         Refused (exit 5) on the errors lint reports for the Document. Every Review Report behind it in its
         supersedes chain that is not superseded yet becomes superseded. Link the approved report with at-review
-        submit. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        submit. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -658,7 +675,7 @@ paths:
       tags: [at-review]
       summary: Send a reviewed Review Report back to draft, recorded in reworked.
       description: |
-        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        Pending hand edits are folded in. Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -674,7 +691,7 @@ paths:
         The new draft gets a new Handle and copies title, refs, evidence, the verdict and the body, plus a
         supersedes ref; its author is the caller. The old one stays as it is, frozen, and becomes superseded only
         when the new one is approved. One open successor at a time: a second one is refused (exit 5, naming it).
-        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
+        Fails with exit 4 on a stale revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; a type outside its subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
@@ -781,10 +798,10 @@ components:
         ref:
           type: array
           items: {type: string}
-          description: '<rel>=<Handle>[:<name>], e.g. derives-from=SPEC-0003; a name lets the body cite it as [text][name].'
+          description: '<rel>=<Handle>[@<revision>][:<name>], e.g. derives-from=SPEC-0003@2:spec; @<revision> pins the revision you read, a name lets the body cite it as [text][name].'
         refs:
           type: array
-          description: 'References as {id, rel, name}, besides --ref.'
+          description: 'References as {id, rel, name, revision}, besides --ref; revision is a Pin.'
           items: {type: object}
         evidence:
           type: array
@@ -806,10 +823,10 @@ components:
         ref:
           type: array
           items: {type: string}
-          description: '<rel>=<Handle>[:<name>], refs besides reviews, e.g. depends-on=SPEC-0003.'
+          description: '<rel>=<Handle>[@<revision>][:<name>], refs besides reviews, e.g. depends-on=SPEC-0003@2.'
         refs:
           type: array
-          description: 'References as {id, rel, name}, besides --ref.'
+          description: 'References as {id, rel, name, revision}, besides --ref; revision is a Pin.'
           items: {type: object}
         evidence:
           type: array
@@ -847,32 +864,32 @@ components:
         application/json:
           schema: {type: object}
     Created:
-      description: '{handle, id, type, title, status, revision, path}; path is relative to the Workspace root.'
+      description: '{handle, id, type, title, status, revision, path, stale-pins}; path is relative to the Workspace root; stale-pins [{ref, pinned, current}] only when a Pin''s target moved since (ref is <rel>=<Handle>).'
       content:
         application/json:
           schema: {type: object}
     Imported:
-      description: '{source, imported, documents: [{source, handle, renumbered, id, type, title, status, path}]}; renumbered is the Handle the file gave, or empty when kept.'
+      description: '{source, imported, documents: [{source, handle, renumbered, id, type, title, status, path, stale-pins}]}; renumbered is the Handle the file gave, or empty when kept; stale-pins as for create.'
       content:
         application/json:
           schema: {type: object}
     Revised:
-      description: '{handle, id, type, status, revision, path, changed}; changed is false when there was no hand edit.'
+      description: '{handle, id, type, status, revision, path, stale-pins, changed}; changed is false when there was no hand edit; stale-pins [{ref, pinned, current}] only when a Pin''s target moved since.'
       content:
         application/json:
           schema: {type: object}
     Transitioned:
-      description: '{handle, id, type, status, revision, path}.'
+      description: '{handle, id, type, status, revision, path, stale-pins}; stale-pins [{ref, pinned, current}] only when a Pin''s target moved since.'
       content:
         application/json:
           schema: {type: object}
     Approved:
-      description: '{handle, id, type, status, revision, path, superseded}; superseded lists the Handles of the predecessors it flipped.'
+      description: '{handle, id, type, status, revision, path, stale-pins, superseded}; stale-pins as for submit; superseded lists the Handles of the predecessors it flipped.'
       content:
         application/json:
           schema: {type: object}
     Superseding:
-      description: '{handle, id, type, status, revision, path, supersedes}: the new draft; supersedes is the Handle it replaces.'
+      description: '{handle, id, type, status, revision, path, stale-pins, supersedes}: the new draft; stale-pins as for submit; supersedes is the Handle it replaces.'
       content:
         application/json:
           schema: {type: object}

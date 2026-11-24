@@ -90,7 +90,9 @@ public final class FakeTaskModule implements ToolModule {
                 "resolve", (request, context) -> Result.ok(Map.of("results", request.strings("refs").stream()
                         .map(ref -> TASKS.containsKey(ref) ? new Resolution(ref, (String) TASKS.get(ref).get("id"),
                                 (String) TASKS.get(ref).get("handle"), "task", null,
-                                (String) TASKS.get(ref).get("state"), false) : Resolution.missing(ref))
+                                (String) TASKS.get(ref).get("state"),
+                                TASKS.get(ref).get("revision") instanceof Number n ? n.longValue() : 1L)
+                                : Resolution.missing(ref))
                         .map(Resolution::toTree).toList())));
     }
 

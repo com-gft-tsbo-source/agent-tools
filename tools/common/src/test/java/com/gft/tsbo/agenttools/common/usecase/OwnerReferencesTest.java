@@ -40,7 +40,7 @@ class OwnerReferencesTest {
         localCalls.add(List.copyOf(refs));
         var out = new LinkedHashMap<String, Resolution>();
         refs.forEach(r -> out.put(r, r.equals("ADR-0001")
-                ? new Resolution(r, "ADR-01M7MR02CTYGYD04HCNCK2QAZX", "ADR-0001", "adr", "An ADR", "approved", false)
+                ? new Resolution(r, "ADR-01M7MR02CTYGYD04HCNCK2QAZX", "ADR-0001", "adr", "An ADR", "approved", 3L, 2L, false)
                 : Resolution.missing(r)));
         return out;
     };
@@ -59,7 +59,7 @@ class OwnerReferencesTest {
         assertEquals(List.of("T-0001", "ADR-0001", "RUN-0003", "T-0002", "SPEC-0009", "NOPE-0001", "not a ref"),
                 List.copyOf(answers.keySet()));
         assertEquals(new Resolution("T-0001", "T-01M7MR02CTYGYD04HCNCK2QAZX", "T-0001", "task", "A Task", "open",
-                false), answers.get("T-0001"));
+                4L), answers.get("T-0001"));
         assertEquals(Resolution.missing("T-0002"), answers.get("T-0002"));
         assertEquals("ADR-0001", answers.get("ADR-0001").handle());
         assertEquals(Resolution.stub("RUN-0003", "run"), answers.get("RUN-0003"));
@@ -80,13 +80,17 @@ class OwnerReferencesTest {
 
     @Test
     void anAnswerTreeReadsBackAsTheResolution() {
-        var found = new Resolution("T-0001", "T-01M7MR02CTYGYD04HCNCK2QAZX", "T-0001", "task", "A Task", "open", false);
+        var found = new Resolution("T-0001", "T-01M7MR02CTYGYD04HCNCK2QAZX", "T-0001", "task", "A Task", "open", 4L);
         assertEquals(Map.of("ref", "T-0001", "id", "T-01M7MR02CTYGYD04HCNCK2QAZX", "handle", "T-0001", "type", "task",
-                "title", "A Task", "status", "open"), found.toTree());
+                "title", "A Task", "status", "open", "revision", 4L), found.toTree());
         assertEquals(Map.of("ref", "T-0009", "missing", true), Resolution.missing("T-0009").toTree());
         assertEquals(Map.of("ref", "RUN-0003", "id", "RUN-0003", "type", "run", "stub", true),
                 Resolution.stub("RUN-0003", "run").toTree());
-        for (var resolution : List.of(found, Resolution.missing("T-0009"), Resolution.stub("RUN-0003", "run"))) {
+        var document = new Resolution("ADR-0001", "ADR-01M7MR02CTYGYD04HCNCK2QAZX", "ADR-0001", "adr", "An ADR",
+                "approved", 3L, 2L, false);
+        assertEquals(3L, document.toTree().get("revision"));
+        assertEquals(2L, document.toTree().get("content-revision"));
+        for (var resolution : List.of(found, document, Resolution.missing("T-0009"), Resolution.stub("RUN-0003", "run"))) {
             assertEquals(resolution, Resolution.fromTree(resolution.toTree()));
         }
     }
@@ -103,7 +107,7 @@ class OwnerReferencesTest {
                 for (var ref : refs) {
                     results.add(executable.equals("at-prompt-runner") ? Resolution.stub(ref, "run").toTree()
                             : ref.equals("T-0001") ? new Resolution(ref, "T-01M7MR02CTYGYD04HCNCK2QAZX", "T-0001",
-                                    "task", "A Task", "open", false).toTree()
+                                    "task", "A Task", "open", 4L).toTree()
                             : Resolution.missing(ref).toTree());
                 }
                 return Map.of("results", results);

@@ -5,6 +5,7 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
@@ -83,7 +84,8 @@ public final class Drafts {
             throw ToolException.usage("The Tool sets " + reserved + " itself; give the title, refs and evidence "
                     + "in their own arguments.");
         }
-        var refs = new ArrayList<Map<String, Object>>(draft.refs());
+        var refs = new ArrayList<Map<String, Object>>();
+        draft.refs().forEach(ref -> refs.add(Pins.split(ref)));
         for (var text : draft.ref()) {
             try {
                 refs.add(RefArgument.parse(text).toRef());
@@ -133,6 +135,7 @@ public final class Drafts {
         result.put("status", fm.get("status"));
         result.put("revision", created.revision());
         result.put("path", created.entry().path());
+        Writes.putStalePins(store, created, result);
         return result;
     }
 

@@ -119,6 +119,10 @@ _Avoid_: source link, citation
 The revision of a ref's target that the ref's writer read, kept on the ref so that a later change of the target shows as a stale Pin; carried by `reviews` refs and refs to a draft Document, renewed only deliberately.
 _Avoid_: version lock, snapshot ref
 
+**Content revision**:
+The revision of a Document's last content write (create, revise, folded hand edits), kept beside `revision`; transitions raise `revision` but not the content revision, so a Pin on the Document is stale only when its content revision is above it.
+_Avoid_: content version, edit revision
+
 **Confidence**:
 How well a claim is backed: observed (seen in the sources), inferred (derived from observations) or hypothesis (assumed, unconfirmed).
 _Avoid_: certainty, probability
