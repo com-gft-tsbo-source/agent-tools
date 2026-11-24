@@ -3,7 +3,6 @@ package com.gft.tsbo.agenttools.task.domain;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -99,23 +98,5 @@ public final class PlannedOrder {
             remaining.remove(next);
         }
         return List.copyOf(placed);
-    }
-
-    /** Whether {@code from} depends on {@code to}, directly or transitively. */
-    public static boolean reaches(Entry from, String to, Map<String, Entry> byIdOrHandle) {
-        var seen = new HashSet<String>();
-        var stack = new ArrayList<>(from.dependsOn());
-        while (!stack.isEmpty()) {
-            var id = stack.remove(stack.size() - 1);
-            var entry = byIdOrHandle.get(id);
-            if (entry == null || !seen.add(entry.id())) {
-                continue;
-            }
-            if (entry.id().equals(to)) {
-                return true;
-            }
-            stack.addAll(entry.dependsOn());
-        }
-        return false;
     }
 }

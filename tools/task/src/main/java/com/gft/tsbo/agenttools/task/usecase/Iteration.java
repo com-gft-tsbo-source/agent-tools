@@ -43,9 +43,9 @@ final class Iteration {
     }
 
     private final TaskListContext context;
-    private final Readiness readiness;
+    private final TaskReadiness readiness;
 
-    Iteration(TaskListContext context, Readiness readiness) {
+    Iteration(TaskListContext context, TaskReadiness readiness) {
         this.context = context;
         this.readiness = readiness;
     }
