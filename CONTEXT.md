@@ -152,8 +152,16 @@ A unit of work assigned to one Agent, with declared input documents, expected ou
 _Avoid_: job, ticket, issue
 
 **Dialogue**:
-A planned exchange with the human over one or more rounds, asked for by an Agent with `consult` while the Task is `awaiting-human`, and recorded in the Task's Dialogue section; part of the normal flow, unlike a Blocker.
+A planned exchange with the human over one or more rounds, asked for by an Agent with `consult` while the Task is `awaiting-human`, and recorded in the Task's Dialogue section; part of the normal flow, unlike a Blocker. It is about an answer the Task needs, while a Blocker is about a problem outside the Task that needs fixing.
 _Avoid_: Blocker, Q&A, chat
+
+**Consult Level**:
+How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`.
+_Avoid_: HITL mode, autonomy level
+
+**Draft**:
+A Task in status `draft`: not detailed enough to be executed yet; its Preflight details it, or a human does and releases it with `approve`. Its dependants wait.
+_Avoid_: outline Task, stub
 
 **Output**:
 What a Task promises: a named file, a Document deriving from it, or an extended draft, which a person or a follow-up Task relies on; its success test, not a list of everything it touches.
@@ -164,7 +172,7 @@ The append-only log at the end of a Task; every line of a transition that change
 _Avoid_: changelog, audit log
 
 **Blocker**:
-A recorded reason a Task cannot proceed until a human supplies something.
+A recorded reason a Task cannot proceed until a human fixes or supplies something; it stops the line, and its answer is optional.
 _Avoid_: question, impediment
 
 **In Review**:
@@ -235,7 +243,7 @@ A Tool operation dedicated to answering exactly one question an Agent asks (e.g.
 _Avoid_: agent API, shortcut, alias
 
 **Ready Task**:
-An open Task whose dependencies are done, whose inputs are present and which has no open Blocker; derived, never stored.
+An open Task, or a Draft with a Preflight, whose dependencies are done, whose inputs are present and which has no open Blocker; derived, never stored.
 _Avoid_: available task, unblocked task
 
 **Stage**:

@@ -15,6 +15,10 @@ The human's idea: a Task consists of three Prompts, an optional check before (ar
 
 ## Resolution
 
+> Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): a Task with a Preflight block starts as `draft`, and a Preflight runs whenever the Task is in `draft` (`always: false` means only from there); `approve` also releases a draft, skipping its Preflight; `at-task preflight` moves an `open` or `done` Task to `draft`; `refine` cannot change the Consult Levels.
+
+> Amended by [Planned dialogues with the human](057-planned-dialogues-with-the-human.md): the Preflight asks the human through a Dialogue (`consult`), not through Blockers (items 1 and 4); `awaiting-approval` becomes `awaiting-human` with `awaits: approval` (item 3), which [Drafts and Consult Levels](080-drafts-and-consult-levels.md) reverses.
+
 Grilled with the human. Amends [Task model](007-task-model.md) (stages, `awaiting-approval`, `rework` from Quality checks, `attempts` reset per stage) and [Prompt inventory](009-prompt-inventory.md) (three templates). Terms added to `CONTEXT.md`: Preflight, Quality check, Stage. No ADR. Built in P3 with the prompt-runner; until then the human details and runs Tasks by hand.
 
 1. **Stages**: a Task is worked on in up to three Stages, each its own Run with its own Prompt, role and fresh context:

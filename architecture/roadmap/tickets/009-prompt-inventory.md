@@ -13,6 +13,8 @@ Which Prompt Templates does the framework need — per role (Orchestrator, Meta-
 
 ## Resolution
 
+> Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): `dialogue/consult` carries the consulting Stage's rendered Prompt, the History since the Task entered that Stage and the progress, and has the Agent follow `plugins/core/skills/grilling/SKILL.md` of the installation.
+
 > Amended by [Preflight and Quality check](033-preflight-and-quality-check.md): built-in templates `preflight-task`, `quality-check-code` and `quality-check-document`, criteria from checklist partials; `render --task` renders the template of the Task's current Stage.
 
 > Amended by [Complete Task Prompts](032-complete-task-prompts.md): `work-on-task` also renders the Group's description and tells the Agent to read its inputs and ask with `blocker add` about whatever they leave open; the Agent Commands partial names `start`.

@@ -13,6 +13,8 @@ blocked_by: [33, 47]
 
 ## Resolution
 
+> Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): Consult Levels per Stage (`forbidden`, `tentative`, `allowed`, `required`) decide when `consult` is allowed; `consult` takes `--questions`, `--progress` and `--condition` (item 3); a Dialogue entry ends with Decisions (item 5); `resume` returns to the Stage's entry status and needs the Decisions unless a human gives `--reason` (item 6); `awaiting-approval` stays its own status, no `awaits` (item 2); `awaiting-human` never stops the line (item 7).
+
 > Amended by [Detailing P2b](076-detailing-p2b.md): built with the Preflight in P3, not in P2b (item 2); grilling's recording with `at-task dialogue` follows then.
 
 Grilled with the human on 2026-11-19. Amends [Task model](007-task-model.md) (a status replacing `awaiting-approval`), [Preflight and Quality check](033-preflight-and-quality-check.md) (item 1: the Preflight asks through a dialogue, not through Blockers; item 3: `awaiting-approval` becomes `awaiting-human`) and [Prompt inventory](009-prompt-inventory.md) (template `dialogue/consult`). Term added to `CONTEXT.md`: Dialogue.

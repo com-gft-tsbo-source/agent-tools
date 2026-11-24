@@ -13,6 +13,8 @@ Change request from the human: Task definitions themselves may use JMustache tem
 
 ## Resolution
 
+> Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): `redo` and `reopen` take `--to draft|open`, default `open`.
+
 > Amended by [Group descriptions as templates](074-group-descriptions-as-templates.md): a Group's description is rendered too, when `at-template render --task` builds the Prompt, against the Prompt's data incl. `task.labels`.
 
 > **Amended by [Sets and iteration](012-sets-and-iteration.md) / [ADR 0004](../../adr/0004-go-templates.md):** templates use Go `text/template` syntax — namespaces are written with a leading dot (`{{ .task.title }}`, `{{ .vars.table }}`); literal braces via `{{"{{"}}` or per-entry `delims: ["[[", "]]"]` instead of the Mustache delimiter switch; `render: false` stays. Iteration values come from the Loop's configurable names (`as`, `batch-as`, `index-as`, `.loop.count`). Item 9 (Jinja2 outlook) is superseded.
