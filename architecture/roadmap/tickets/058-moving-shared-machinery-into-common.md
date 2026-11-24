@@ -15,6 +15,8 @@ Candidates: the generic Document store (files, index, revisions, Handles, refs, 
 
 ## Resolution
 
+> Amended by [Detailing references across stores](082-detailing-references-across-stores.md): item 5: `resolve` takes its refs as a positional query array and is a leaf (`x-leaf`), which may be called while its Executable is already in the chain, so ADR 0006 is superseded; refs into the caller's own store resolve locally; item 7: every ref that resolves carries `handle`, given by Handle or Document ID; item 8: a Handle in `id` no longer warns; an info severity with its own count.
+
 > Amended by [Detailing Run and Lease in common](081-detailing-run-and-lease-in-common.md): item 3: the Lease is a pure class over the frontmatter with `Fields(claimedStatus, releasedStatus, startField)` per type; reading, writing, History and the Blocker stay with each Tool; the renewal is a method `renew` with the length passed by the caller, not a flag.
 
 > Amended by [Detailing Readiness in common](079-detailing-readiness-in-common.md): item 2: closing is a predicate `closed(node)`, built from the per-type status sets by `byStatus` or given by the Tool (`task`'s Loops); the generic part returns the open blocking targets and the cycle check, `task`'s class becomes `TaskReadiness`.
