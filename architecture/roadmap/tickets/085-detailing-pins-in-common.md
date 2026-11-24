@@ -13,6 +13,8 @@ Detailing T-0051, which builds items 1–7 of [Pinning what a ref was read at](0
 
 ## Resolution
 
+> Amended by [Detailing the review submit Pin check](086-detailing-the-review-submit-pin-check.md): `at-task log` raises no revision, so a Task Pin by another rel would not turn stale on a log entry; the decision of item 5 stands, since every other write raises it.
+
 Grilled with the human on 2026-11-24. Amends [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md) (item 4: the content revision is a Tool field) and [Document lifecycle details](031-document-lifecycle-details.md) (the field `content-revision` beside `revision`). New term in `CONTEXT.md`: Content revision, written by T-0051. No ADR.
 
 1. **`content-revision` is a Tool field** of the lifecycle types (status `draft|review|approved|superseded`), declared in `document.schema.json`: `create`, `revise` and every write that folds hand edits in set it to the revision they write; a transition (`submit`, `approve`, `rework`, the `supersede` flip) copies it unchanged. A hand edit of it is refused (exit 5) like one of `revision`. Deriving it from the transition fields was rejected: a repeated transition overwrites its field, so after submit, rework and submit again the derivation is wrong.
