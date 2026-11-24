@@ -8,7 +8,7 @@
 
 **In between** ([Listing and linting by name](tickets/078-listing-and-linting-by-name.md), T-0050 before T-0035): `at-task list` hides finished entries unless `--all`; `at-task lint` and `at-template lint` take what to lint by name.
 
-**In between** ([Pinning what a ref was read at](tickets/083-pinning-what-a-ref-was-read-at.md), T-0051–T-0054 after T-0037, before T-0038): `reviews` refs and refs to a draft Document carry a Pin of the revision their writer read; writes, `lint` and `review submit` check it; `group update` raises the revisions of the Tasks it re-renders; `finish` approves only the draft Findings of the current round.
+**In between** ([Pinning what a ref was read at](tickets/083-pinning-what-a-ref-was-read-at.md), T-0051–T-0054 after T-0037, before T-0038; T-0051 detailed in [Detailing pins in common](tickets/085-detailing-pins-in-common.md)): `reviews` refs and refs to a draft Document carry a Pin of the revision their writer read; writes, `lint` and `review submit` check it; `group update` raises the revisions of the Tasks it re-renders; `finish` approves only the draft Findings of the current round.
 
 **Deferred from the P2 review** ([P2 review](reviews/phase-2-review.md), findings 17, 18, 21), each done by the Task that makes it true: "Snapshot" and "effective schema" in `CONTEXT.md` (deliverable 1); the `roadmap` Tool with `at-roadmap` in the Tools table of `architecture/README.md` (deliverable 5); the `plugins/core/` and `plugins/framework/` lines of its layout in line with what P2b builds (deliverable 11).
 
