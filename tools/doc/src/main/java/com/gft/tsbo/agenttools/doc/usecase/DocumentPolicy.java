@@ -21,7 +21,7 @@ public final class DocumentPolicy {
      * fields.
      */
     public static final List<String> TOOL_FIELDS = Stream.concat(StorePolicy.STORE_FIELDS.stream(),
-            Stream.of("submitted", "reworked", "approved", "superseded")).toList();
+            Stream.of("content-revision", "submitted", "reworked", "approved", "superseded")).toList();
 
     private DocumentPolicy() {
     }

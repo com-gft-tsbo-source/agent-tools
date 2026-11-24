@@ -111,7 +111,8 @@ class ReviewCliTest {
             assertEquals("Review of T-0013", fm.get("title"));
             assertEquals("draft", fm.get("status"));
             assertEquals("agent:reviewer", fm.get("author"));
-            assertEquals(List.of(Map.of("id", T13_ID, "rel", "reviews", "handle", T13)), fm.get("refs"));
+            assertEquals(List.of(Map.of("id", T13_ID, "rel", "reviews", "handle", T13, "revision", 1L)),
+                    fm.get("refs"));
             assertEquals("approved", fm.get("verdict"));
             var text = Files.readString(ws.resolve((String) result.get("path")));
             assertTrue(text.endsWith(APPROVED), text);
@@ -347,7 +348,8 @@ class ReviewCliTest {
             var report = genericReport("T-0014");
 
             assertEquals("draft", fm(report).get("status"));
-            assertEquals(List.of(Map.of("id", "T-01M7MWR2BA5AAF4ZFV9R4MQZ5M", "rel", "reviews", "handle", "T-0014")),
+            assertEquals(List.of(Map.of("id", "T-01M7MWR2BA5AAF4ZFV9R4MQZ5M", "rel", "reviews", "handle", "T-0014",
+                    "revision", 1L)),
                     fm(report).get("refs"));
             assertEquals(List.of(), lint("at-doc", report));
             ok("at-doc", "revise", report, "--revision", "1");

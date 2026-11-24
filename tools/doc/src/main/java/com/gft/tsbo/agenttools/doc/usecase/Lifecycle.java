@@ -174,8 +174,8 @@ public final class Lifecycle {
         var type = stored.entry().type();
         Stored created;
         try {
-            created = store.create(new NewDocument(type, String.valueOf(fm.get("title")), "draft", author, null,
-                    refs, fields, stored.document().body(), documents.resolve(type)));
+            created = store.createKeepingPins(new NewDocument(type, String.valueOf(fm.get("title")), "draft", author,
+                    null, refs, fields, stored.document().body(), documents.resolve(type)));
         } catch (ToolException e) {
             if (!(e.problem().extensions().get("violations") instanceof List<?> violations)) {
                 throw e;
@@ -245,7 +245,8 @@ public final class Lifecycle {
         return stored.entry().handle().toString();
     }
 
-    private static Map<String, Object> view(Stored stored) {
+    /** The response of a write, with {@code stale-pins} when the Document has one. */
+    private Map<String, Object> view(Stored stored) {
         var fm = stored.document().frontmatter();
         var view = new LinkedHashMap<String, Object>();
         view.put("handle", handle(stored));
@@ -254,10 +255,11 @@ public final class Lifecycle {
         view.put("status", fm.get("status"));
         view.put("revision", stored.revision());
         view.put("path", stored.entry().path());
+        Writes.putStalePins(store, stored, view);
         return view;
     }
 
-    private static Map<String, Object> view(Stored stored, String key, Object value) {
+    private Map<String, Object> view(Stored stored, String key, Object value) {
         var view = view(stored);
         view.put(key, value);
         return view;

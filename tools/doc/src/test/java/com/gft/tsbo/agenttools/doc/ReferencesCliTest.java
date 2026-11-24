@@ -88,11 +88,11 @@ class ReferencesCliTest {
 
             assertEquals(List.of(
                     Map.of("ref", spec, "id", id, "handle", spec, "type", "spec", "title", "Parser",
-                            "status", "draft"),
+                            "status", "draft", "revision", 1L, "content-revision", 1L),
                     Map.of("ref", T1, "missing", true),
                     Map.of("ref", "SPEC-0009", "missing", true),
                     Map.of("ref", id, "id", id, "handle", spec, "type", "spec", "title", "Parser",
-                            "status", "draft")), results);
+                            "status", "draft", "revision", 1L, "content-revision", 1L)), results);
         }
 
         @Test

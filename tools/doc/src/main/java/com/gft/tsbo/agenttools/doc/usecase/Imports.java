@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
@@ -36,7 +37,7 @@ import java.util.regex.Pattern;
 public final class Imports {
 
     /** What the import assigns; a source giving it is refused. */
-    private static final List<String> ASSIGNED = List.of("id", "revision");
+    private static final List<String> ASSIGNED = List.of("id", "revision", "content-revision");
 
     /** Fields that {@link NewDocument} carries in its own components, or that the store sets. */
     private static final Set<String> OWN = Set.of("id", "handle", "type", "title", "status", "revision", "created",
@@ -181,6 +182,7 @@ public final class Imports {
             view.put("title", s.title());
             view.put("status", entry.frontmatter().get("status"));
             view.put("path", entry.path());
+            Writes.putStalePins(store, stored.get(i), view);
             out.add(view);
         }
         var result = new LinkedHashMap<String, Object>();
@@ -292,8 +294,7 @@ public final class Imports {
             if (!(item instanceof Map<?, ?> m)) {
                 continue;
             }
-            var ref = new LinkedHashMap<String, Object>();
-            m.forEach((k, v) -> ref.put(String.valueOf(k), v));
+            var ref = Pins.split(m);
             String id = String.valueOf(ref.get("id"));
             var asHandle = Handle.parse(id);
             if (asHandle.isPresent() && renamed.containsKey(asHandle.get())) {

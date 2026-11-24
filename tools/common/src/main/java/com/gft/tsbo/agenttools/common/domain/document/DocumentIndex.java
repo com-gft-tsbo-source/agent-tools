@@ -51,10 +51,17 @@ public final class DocumentIndex {
      *
      * @param hash   {@code sha256:<hex>} of the file text, LF-normalised
      * @param fields the Tool fields present in the frontmatter, by name
+     * @param refs   the refs written, each as {@code <rel> <Document ID>}, so a later write tells the refs it adds
+     *               (Detailing pins in common); {@code null} when unknown, in an index written before
      */
-    public record Written(String hash, Map<String, Object> fields) {
+    public record Written(String hash, Map<String, Object> fields, List<String> refs) {
         public Written {
             fields = Collections.unmodifiableMap(new LinkedHashMap<>(fields));
+            refs = refs == null ? null : List.copyOf(refs);
+        }
+
+        public Written(String hash, Map<String, Object> fields) {
+            this(hash, fields, null);
         }
     }
 
@@ -136,6 +143,9 @@ public final class DocumentIndex {
                 var written = new LinkedHashMap<String, Object>();
                 written.put("hash", e.written().hash());
                 written.put("fields", e.written().fields());
+                if (e.written().refs() != null) {
+                    written.put("refs", e.written().refs());
+                }
                 tree.put("written", written);
             }
             documents.add(tree);
@@ -166,7 +176,8 @@ public final class DocumentIndex {
                     tree.get("modified") instanceof String modified ? modified : null,
                     tree.get("written") instanceof Map<?, ?> w && w.get("hash") instanceof String hash
                             ? new Written(hash, w.get("fields") instanceof Map<?, ?> f ? (Map<String, Object>) f
-                                    : Map.of()) : null));
+                                    : Map.of(), w.get("refs") instanceof List<?> r
+                                    ? r.stream().map(String::valueOf).toList() : null) : null));
         }
         return index;
     }

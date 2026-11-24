@@ -537,9 +537,10 @@ paths:
       x-leaf: true
       summary: Answer refs to Tasks, Groups, Sets and Loops, from the index alone.
       description: |
-        Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status}; otherwise
-        {ref, missing: true}, a ref to another Tool's type too. Other Tools call it to resolve refs into the
-        Task List; it calls no Tool.
+        Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status, revision}; otherwise
+        {ref, missing: true}, a ref to another Tool's type too. revision is what a Pin on the Task (a reviews ref)
+        is compared with: any write raises it. Other Tools call it to resolve refs into the Task List; it calls no
+        Tool.
       parameters:
         - name: refs
           in: query
@@ -551,7 +552,7 @@ paths:
             items: {type: string}
       responses:
         '200':
-          description: '{results: [{ref, id, handle, type, title, status} | {ref, missing}]}, one per ref in the order given.'
+          description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, missing}]}, one per ref in the order given.'
           content:
             application/json:
               schema: {type: object}

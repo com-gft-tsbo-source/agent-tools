@@ -21,6 +21,7 @@ import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue.Severity;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import java.io.IOException;
@@ -71,7 +72,7 @@ class DocumentStoreTest {
         for (var ref : refs) {
             out.put(ref, switch (ref) {
                 case "MEMO-0001", "MEMO-01M7MR02CTYGYD04HCNCK2QAZX" -> new Resolution(ref,
-                        "MEMO-01M7MR02CTYGYD04HCNCK2QAZX", "MEMO-0001", "memo", "A memo", "draft", false);
+                        "MEMO-01M7MR02CTYGYD04HCNCK2QAZX", "MEMO-0001", "memo", "A memo", "draft", 3L);
                 case "MEMO-0002" -> Resolution.stub(ref, "memo");
                 default -> mine.getOrDefault(ref, Resolution.missing(ref));
             });
@@ -122,8 +123,8 @@ class DocumentStoreTest {
             assertEquals("2026-11-11T09:00:00.000000000Z", fm.get("created"));
             assertEquals("notes/NOTE-0001-first-note.md", stored.entry().path());
             var onDisk = codec.parse(Files.readString(workspace.root().resolve(stored.entry().path())));
-            assertEquals(List.of("id", "handle", "type", "title", "status", "revision", "created", "updated",
-                    "author", "refs"), List.copyOf(onDisk.frontmatter().keySet()));
+            assertEquals(List.of("id", "handle", "type", "title", "status", "revision", "content-revision", "created",
+                    "updated", "author", "refs"),List.copyOf(onDisk.frontmatter().keySet()));
         }
 
         @Test
@@ -135,8 +136,8 @@ class DocumentStoreTest {
                     Map.of(), "Builds on [the first note][first].\n", workspace.root().resolve("notes")));
             var ref = ((List<?>) second.document().frontmatter().get("refs")).get(0);
             assertEquals(Map.of("id", first.entry().id().toString(), "rel", "derives-from", "handle", "NOTE-0001",
-                    "name", "first"), ref);
-            assertEquals(List.of("id", "rel", "handle", "name"), List.copyOf(((Map<?, ?>) ref).keySet()));
+                    "name", "first", "revision", 1L), ref);
+            assertEquals(List.of("id", "rel", "handle", "name", "revision"), List.copyOf(((Map<?, ?>) ref).keySet()));
             assertTrue(second.document().body().endsWith(LinkDefinitions.MARKER
                     + "\n[first]: <NOTE-0001-first.md> \"NOTE-0001\"\n"), second.document().body());
         }
@@ -581,9 +582,9 @@ class DocumentStoreTest {
             var one = createNote(store, "One");
             String id = one.entry().id().toString();
             assertEquals(List.of(
-                            new Resolution("NOTE-0001", id, "NOTE-0001", "note", "One", "draft", false),
+                            new Resolution("NOTE-0001", id, "NOTE-0001", "note", "One", "draft", 1L, 1L, false),
                             Resolution.missing("MEMO-0001"), Resolution.missing("NOTE-0002"),
-                            new Resolution(id, id, "NOTE-0001", "note", "One", "draft", false)),
+                            new Resolution(id, id, "NOTE-0001", "note", "One", "draft", 1L, 1L, false)),
                     store.resolve(List.of("NOTE-0001", "MEMO-0001", "NOTE-0002", id)));
         }
 
@@ -615,6 +616,217 @@ class DocumentStoreTest {
 
             assertEquals(1, issues.size(), issues.toString());
             assertTrue(issues.get(0).message().startsWith("evidence points at the Document elsewhere/x.md"));
+        }
+    }
+
+    @Nested
+    class Pinning {
+
+        private DocumentStore.Stored noteWithRefs(DocumentStore store, String title, List<Map<String, Object>> refs) {
+            return store.create(note(title, refs, Map.of(), "Body.\n", workspace.root().resolve("notes")));
+        }
+
+        private static Map<String, Object> ref(String id, String rel) {
+            return Map.of("id", id, "rel", rel);
+        }
+
+        private static Map<String, Object> pinned(String id, String rel, long revision) {
+            return Map.of("id", id, "rel", rel, "revision", revision);
+        }
+
+        @SuppressWarnings("unchecked")
+        private static List<Map<String, Object>> refsOf(DocumentStore.Stored stored) {
+            return (List<Map<String, Object>>) stored.document().frontmatter().get("refs");
+        }
+
+        private static Document withRefs(Document doc, List<Map<String, Object>> refs) {
+            return withField(doc, "refs", refs);
+        }
+
+        private List<String> violations(Runnable write) {
+            var e = assertThrows(ToolException.class, write::run);
+            assertEquals(ExitCode.REJECTED, e.problem().exit());
+            return ((List<?>) e.problem().extensions().get("violations")).stream().map(String::valueOf).toList();
+        }
+
+        @Test
+        void aNewRefToADraftIsStampedAndOneToAnApprovedDocumentIsNot() {
+            var store = store();
+            createNote(store, "Draft");
+            createNote(store, "Approved");
+            store.update("NOTE-0002", 1, doc -> withField(doc, "status", "approved"));
+            var refs = refsOf(noteWithRefs(store, "Refs", List.of(ref("NOTE-0001", "derives-from"),
+                    ref("NOTE-0002", "derives-from"))));
+            assertEquals(1L, refs.get(0).get("revision"));
+            assertEquals(List.of("id", "rel", "handle", "revision"), List.copyOf(refs.get(0).keySet()));
+            assertFalse(refs.get(1).containsKey("revision"));
+        }
+
+        @Test
+        void aReviewsRefToATargetWithoutAContentRevisionIsStampedAndOtherRelsToItAreNot() {
+            var refs = refsOf(noteWithRefs(store(), "Review", List.of(ref("MEMO-0001", "reviews"),
+                    ref("MEMO-0001", "derives-from"))));
+            assertEquals(3L, refs.get(0).get("revision"));
+            assertFalse(refs.get(1).containsKey("revision"));
+        }
+
+        @Test
+        void theContentRevisionRisesWithContentWritesAndNotWithTransitions() {
+            var store = store();
+            var created = createNote(store, "Note");
+            assertEquals(1L, created.document().frontmatter().get("content-revision"));
+            store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "short"));
+            var reviewed = store.update("NOTE-0001", 2, doc -> withField(doc, "status", "review"));
+            assertEquals(3L, reviewed.document().frontmatter().get("revision"));
+            assertEquals(2L, reviewed.document().frontmatter().get("content-revision"));
+            var answer = store.resolve(List.of("NOTE-0001")).get(0);
+            assertEquals(3L, answer.revision());
+            assertEquals(2L, answer.contentRevision());
+        }
+
+        @Test
+        void aDocumentWithoutAContentRevisionAnswersItsRevisionUntilItsNextWriteFillsItIn() {
+            var store = store();
+            createNote(store, "Old");
+            store.amend("NOTE-0001", doc -> {
+                var fm = new LinkedHashMap<>(doc.frontmatter());
+                fm.remove("content-revision");
+                return new Document(fm, doc.body());
+            });
+            assertEquals(1L, store.resolve(List.of("NOTE-0001")).get(0).contentRevision());
+            var reviewed = store.update("NOTE-0001", 1, doc -> withField(doc, "status", "review"));
+            assertEquals(1L, reviewed.document().frontmatter().get("content-revision"));
+            assertEquals(List.of("id", "handle", "type", "title", "status", "revision", "content-revision"),
+                    List.copyOf(reviewed.document().frontmatter().keySet()).subList(0, 7));
+        }
+
+        @Test
+        void aWriteNeverRenewsAPinAndReportsItStale() {
+            var store = store();
+            createNote(store, "Source");
+            noteWithRefs(store, "Derived", List.of(ref("NOTE-0001", "derives-from")));
+            store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "changed"));
+            var derived = store.update("NOTE-0002", 1, doc -> withField(doc, "summary", "edited"));
+            assertEquals(1L, refsOf(derived).get(0).get("revision"));
+            assertEquals(List.of(new Pins.Stale("derives-from=NOTE-0001", 1, 2)), store.stalePins(derived));
+        }
+
+        @Test
+        void aRefALaterWriteAddsIsStampedAndAnExplicitPinIsKept() {
+            var store = store();
+            createNote(store, "One");
+            createNote(store, "Two");
+            store.update("NOTE-0002", 1, doc -> withField(doc, "summary", "changed"));
+            createNote(store, "Three");
+            var updated = store.update("NOTE-0003", 1, doc -> withRefs(doc, List.of(ref("NOTE-0001", "derives-from"),
+                    pinned("NOTE-0002", "derives-from", 1))));
+            assertEquals(1L, refsOf(updated).get(0).get("revision"));
+            assertEquals(1L, refsOf(updated).get(1).get("revision"));
+            assertEquals(List.of(new Pins.Stale("derives-from=NOTE-0002", 1, 2)), store.stalePins(updated));
+        }
+
+        @Test
+        void aRefWrittenBeforeTheIndexKnewItsRefsIsNotStampedLater() {
+            var store = store();
+            createNote(store, "Source");
+            noteWithRefs(store, "Old", List.of(ref("NOTE-0001", "derives-from")));
+            store.amend("NOTE-0002", doc -> withRefs(doc, List.of(ref("NOTE-0001", "derives-from"))));
+            assertFalse(refsOf(store.read("NOTE-0002")).get(0).containsKey("revision"));
+            var reindexed = store();
+            reindexed.reindex();
+            var updated = reindexed.update("NOTE-0002", 1, doc -> withRefs(doc, List.of(
+                    ref("NOTE-0001", "derives-from"), ref("NOTE-0001", "implements"))));
+            assertFalse(refsOf(updated).get(0).containsKey("revision"));
+            assertFalse(refsOf(updated).get(1).containsKey("revision"));
+        }
+
+        @Test
+        void aPinGivenWithTheHandleIsMovedIntoRevision() {
+            var store = store();
+            createNote(store, "Source");
+            var refs = refsOf(noteWithRefs(store, "Pinned", List.of(ref("NOTE-0001@1", "derives-from"))));
+            assertEquals("NOTE-0001", refs.get(0).get("handle"));
+            assertEquals(1L, refs.get(0).get("revision"));
+        }
+
+        @Test
+        void anInvalidPinRejectsTheWriteNamingTheRef() {
+            var store = store();
+            createNote(store, "Source");
+            assertEquals(List.of("refs pins derives-from=NOTE-0001@5, above the target's revision 1."),
+                    violations(() -> noteWithRefs(store, "Above", List.of(pinned("NOTE-0001", "derives-from", 5)))));
+            assertEquals(List.of("refs pins derives-from=NOTE-0009@1, but its target is no Document."),
+                    violations(() -> noteWithRefs(store, "Missing", List.of(pinned("NOTE-0009", "derives-from", 1)))));
+            assertEquals(List.of("refs pins depends-on=MEMO-0002@1, but its target is answered by a Stub Owner, "
+                    + "which keeps no revision."), violations(() -> noteWithRefs(store, "Stub",
+                    List.of(pinned("MEMO-0002", "depends-on", 1)))));
+            assertEquals(List.of("refs pins depends-on=MEMO-0001@1, but only a reviews ref pins a target without a "
+                    + "content revision; drop the pin."), violations(() -> noteWithRefs(store, "Task",
+                    List.of(pinned("MEMO-0001", "depends-on", 1)))));
+            assertEquals(List.of("refs pins derives-from=NOTE-0001@0, but revisions start at 1."),
+                    violations(() -> noteWithRefs(store, "Zero", List.of(pinned("NOTE-0001", "derives-from", 0)))));
+            assertEquals(3L, refsOf(noteWithRefs(store, "Review", List.of(pinned("MEMO-0001", "reviews", 3))))
+                    .get(0).get("revision"));
+        }
+
+        @Test
+        void aCopyKeepsThePinsItCarriesAndGetsNoNewOnes() {
+            var store = store();
+            createNote(store, "One");
+            createNote(store, "Two");
+            var copy = store.createKeepingPins(note("Copy", List.of(pinned("NOTE-0001", "derives-from", 1),
+                    ref("NOTE-0002", "derives-from")), Map.of(), "Body.\n", workspace.root().resolve("notes")));
+            assertEquals(1L, refsOf(copy).get(0).get("revision"));
+            assertFalse(refsOf(copy).get(1).containsKey("revision"));
+        }
+
+        @Test
+        void severalDocumentsWrittenTogetherKeepOnlyExplicitPinsAndPinNoneOfThemselves() {
+            var store = store();
+            createNote(store, "Source");
+            var refs = List.<Map<String, Object>>of(ref("NOTE-0001", "derives-from"),
+                    pinned("NOTE-0001", "implements", 1));
+            var written = store.createAll(List.of(new DocumentStore.Creation(note("Imported", refs, Map.of(),
+                    "Body.\n", workspace.root().resolve("notes")), new Handle("NOTE", 5))));
+            assertFalse(refsOf(written.get(0)).get(0).containsKey("revision"));
+            assertEquals(1L, refsOf(written.get(0)).get(1).get("revision"));
+
+            var batch = List.of(
+                    new DocumentStore.Creation(note("A", List.of(pinned("NOTE-0008", "derives-from", 1)), Map.of(),
+                            "Body.\n", workspace.root().resolve("notes")), new Handle("NOTE", 7)),
+                    new DocumentStore.Creation(note("B", List.of(), Map.of(), "Body.\n",
+                            workspace.root().resolve("notes")), new Handle("NOTE", 8)));
+            assertEquals(List.of(List.of("refs pins derives-from=NOTE-0008@1, but the same import writes the "
+                    + "target; nobody read it."), List.of()), store.check(batch));
+        }
+
+        @Test
+        void lintWarnsAboutAStalePinOfAnOpenDocumentOnly() {
+            var store = store();
+            createNote(store, "Source");
+            noteWithRefs(store, "Open", List.of(ref("NOTE-0001", "derives-from")));
+            noteWithRefs(store, "Frozen", List.of(ref("NOTE-0001", "derives-from")));
+            store.update("NOTE-0003", 1, doc -> withField(doc, "status", "approved"));
+            store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "changed"));
+            assertEquals(List.of(DocumentIssue.warning("NOTE-0002", "stale-pin: derives-from=NOTE-0001 is pinned "
+                    + "at 1, but its content revision is 2.")), store.lint(store.read("NOTE-0002")));
+            assertEquals(List.of(), store.lint(store.read("NOTE-0003")));
+        }
+
+        @Test
+        void lintReportsAPinAboveTheTargetsRevisionAsAnError() throws IOException {
+            var store = store();
+            createNote(store, "Source");
+            var open = noteWithRefs(store, "Open", List.of(ref("NOTE-0001", "derives-from")));
+            var refs = new ArrayList<Map<String, Object>>();
+            refsOf(open).forEach(r -> refs.add(new LinkedHashMap<>(r)));
+            refs.get(0).put("revision", 4L);
+            Files.writeString(workspace.root().resolve(open.entry().path()),
+                    codec.format(withRefs(open.document(), refs)));
+            var issues = store().lint(store().read("NOTE-0002"));
+            assertEquals(1, issues.size());
+            assertEquals(Severity.ERROR, issues.get(0).severity());
+            assertTrue(issues.get(0).message().contains("above the target's revision 1"), issues.toString());
         }
     }
 

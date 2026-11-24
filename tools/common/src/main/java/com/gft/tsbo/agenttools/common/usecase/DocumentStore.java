@@ -15,6 +15,7 @@ import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions.Link;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.domain.document.Ulid;
@@ -34,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -43,10 +45,11 @@ import java.util.stream.Stream;
 /**
  * One Tool's Documents in a Workspace (Document identity and types): files under the Tool's directories, plus
  * the Tool's rebuildable index. Every write assigns identity, raises {@code revision}, normalises Handles in
- * {@code refs} to Document IDs, fills Evidence Anchor hashes, regenerates the body's link definitions and
- * validates the frontmatter against its type; a violation rejects the write (exit 5). Every write records the
- * Document's written state in its index entry, so {@link #handEdit} can tell hand edits apart. What is
- * particular to the Tool comes from its {@link StorePolicy}.
+ * {@code refs} to Document IDs, stamps and checks Pins ({@link Pins}), fills Evidence Anchor hashes, regenerates
+ * the body's link definitions and validates the frontmatter against its type; a violation rejects the write (exit
+ * 5). A Document with a lifecycle also keeps {@code content-revision}, the revision of its last content write.
+ * Every write records the Document's written state in its index entry, so {@link #handEdit} can tell hand edits
+ * apart. What is particular to the Tool comes from its {@link StorePolicy}.
  */
 public final class DocumentStore {
 
@@ -164,10 +167,27 @@ public final class DocumentStore {
             out.put(ref, index().find(ref).filter(e -> owns(e.type()))
                     .map(e -> new Resolution(ref, e.id().toString(), e.handle().toString(), e.type(),
                             e.frontmatter().get("title") instanceof String t ? t : null,
-                            e.frontmatter().get("status") instanceof String s ? s : null, false))
+                            e.frontmatter().get("status") instanceof String s ? s : null,
+                            number(e.frontmatter().get("revision")), contentRevision(e.frontmatter()), false))
                     .orElseGet(() -> Resolution.missing(ref)));
         }
         return out;
+    }
+
+    /**
+     * The revision of the Document's last content write; its {@code revision} when it has none yet (written before
+     * content revisions), {@code null} for a Document without a lifecycle.
+     */
+    private static Long contentRevision(Map<String, Object> fm) {
+        if (!Pins.hasContentRevision(fm)) {
+            return null;
+        }
+        var written = number(fm.get(Pins.CONTENT_REVISION));
+        return written != null ? written : number(fm.get("revision"));
+    }
+
+    private static Long number(Object value) {
+        return value instanceof Number n ? n.longValue() : null;
     }
 
     /** Whether this store keeps the type: its owner is one of the Tool's executables. */
@@ -378,7 +398,8 @@ public final class DocumentStore {
         fm.put("handle", stored.entry().handle().toString());
         fm.put("revision", stored.revision());
         var path = workspace.root().resolve(stored.entry().path());
-        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, changed.body()));
+        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, changed.body()),
+                writtenRefs(stored));
     }
 
     /** @throws ToolException not found (exit 3) */
@@ -403,6 +424,20 @@ public final class DocumentStore {
      * @throws IllegalArgumentException when the Handle is taken or has another type's prefix
      */
     public Stored create(NewDocument spec, Handle handle) {
+        return create(spec, handle, Set.of());
+    }
+
+    /**
+     * Creates a Document whose refs keep the pins they carry and get no new ones, as a copy does (the successor of
+     * {@code supersede}): stamping them anew would renew them silently.
+     *
+     * @throws ToolException rejected (exit 5) when the result breaks its type's rules
+     */
+    public Stored createKeepingPins(NewDocument spec) {
+        return create(spec, null, null);
+    }
+
+    private Stored create(NewDocument spec, Handle handle, Set<String> previousRefs) {
         var type = type(spec);
         if (handle == null) {
             handle = nextHandle(type.prefix(), List.of());
@@ -411,7 +446,7 @@ public final class DocumentStore {
             throw new IllegalArgumentException("Handle " + handle + " is taken or not of type " + spec.type());
         }
         var id = new DocumentId(type.prefix(), Ulid.next(clock.millis(), random));
-        return write(id, handle, path(spec, handle), initial(id, handle, spec));
+        return write(id, handle, path(spec, handle), initial(id, handle, spec), previousRefs);
     }
 
     /**
@@ -494,9 +529,11 @@ public final class DocumentStore {
                 drafts.add(new Prepared(id, handle, path, document, violations));
             }
             var out = new ArrayList<Prepared>();
+            var batch = new HashSet<String>();
+            standIns.forEach(id -> batch.add(id.toString()));
             for (var d : drafts) {
                 var violations = new ArrayList<>(d.violations());
-                var document = prepared(d.handle(), d.path(), d.document(), violations);
+                var document = prepared(d.handle(), d.path(), d.document(), violations, null, batch);
                 out.add(new Prepared(d.id(), d.handle(), d.path(), document, violations));
             }
             return out;
@@ -534,6 +571,9 @@ public final class DocumentStore {
         putPresent(fm, "title", spec.title());
         putPresent(fm, "status", spec.status());
         fm.put("revision", 1L);
+        if (Pins.LIFECYCLE.contains(spec.status())) {
+            fm.put(Pins.CONTENT_REVISION, 1L);
+        }
         fm.put("created", spec.created() == null ? now : spec.created());
         fm.put("updated", now);
         putPresent(fm, "author", spec.author());
@@ -563,13 +603,65 @@ public final class DocumentStore {
         fm.put("handle", stored.entry().handle().toString());
         fm.put("revision", stored.revision() + 1);
         fm.put("updated", Timestamps.format(clock.instant()));
+        if (Pins.hasContentRevision(fm)) {
+            boolean content = handEdit(stored).map(HandEdit::edited).orElse(true)
+                    || changesContent(stored.document(), changed);
+            fm = withContentRevision(fm, content ? stored.revision() + 1
+                    : Objects.requireNonNullElse(number(stored.document().frontmatter().get(Pins.CONTENT_REVISION)),
+                            stored.revision()));
+        }
         var path = workspace.root().resolve(stored.entry().path());
-        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, changed.body()));
+        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, changed.body()),
+                writtenRefs(stored));
     }
 
-    private Stored write(DocumentId id, Handle handle, Path path, Document document) {
+    /**
+     * Whether a write changes the Document's content: its body or a field other than the Tool's own. A transition
+     * changes only Tool fields. Hand edits are not seen here; {@link #handEdit} tells them, and without a written
+     * state a write counts as a content write.
+     */
+    private boolean changesContent(Document before, Document after) {
+        if (!before.body().equals(after.body())) {
+            return true;
+        }
+        var keys = new HashSet<>(before.frontmatter().keySet());
+        keys.addAll(after.frontmatter().keySet());
+        policy.toolFields().forEach(keys::remove);
+        keys.remove("updated");
+        keys.remove(Pins.CONTENT_REVISION);
+        return keys.stream().anyMatch(k -> !plain(before.frontmatter().get(k)).equals(plain(after.frontmatter().get(k))));
+    }
+
+    /** The frontmatter with {@code content-revision} set, right after {@code revision} when it is new. */
+    private static LinkedHashMap<String, Object> withContentRevision(Map<String, Object> fm, long contentRevision) {
+        var out = new LinkedHashMap<String, Object>();
+        if (fm.containsKey(Pins.CONTENT_REVISION)) {
+            out.putAll(fm);
+            out.put(Pins.CONTENT_REVISION, contentRevision);
+            return out;
+        }
+        fm.forEach((key, value) -> {
+            out.put(key, value);
+            if ("revision".equals(key)) {
+                out.put(Pins.CONTENT_REVISION, contentRevision);
+            }
+        });
+        return out;
+    }
+
+    /** The refs the Document's last Tool write left, as {@code <rel> <id>}; {@code null} when unknown. */
+    private static Set<String> writtenRefs(Stored stored) {
+        var written = stored.entry().written();
+        return written == null || written.refs() == null ? null : Set.copyOf(written.refs());
+    }
+
+    /**
+     * @param previousRefs the refs the Document had, as {@code <rel> <id>}: a ref not among them is stamped when
+     *                     {@link Pins#stamps} says so; {@code null} stamps nothing
+     */
+    private Stored write(DocumentId id, Handle handle, Path path, Document document, Set<String> previousRefs) {
         var violations = new ArrayList<String>();
-        var result = prepared(handle, path, document, violations);
+        var result = prepared(handle, path, document, violations, previousRefs, Set.of());
         if (!violations.isEmpty()) {
             throw new ToolException(Problem.rejected(handle + " breaks the rules of its Document Type.")
                     .with("violations", violations));
@@ -580,13 +672,18 @@ public final class DocumentStore {
     }
 
     /**
-     * The Document as it is written: Handles in refs normalised, evidence hashed, link definitions generated.
-     * Whatever breaks its type's rules goes to {@code violations}.
+     * The Document as it is written: Handles in refs normalised, new refs stamped, evidence hashed, link
+     * definitions generated. Whatever breaks its type's rules, an invalid pin among them, goes to
+     * {@code violations}.
+     *
+     * @param previousRefs as {@link #write} takes them
+     * @param batch        the Document IDs written together with this one: no ref pins them
      */
-    private Document prepared(Handle handle, Path path, Document document, List<String> violations) {
+    private Document prepared(Handle handle, Path path, Document document, List<String> violations,
+            Set<String> previousRefs, Set<String> batch) {
         var fm = new LinkedHashMap<>(document.frontmatter());
         String relative = workspace.relativize(path);
-        fm.put("refs", normalisedRefs(fm.get("refs")));
+        fm.put("refs", normalisedRefs(fm.get("refs"), previousRefs, batch, violations));
         if (fm.get("evidence") instanceof List<?> evidence) {
             fm.put("evidence", hashedEvidence(evidence, violations));
         }
@@ -609,7 +706,7 @@ public final class DocumentStore {
     public Stored asWritten(Stored stored) {
         var path = workspace.root().resolve(stored.entry().path());
         return new Stored(stored.entry(), prepared(stored.entry().handle(), path, stored.document(),
-                new ArrayList<>()));
+                new ArrayList<>(), writtenRefs(stored), Set.of()));
     }
 
     /** Writes the file and its index entry; the caller saves the index. */
@@ -622,7 +719,7 @@ public final class DocumentStore {
         policy.toolFields().stream().filter(fm::containsKey).forEach(f -> toolFields.put(f, fm.get(f)));
         var entry = new Entry(id, handle, String.valueOf(fm.get("type")), workspace.relativize(path), fm,
                 stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> Timestamps.format(s.modified())).orElse(null),
-                new Written(hash(text), toolFields));
+                new Written(hash(text), toolFields, refKeys(maps(fm.get("refs")))));
         index().put(entry);
         return new Stored(entry, document);
     }
@@ -706,27 +803,95 @@ public final class DocumentStore {
 
     /**
      * Refs as they are written: each one that resolves as {@code id} (its Document ID), {@code rel},
-     * {@code handle}, then the rest; one that does not, or that a Stub Owner echoes, as given.
+     * {@code handle}, then the rest; one that does not, or that a Stub Owner echoes, as given. A pin given as
+     * {@code id: <Handle>@<n>} moves into {@code revision}; a ref new to the Document is stamped with its target's
+     * revision when {@link Pins#stamps} says so; an invalid pin goes to {@code violations}.
      */
-    private List<Object> normalisedRefs(Object raw) {
+    private List<Object> normalisedRefs(Object raw, Set<String> previousRefs, Set<String> batch,
+            List<String> violations) {
         var out = new ArrayList<Object>();
-        if (!(raw instanceof List<?> refs)) {
+        if (!(raw instanceof List<?> given)) {
             return out;
         }
+        var refs = given.stream().map(item -> item instanceof Map<?, ?> m ? (Object) Pins.split(m) : item).toList();
         var answers = references.resolve(refIds(refs));
         for (var item : refs) {
-            if (item instanceof Map<?, ?> ref && ref.get("id") instanceof String id && answers.get(id) != null
-                    && answers.get(id).isFound()) {
-                out.add(withHandle(ref, answers.get(id)));
-            } else {
+            if (!(item instanceof Map<?, ?> ref) || !(ref.get("id") instanceof String id)) {
                 out.add(item);
+                continue;
+            }
+            var answer = answers.get(id);
+            var pin = Pins.pinOf(ref);
+            pin.flatMap(p -> pinProblem(ref, answer, p, batch)).ifPresent(violations::add);
+            if (answer == null || !answer.isFound()) {
+                out.add(item);
+                continue;
+            }
+            var written = withHandle(ref, answer);
+            String rel = String.valueOf(ref.get("rel"));
+            if (pin.isEmpty() && previousRefs != null && !previousRefs.contains(rel + " " + answer.id())
+                    && answer.revision() != null && Pins.stamps(rel, answer.status(), answer.contentRevision())) {
+                written.put(Pins.FIELD, answer.revision());
+            }
+            out.add(written);
+        }
+        return out;
+    }
+
+    /**
+     * Why a ref's pin is invalid: its target is missing, a Stub Owner's (which keeps no revision) or written in the
+     * same batch (nobody read it), or {@link Pins#invalid} names a reason.
+     */
+    private static Optional<String> pinProblem(Map<?, ?> ref, Resolution answer, long pinned, Set<String> batch) {
+        String rel = String.valueOf(ref.get("rel"));
+        String label = Pins.label(rel, String.valueOf(ref.get("id")), pinned);
+        if (answer == null || answer.isMissing()) {
+            return Optional.of("refs pins " + label + ", but its target is no Document.");
+        }
+        if (answer.stub()) {
+            return Optional.of("refs pins " + label + ", but its target is answered by a Stub Owner, which keeps no "
+                    + "revision.");
+        }
+        if (batch.contains(answer.id())) {
+            return Optional.of("refs pins " + label + ", but the same import writes the target; nobody read it.");
+        }
+        if (answer.revision() == null) {
+            return Optional.empty();
+        }
+        return Pins.invalid(label, rel, pinned, answer.revision(), answer.contentRevision());
+    }
+
+    /**
+     * The Document's pins whose target has moved since (Pinning what a ref was read at): a Document's content
+     * revision, or any other target's revision, above the pin. Refs without a pin, or whose target is missing, are
+     * left out.
+     */
+    public List<Pins.Stale> stalePins(Stored stored) {
+        var refs = maps(stored.document().frontmatter().get("refs")).stream().map(Pins::split).toList();
+        var answers = references.resolve(refIds(refs));
+        var out = new ArrayList<Pins.Stale>();
+        for (var ref : refs) {
+            var pin = Pins.pinOf(ref);
+            var answer = ref.get("id") instanceof String id ? answers.get(id) : null;
+            if (pin.isEmpty() || answer == null || !answer.isFound() || answer.revision() == null) {
+                continue;
+            }
+            long current = Pins.current(answer.revision(), answer.contentRevision());
+            if (pin.get() < current) {
+                out.add(new Pins.Stale(ref.get("rel") + "=" + answer.handle(), pin.get(), current));
             }
         }
         return out;
     }
 
+    /** The refs as {@code <rel> <id>}, how {@link Written#refs} records them. */
+    private static List<String> refKeys(List<Map<String, Object>> refs) {
+        return refs.stream().filter(r -> r.get("id") instanceof String).map(r -> r.get("rel") + " " + r.get("id"))
+                .toList();
+    }
+
     /** The ref with the resolved {@code id} and {@code handle}, in the order {@code id, rel, handle, …}. */
-    private static Map<String, Object> withHandle(Map<?, ?> ref, Resolution resolution) {
+    private static LinkedHashMap<String, Object> withHandle(Map<?, ?> ref, Resolution resolution) {
         var copy = new LinkedHashMap<String, Object>();
         copy.put("id", resolution.id());
         if (ref.containsKey("rel")) {
@@ -841,7 +1006,7 @@ public final class DocumentStore {
         var fm = stored.document().frontmatter();
         types.check(fm).forEach(v -> issues.add(DocumentIssue.error(handle, v)));
         boolean frozen = policy.frozen().test(fm);
-        var refs = maps(fm.get("refs"));
+        var refs = maps(fm.get("refs")).stream().map(Pins::split).toList();
         var answers = references.resolve(refIds(refs));
         for (var ref : refs) {
             if (!(ref.get("id") instanceof String id)) {
@@ -863,6 +1028,21 @@ public final class DocumentStore {
             } else if (ref.get("handle") instanceof String named && !named.equals(answer.handle())) {
                 issues.add(DocumentIssue.warning(handle, "refs names " + id + " with the handle " + named
                         + ", but its Handle is " + answer.handle() + "."));
+            }
+            var pin = Pins.pinOf(ref);
+            if (pin.isPresent() && answer != null && !answer.isMissing()) {
+                var problem = pinProblem(ref, answer, pin.get(), Set.of());
+                problem.ifPresent(p -> issues.add(DocumentIssue.error(handle, p)));
+                if (problem.isEmpty() && answer.isFound() && answer.revision() != null
+                        && Pins.OPEN.contains(String.valueOf(fm.get("status")))) {
+                    long current = Pins.current(answer.revision(), answer.contentRevision());
+                    if (pin.get() < current) {
+                        issues.add(DocumentIssue.warning(handle, "stale-pin: " + ref.get("rel") + "="
+                                + answer.handle() + " is pinned at " + pin.get() + ", but its "
+                                + (answer.contentRevision() == null ? "revision" : "content revision") + " is "
+                                + current + "."));
+                    }
+                }
             }
         }
         issues.addAll(policy.lint().apply(stored, frozen));

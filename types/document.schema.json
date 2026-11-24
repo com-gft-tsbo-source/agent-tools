@@ -21,6 +21,7 @@
     "title": {"type": "string"},
     "status": {"type": "string"},
     "revision": {"type": "integer", "description": "Raised by every write; writes name the revision they expect."},
+    "content-revision": {"type": "integer", "description": "The revision of the last content write (create, revise, folded hand edits) of a Document with a lifecycle; transitions keep it. A Pin on the Document is stale below it. Written by the Tool."},
     "created": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
     "updated": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
     "author": {"type": "string", "description": "human:<name> or agent:<role>."},
@@ -34,7 +35,8 @@
           "id": {"type": "string", "description": "Document ID; a Handle stays valid and is normalised on the next write that resolves it."},
           "rel": {"type": "string", "description": "derives-from, implements, supersedes, reviews, depends-on, or one the type declares in x-rels."},
           "handle": {"type": "string", "description": "The target's Handle, written by the Tool when the ref resolves; informational."},
-          "name": {"type": "string"}
+          "name": {"type": "string"},
+          "revision": {"type": "integer", "description": "The Pin: the target's revision its writer read. Stamped by the Tool on a new reviews ref or ref to a draft; given as <Handle>@<n>; renewed only by editing it."}
         },
         "required": ["id", "rel"]
       }

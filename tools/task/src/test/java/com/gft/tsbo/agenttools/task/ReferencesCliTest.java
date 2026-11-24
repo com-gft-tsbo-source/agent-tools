@@ -52,10 +52,11 @@ class ReferencesCliTest {
 
         assertEquals(List.of(
                 Map.of("ref", "T-0001", "id", id, "handle", "T-0001", "type", "task", "title", "Parse",
-                        "status", "open"),
+                        "status", "open", "revision", 1L),
                 Map.of("ref", "T-0009", "missing", true),
                 Map.of("ref", "SPEC-0001", "missing", true),
-                Map.of("ref", id, "id", id, "handle", "T-0001", "type", "task", "title", "Parse", "status", "open")),
+                Map.of("ref", id, "id", id, "handle", "T-0001", "type", "task", "title", "Parse", "status", "open",
+                        "revision", 1L)),
                 results.subList(0, 4));
         var group = (Map<?, ?>) results.get(4);
         assertEquals(List.of("G-0000", "group", "Default"), List.of(group.get("handle"), group.get("type"),

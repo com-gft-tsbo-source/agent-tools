@@ -3,10 +3,10 @@ id: T-01M86XG030EQDD2S0Q2RF35TQT
 handle: T-0051
 type: task
 title: Pin refs to what their writer read
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-11-24T13:56:29.430288000Z
-updated: 2026-11-24T15:16:19.546317500Z
+updated: 2026-11-24T15:48:37.091774900Z
 author: agent:meta
 refs:
   - id: T-01M841PEEBKY3TWK0J8TB8SQZK
@@ -63,3 +63,8 @@ Outputs: the schema, `References.java` and the two contracts are what T-0052 and
 - 2026-11-24T13:56:29.408166300Z agent:meta — created
 - 2026-11-24T13:57:01.215872200Z agent:meta — moved before T-0038
 - 2026-11-24T15:16:19.546317500Z agent:meta — updated inputs, outputs, description
+- 2026-11-24T15:20:20.060911000Z agent:coder [open → in-progress] — started
+- 2026-11-24T15:29:08.389157700Z agent:coder — common: Pins, content-revision, stamping and checks in DocumentStore, Resolution revision/contentRevision, Written refs, lint rules; DocumentStoreTest Pinning (13) and OwnerReferencesTest green
+- 2026-11-24T15:36:12.075457700Z agent:coder — doc: --ref rel=X@n[:name], stale-pins in create/revise/submit/approve/rework/supersede/import, supersede keeps pins, content-revision a Tool field; contracts and CONTEXT.md; PinsCliTest (11); mvn verify green; md output checked
+- 2026-11-24T15:36:14.209738300Z agent:coder [in-progress → in-review] — finished: Pins built in common as 083 items 1-7 and 085 decide; for review beyond the outputs: Pins (common) names the lifecycle statuses and reviews; a write without a known written state (after reindex) counts as a content write, so a transition then raises content-revision (conservative, 085 item 2 assumes a known state); Written.refs in the index decides which refs are new, so refs written before or hand-added after a reindex are never stamped; at-review create now stamps the reviews Pin (part of T-0052 item 9); the schema validator has no minimum, a pin below 1 is checked in Pins; existing tests changed: DocumentStoreTest key order and stamped ref, OwnerReferencesTest, doc ReferencesCliTest and task ReferencesCliTest resolve fields, ReviewCliTest two reviews refs, FakeTaskModule answers a revision; tools/CLAUDE.md updated.; waiting for review
+- 2026-11-24T15:48:37.090029900Z human:tsbo [in-review → done] — approved in REVIEW-0042
