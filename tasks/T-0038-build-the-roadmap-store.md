@@ -4,14 +4,17 @@ handle: T-0038
 type: task
 title: Build the roadmap store
 status: open
-revision: 3
+revision: 4
 created: 2026-11-23T11:12:13.871831000Z
-updated: 2026-11-24T14:52:21.827679100Z
+updated: 2026-11-24T14:57:50.528713400Z
 author: agent:meta
 refs:
   - id: T-01M841PEEBKY3TWK0J8TB8SQZK
     rel: depends-on
     handle: T-0037
+  - id: T-01M86XGGZ1DHESJ1X86MMB68QZ
+    rel: depends-on
+    handle: T-0054
 group: p2b
 role: coder
 template: work-on-task
@@ -98,3 +101,4 @@ Once `mvn verify` is green, write the ADR "Deciding is kept apart from implement
 - 2026-11-23T11:12:13.840818600Z agent:meta — created
 - 2026-11-24T14:47:17.752143300Z agent:meta — updated description, inputs, outputs
 - 2026-11-24T14:52:21.827679100Z agent:meta — updated description, inputs
+- 2026-11-24T14:57:50.528713400Z agent:meta — updated depends-on
