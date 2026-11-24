@@ -28,7 +28,7 @@ To settle: the Document Types and their schemas (`roadmap`/Map, `ticket`), Handl
 
 ## Resolution
 
-> Amended by [Detailing the roadmap store](083-detailing-the-roadmap-store.md): item 1: the Map's type is `map`; item 3: `depends-on` points only at tickets and Maps, never into the Task List; item 4: `part-of` and `amends` are declared in `ticket.schema.json`; item 5: for the cycle check a Map depends on its tickets; the ticket's Resolution is written by `ticket resolve`, `resolve` stays the batch leaf operation.
+> Amended by [Detailing the roadmap store](084-detailing-the-roadmap-store.md): item 1: the Map's type is `map`; item 3: `depends-on` points only at tickets and Maps, never into the Task List; item 4: `part-of` and `amends` are declared in `ticket.schema.json`; item 5: for the cycle check a Map depends on its tickets; the ticket's Resolution is written by `ticket resolve`, `resolve` stays the batch leaf operation.
 
 > Amended by [Listing and linting by name](078-listing-and-linting-by-name.md): `lint [<refs>...]` takes Handles or Document IDs, with the rules of `at-doc lint`.
 

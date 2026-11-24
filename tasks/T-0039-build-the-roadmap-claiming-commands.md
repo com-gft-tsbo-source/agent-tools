@@ -4,9 +4,9 @@ handle: T-0039
 type: task
 title: Build the roadmap claiming commands
 status: open
-revision: 2
+revision: 3
 created: 2026-11-23T11:12:15.774382300Z
-updated: 2026-11-24T14:47:28.340695300Z
+updated: 2026-11-24T14:52:26.492111100Z
 author: agent:meta
 refs:
   - id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
@@ -31,7 +31,7 @@ rework: 0
 attempts: 0
 blockers: []
 ---
-Add the commands that work through a Map to `at-roadmap`, as [The roadmap contract](architecture/roadmap/tickets/059-the-roadmap-contract.md) items 7, 10, 11, 13 and 14 decide (input `decision`); the Resolution is written by `ticket resolve`, since `resolve` is the batch leaf operation ([Detailing the roadmap store](architecture/roadmap/tickets/083-detailing-the-roadmap-store.md) item 1):
+Add the commands that work through a Map to `at-roadmap`, as [The roadmap contract](architecture/roadmap/tickets/059-the-roadmap-contract.md) items 7, 10, 11, 13 and 14 decide (input `decision`); the Resolution is written by `ticket resolve`, since `resolve` is the batch leaf operation ([Detailing the roadmap store](architecture/roadmap/tickets/084-detailing-the-roadmap-store.md) item 1):
 
 - `frontier`: the takeable tickets in creation order as JSON, each with `handle`, `title`, `kind`, `driver` and the resolved tickets that blocked it (`handle`, `gist`); `--format md` for the human.
 - `next --claim`, `claim --run`, `ticket resolve` (the ticket's Resolution, `gist`, refs; the Resolution frozen afterwards), `log` (on tickets and Maps, renewing the Lease), `release`, `recover`.
@@ -45,3 +45,4 @@ The human runs 'Detail T-0039' before 'Work on T-0039' ([Detailing P2b](architec
 
 - 2026-11-23T11:12:15.752056600Z agent:meta — created
 - 2026-11-24T14:47:28.340695300Z agent:meta — updated description
+- 2026-11-24T14:52:26.478852000Z agent:meta — updated description, inputs

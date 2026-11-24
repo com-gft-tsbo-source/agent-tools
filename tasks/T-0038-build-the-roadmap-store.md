@@ -4,9 +4,9 @@ handle: T-0038
 type: task
 title: Build the roadmap store
 status: open
-revision: 2
+revision: 3
 created: 2026-11-23T11:12:13.871831000Z
-updated: 2026-11-24T14:47:17.752143300Z
+updated: 2026-11-24T14:52:21.827679100Z
 author: agent:meta
 refs:
   - id: T-01M841PEEBKY3TWK0J8TB8SQZK
@@ -20,7 +20,7 @@ inputs:
   - name: decision
     glob: architecture/roadmap/tickets/059-the-roadmap-contract.md
   - name: detail-store
-    glob: architecture/roadmap/tickets/083-detailing-the-roadmap-store.md
+    glob: architecture/roadmap/tickets/084-detailing-the-roadmap-store.md
   - name: roadmap
     glob: architecture/roadmap/tickets/047-the-build-roadmap-as-documents.md
   - name: common
@@ -52,7 +52,7 @@ rework: 0
 attempts: 0
 blockers: []
 ---
-Create the `roadmap` Tool in `tools/roadmap/` with the Executable `at-roadmap` and its store, as [The roadmap contract](architecture/roadmap/tickets/059-the-roadmap-contract.md) items 1-9 decide (input `decision`) and [Detailing the roadmap store](architecture/roadmap/tickets/083-detailing-the-roadmap-store.md) details (input `detail-store`; the item numbers below are its own), on the model of [The Build Roadmap as Documents](architecture/roadmap/tickets/047-the-build-roadmap-as-documents.md) (input `roadmap`). A Tool never imports another Tool's code: reuse the store, `Readiness`, `References` and the shared helpers of `common`.
+Create the `roadmap` Tool in `tools/roadmap/` with the Executable `at-roadmap` and its store, as [The roadmap contract](architecture/roadmap/tickets/059-the-roadmap-contract.md) items 1-9 decide (input `decision`) and [Detailing the roadmap store](architecture/roadmap/tickets/084-detailing-the-roadmap-store.md) details (input `detail-store`; the item numbers below are its own), on the model of [The Build Roadmap as Documents](architecture/roadmap/tickets/047-the-build-roadmap-as-documents.md) (input `roadmap`). A Tool never imports another Tool's code: reuse the store, `Readiness`, `References` and the shared helpers of `common`.
 
 ## Scope
 
@@ -97,3 +97,4 @@ Once `mvn verify` is green, write the ADR "Deciding is kept apart from implement
 
 - 2026-11-23T11:12:13.840818600Z agent:meta — created
 - 2026-11-24T14:47:17.752143300Z agent:meta — updated description, inputs, outputs
+- 2026-11-24T14:52:21.827679100Z agent:meta — updated description, inputs
