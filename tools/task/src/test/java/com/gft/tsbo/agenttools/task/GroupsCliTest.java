@@ -129,6 +129,113 @@ class GroupsCliTest {
             assertTrue(fails(2, "group", "list", "--filter", "state = ready").contains("state"));
             assertTrue(fails(2, "group", "list", "--status", "disabled").contains("--status"));
         }
+
+        /** Group {@code g} (G-0001) with the var {@code table}; T-0001 uses it, T-0002 does not. */
+        private void members() {
+            ok("group", "create", "--key", "g", "--title", "G", "--var", "table=t");
+            ok("create", "--title", "Uses var", "--group", "g", "--display", "{{ .vars.table }}");
+            ok("create", "--title", "Plain", "--group", "g");
+        }
+
+        private Object lastHistory(String handle) {
+            var history = (List<?>) json("show", handle).get("history");
+            return history.get(history.size() - 1);
+        }
+
+        @Test
+        void aVarChangeRaisesEveryMember() {
+            members();
+            ok("create", "--title", "Elsewhere");
+            var changed = json("group", "update", "g", "--revision", "1", "--var", "table=u");
+            // every member inherits the Group's vars, used or not
+            assertEquals(List.of(Map.of("handle", "T-0001", "revision", 2L), Map.of("handle", "T-0002", "revision", 2L)),
+                    changed.get("re-rendered"));
+            assertEquals("u", json("show", "T-0001").get("display"));
+            assertTrue(lastHistory("T-0001").toString()
+                    .endsWith("r2 human:tester — re-rendered by group update G-0001"), lastHistory("T-0001").toString());
+            assertEquals("1", revision("T-0003"));
+            assertEquals("2", revision("G-0001"));
+        }
+
+        @Test
+        void theReRenderedMembersShowInMarkdown() {
+            members();
+            var md = ok("group", "update", "g", "--revision", "1", "--var", "table=u", "--format", "md").stdout();
+            assertTrue(md.contains("re-rendered") && md.contains("T-0001"), md);
+        }
+
+        @Test
+        void aTitleChangeRaisesMembersUsingTheGroupTitle() {
+            ok("group", "create", "--key", "g", "--title", "G");
+            ok("create", "--title", "Titled", "--group", "g", "--description", "Work in {{ .group.title }}.");
+            ok("create", "--title", "Plain", "--group", "g");
+            var changed = json("group", "update", "g", "--revision", "1", "--title", "New G");
+            assertEquals(List.of(Map.of("handle", "T-0001", "revision", 2L)), changed.get("re-rendered"));
+            assertEquals("Work in New G.", json("show", "T-0001").get("description").toString().strip());
+            assertEquals("1", revision("T-0002"));
+        }
+
+        @Test
+        void aDescriptionChangeRaisesNobody() {
+            members();
+            var changed = json("group", "update", "g", "--revision", "1", "--description", "New rules for {{ .vars.table }}.");
+            assertEquals(List.of(), changed.get("re-rendered"));
+            assertEquals("1", revision("T-0001"));
+            assertEquals("1", revision("T-0002"));
+        }
+
+        @Test
+        void aDoneMemberIsRaisedToo() {
+            members();
+            done("T-0001");
+            String before = revision("T-0001");
+            json("group", "update", "g", "--revision", "1", "--var", "table=u");
+            assertEquals(String.valueOf(Long.parseLong(before) + 1), revision("T-0001"));
+            assertEquals("done", json("show", "T-0001").get("status"));
+        }
+
+        @Test
+        void makingAMemberUnrenderableIsRefusedAndWritesNothing() {
+            members();
+            ok("create", "--title", "Also uses var", "--group", "g", "--description", "On {{ .vars.table }}.");
+            var run = cli.run("at-task", "group", "update", "g", "--revision", "1", "--unset", "var.table");
+            assertEquals(2, run.exit(), run.stderr());
+            String detail = run.problem().get("detail").toString();
+            assertTrue(detail.startsWith("group update G-0001 would make 2 Tasks unrenderable: T-0001: "), detail);
+            assertTrue(detail.contains("; T-0003: "), detail);
+            var unrenderable = (List<?>) run.problem().get("unrenderable");
+            assertEquals(List.of("T-0001", "T-0003"),
+                    unrenderable.stream().map(u -> ((Map<?, ?>) u).get("handle")).toList());
+            var g = json("group", "show", "g");
+            assertEquals(1L, g.get("revision"));
+            assertEquals(Map.of("table", "t"), g.get("vars"));
+            assertEquals("1", revision("T-0001"));
+            assertEquals("1", revision("T-0002"));
+            assertEquals("1", revision("T-0003"));
+        }
+
+        @Test
+        void aMemberAlreadyUnrenderableDoesNotBlock() throws IOException {
+            members();
+            var plain = ws.resolve("tasks/T-0002-plain.md");
+            Files.writeString(plain, Files.readString(plain).replace("group: g\n", "group: g\ndisplay: '{{ .vars.gone }}'\n"));
+            assertTrue(json("show", "T-0002").containsKey("render-error"));
+            String broken = revision("T-0002");
+
+            // it fails the same way before and after: no change, no raise
+            var changed = json("group", "update", "g", "--revision", "1", "--var", "table=u");
+            assertEquals(List.of(Map.of("handle", "T-0001", "revision", 2L)), changed.get("re-rendered"));
+            assertEquals(broken, revision("T-0002"));
+        }
+
+        @Test
+        void aStaleGroupRevisionRaisesNoMember() {
+            members();
+            ok("group", "update", "g", "--revision", "1", "--title", "G2");
+            fails(4, "group", "update", "g", "--revision", "1", "--var", "table=u");
+            assertEquals("1", revision("T-0001"));
+            assertEquals("t", json("show", "T-0001").get("display"));
+        }
     }
 
     @Nested
