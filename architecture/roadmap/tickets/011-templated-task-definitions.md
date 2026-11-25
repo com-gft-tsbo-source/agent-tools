@@ -13,6 +13,8 @@ Change request from the human: Task definitions themselves may use JMustache tem
 
 ## Resolution
 
+> Amended by [Detailing group update revisions](089-detailing-group-update-revisions.md): `group update` refuses (exit 2) to make a member unrenderable that renders today, instead of leaving it to a Blocker at the next `next`/`start` (item 5).
+
 > Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): `group update` raises the revision of every member Task whose rendered definition changes, with a History entry.
 
 > Amended by [Drafts and Consult Levels](080-drafts-and-consult-levels.md): `redo` and `reopen` take `--to draft|open`, default `open`.

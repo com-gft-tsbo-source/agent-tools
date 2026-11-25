@@ -18,6 +18,8 @@ How do humans and Agents manage Groups through `at-task` beyond `group.add` / `g
 
 ## Resolution
 
+> Amended by [Detailing group update revisions](089-detailing-group-update-revisions.md): `group update` raises the revisions of the members it re-renders, reports them as `re-rendered`, and refuses to make a member unrenderable (exit 2).
+
 > Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): `group update` raises the revision of every member Task whose rendered definition changes.
 
 > Amended by [Filter Expressions](049-filter-expressions.md): `list` and `group list` filter with `--filter '<expr>'` instead of `--status` and `--group`.
