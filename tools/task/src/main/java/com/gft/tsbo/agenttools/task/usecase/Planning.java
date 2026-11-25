@@ -1,9 +1,12 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Document;
+import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.template.PromptTemplate;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
@@ -14,6 +17,7 @@ import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import java.util.ArrayList;
@@ -23,7 +27,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /** Creating and changing Tasks and Groups, and their Planned Order; the checks keep the definitions consistent. */
 final class Planning {
@@ -207,7 +215,11 @@ final class Planning {
         return read.detail(stored.entry().id().toString());
     }
 
-    /** {@code vars} and {@code defaults} are merged entry by entry; {@code unset} removes entries first. */
+    /**
+     * {@code vars} and {@code defaults} are merged entry by entry; {@code unset} removes entries first. Every member
+     * Task whose rendering changes gets its revision raised before the Group is written, so an abort leaves at most
+     * a raise without a change, never a change without a raise. Making a member unrenderable is refused.
+     */
     Map<String, Object> updateGroup(String ref, long revision, Map<String, Object> body) {
         var g = context.group(ref);
         var unset = body.get("unset") instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.<String>of();
@@ -219,18 +231,131 @@ final class Planning {
         if (body.get("description") instanceof String description) {
             checkParses(g.group(), description);
         }
-        var stored = context.tasks().update(g.id(), revision, doc -> {
-            var fm = new LinkedHashMap<>(doc.frontmatter());
-            if (body.get("title") instanceof String title) {
-                fm.put("title", title);
+        Revisions.require(g.handle(), g.revision(), revision);
+        var index = g.index();
+        var after = new Entry(new DocumentIndex.Entry(index.id(), index.handle(), index.type(), index.path(),
+                groupFields(g.fm(), body, unset)));
+        var changed = rerendered(g, after);
+
+        String history = "re-rendered by group update " + g.handle();
+        var raised = new ArrayList<Map<String, Object>>();
+        try {
+            for (var member : changed) {
+                raised.add(item(member, "revision", raise(member.id(), history)));
             }
-            fm.put("vars", merged(fm.get("vars"), "var.", unset, Entry.map(body.get("vars"))));
-            fm.put("defaults", merged(fm.get("defaults"), "default.", unset,
-                    typedDefaults(Entry.map(body.get("defaults")))));
-            String text = body.get("description") instanceof String s ? s : doc.body();
-            return new Document(fm, text);
+            var stored = context.tasks().update(g.id(), revision, doc -> new Document(
+                    groupFields(doc.frontmatter(), body, unset),
+                    body.get("description") instanceof String s ? s : doc.body()));
+            var view = read.detail(stored.entry().id().toString());
+            view.put("re-rendered", raised);
+            return view;
+        } catch (ToolException e) {
+            if (raised.isEmpty()) {
+                throw e;
+            }
+            var p = e.problem();
+            String done = raised.stream().map(r -> r.get("handle") + " to r" + r.get("revision"))
+                    .collect(Collectors.joining(", "));
+            throw new ToolException(new Problem(p.type(), p.title(), p.status(), p.detail() + " (group update "
+                    + g.handle() + " stopped after raising " + done + "; the Group is unchanged)", p.exit(),
+                    p.extensions()).with("re-rendered", raised), e);
+        }
+    }
+
+    private Map<String, Object> groupFields(Map<String, Object> current, Map<String, Object> body,
+            List<String> unset) {
+        var fm = new LinkedHashMap<>(current);
+        if (body.get("title") instanceof String title) {
+            fm.put("title", title);
+        }
+        fm.put("vars", merged(fm.get("vars"), "var.", unset, Entry.map(body.get("vars"))));
+        fm.put("defaults", merged(fm.get("defaults"), "default.", unset,
+                typedDefaults(Entry.map(body.get("defaults")))));
+        return fm;
+    }
+
+    /** What rendering a Task gave: its rendered fields, body and vars, or the failure. */
+    private record Outcome(List<Object> rendered, String error) {
+    }
+
+    /**
+     * The member Tasks whose rendering against {@code after} differs from that against {@code before}, in Planned
+     * Order; refused (exit 2) if one renders against {@code before} and fails against {@code after}.
+     */
+    private List<Entry> rerendered(Entry before, Entry after) {
+        var brief = new AtomicReference<Map<String, Object>>();
+        var renderer = new RenderTask(context.settings().configVars(), () -> {
+            if (brief.get() == null) {
+                brief.set(context.documents().briefVars());
+            }
+            return brief.get();
         });
-        return read.detail(stored.entry().id().toString());
+        var inputs = new HashMap<List<Map<String, Object>>, Map<String, Object>>();
+        Function<List<Map<String, Object>>, Map<String, Object>> inputData =
+                list -> inputs.computeIfAbsent(list, context::inputData);
+
+        var changed = new ArrayList<Entry>();
+        var unrenderable = new ArrayList<Map<String, Object>>();
+        for (var member : context.order().tasks()) {
+            if (!member.isTask() || !member.group().equals(before.group())) {
+                continue;
+            }
+            var doc = context.tasks().read(member.id()).document();
+            var was = outcome(() -> renderer.render(doc.frontmatter(), doc.body(), before, inputData));
+            var will = outcome(() -> renderer.render(doc.frontmatter(), doc.body(), after, inputData));
+            if (was.error() == null && will.error() != null) {
+                unrenderable.add(item(member, "error", will.error()));
+            } else if (!was.equals(will)) {
+                changed.add(member);
+            }
+        }
+        if (!unrenderable.isEmpty()) {
+            int n = unrenderable.size();
+            throw new ToolException(Problem.usage("group update " + before.handle() + " would make " + n
+                    + (n == 1 ? " Task" : " Tasks") + " unrenderable: " + unrenderable.stream()
+                    .map(u -> u.get("handle") + ": " + u.get("error")).collect(Collectors.joining("; ")))
+                    .with("unrenderable", unrenderable));
+        }
+        return changed;
+    }
+
+    /** {@code {handle, <key>}}, in that order. */
+    private static Map<String, Object> item(Entry member, String key, Object value) {
+        var item = new LinkedHashMap<String, Object>();
+        item.put("handle", member.handle().toString());
+        item.put(key, value);
+        return item;
+    }
+
+    private static Outcome outcome(Supplier<Rendered> render) {
+        try {
+            var r = render.get();
+            return new Outcome(List.of(r.fields(), r.description(), new LinkedHashMap<>(r.vars())), null);
+        } catch (RenderException e) {
+            return new Outcome(null, e.getMessage());
+        }
+    }
+
+    /** Raises a member's revision with a History line; a member written in between is read once more. */
+    private long raise(String id, String history) {
+        try {
+            return raiseOnce(id, history);
+        } catch (ToolException e) {
+            if (e.problem().exit() != ExitCode.CONFLICT) {
+                throw e;
+            }
+            return raiseOnce(id, history);
+        }
+    }
+
+    private long raiseOnce(String id, String history) {
+        var current = context.entry(id);
+        var stored = context.tasks().update(id, current.revision(), doc -> {
+            long next = ((Number) doc.frontmatter().get("revision")).longValue() + 1; // what the store writes
+            return new Document(doc.frontmatter(), History.append(doc.body(), context.now(), next,
+                    context.settings().author(), null, null, null, history));
+        });
+        return new Entry(stored.entry()).revision();
     }
 
     /** A Group's description is a template, rendered when a Prompt is built; it must parse. */

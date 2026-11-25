@@ -419,6 +419,10 @@ paths:
       summary: Change a Group's title, description, vars or defaults.
       description: |
         vars and defaults are merged entry by entry; --unset var.<key> or default.<field> removes one.
+        Every member Task whose rendered definition (vars, rendered fields, body) changes, whatever its status,
+        gets its revision raised and the History entry "re-rendered by group update G-…"; a change of the Group's
+        description alone raises none. The members are raised before the Group is written. Refused (exit 2,
+        unrenderable: [{handle, error}]) if a member that renders now would no longer render; nothing is written.
       parameters:
         - $ref: '#/components/parameters/Revision'
       requestBody:
@@ -427,7 +431,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/GroupChanges'}
       responses:
-        '200': {$ref: '#/components/responses/Task'}
+        '200': {$ref: '#/components/responses/GroupUpdated'}
         default: {$ref: '#/components/responses/Problem'}
     delete:
       operationId: group.delete
@@ -719,6 +723,21 @@ components:
       content:
         application/json:
           schema: {type: object}
+    GroupUpdated:
+      description: The Group, and the member Tasks whose revision the update raised.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              re-rendered:
+                type: array
+                description: The raised members in Planned Order, with their new revisions.
+                items:
+                  type: object
+                  properties:
+                    handle: {type: string}
+                    revision: {type: integer}
     Problem:
       description: Problem details.
       content:

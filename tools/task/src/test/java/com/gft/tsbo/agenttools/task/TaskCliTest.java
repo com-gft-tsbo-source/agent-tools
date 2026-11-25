@@ -582,11 +582,13 @@ class TaskCliTest {
         }
 
         @Test
-        void aTaskThatNoLongerRendersStopsTheLine() {
+        void aTaskThatNoLongerRendersStopsTheLine() throws IOException {
             ok("group", "create", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"table\": \"t\"}}");
             ok("create", "--title", "Uses var", "--group", "g", "--display", "{{ .vars.table }}");
             ok("create", "--title", "Later", "--group", "g");
-            ok("group", "update", "g", "--revision", "1", "--unset", "var.table");
+            // group update refuses to break a member; a hand edit can
+            var task = ws.resolve("tasks/T-0001-uses-var.md");
+            Files.writeString(task, Files.readString(task).replace("{{ .vars.table }}", "{{ .vars.gone }}"));
             var data = (Map<?, ?>) stop(10, "next").get("data");
             assertTrue(data.get("blockers").toString().contains("no longer renders"), data.toString());
         }

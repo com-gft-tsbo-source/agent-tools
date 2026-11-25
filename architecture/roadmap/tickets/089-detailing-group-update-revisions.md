@@ -13,6 +13,8 @@ Detailing T-0053, which builds item 11 of [Pinning what a ref was read at](083-p
 
 ## Resolution
 
+> Amended by [Group vars raise every member](090-group-vars-raise-every-member.md): item 1 stands, so a change of a Group var raises every member; the selective test of item 10 is a `--title` change raising only the members using `.group.title`.
+
 Grilled with the human on 2026-11-25. Amends [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md) (item 11: `group update` refuses to make a member unrenderable), [Templated Task definitions](011-templated-task-definitions.md) (item 5: a missing variable caused by `group update` is refused there, not met later) and [Managing Groups](024-managing-groups.md) (`group update` reports the re-rendered members). No new term, no ADR.
 
 1. **What is compared**: every member is rendered in memory against the Group before and after the update. Everything `RenderTask` produces counts: `vars`, the rendered fields (`display`, `review`, `template`, `labels`, `inputs`, `outputs`) and the body. The inputs are the same on both sides, so they cause no false difference; a change of the Group's `title` counts where a member uses `.group.title`. Comparing without the body was rejected: it misses a body that uses `.group.*`.
