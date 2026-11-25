@@ -32,8 +32,8 @@ import java.util.TreeSet;
 
 /**
  * Checking Documents (Spec/ADR tool and document store): {@code lint} with every rule and a severity per issue,
- * {@code validate} against the effective schema only, {@code schema} to print types' effective schemas. Errors
- * of {@code lint} and {@code validate} are rejected (exit 5) with the issues in the problem details.
+ * {@code validate} against the effective schema only, {@code schema} to print types' effective schemas. {@code lint}
+ * and {@code validate} return their report also when it has errors; the adapter turns its errors into exit 5.
  */
 public final class Checks {
 
@@ -51,11 +51,10 @@ public final class Checks {
     }
 
     /**
-     * {@code {documents, errors, warnings, issues}} for the named Documents, or for all in the scope plus the files
-     * in its directories that could not be indexed.
+     * {@code {documents, errors, warnings, infos, issues}} for the named Documents, or for all in the scope plus
+     * the files in its directories that could not be indexed.
      *
-     * @throws ToolException not found (exit 3), usage (exit 2) for a Document outside the scope, rejected (exit 5)
-     *                       when there are errors
+     * @throws ToolException not found (exit 3), usage (exit 2) for a Document outside the scope
      */
     public Map<String, Object> lint(Scope scope, List<String> documents) {
         var refreshed = store.refresh();
@@ -86,7 +85,7 @@ public final class Checks {
             }
         }
         skipped.forEach(s -> issues.add(DocumentIssue.error(s.path(), "not indexed: " + s.reason())));
-        return report(entries.size(), issues, "in the Documents");
+        return report(entries.size(), issues);
     }
 
     /**
@@ -117,11 +116,11 @@ public final class Checks {
     }
 
     /**
-     * {@code {documents, errors, warnings, issues}}: each Document or file against the effective schema of its
-     * type, a Finding also against its Finding Kind.
+     * {@code {documents, errors, warnings, infos, issues}}: each Document or file against the effective schema of
+     * its type, a Finding also against its Finding Kind.
      *
      * @param targets Handles, Document IDs or files, relative to the working directory
-     * @throws ToolException not found (exit 3), rejected (exit 5) on violations
+     * @throws ToolException not found (exit 3)
      */
     public Map<String, Object> validate(List<String> targets) {
         var index = store.index();
@@ -152,7 +151,7 @@ public final class Checks {
             }
             violations.forEach(v -> issues.add(DocumentIssue.error(name, v)));
         });
-        return report(targets.size(), issues, "against the schemas");
+        return report(targets.size(), issues);
     }
 
     /**
@@ -307,7 +306,7 @@ public final class Checks {
         return parent == null ? "" : parent.getFileName().toString();
     }
 
-    private static Map<String, Object> report(int documents, List<DocumentIssue> issues, String where) {
+    private static Map<String, Object> report(int documents, List<DocumentIssue> issues) {
         var views = new ArrayList<Object>();
         for (var issue : issues) {
             var view = new LinkedHashMap<String, Object>();
@@ -319,11 +318,6 @@ public final class Checks {
         long errors = issues.stream().filter(i -> i.severity() == Severity.ERROR).count();
         long warnings = issues.stream().filter(i -> i.severity() == Severity.WARNING).count();
         long infos = issues.stream().filter(i -> i.severity() == Severity.INFO).count();
-        if (errors > 0) {
-            throw new ToolException(Problem.rejected(count(errors, "error") + " and " + count(warnings, "warning")
-                    + " " + where + ".").with("errors", errors).with("warnings", warnings).with("infos", infos)
-                    .with("issues", views));
-        }
         var result = new LinkedHashMap<String, Object>();
         result.put("documents", (long) documents);
         result.put("errors", errors);
@@ -331,9 +325,5 @@ public final class Checks {
         result.put("infos", infos);
         result.put("issues", views);
         return result;
-    }
-
-    private static String count(long n, String noun) {
-        return n + " " + noun + (n == 1 ? "" : "s");
     }
 }

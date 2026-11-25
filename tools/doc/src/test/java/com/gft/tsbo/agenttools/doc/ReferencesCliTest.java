@@ -153,15 +153,17 @@ class ReferencesCliTest {
             var run = run("lint");
 
             assertEquals(5, run.exit(), run.stderr());
-            assertEquals(1L, run.problem().get("errors"));
-            assertEquals(0L, run.problem().get("warnings"));
-            assertEquals(1L, run.problem().get("infos"));
+            assertEquals("", run.stderr());
+            var report = run.jsonObject();
+            assertEquals(1L, report.get("errors"));
+            assertEquals(0L, report.get("warnings"));
+            assertEquals(1L, report.get("infos"));
             assertEquals(List.of(
                     Map.of("severity", "error", "document", analysis,
                             "message", "refs names T-0009, which is no Document in at-task's store."),
                     Map.of("severity", "info", "document", analysis,
                             "message", "refs names RUN-0003, resolved by a Stub Owner (at-prompt-runner).")),
-                    run.problem().get("issues"));
+                    report.get("issues"));
         }
 
         @Test

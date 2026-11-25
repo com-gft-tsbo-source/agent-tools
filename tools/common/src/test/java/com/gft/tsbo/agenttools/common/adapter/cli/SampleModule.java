@@ -76,7 +76,7 @@ public class SampleModule implements ToolModule {
                 "item.add", SampleModule::echo,
                 "item.list", SampleModule::echo,
                 "item.check", SampleModule::echo,
-                "verify", SampleModule::echo,
+                "verify", SampleModule::verify,
                 "purge", (request, context) -> Result.ok(Map.of(
                         "colour", context.config().getString("sample", "colour").orElse(""),
                         "workspace", context.requireWorkspace().root().toString())),
@@ -126,6 +126,15 @@ public class SampleModule implements ToolModule {
         echo.put("parameters", request.parameters());
         echo.put("body", request.body());
         return Result.ok(echo);
+    }
+
+    /** A report naming the files starting with {@code bad} as errors. */
+    private static Result verify(OperationRequest request, InvocationContext context) {
+        var errors = request.strings("files").stream().filter(f -> f.startsWith("bad")).toList();
+        var report = new LinkedHashMap<String, Object>();
+        report.put("errors", (long) errors.size());
+        report.put("issues", errors.stream().map(f -> Map.of("file", f)).toList());
+        return Result.report(report, !errors.isEmpty());
     }
 
     private static Result run(OperationRequest request, InvocationContext context) {

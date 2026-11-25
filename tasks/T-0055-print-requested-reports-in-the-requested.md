@@ -3,10 +3,10 @@ id: T-01M875YS7ES9ES2A2RFQC99EZN
 handle: T-0055
 type: task
 title: Print requested reports in the requested format
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-11-24T16:24:22.542140900Z
-updated: 2026-11-25T14:08:51.566502200Z
+updated: 2026-11-25T15:37:31.438205900Z
 author: agent:meta
 refs: []
 group: p2b
@@ -85,3 +85,10 @@ Docs (item 8): `tools/CLAUDE.md` names `Report` in its list of `Result`s, and it
 - 2026-11-24T16:24:43.776113100Z agent:meta — moved after T-0054
 - 2026-11-24T16:24:46.155645000Z agent:meta — updated inputs
 - 2026-11-25T14:08:51.565490700Z r4 agent:meta — updated description, inputs, outputs
+- 2026-11-25T15:24:38.275701900Z r5 agent:coder [open → in-progress] — started
+- 2026-11-25T15:26:41.448889800Z agent:coder — common: Result.Report and Result.report, Cli renders a report with its exit, LocalCalls hands its body to the caller; CliTest and LocalCallsTest green
+- 2026-11-25T15:29:09.235655600Z agent:coder — doc: Checks returns its report, DocModule maps errors to exit 5 for lint, validate, spec.lint, review.lint; tests read the report from stdout
+- 2026-11-25T15:32:33.589605700Z agent:coder — task and template: lint returns its issue list in a fixed column order, the module maps errors to exit 5; AtDocDocuments reads at-doc lint's report without a catch; tests green
+- 2026-11-25T15:34:51.020563000Z agent:coder — Contracts of doc, task and template describe the report with exit 5; tools/CLAUDE.md names Result.report; mvn verify green; md and text output checked in a scratch Workspace
+- 2026-11-25T15:34:54.368889900Z r6 agent:coder [in-progress → in-review] — finished: lint and validate of at-doc, at-spec, at-review, at-task and at-template now print their report on stdout in the requested format also with exit 5 (Result.Report in common, LocalCalls hands its body on, AtDocDocuments reads it without a catch); beyond the outputs, review SampleModule's verify (now a report), the simplified lint helpers in LifecycleCliTest, ReviewCliTest and ReferencesCliTest, and the stale duplicate Javadoc removed from TaskList.lint; waiting for review
+- 2026-11-25T15:37:31.438205900Z r7 human:tsbo [in-review → done] — approved in REVIEW-0046

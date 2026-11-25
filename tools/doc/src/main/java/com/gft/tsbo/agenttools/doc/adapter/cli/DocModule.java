@@ -74,8 +74,8 @@ public final class DocModule implements ToolModule {
         h.put("reindex", ok((docs, r) -> docs.reindex()));
         h.put("resolve", (r, context) -> Result.ok(Map.of("results", store(context).resolve(r.strings("refs"))
                 .stream().map(Resolution::toTree).toList())));
-        h.put("lint", checked((checks, r) -> checks.lint(Scope.DOC, r.strings("documents"))));
-        h.put("validate", checked((checks, r) -> checks.validate(r.strings("documents"))));
+        h.put("lint", reported((checks, r) -> checks.lint(Scope.DOC, r.strings("documents"))));
+        h.put("validate", reported((checks, r) -> checks.validate(r.strings("documents"))));
         h.put("schema", checked((checks, r) -> checks.schema(r.strings("types"), r.string("kind").orElse(null))));
         h.put("create", (r, context) -> Result.ok(drafts(context).create(Scope.DOC, newDraft(r))));
         h.put("reanchor", (r, context) -> Result.ok(drafts(context).reanchor(Scope.DOC, document(r), r.revision())));
@@ -83,7 +83,7 @@ public final class DocModule implements ToolModule {
         lifecycle(h, "", Scope.DOC);
         h.put("spec.list", found((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page())));
         h.put("spec.show", found((docs, r) -> docs.show(Scope.SPEC, document(r))));
-        h.put("spec.lint", checked((checks, r) -> checks.lint(Scope.SPEC, r.strings("documents"))));
+        h.put("spec.lint", reported((checks, r) -> checks.lint(Scope.SPEC, r.strings("documents"))));
         h.put("spec.create", (r, context) -> Result.ok(drafts(context).create(Scope.SPEC, newDraft(r))));
         lifecycle(h, "spec.", Scope.SPEC);
         h.put("spec.reanchor", (r, context) -> Result.ok(drafts(context)
@@ -91,7 +91,7 @@ public final class DocModule implements ToolModule {
         h.put("spec.import", (r, context) -> Result.ok(imports(context).importFrom(Scope.SPEC, source(r))));
         h.put("review.list", found((docs, r) -> docs.find(Scope.REVIEW, filters(r), r.page())));
         h.put("review.show", found((docs, r) -> docs.show(Scope.REVIEW, document(r))));
-        h.put("review.lint", checked((checks, r) -> checks.lint(Scope.REVIEW, r.strings("documents"))));
+        h.put("review.lint", reported((checks, r) -> checks.lint(Scope.REVIEW, r.strings("documents"))));
         h.put("review.create", (r, context) -> Result.ok(reviews(context).create(newReview(r))));
         lifecycle(h, "review.", Scope.REVIEW);
         // at-review's submit also links the Review Report to its Task, so it replaces the plain one.
@@ -143,8 +143,19 @@ public final class DocModule implements ToolModule {
     }
 
     private OperationHandler checked(BiFunction<Checks, OperationRequest, Object> call) {
-        return (request, context) -> Result.ok(call.apply(new Checks(store(context), context.files(), codec,
-                context.environment().workingDirectory()), request));
+        return (request, context) -> Result.ok(call.apply(checks(context), request));
+    }
+
+    /** A {@code lint} or {@code validate}: the report, with exit 5 when it has errors. */
+    private OperationHandler reported(BiFunction<Checks, OperationRequest, Map<String, Object>> call) {
+        return (request, context) -> {
+            var report = call.apply(checks(context), request);
+            return Result.report(report, (long) report.get("errors") > 0);
+        };
+    }
+
+    private Checks checks(InvocationContext context) {
+        return new Checks(store(context), context.files(), codec, context.environment().workingDirectory());
     }
 
     /**

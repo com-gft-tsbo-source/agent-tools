@@ -219,9 +219,8 @@ public final class TaskList {
         return read.resolve(refs);
     }
 
-    /** All issues; errors make the operation fail with exit 5. */
     /** The issues of the entries {@code refs}, of the whole Task List without one. */
-    public List<Object> lint(List<String> refs) {
+    public List<Map<String, Object>> lint(List<String> refs) {
         return read.lint(refs);
     }
 }

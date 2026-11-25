@@ -130,9 +130,8 @@ public final class Cli {
                 }
                 return stopped.reason().exit().code();
             }
-            var ok = (Result.Ok) result;
             if (line.objects().isPresent()) {
-                if (ok.objects() == null) {
+                if (!(result instanceof Result.Ok ok) || ok.objects() == null) {
                     throw new IllegalStateException("Handler of '" + op.id() + "' (x-cli-objects) returned no objects.");
                 }
                 if (line.objects().get() instanceof ObjectFormat.Fields(var names)) {
@@ -143,7 +142,7 @@ public final class Cli {
                 }
                 return 0;
             }
-            var body = ok.body();
+            var body = result instanceof Result.Report report ? report.body() : ((Result.Ok) result).body();
             if (op.text() != null && (format == OutputFormat.TEXT || format == OutputFormat.MD)) {
                 var raw = renderer.raw(body, op.text());
                 services.stdout().print(op.fence() != null && format == OutputFormat.MD
@@ -151,7 +150,7 @@ public final class Cli {
             } else {
                 services.stdout().print(renderer.render(body, format, op.lines()));
             }
-            return 0;
+            return result instanceof Result.Report report ? report.exit().code() : 0;
         } catch (ToolException e) {
             if (logger != null) {
                 logger.log(Level.FINE, "Failed: " + e.problem().detail(), e);

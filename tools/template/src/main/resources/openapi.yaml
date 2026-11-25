@@ -83,7 +83,7 @@ paths:
       description: >-
         Without arguments or --dir, the templates under prompts/ of the Workspace and of the installation. Each
         argument is a template name looked up along the search path, path:<file>, or - for stdin (once); an
-        unknown one exits 3. Arguments and --dir exclude each other. Errors exit 5.
+        unknown one exits 3. Arguments and --dir exclude each other. Errors exit 5 with the report.
       parameters:
         - name: templates
           in: query
@@ -99,7 +99,7 @@ paths:
         - $ref: '#/components/parameters/TemplatePath'
       responses:
         '200':
-          description: The issues found (warnings only).
+          description: The issues found, [{severity, template, message}]; the response also with exit 5 for errors.
           content:
             application/json:
               schema: {type: array, items: {type: object}}

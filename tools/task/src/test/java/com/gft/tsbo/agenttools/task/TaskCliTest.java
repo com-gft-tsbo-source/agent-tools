@@ -881,7 +881,25 @@ class TaskCliTest {
             var run = cli.run("at-task", "lint");
 
             assertEquals(5, run.exit(), run.stderr());
-            assertTrue(run.problem().get("issues").toString().contains("output src/** is a glob"), run.stderr());
+            assertEquals("", run.stderr());
+            assertTrue(run.json().toString().contains("output src/** is a glob"), run.stdout());
+        }
+
+        @Test
+        void markdownShowsTheIssuesAlsoWithErrors() throws IOException {
+            ok("create", "--body", "{\"title\": \"Old\", \"outputs\": [{\"path\": \"a.md\"}]}");
+            var task = ws.resolve("tasks/T-0001-old.md");
+            Files.writeString(task, Files.readString(task).replace("path: a.md", "glob: src/**"));
+
+            var run = cli.run("at-task", "lint", "T-0001", "--format", "md");
+
+            assertEquals(5, run.exit(), run.stderr());
+            assertEquals("", run.stderr());
+            assertEquals("""
+                    | severity | handle | message                                                                      |
+                    | -------- | ------ | ---------------------------------------------------------------------------- |
+                    | error    | T-0001 | output src/** is a glob; outputs name files by path (Outputs as a contract). |
+                    """, run.stdout());
         }
     }
 
@@ -1094,8 +1112,10 @@ class TaskCliTest {
             ok("lint", "T-0002", "--format", "md");
             var run = cli.run("at-task", "lint", "T-0002", "T-0001");
             assertEquals(5, run.exit(), run.stderr());
-            assertTrue(String.valueOf(run.problem().get("detail")).contains("T-0002, T-0001"), run.stderr());
-            assertTrue(run.problem().get("issues").toString().contains("output src/** is a glob"), run.stderr());
+            var issues = (List<?>) run.json();
+            assertEquals(1, issues.size(), run.stdout());
+            assertTrue(issues.toString().contains("T-0001") && issues.toString().contains("output src/** is a glob"),
+                    run.stdout());
         }
 
         @Test

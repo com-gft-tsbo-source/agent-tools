@@ -92,9 +92,8 @@ class ReviewCliTest {
     @SuppressWarnings("unchecked")
     private List<String> lint(String executable, String handle) {
         var run = run(executable, "lint", handle);
-        var tree = run.exit() == 0 ? run.jsonObject() : (Map<String, Object>) run.problem();
-        var issues = (List<Map<String, Object>>) tree.get("issues");
-        return issues == null ? List.of() : issues.stream().map(i -> i.get("severity") + ": " + i.get("message"))
+        var issues = (List<Map<String, Object>>) run.jsonObject().get("issues");
+        return issues.stream().map(i -> i.get("severity") + ": " + i.get("message"))
                 .toList();
     }
 
