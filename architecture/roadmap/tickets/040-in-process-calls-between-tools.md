@@ -13,6 +13,8 @@ T-0006 runs `at-doc` as a child process, as [Handing at-task's Document reads to
 
 ## Resolution
 
+> Amended by [Detailing reports in the requested format](092-detailing-reports-in-the-requested-format.md): a requested report (`lint`, `validate`) comes back as `Result.Report` with its exit, and `LocalCalls` hands its body to the caller without throwing; `AtDocDocuments` reads the issues of `lint` from that body (item 7).
+
 Proposed by the agent, decided by the human before T-0006 was committed. The general rule is [ADR 0006](../../adr/0006-tools-call-each-other-through-their-contract.md). Amends [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md) (items 2, 3 and 6) and [Gaps in handing Document reads to at-doc](038-at-doc-handover-gaps.md) (items 5, 6 and 7). No new term.
 
 1. **The call**: `InvocationContext.call(executable, operationId, parameters, body)` returns the response body as a plain tree (`Map`, `List`, `String`, `Long`, `Double`, `Boolean`, `null`), obtained by a round trip through the `JsonCodec`. The executable must expose the operation. `parameters` is keyed by the contract's parameter names, with typed values (`List` for arrays, `Long` for integers).
