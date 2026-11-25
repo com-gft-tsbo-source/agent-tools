@@ -415,7 +415,7 @@ final class Iteration {
         }
         String title = step.get("title") instanceof String t ? t : loop.title() + " " + type;
         String description = step.get("description") instanceof String d ? d : "";
-        String body = History.append(description, context.now(), context.settings().author(), null,
+        String body = History.append(description, context.now(), 1L, context.settings().author(), null,
                 "created by expanding " + loop.handle() + ", round " + roundIndex);
         var stored = context.tasks().create(new NewDocument(type, title, TaskState.OPEN.text(),
                 context.settings().author(), null, refs, fields, body, TaskList.directory(context.workspace())));

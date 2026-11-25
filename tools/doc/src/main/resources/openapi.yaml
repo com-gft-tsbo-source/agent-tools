@@ -639,8 +639,11 @@ paths:
       summary: Submit a Review Report and link it to the Task it reviews; its verdict decides done or rework.
       description: |
         Asks at-task first whether the Task of the report's one reviews ref is in-review (exit 5 otherwise, nothing
-        written). A draft is then submitted (draft to review, refused on lint errors), a report in review or
-        approved only linked, through at-task review submit, called in-process. A superseded one is refused
+        written), and whether that ref's Pin is the Task's revision: without a Pin it is refused (exit 5), with
+        another one it is a conflict (exit 4, with pinned and current; at-task show lists the History since), nothing
+        written either way; the message says how to renew the Pin in the report's status. A draft is then submitted
+        (draft to review, refused on lint errors), a report in review or approved only linked, through at-task review
+        submit, called in-process with the report's revision after the submit. A superseded one is refused
         (exit 5), naming its successor. Not atomic: when at-task refuses, its exit code is kept and the report
         stays in review; submit it again to link it. Fails with exit 4 on a stale revision; a type outside its
         subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.

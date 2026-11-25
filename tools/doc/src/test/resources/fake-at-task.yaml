@@ -25,6 +25,10 @@ paths:
       summary: Link a Review Report.
       parameters:
         - $ref: '#/components/parameters/Task'
+        - name: revision
+          in: query
+          required: true
+          schema: {type: integer}
         - name: report
           in: query
           required: true

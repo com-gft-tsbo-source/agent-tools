@@ -5,6 +5,8 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
@@ -211,7 +213,7 @@ final class Transitions {
         var t = context.task(ref);
         var stored = context.tasks().amend(t.id(), doc -> {
             String run = doc.frontmatter().get("run") instanceof String r ? r : null;
-            return new Document(doc.frontmatter(), History.append(doc.body(), context.now(),
+            return new Document(doc.frontmatter(), History.append(doc.body(), context.now(), null,
                     context.settings().author(), run, message));
         });
         return read.detail(stored.entry().id().toString());
@@ -443,7 +445,8 @@ final class Transitions {
         });
     }
 
-    Map<String, Object> submitReview(String ref, String reportRef) {
+    /** @param reportRevision the Review Report's revision its caller read */
+    Map<String, Object> submitReview(String ref, String reportRef, long reportRevision) {
         var t = context.task(ref);
         if (t.state() != TaskState.IN_REVIEW) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-review."));
@@ -459,6 +462,8 @@ final class Transitions {
                     + t.handle() + "."));
         }
         checkSubmitted(report);
+        Revisions.require(Handle.parse(report.handle()).orElseThrow(), report.revision(), reportRevision);
+        checkPin(t, report);
         String verdict = String.valueOf(report.verdict());
         boolean byHuman = String.valueOf(report.author()).startsWith("human:");
         String review = context.render(context.tasks().read(t.id()).document().frontmatter(), "", context.order())
@@ -519,6 +524,46 @@ final class Transitions {
             default -> report.handle() + " is " + status + ", not review or approved.";
         };
         throw new ToolException(Problem.rejected(detail));
+    }
+
+    /**
+     * The report's {@code reviews} Pin must be the Task's revision: a verdict decides only the state its reviewer
+     * read (Pinning what a ref was read at). No Pin is rejected (exit 5); another revision is a conflict (exit 4)
+     * listing the History lines since the Pin. Either way the hint to renew it follows the report's status (Renewing
+     * a stale review Pin).
+     */
+    private void checkPin(Entry t, Documents.Item report) {
+        var pin = report.refs().stream()
+                .filter(r -> "reviews".equals(r.get("rel"))
+                        && (t.id().equals(r.get("id")) || t.handle().toString().equals(r.get("id"))))
+                .findFirst().flatMap(Pins::pinOf);
+        long current = t.revision();
+        String renew = renewal(report, current);
+        if (pin.isEmpty()) {
+            throw new ToolException(Problem.rejected(report.handle() + " has no Pin on its reviews ref to "
+                    + t.handle() + "; " + renew).with("revision", report.revision()));
+        }
+        long pinned = pin.get();
+        if (pinned != current) {
+            var history = History.since(context.tasks().read(t.id()).document().body(), pinned);
+            throw new ToolException(Problem.conflict(report.handle() + " is pinned at " + t.handle() + " revision "
+                    + pinned + ", which is now at " + current + "; read what changed, " + renew)
+                    .with("pinned", pinned).with("current", current).with("history", history));
+        }
+    }
+
+    /** How to renew the Pin of a report in its status: only a draft can be revised. */
+    private static String renewal(Documents.Item report, long current) {
+        String handle = report.handle();
+        String pin = "\"revision: " + current + "\"";
+        return switch (String.valueOf(report.status())) {
+            case "draft" -> "add " + pin + " to its reviews ref, then: at-review revise " + handle + " --revision "
+                    + report.revision();
+            case "review" -> "send it back to draft with at-review rework " + handle + " --revision "
+                    + report.revision() + ", add " + pin + " to its reviews ref, then: at-review revise " + handle;
+            default -> "start a successor with at-review supersede " + handle + " --revision " + report.revision()
+                    + " and renew the Pin (" + pin + ") there";
+        };
     }
 
     /** A transition: no new description, no test render (the definition is unchanged). */

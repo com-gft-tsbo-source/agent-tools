@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
@@ -83,12 +84,15 @@ public final class Reviews {
 
     /**
      * {@code {report, task}}: submits a draft (draft to review) and links it to the Task it reviews through
-     * {@code at-task review submit}; a report in review or approved is only linked. Not atomic: when the link fails,
-     * the report stays in review and a second {@code submit} links it.
+     * {@code at-task review submit}, passing the report's revision after the submit; a report in review or approved
+     * is only linked. Before anything is written, the {@code reviews} Pin must be the Task's revision (Pinning what
+     * a ref was read at). Not atomic: when the link fails, the report stays in review and a second {@code submit}
+     * links it.
      *
      * @throws ToolException usage (exit 2) for another type, rejected (exit 5) for a superseded report, one without
-     *                       exactly one {@code reviews} ref or a Task not in review (nothing written then),
-     *                       conflict (exit 4) on a stale revision, and {@code at-task}'s refusal with its exit code
+     *                       exactly one {@code reviews} ref or without a Pin on it, or a Task not in review,
+     *                       conflict (exit 4) on a stale revision or a Pin unequal to the Task's revision (nothing
+     *                       written in these cases), and {@code at-task}'s refusal with its exit code
      */
     public Map<String, Object> submit(String idOrHandle, long revision) {
         var stored = Writes.writable(store, Scope.REVIEW, idOrHandle, "submit");
@@ -107,20 +111,71 @@ public final class Reviews {
                     + "a Review Report reviews one Task. Fix it in the file and revise it."));
         }
         var task = reviewed.get(0);
-        inReview(task);
+        checkPin(stored, status, inReview(task));
         Map<String, Object> report;
+        long linked;
         if ("draft".equals(status)) {
             report = lifecycle.submit(Scope.REVIEW, handle, revision);
+            linked = store.read(handle).revision();
         } else if ("review".equals(status) || "approved".equals(status)) {
             report = view(stored);
+            linked = stored.revision();
         } else {
             throw new ToolException(Problem.rejected(handle + " is " + status + "; submit starts from draft, review "
                     + "or approved."));
         }
         var result = new LinkedHashMap<String, Object>();
         result.put("report", report);
-        result.put("task", tasks.submitReview(task, handle));
+        result.put("task", tasks.submitReview(task, handle, linked));
         return result;
+    }
+
+    /**
+     * The report's {@code reviews} Pin must be the Task's revision, as {@code at-task review submit} checks again; no
+     * Pin is rejected (exit 5), another revision a conflict (exit 4). Only {@code at-task} lists the History since the
+     * Pin, so the message points to {@code at-task show} (Detailing the review submit Pin check); the hint to renew
+     * it follows the report's status (Renewing a stale review Pin).
+     */
+    private static void checkPin(DocumentStore.Stored stored, String status, Tasks.Task task) {
+        var handle = stored.entry().handle().toString();
+        var pin = refs(stored.document().frontmatter()).stream()
+                .filter(r -> REL.equals(r.get("rel")))
+                .findFirst().flatMap(Pins::pinOf);
+        String renew = renewal(handle, status, stored.revision(), task.revision());
+        if (pin.isEmpty()) {
+            throw new ToolException(Problem.rejected(handle + " has no Pin on its reviews ref to " + task.handle()
+                    + "; " + renew).with("revision", stored.revision()));
+        }
+        if (pin.get() != task.revision()) {
+            throw new ToolException(Problem.conflict(handle + " is pinned at " + task.handle() + " revision "
+                    + pin.get() + ", which is now at " + task.revision() + "; read what changed with at-task show "
+                    + task.handle() + ", " + renew).with("pinned", pin.get()).with("current", task.revision()));
+        }
+    }
+
+    /** How to renew the Pin of a report in its status: only a draft can be revised. */
+    private static String renewal(String handle, String status, long revision, long current) {
+        String pin = "\"revision: " + current + "\"";
+        return switch (status) {
+            case "draft" -> "add " + pin + " to its reviews ref, then: at-review revise " + handle + " --revision "
+                    + revision;
+            case "review" -> "send it back to draft with at-review rework " + handle + " --revision " + revision
+                    + ", add " + pin + " to its reviews ref, then: at-review revise " + handle;
+            default -> "start a successor with at-review supersede " + handle + " --revision " + revision
+                    + " and renew the Pin (" + pin + ") there";
+        };
+    }
+
+    private static List<Map<?, ?>> refs(Map<String, Object> frontmatter) {
+        var out = new ArrayList<Map<?, ?>>();
+        if (frontmatter.get("refs") instanceof List<?> refs) {
+            for (var ref : refs) {
+                if (ref instanceof Map<?, ?> m) {
+                    out.add(m);
+                }
+            }
+        }
+        return out;
     }
 
     /**

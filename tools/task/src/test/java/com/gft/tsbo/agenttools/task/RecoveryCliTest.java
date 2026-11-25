@@ -100,7 +100,7 @@ class RecoveryCliTest {
         assertEquals("2026-11-10T09:00:00.000000000Z", task.get("started"));
         var text = Files.readString(ws.resolve("tasks/T-0001-one.md"));
         assertTrue(text.contains("lease-until: 2026-11-10T09:30:00.000000000Z\n"), text);
-        assertTrue(task.get("history").toString().contains("2026-11-10T09:00:00.000000000Z human:tester [open → "
+        assertTrue(task.get("history").toString().contains("2026-11-10T09:00:00.000000000Z r2 human:tester [open → "
                 + "in-progress] — started"), task.toString());
     }
 

@@ -35,14 +35,20 @@ public final class FakeTaskModule implements ToolModule {
         refusal = null;
     }
 
-    /** Knows the Task by its Handle and Document ID, in this state. */
+    /** Knows the Task by its Handle and Document ID, in this state, at revision 1. */
     public static void task(String handle, String id, String state) {
         var task = new LinkedHashMap<String, Object>();
         task.put("handle", handle);
         task.put("id", id);
         task.put("state", state);
+        task.put("revision", 1L);
         TASKS.put(handle, task);
         TASKS.put(id, task);
+    }
+
+    /** The known Task is now at this revision, as {@code show} and {@code resolve} answer it. */
+    public static void revision(String handle, long revision) {
+        known(handle).put("revision", revision);
     }
 
     /** The next {@code review submit} fails with this. */
@@ -50,7 +56,7 @@ public final class FakeTaskModule implements ToolModule {
         refusal = e;
     }
 
-    /** The calls so far, e.g. {@code show T-0013} and {@code review.submit T-0013 REVIEW-0001}. */
+    /** The calls so far, e.g. {@code show T-0013} and {@code review.submit T-0013 REVIEW-0001 2}. */
     public static List<String> calls() {
         return List.copyOf(CALLS);
     }
@@ -77,7 +83,7 @@ public final class FakeTaskModule implements ToolModule {
                 "review.submit", (request, context) -> {
                     var task = request.string("task").orElseThrow();
                     var report = request.string("report").orElseThrow();
-                    CALLS.add("review.submit " + task + " " + report);
+                    CALLS.add("review.submit " + task + " " + report + " " + request.revision());
                     if (refusal != null) {
                         var e = refusal;
                         refusal = null;
@@ -91,7 +97,7 @@ public final class FakeTaskModule implements ToolModule {
                         .map(ref -> TASKS.containsKey(ref) ? new Resolution(ref, (String) TASKS.get(ref).get("id"),
                                 (String) TASKS.get(ref).get("handle"), "task", null,
                                 (String) TASKS.get(ref).get("state"),
-                                TASKS.get(ref).get("revision") instanceof Number n ? n.longValue() : 1L)
+                                ((Number) TASKS.get(ref).get("revision")).longValue())
                                 : Resolution.missing(ref))
                         .map(Resolution::toTree).toList())));
     }
