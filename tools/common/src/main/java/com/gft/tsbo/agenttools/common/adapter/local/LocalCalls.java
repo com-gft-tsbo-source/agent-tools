@@ -103,7 +103,8 @@ public final class LocalCalls {
      * @param parameters typed values by the contract's parameter names
      * @param body       the request body, or {@code null}
      * @return the response body as {@code Map}, {@code List}, {@code String}, {@code Long}, {@code Double},
-     *         {@code Boolean} or {@code null}
+     *         {@code Boolean} or {@code null}; for a requested report its body, whose exit does not reach the
+     *         caller (the caller judges the findings itself)
      * @throws ToolException the callee's failure with its exit code, the detail prefixed with the call and its
      *                       problem under {@code problem}; exit 1 for anything else
      */
@@ -129,10 +130,13 @@ public final class LocalCalls {
         }
         try {
             var result = handle(callee, executable, operation, parameters, body);
-            if (!(result instanceof Result.Ok ok)) {
-                throw new ToolException(Problem.internal("stopped instead of returning a response."));
-            }
-            return scope.json().parse(scope.json().write(ok.body()));
+            var response = switch (result) {
+                case Result.Ok ok -> ok.body();
+                case Result.Report report -> report.body();
+                case Result.Stopped stopped ->
+                        throw new ToolException(Problem.internal("stopped instead of returning a response."));
+            };
+            return scope.json().parse(scope.json().write(response));
         } catch (ToolException e) {
             var problem = e.problem();
             throw new ToolException(new Problem(problem.type(), problem.title(), problem.status(),

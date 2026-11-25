@@ -357,9 +357,10 @@ class TemplateCliTest {
                 {{ template "_partials/missing" . }}""");
         var run = template.run("at-template", "lint", "--dir", "prompts");
         assertEquals(5, run.exit(), run.stderr());
-        var issues = (List<?>) run.problem().get("issues");
+        assertEquals("", run.stderr());
+        var issues = (List<?>) run.json();
         // role, kind, missing partial, human command; plus a warning for the unlisted Agent Command
-        assertEquals(5, issues.size(), run.stderr());
+        assertEquals(5, issues.size(), run.stdout());
     }
 
     /** Templates named on the command line (Listing and linting by name). */
@@ -383,12 +384,17 @@ class TemplateCliTest {
         ok(template, "at-template", "lint", "good", "--format", "md");
         var bad = template.run("at-template", "lint", "good", "path:prompts/bad.md");
         assertEquals(5, bad.exit(), bad.stderr());
-        assertTrue(bad.problem().get("issues").toString().contains("prompts/bad.md"), bad.stderr());
+        assertTrue(bad.json().toString().contains("prompts/bad.md"), bad.stdout());
+        var md = template.run("at-template", "lint", "path:prompts/bad.md", "--format", "md");
+        assertEquals(5, md.exit(), md.stderr());
+        assertEquals("", md.stderr());
+        assertTrue(md.stdout().startsWith("| severity | template       | message"), md.stdout());
+        assertTrue(md.stdout().contains("| error    | prompts/bad.md | "), md.stdout());
 
         template.stdin("---\nrole: wizard\n---\nFrom stdin.\n");
         var piped = template.run("at-template", "lint", "-");
         assertEquals(5, piped.exit(), piped.stderr());
-        assertTrue(piped.problem().get("issues").toString().contains("template=-"), piped.stderr());
+        assertTrue(piped.json().toString().contains("template=-"), piped.stdout());
     }
 
     @Test

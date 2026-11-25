@@ -310,6 +310,28 @@ class CliTest {
         }
 
         @Test
+        void aReportWithErrorsIsTheResponseInTheRequestedFormatWithItsExitCode() {
+            var json = cli.run("at-sample", "verify", "bad.txt", "good.txt");
+            var md = cli.run("at-sample", "verify", "bad.txt", "--format", "md");
+
+            assertEquals(5, json.exit(), json.stderr());
+            assertEquals(Map.of("errors", 1L, "issues", List.of(Map.of("file", "bad.txt"))), json.jsonObject());
+            assertEquals("", json.stderr());
+            assertEquals(5, md.exit(), md.stderr());
+            assertEquals("| field  | value |\n| ------ | ----- |\n| errors | 1     |\n\n## issues\n\n| file    |\n"
+                    + "| ------- |\n| bad.txt |\n\n", md.stdout());
+            assertEquals("", md.stderr());
+        }
+
+        @Test
+        void aReportWithoutErrorsExitsZero() {
+            var run = cli.run("at-sample", "verify", "good.txt");
+
+            assertEquals(0, run.exit(), run.stderr());
+            assertEquals(0L, run.jsonObject().get("errors"));
+        }
+
+        @Test
         void markdownRendersListsOfFlatObjectsAsTables() {
             var renderer = new Renderer(new com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec());
 

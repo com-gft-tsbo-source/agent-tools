@@ -4,7 +4,6 @@ import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Config;
-import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
@@ -157,12 +156,14 @@ public final class TemplateModule implements ToolModule {
             issues = templates(request, context).lint(dirs.stream().distinct().toList(), base, types);
         }
         var views = new ArrayList<Object>();
-        issues.forEach(i -> views.add(Map.of("severity", i.severity().name().toLowerCase(Locale.ROOT),
-                "template", i.handle(), "message", i.message())));
-        if (issues.stream().anyMatch(i -> i.severity() == DocumentIssue.Severity.ERROR)) {
-            throw new ToolException(Problem.rejected("The templates have errors.").with("issues", views));
+        for (var issue : issues) {
+            var view = new LinkedHashMap<String, Object>();
+            view.put("severity", issue.severity().name().toLowerCase(Locale.ROOT));
+            view.put("template", issue.handle());
+            view.put("message", issue.message());
+            views.add(view);
         }
-        return Result.ok(views);
+        return Result.report(views, issues.stream().anyMatch(i -> i.severity() == DocumentIssue.Severity.ERROR));
     }
 
     private PromptTemplates templates(OperationRequest request, InvocationContext context) {

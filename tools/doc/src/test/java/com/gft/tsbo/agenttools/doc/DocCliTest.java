@@ -371,9 +371,8 @@ class DocCliTest {
         @SuppressWarnings("unchecked")
         private List<Object> lintIssues(String handle) {
             var run = run("at-doc", "lint", handle);
-            var tree = run.exit() == 0 ? run.jsonObject() : (Map<String, Object>) run.problem();
-            var issues = (List<Map<String, Object>>) tree.get("issues");
-            return issues == null ? List.of() : issues.stream().filter(i -> "error".equals(i.get("severity")))
+            var issues = (List<Map<String, Object>>) run.jsonObject().get("issues");
+            return issues.stream().filter(i -> "error".equals(i.get("severity")))
                     .map(i -> i.get("message")).toList();
         }
     }
@@ -458,7 +457,7 @@ class DocCliTest {
         }
 
         @Test
-        void errorsExit5WithTheIssuesInTheProblem() throws IOException {
+        void errorsExit5WithTheReport() throws IOException {
             document("brief", "BRIEF-0002", "C2", "draft", "Broken", """
                     kind: migration
                     target-architecture: given
@@ -478,10 +477,12 @@ class DocCliTest {
             var run = run("at-doc", "lint");
 
             assertEquals(5, run.exit(), run.stderr());
-            assertEquals("", run.stdout());
-            assertTrue(String.valueOf(run.problem().get("detail")).contains("9 errors and 1 warning"),
-                    run.stderr());
-            var lines = lines(run.problem());
+            assertEquals("", run.stderr());
+            var report = run.jsonObject();
+            assertEquals(6L, report.get("documents"));
+            assertEquals(9L, report.get("errors"));
+            assertEquals(1L, report.get("warnings"));
+            var lines = lines(report);
             contains(lines, "error BRIEF-0002: frontmatter.colour is not a field of type 'brief'");
             contains(lines, "error BRIEF-0002: refs names SPEC-" + ULID + "ZZ, which is no Document");
             contains(lines, "error BRIEF-0002: refs names T-" + ULID + "A1, which is no Document in at-task's store.");
@@ -495,6 +496,32 @@ class DocCliTest {
         }
 
         @Test
+        void markdownShowsTheReportAlsoWithErrors() throws IOException {
+            document("brief", "BRIEF-0002", "C2", "draft", "Broken", "", "");
+
+            var run = run("at-doc", "lint", "BRIEF-0002", "--format", "md");
+
+            assertEquals(5, run.exit(), run.stderr());
+            assertEquals("", run.stderr());
+            assertEquals("""
+                    | field     | value |
+                    | --------- | ----- |
+                    | documents | 1     |
+                    | errors    | 2     |
+                    | warnings  | 0     |
+                    | infos     | 0     |
+
+                    ## issues
+
+                    | severity | document   | message                                      |
+                    | -------- | ---------- | -------------------------------------------- |
+                    | error    | BRIEF-0002 | frontmatter.kind is required.                |
+                    | error    | BRIEF-0002 | frontmatter.target-architecture is required. |
+
+                    """, run.stdout());
+        }
+
+        @Test
         void filesThatCannotBeIndexedAreErrorsOfTheirPath() throws IOException {
             Files.writeString(ws.resolve("docs/spec/stray.md"), "# no frontmatter\n");
             var copy = Files.readString(ws.resolve("docs/adr/ADR-0001.md")).replace("B1", "B9");
@@ -503,7 +530,7 @@ class DocCliTest {
             var run = run("at-doc", "lint");
 
             assertEquals(5, run.exit(), run.stderr());
-            var lines = lines(run.problem());
+            var lines = lines(run.jsonObject());
             contains(lines, "error docs/spec/stray.md: not indexed: no valid id, handle and type in the frontmatter.");
             contains(lines, "error docs/adr/ADR-0001.md: not indexed: duplicate Handle ADR-0001, also used by "
                     + "docs/adr/ADR-0001-copy.md.");
@@ -521,7 +548,7 @@ class DocCliTest {
             document("finding", "FINDING-0002", "D2", "approved", "Approved finding", items, "");
             document("finding", "FINDING-0003", "D3", "approved", "Unknown kind", "kind: gone\n", "");
 
-            var lines = lines(run("at-doc", "lint").problem());
+            var lines = lines(run("at-doc", "lint").jsonObject());
 
             contains(lines, "error FINDING-0001: kind-mismatch: frontmatter.items[0].key 'parser' does not match");
             contains(lines, "error FINDING-0001: kind-mismatch: frontmatter.items[0].responsibility is required");
@@ -576,7 +603,8 @@ class DocCliTest {
             var run = run("at-doc", "validate", "out/bad.md", "BRIEF-0002", "SPEC-0001");
 
             assertEquals(5, run.exit(), run.stderr());
-            var lines = lines(run.problem());
+            assertEquals("", run.stderr());
+            var lines = lines(run.jsonObject());
             contains(lines, "error out/bad.md: frontmatter.id is required");
             contains(lines, "error BRIEF-0002: frontmatter.colour is not a field of type 'brief'");
             assertTrue(lines.stream().noneMatch(l -> l.contains("SPEC-0001")), String.join("\n", lines));
@@ -591,7 +619,7 @@ class DocCliTest {
                       - {key: 'module:parser', confidence: observed}
                     """, "");
 
-            var lines = lines(run("at-doc", "validate", "FINDING-0001").problem());
+            var lines = lines(run("at-doc", "validate", "FINDING-0001").jsonObject());
 
             assertEquals(List.of("error FINDING-0001: frontmatter.items[0].responsibility is required."), lines);
         }

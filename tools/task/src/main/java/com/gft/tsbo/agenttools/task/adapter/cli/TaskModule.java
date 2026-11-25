@@ -102,7 +102,10 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("reindex", ok((list, r) -> list.reindex()));
         h.put("resolve", ok((list, r) -> Map.of("results", list.resolve(r.strings("refs")).stream()
                 .map(Resolution::toTree).toList())));
-        h.put("lint", ok((list, r) -> list.lint(r.strings("entries"))));
+        h.put("lint", (r, context) -> {
+            var issues = taskList(context).lint(r.strings("entries"));
+            return Result.report(issues, issues.stream().anyMatch(i -> "error".equals(i.get("severity"))));
+        });
         h.put("release", ok((list, r) -> list.release(task(r), r.string("run").orElse(null),
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
         h.put("recover", ok((list, r) -> list.recover()));

@@ -175,7 +175,7 @@ paths:
       operationId: lint
       tags: [at-doc]
       x-agent: true
-      summary: Check Documents against every rule; each issue has a severity, errors exit 5.
+      summary: Check Documents against every rule; each issue has a severity, errors exit 5 with the report.
       description: |
         Without arguments, the whole store, including files that could not be indexed (no identity, duplicate
         Handle). Checks the effective schema, that refs resolve through the owner of their type (a missing
@@ -188,7 +188,7 @@ paths:
         stale-evidence). A Review Report has exactly one reviews ref, to a Task, and a Task
         has one open Review Report (an error on the newer of two in draft or review, by created, then Handle;
         a supersedes chain counts as one).
-        With errors, the issues come in the problem details.
+        With errors the report is still the response, in the requested format, with exit 5.
       parameters:
         - $ref: '#/components/parameters/Documents'
       responses:
@@ -199,7 +199,7 @@ paths:
       operationId: validate
       tags: [at-doc]
       x-agent: true
-      summary: Check Documents or files against the effective schema of their type only; violations exit 5.
+      summary: Check Documents or files against the effective schema of their type only; violations exit 5 with the report.
       description: |
         Each argument is a Handle, a Document ID or a file, also one outside the store (relative to the working
         directory). A Finding is also checked against its Finding Kind. No other lint checks.
@@ -419,7 +419,7 @@ paths:
     get:
       operationId: spec.lint
       tags: [at-spec]
-      summary: Check specs and ADRs against every rule; each issue has a severity, errors exit 5.
+      summary: Check specs and ADRs against every rule; each issue has a severity, errors exit 5 with the report.
       description: |
         The checks of at-doc lint, for specs and ADRs only; without arguments all of them. A type outside its
         subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
@@ -592,7 +592,7 @@ paths:
     get:
       operationId: review.lint
       tags: [at-review]
-      summary: Check Review Reports against every rule; each issue has a severity, errors exit 5.
+      summary: Check Review Reports against every rule; each issue has a severity, errors exit 5 with the report.
       description: |
         The checks of at-doc lint, for Review Reports only; without arguments all of them. A Review Report has
         exactly one reviews ref, to a Task, and a Task has one open Review Report (an error on the newer of two in
@@ -862,7 +862,7 @@ components:
         application/json:
           schema: {type: object}
     Issues:
-      description: '{documents, errors, warnings, infos, issues: [{severity, document, message}]}; document is a Handle, or a path for a file; an info never fails.'
+      description: '{documents, errors, warnings, infos, issues: [{severity, document, message}]}; document is a Handle, or a path for a file; the response also with exit 5 for errors; an info never fails.'
       content:
         application/json:
           schema: {type: object}

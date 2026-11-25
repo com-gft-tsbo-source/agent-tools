@@ -574,7 +574,7 @@ paths:
     get:
       operationId: lint
       tags: [at-task]
-      summary: Check entries of the Task List; exit 5 when there are errors.
+      summary: Check entries of the Task List; errors exit 5 with the report.
       description: Without arguments, every entry. Dependencies and Groups are resolved against the whole Task List.
       parameters:
         - name: entries
@@ -586,7 +586,7 @@ paths:
             items: {type: string}
       responses:
         '200':
-          description: The issues found (warnings only).
+          description: The issues found, [{severity, handle, message}]; the response also with exit 5 for errors.
           content:
             application/json:
               schema: {type: array, items: {type: object}}

@@ -85,6 +85,13 @@ class LocalCallsTest {
     }
 
     @Test
+    void aReportWithErrorsIsReturnedAsItsBody() {
+        var result = calls().call("at-sample", "verify", Map.of("files", List.of("bad.txt")), null);
+
+        assertEquals(Map.of("errors", 1L, "issues", List.of(Map.of("file", "bad.txt"))), result);
+    }
+
+    @Test
     void anOperationTheExecutableDoesNotExposeIsInternal() {
         var e = failure(calls(), "at-sample", "purge", Map.of(), null);
 

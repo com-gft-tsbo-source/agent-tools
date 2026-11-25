@@ -2,7 +2,6 @@ package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.domain.Page;
-import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
@@ -337,11 +336,12 @@ final class ReadModel {
     }
 
     /**
-     * The issues of the entries {@code refs}, of all without one; errors make the operation fail with exit 5.
+     * The issues of the entries {@code refs}, of all without one, as {@code {severity, handle, message}}; the
+     * adapter turns errors into exit 5.
      *
      * @throws ToolException not found (exit 3) for a ref that names no entry
      */
-    List<Object> lint(List<String> refs) {
+    List<Map<String, Object>> lint(List<String> refs) {
         var tasks = context.tasks();
         var issues = new ArrayList<DocumentIssue>();
         var entries = context.entries();
@@ -393,12 +393,13 @@ final class ReadModel {
                 }
             }
         }
-        var views = new ArrayList<Object>();
-        issues.forEach(i -> views.add(Map.of("severity", i.severity().name().toLowerCase(Locale.ROOT),
-                "handle", i.handle(), "message", i.message())));
-        if (issues.stream().anyMatch(i -> i.severity() == DocumentIssue.Severity.ERROR)) {
-            throw new ToolException(Problem.rejected(refs.isEmpty() ? "The Task List has errors."
-                    : String.join(", ", refs) + " have errors.").with("issues", views));
+        var views = new ArrayList<Map<String, Object>>();
+        for (var issue : issues) {
+            var view = new LinkedHashMap<String, Object>();
+            view.put("severity", issue.severity().name().toLowerCase(Locale.ROOT));
+            view.put("handle", issue.handle());
+            view.put("message", issue.message());
+            views.add(view);
         }
         return views;
     }

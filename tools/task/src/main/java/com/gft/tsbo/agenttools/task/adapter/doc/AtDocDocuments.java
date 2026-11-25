@@ -1,7 +1,5 @@
 package com.gft.tsbo.agenttools.task.adapter.doc;
 
-import com.gft.tsbo.agenttools.common.domain.ExitCode;
-import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.port.Documents;
@@ -59,18 +57,10 @@ public final class AtDocDocuments implements Documents {
         return new Full(Entry.map(shown.get("frontmatter")), Objects.toString(shown.get("body"), ""));
     }
 
-    /** {@code at-doc lint} reports errors as exit 5 with the issues; that is a result here. */
+    /** {@code at-doc lint} returns its report also with errors; the caller judges the issues. */
     @Override
     public List<Issue> lint(List<String> handles) {
-        try {
-            return issues(Entry.map(context.call(AT_DOC, "lint", Map.of("documents", handles), null)).get("issues"));
-        } catch (ToolException e) {
-            if (e.problem().exit() == ExitCode.REJECTED
-                    && Entry.map(e.problem().extensions().get("problem")).get("issues") instanceof List<?> issues) {
-                return issues(issues);
-            }
-            throw e;
-        }
+        return issues(Entry.map(context.call(AT_DOC, "lint", Map.of("documents", handles), null)).get("issues"));
     }
 
     @Override
