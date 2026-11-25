@@ -13,6 +13,8 @@ T-0006's rework Run could not pass `finish`: every glob output must have changed
 
 ## Resolution
 
+> Amended by [Detailing which Findings finish counts](091-detailing-which-findings-finish-counts.md): the draft Findings count when changed (file mtime) since the first start after the last successful `finish`; the other outputs keep this ticket's rule.
+
 > Amended by [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md): `finish` approves only the draft Findings changed since the later of the first start and the last successful `finish` (items 3, 4).
 
 > Amended by [Dropping unmarked History lines](067-dropping-unmarked-history-lines.md): item 12's rule is removed in P2 by T-0019; only marked lines count, and old Histories are not migrated.
