@@ -234,8 +234,10 @@ final class Transitions {
         // has to exist (Outputs as a contract).
         Instant since = History.finishedOnce(body) ? null
                 : History.firstStart(body).map(Instant::parse).orElse(Instant.EPOCH);
+        // Draft Findings count from the start of the current round (Detailing which Findings finish counts).
+        Instant round = History.roundStart(body).map(Instant::parse).orElse(Instant.EPOCH);
         for (var output : rendered.maps("outputs")) {
-            checkOutput(t, output, since, violations, findings);
+            checkOutput(t, output, since, round, violations, findings);
         }
         if (!findings.isEmpty()) {
             context.documents().lint(findings.values().stream().map(Documents.Item::handle).toList()).stream()
@@ -286,10 +288,11 @@ final class Transitions {
     /**
      * @param since    the Task's first start while every output must still be produced; {@code null} after the
      *                 first successful finish, when each output only has to exist
+     * @param round    the start of the current round, since when a draft Finding counts
      * @param findings collects the Findings that count for a {@code finding} output, by Document ID
      */
-    private void checkOutput(Entry t, Map<String, Object> output, Instant since, List<String> violations,
-            Map<String, Documents.Item> findings) {
+    private void checkOutput(Entry t, Map<String, Object> output, Instant since, Instant round,
+            List<String> violations, Map<String, Documents.Item> findings) {
         var files = context.files();
         var root = context.workspace().root();
         var documents = context.documents();
@@ -314,15 +317,14 @@ final class Transitions {
                 }
                 return;
             }
-            // Findings are approved on finish: the drafts written since the first start (any draft once the Task
-            // finished successfully) and the approved ones count.
+            // Findings are approved on finish: the drafts written since the start of the current round and the
+            // approved ones count.
             String kind = output.get("kind") instanceof String k ? k : null;
             var counted = produced.stream().filter(d -> "approved".equals(d.status()) || "draft".equals(d.status())
-                    && (since == null || files.modified(root.resolve(d.path())).map(m -> m.isAfter(since))
-                    .orElse(false))).toList();
+                    && files.modified(root.resolve(d.path())).map(m -> m.isAfter(round)).orElse(false)).toList();
             if (counted.isEmpty()) {
-                violations.add("No finding Document " + (since == null ? "" : "written since the first start ")
-                        + "has a derives-from reference to " + t.handle() + ".");
+                violations.add("No finding Document written since " + (since == null ? "the start of this round"
+                        : "the first start") + " has a derives-from reference to " + t.handle() + ".");
             }
             for (var d : counted) {
                 if (kind != null && !kind.equals(d.kind())) {

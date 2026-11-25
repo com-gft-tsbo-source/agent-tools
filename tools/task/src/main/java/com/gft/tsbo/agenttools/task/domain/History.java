@@ -142,6 +142,23 @@ public final class History {
         return changes(body).stream().filter(Change::isStart).map(Change::instant).findFirst();
     }
 
+    /**
+     * The instant the current round started: the first start after the last successful {@code finish}, or the first
+     * start when the Task never finished; empty when no round has started since (Detailing which Findings finish
+     * counts).
+     */
+    public static Optional<String> roundStart(String body) {
+        String start = null;
+        for (var change : changes(body)) {
+            if (change.isFinish()) {
+                start = null;
+            } else if (change.isStart() && start == null) {
+                start = change.instant();
+            }
+        }
+        return Optional.ofNullable(start);
+    }
+
     /** Whether a {@code finish} of the Task ever succeeded, to done or into review. */
     public static boolean finishedOnce(String body) {
         return changes(body).stream().anyMatch(Change::isFinish);

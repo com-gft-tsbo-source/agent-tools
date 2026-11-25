@@ -3,10 +3,10 @@ id: T-01M86XGGZ1DHESJ1X86MMB68QZ
 handle: T-0054
 type: task
 title: Count only this round's Findings on finish
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-11-24T13:56:46.706384800Z
-updated: 2026-11-25T10:27:58.965601000Z
+updated: 2026-11-25T13:16:58.015893700Z
 author: agent:meta
 refs:
   - id: T-01M841PEEBKY3TWK0J8TB8SQZK
@@ -62,3 +62,7 @@ Docs: update the sentence on what `finish` checks in `tools/CLAUDE.md` ("The Too
 - 2026-11-24T13:56:46.684136000Z agent:meta — created
 - 2026-11-24T13:57:03.889449100Z agent:meta — moved after T-0053
 - 2026-11-25T10:27:58.965601000Z r3 agent:meta — updated description, inputs, outputs
+- 2026-11-25T13:03:53.743026400Z r4 agent:coder [open → in-progress] — started
+- 2026-11-25T13:06:03.527943700Z agent:coder — History.roundStart with HistoryTest; Transitions counts draft Findings from the round start, the violation naming the start; TaskCliTest.Findings: draft before the round not approved, later round on approved ones, round message; tools/CLAUDE.md updated. Running mvn verify.
+- 2026-11-25T13:07:44.136481400Z r5 agent:coder [in-progress → in-review] — finished: finish counts the approved Findings and the drafts changed since History.roundStart (first start after the last successful finish), naming that start in the violation; reviewers should also look at roundStart being empty between a finish and the next start (never reached by finish), and at the CLI tests dating files before CliHarness.NOW because every History line shares the fixed clock; waiting for review
+- 2026-11-25T13:16:58.015893700Z r6 human:tsbo [in-review → done] — approved in REVIEW-0045
