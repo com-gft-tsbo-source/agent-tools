@@ -24,6 +24,8 @@ Starting T-0006, the code still left open or contradicted [Handing at-task's Doc
 
 ## Resolution
 
+> Amended by [Detailing reports in the requested format](092-detailing-reports-in-the-requested-format.md): `at-doc lint` with errors returns its report as the response with exit 5, and `LocalCalls` hands that body to the caller without throwing; the adapter reads the issues from the body, no longer from a nested problem (item 6).
+
 > Amended by [Snapshot keys and the end of a Run](063-snapshot-keys-and-the-end-of-a-run.md): the snapshot of item 4 also serves the retry diff of [Recovering from aborted Runs](013-recovering-from-aborted-runs.md) (item 10), so every Run's snapshot survives.
 
 Proposed by the agent, decided by the human before T-0006 started. Amends [Handing at-task's Document reads to at-doc](035-handing-document-reads-to-at-doc.md) (items 1, 4 and 5) and [Gaps in handing Document reads to at-doc](038-at-doc-handover-gaps.md) (items 3, 4 and 5). No new term, no ADR.
