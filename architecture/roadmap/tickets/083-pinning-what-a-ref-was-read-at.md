@@ -26,6 +26,8 @@ Open: where a pin lives, which refs carry one, how it is set and renewed, what c
 
 ## Resolution
 
+> Amended by [Detailing group update revisions](089-detailing-group-update-revisions.md): T-0053 compares the whole render of each member against the Group before and after (item 11); the Group's description raises no member; a member that would become unrenderable refuses `group update` (exit 2); members are written before the Group, so an abort leaves at most raises without a change; the response lists `re-rendered`.
+
 > Amended by [Detailing the review submit Pin check](086-detailing-the-review-submit-pin-check.md): History lines record the revision they wrote, and the exit-4 message of `review submit` lists the lines after the Pin by that marker (item 8); `at-review submit` checks the Pin itself, pointing to `at-task show` for the History, and passes R's revision after its own submit (item 9); `create`'s stamp is T-0051's.
 
 > Amended by [Detailing pins in common](085-detailing-pins-in-common.md): the content revision is the Tool field `content-revision` (item 4); a ref is stamped only when new to the Document; explicit pins on any ref to a Document; pins on Stub Owner refs, on Tasks by other rels than `reviews` and on refs into an import batch are refused; `stale-pins` shape and the writes reporting it; `supersede` keeps pins.
