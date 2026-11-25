@@ -687,6 +687,76 @@ class TaskCliTest {
             assertTrue(Files.readString(second).contains("status: approved"));
         }
 
+        /** Back to open through a changes-requested review, the next round not yet started. */
+        private void rework(String report, String tail) throws IOException {
+            review(report, tail, "T-0001", "changes-requested", "human:boss");
+            assertEquals("open", json("review", "submit", "T-0001", "--report", report, "--revision", "1")
+                    .get("status"));
+        }
+
+        private void dateBeforeTheRound(String handle) throws IOException {
+            // The harness clock is fixed, so every History line is at NOW and a file written now is after it.
+            Files.setLastModifiedTime(ws.resolve("docs/finding/" + handle + ".md"),
+                    java.nio.file.attribute.FileTime.from(CliHarness.NOW.minusSeconds(3600)));
+        }
+
+        private String status(String handle) throws IOException {
+            return Files.readString(ws.resolve("docs/finding/" + handle + ".md")).contains("status: approved")
+                    ? "approved" : "draft";
+        }
+
+        @Test
+        void aDraftFromBeforeTheRoundIsNeitherCountedNorApproved() throws IOException {
+            ok("create", "--body", OUTPUTS.replace("{\"title\"", "{\"review\": \"human\", \"title\""));
+            ok("next", "--claim");
+            finding("FINDING-0001", "N1", "");
+            assertEquals("in-review", json("finish", "T-0001").get("status"));
+            rework("REVIEW-0001", "R1");
+            // Written between the rounds, such as a human's supersede successor copying the refs.
+            finding("FINDING-0002", "N2", "");
+            dateBeforeTheRound("FINDING-0002");
+
+            ok("next", "--claim");
+            finding("FINDING-0003", "N3", "");
+            assertEquals("in-review", json("finish", "T-0001").get("status"));
+
+            assertEquals("approved", status("FINDING-0001"));
+            assertEquals("draft", status("FINDING-0002"));
+            assertEquals("approved", status("FINDING-0003"));
+        }
+
+        @Test
+        void aLaterRoundWithoutANewFindingFinishesOnTheApprovedOnes() throws IOException {
+            ok("create", "--body", OUTPUTS.replace("{\"title\"", "{\"review\": \"human\", \"title\""));
+            ok("next", "--claim");
+            finding("FINDING-0001", "N1", "");
+            ok("finish", "T-0001");
+            rework("REVIEW-0001", "R1");
+
+            ok("next", "--claim");
+            assertEquals("in-review", json("finish", "T-0001").get("status"));
+        }
+
+        @Test
+        void theViolationNamesTheStartOfThisRoundOnceTheTaskFinished() throws IOException {
+            ok("create", "--title", "Summarise", "--review", "human");
+            ok("next", "--claim");
+            ok("finish", "T-0001");
+            rework("REVIEW-0001", "R1");
+            ok("update", "T-0001", "--revision", String.valueOf(revision("T-0001")), "--body",
+                    "{\"outputs\": [{\"type\": \"finding\", \"kind\": \"note\"}]}");
+            finding("FINDING-0001", "N1", "");
+            dateBeforeTheRound("FINDING-0001");
+            ok("next", "--claim");
+
+            var failed = cli.run("at-task", "finish", "T-0001");
+
+            assertEquals(5, failed.exit(), failed.stderr());
+            assertEquals(List.of("No finding Document written since the start of this round has a derives-from "
+                    + "reference to T-0001."), failed.problem().get("violations"));
+            assertEquals("draft", status("FINDING-0001"));
+        }
+
         @Test
         void threeFailedRunsRaiseABlocker() {
             ok("create", "--body", OUTPUTS);
@@ -694,6 +764,8 @@ class TaskCliTest {
                 ok("next", "--claim");
                 var failed = cli.run("at-task", "finish", "T-0001");
                 assertEquals(5, failed.exit(), failed.stderr());
+                assertEquals(List.of("No finding Document written since the first start has a derives-from "
+                        + "reference to T-0001."), failed.problem().get("violations"));
             }
             assertEquals("blocked", json("show", "T-0001").get("state"));
             stop(10, "next");

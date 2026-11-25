@@ -72,6 +72,28 @@ class HistoryTest {
     }
 
     @Test
+    void theRoundStartsAtTheFirstStartAfterTheLastSuccessfulFinish() {
+        String created = "## History\n\n- t1 a — created\n";
+        assertTrue(History.roundStart(created).isEmpty());
+
+        String failedOnce = created + "- t2 a [open → in-progress] — started\n"
+                + "- t3 a [in-progress → open] — failed run: x\n- t4 a [open → in-progress] — started\n";
+        assertEquals("t2", History.roundStart(failedOnce).orElseThrow());
+
+        String finished = failedOnce + "- t5 a [in-progress → in-review] — finished; waiting for review\n";
+        assertTrue(History.roundStart(finished).isEmpty()); // no round started since the finish
+
+        String reworked = finished + "- t6 h [in-review → open] — rework\n"
+                + "- t7 a [open → in-progress] — started\n- t8 a [in-progress → open] — failed run: y\n"
+                + "- t9 a [open → in-progress] — started\n";
+        assertEquals("t7", History.roundStart(reworked).orElseThrow());
+
+        String third = reworked + "- t10 a [in-progress → done] — finished\n- t11 h [done → open] — redo\n"
+                + "- t12 a [open → in-progress] — started\n";
+        assertEquals("t12", History.roundStart(third).orElseThrow());
+    }
+
+    @Test
     void anUnmarkedLineIsNoStateChange() {
         String unmarked = "## History\n\n- t1 a — started\n- t2 a — finished: s; waiting for review\n"
                 + "- t3 a — started\n- t4 a — failed run: x\n";
