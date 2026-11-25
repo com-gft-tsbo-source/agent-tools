@@ -309,9 +309,18 @@ paths:
       description: |
         The Review Report must be in review or approved: an Agent submits it first with at-doc submit, while
         at-review submit submits it and calls this in one command. A draft or superseded Report is refused
-        (exit 5) for either verdict, a draft naming at-doc submit; at-task never changes it.
+        (exit 5) for either verdict, a draft naming at-doc submit; at-task never changes it. Then revision must be
+        the Report's (exit 4), and its reviews ref must carry a Pin equal to the Task's revision: without one it is
+        refused (exit 5), with another one it is a conflict (exit 4) carrying pinned, current and history, the
+        History lines written since the Pin. The message says how to renew the Pin in the Report's status: revise
+        a draft, rework one in review first, supersede an approved one.
       parameters:
         - $ref: '#/components/parameters/Task'
+        - name: revision
+          in: query
+          required: true
+          description: The Review Report's revision you last read; a newer one is a conflict (exit 4).
+          schema: {type: integer}
         - name: report
           in: query
           required: true
@@ -539,7 +548,7 @@ paths:
       description: |
         Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status, revision}; otherwise
         {ref, missing: true}, a ref to another Tool's type too. revision is what a Pin on the Task (a reviews ref)
-        is compared with: any write raises it. Other Tools call it to resolve refs into the Task List; it calls no
+        is compared with: every write raises it except log. Other Tools call it to resolve refs into the Task List; it calls no
         Tool.
       parameters:
         - name: refs

@@ -88,9 +88,10 @@ class TaskCliTest {
         Files.writeString(path, text);
     }
 
+    /** An approved Review Report of {@code task}, its reviews ref pinned at the Task's current revision. */
     private void review(String handle, String tail, String task, String verdict, String author) throws IOException {
         document("review-report", handle, tail, "approved", "author: " + author + "\nrefs:\n- {id: " + task
-                + ", rel: reviews}\nverdict: " + verdict);
+                + ", rel: reviews, revision: " + revision(task) + "}\nverdict: " + verdict);
     }
 
     /**
@@ -118,13 +119,21 @@ class TaskCliTest {
             return run.jsonObject();
         }
 
-        /** A Review Report of {@code task} by the human, in {@code status}, with more refs after its reviews ref. */
+        /**
+         * A Review Report of {@code task} by the human, in {@code status}, with more refs after its reviews ref,
+         * pinned at T-0001's current revision.
+         */
         private String report(String task, String status, String verdict, String refs) {
+            return report(task, ", revision: " + revision("T-0001"), status, verdict, refs);
+        }
+
+        /** @param pin the pin of its reviews ref as {@code , revision: n}, or empty for none */
+        private String report(String task, String pin, String status, String verdict, String refs) {
             reports++;
             String handle = "REVIEW-%04d".formatted(reports);
             try {
                 document("review-report", handle, "R" + reports, status, "author: human:tester\nrefs:\n- {id: "
-                        + task + ", rel: reviews}" + refs + "\nverdict: " + verdict);
+                        + task + ", rel: reviews" + pin + "}" + refs + "\nverdict: " + verdict);
             } catch (IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
@@ -147,10 +156,108 @@ class TaskCliTest {
             return (String) frontmatter(handle).get("status");
         }
 
+        /** {@code review submit} with the report's current revision. */
         private CliHarness.Run submit(String report, String... more) {
-            var args = new java.util.ArrayList<>(List.of("review", "submit", "T-0001", "--report", report));
+            var args = new java.util.ArrayList<>(List.of("review", "submit", "T-0001", "--report", report,
+                    "--revision", String.valueOf(docRevision(report))));
             args.addAll(List.of(more));
             return cli.run("at-task", args.toArray(String[]::new));
+        }
+
+        @Test
+        void theRevisionIsRequired() {
+            String report = report("T-0001", "review", "approved", "");
+            var run = cli.run("at-task", "review", "submit", "T-0001", "--report", report);
+            assertEquals(2, run.exit(), run.stderr());
+        }
+
+        @Test
+        void aStaleRevisionOfTheReportIsAConflict() {
+            String report = report("T-0001", "review", "approved", "");
+            var run = cli.run("at-task", "review", "submit", "T-0001", "--report", report, "--revision", "2");
+            assertEquals(4, run.exit(), run.stderr());
+            assertEquals(1L, run.problem().get("revision"));
+            assertEquals("in-review", json("show", "T-0001").get("status"));
+        }
+
+        @Test
+        void aReportWithoutAPinIsRefusedWithTheWayToAddOne() {
+            String report = report("T-0001", "", "review", "approved", "");
+            long task = revision("T-0001");
+            var run = submit(report);
+            assertEquals(5, run.exit(), run.stderr());
+            assertEquals(report + " has no Pin on its reviews ref to T-0001; send it back to draft with at-review "
+                    + "rework " + report + " --revision 1, add \"revision: " + task + "\" to its reviews ref, then: "
+                    + "at-review revise " + report, run.problem().get("detail"));
+            assertEquals(1L, run.problem().get("revision"));
+            assertEquals(task, revision("T-0001"));
+        }
+
+        @Test
+        void anApprovedReportRenewsItsPinInASuccessor() {
+            String report = report("T-0001", "", "approved", "approved", "");
+            var run = submit(report);
+            assertEquals(5, run.exit(), run.stderr());
+            assertEquals(report + " has no Pin on its reviews ref to T-0001; start a successor with at-review "
+                    + "supersede " + report + " --revision 1 and renew the Pin (\"revision: " + revision("T-0001")
+                    + "\") there", run.problem().get("detail"));
+        }
+
+        @Test
+        void aStalePinIsAConflictListingTheHistorySinceIt() {
+            long pinned = revision("T-0001");
+            String report = report("T-0001", "review", "approved", "");
+            ok("log", "T-0001", "--message", "a note in between"); // raises no revision
+            ok("update", "T-0001", "--revision", String.valueOf(pinned), "--title", "Build it");
+            long current = revision("T-0001");
+            assertEquals(pinned + 1, current);
+
+            var run = submit(report);
+            assertEquals(4, run.exit(), run.stderr());
+            var problem = run.problem();
+            assertEquals(report + " is pinned at T-0001 revision " + pinned + ", which is now at " + current
+                    + "; read what changed, send it back to draft with at-review rework " + report + " --revision 1, "
+                    + "add \"revision: " + current + "\" to its reviews ref, then: at-review revise " + report,
+                    problem.get("detail"));
+            assertEquals(pinned, problem.get("pinned"));
+            assertEquals(current, problem.get("current"));
+            var history = (List<?>) problem.get("history");
+            assertEquals(2, history.size(), history.toString());
+            assertTrue(String.valueOf(history.get(0)).endsWith("human:tester — a note in between"),
+                    history.toString());
+            assertTrue(String.valueOf(history.get(1)).contains(" r" + current + " human:tester — "),
+                    history.toString());
+            assertEquals("in-review", json("show", "T-0001").get("status"));
+            assertEquals(current, revision("T-0001"));
+        }
+
+        @Test
+        void aRenewedPinLinks() throws IOException {
+            String report = report("T-0001", ", revision: 1", "review", "approved", "");
+            assertEquals(4, submit(report).exit());
+            var path = ws.resolve("docs/review-report/" + report + ".md");
+            Files.writeString(path, Files.readString(path).replace("revision: 1}", "revision: "
+                    + revision("T-0001") + "}"));
+            assertEquals("done", submit(report).jsonObject().get("status"));
+        }
+
+        @Test
+        void theStatusIsCheckedBeforeThePin() {
+            String report = report("T-0001", "", "draft", "approved", "");
+            var run = submit(report);
+            assertEquals(5, run.exit(), run.stderr());
+            assertTrue(run.stderr().contains("is a draft"), run.stderr());
+        }
+
+        @Test
+        void theHistoryRecordsTheRevisionOfEachWriteButNotOfALog() {
+            ok("log", "T-0001", "--message", "noted");
+            var history = (List<?>) json("show", "T-0001").get("history");
+            assertTrue(String.valueOf(history.get(0)).matches("\\S+ r1 human:tester — created"), history.toString());
+            assertTrue(String.valueOf(history.get(1)).matches("\\S+ r2 human:tester \\[open → in-progress] "
+                    + "— .*"), history.toString());
+            assertTrue(String.valueOf(history.get(history.size() - 1)).matches("\\S+ human:tester — noted"),
+                    history.toString());
         }
 
         @Test
@@ -251,7 +358,8 @@ class TaskCliTest {
             assertEquals("waiting", json("show", "T-0002").get("state"));
 
             review("REVIEW-0001", "N1", "T-0001", "approved", "human:boss");
-            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0001").get("status"));
+            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0001",
+                    "--revision", "1").get("status"));
             assertEquals("ready", json("show", "T-0002").get("state"));
         }
 
@@ -267,7 +375,7 @@ class TaskCliTest {
             assertEquals("in-review", run.jsonObject().get("status"));
 
             review("REVIEW-0001", "N1", "T-0001", "changes-requested", "agent:reviewer");
-            var reworked = json("review", "submit", "T-0001", "--report", "REVIEW-0001");
+            var reworked = json("review", "submit", "T-0001", "--report", "REVIEW-0001", "--revision", "1");
             assertEquals("open", reworked.get("status"));
             assertEquals(1L, reworked.get("rework"));
         }
@@ -342,7 +450,7 @@ class TaskCliTest {
             ok("next", "--claim");
             ok("finish", "T-0001");
             review("REVIEW-0001", "N1", "T-0001", "changes-requested", "human:boss");
-            ok("review", "submit", "T-0001", "--report", "REVIEW-0001");
+            ok("review", "submit", "T-0001", "--report", "REVIEW-0001", "--revision", "1");
 
             assertTrue(file("T-0001").contains("  - name: review\n    id: REVIEW-01JDXK3R5Q8MZ7T2V9W4C6B0N1\n"
                     + "    min-status: draft\n"), file("T-0001"));
@@ -379,13 +487,14 @@ class TaskCliTest {
             assertEquals(Map.of("in-review", List.of("T-0001"), "waiting", List.of("T-0002")), waiting);
 
             review("REVIEW-0001", "N1", "T-0001", "changes-requested", "agent:reviewer");
-            var reworked = json("review", "submit", "T-0001", "--report", "REVIEW-0001");
+            var reworked = json("review", "submit", "T-0001", "--report", "REVIEW-0001", "--revision", "1");
             assertEquals("open", reworked.get("status"));
             assertEquals(1L, reworked.get("rework"));
             assertEquals("T-0001", json("next", "--claim").get("handle"));
             ok("finish", "T-0001");
             review("REVIEW-0002", "N2", "T-0001", "approved", "agent:reviewer");
-            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0002").get("status"));
+            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0002",
+                    "--revision", "1").get("status"));
 
             assertEquals("T-0002", json("next", "--claim").get("handle"));
             assertEquals("open", json("blocker", "add", "T-0002", "--question", "Which database?").get("status"));
@@ -459,10 +568,17 @@ class TaskCliTest {
             ok("next", "--claim");
             ok("finish", "T-0001");
             review("REVIEW-0001", "N1", "T-0001", "approved", "human:boss");
-            assertEquals(5, cli.run("at-task", "review", "submit", "T-0001", "--report", "REVIEW-0001").exit());
+            assertEquals(5, cli.run("at-task", "review", "submit", "T-0001", "--report", "REVIEW-0001",
+                    "--revision", "1").exit());
             review("REVIEW-0002", "N2", "T-0001", "approved", "agent:reviewer");
-            assertEquals("in-review", json("review", "submit", "T-0001", "--report", "REVIEW-0002").get("status"));
-            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0001").get("status"));
+            assertEquals("in-review", json("review", "submit", "T-0001", "--report", "REVIEW-0002",
+                    "--revision", "1").get("status"));
+            // the Agent's link raised the Task's revision: the human's Pin is stale until renewed
+            assertEquals(4, cli.run("at-task", "review", "submit", "T-0001", "--report", "REVIEW-0001",
+                    "--revision", "1").exit());
+            review("REVIEW-0001", "N1", "T-0001", "approved", "human:boss");
+            assertEquals("done", json("review", "submit", "T-0001", "--report", "REVIEW-0001",
+                    "--revision", "1").get("status"));
         }
 
         @Test
@@ -634,8 +750,8 @@ class TaskCliTest {
             // Fixed-width timestamps; a.c written in that Run
             var task = ws.resolve("tasks/T-0001-build.md");
             Files.writeString(task, Files.readString(task).replace(
-                    Timestamps.format(CliHarness.NOW) + " human:tester [open → in-progress]",
-                    CliHarness.NOW.minusSeconds(3600) + " human:tester [open → in-progress]"));
+                    Timestamps.format(CliHarness.NOW) + " r2 human:tester [open → in-progress]",
+                    CliHarness.NOW.minusSeconds(3600) + " r2 human:tester [open → in-progress]"));
             file("src/a.c", CliHarness.NOW.minusSeconds(1800));
             var failed = cli.run("at-task", "finish", "T-0001");
             assertEquals(List.of("The output src/b.c does not exist."), failed.problem().get("violations"));
@@ -654,14 +770,14 @@ class TaskCliTest {
             var doc = file("doc.md", CliHarness.NOW.plusSeconds(60));
             assertEquals("in-review", json("finish", "T-0001").get("status"));
             review("REVIEW-0001", "N1", "T-0001", "changes-requested", "human:boss");
-            ok("review", "submit", "T-0001", "--report", "REVIEW-0001");
+            ok("review", "submit", "T-0001", "--report", "REVIEW-0001", "--revision", "1");
 
             ok("next", "--claim");
             Files.setLastModifiedTime(doc, java.nio.file.attribute.FileTime.from(CliHarness.NOW.minusSeconds(7200)));
             assertEquals("in-review", json("finish", "T-0001").get("status"));
 
             review("REVIEW-0002", "N2", "T-0001", "changes-requested", "human:boss");
-            ok("review", "submit", "T-0001", "--report", "REVIEW-0002");
+            ok("review", "submit", "T-0001", "--report", "REVIEW-0002", "--revision", "1");
             ok("next", "--claim");
             Files.delete(doc);
             var failed = cli.run("at-task", "finish", "T-0001");

@@ -8,8 +8,8 @@ import java.util.Map;
  */
 public interface Tasks {
 
-    /** One Task as {@code at-task show} gives it. */
-    record Task(String id, String handle, String state) {
+    /** One Task as {@code at-task show} gives it; {@code revision} is what a {@code reviews} Pin is compared with. */
+    record Task(String id, String handle, String state, long revision) {
 
         public boolean inReview() {
             return "in-review".equals(state);
@@ -25,8 +25,9 @@ public interface Tasks {
     /**
      * Links the Review Report to the Task; its verdict decides done or rework ({@code at-task review submit}).
      *
+     * @param revision the Review Report's revision
      * @return the Task as {@code at-task} returns it
      * @throws com.gft.tsbo.agenttools.common.domain.ToolException with {@code at-task}'s exit code when it refuses
      */
-    Map<String, Object> submitReview(String task, String report);
+    Map<String, Object> submitReview(String task, String report, long revision);
 }

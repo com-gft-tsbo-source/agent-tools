@@ -21,12 +21,14 @@ public final class AtTaskTasks implements Tasks {
     public Task show(String ref) {
         var shown = map(context.call(AT_TASK, "show", Map.of("task", ref), null));
         return new Task(Objects.toString(shown.get("id"), null), Objects.toString(shown.get("handle"), null),
-                Objects.toString(shown.get("state"), null));
+                Objects.toString(shown.get("state"), null),
+                shown.get("revision") instanceof Number n ? n.longValue() : 0L);
     }
 
     @Override
-    public Map<String, Object> submitReview(String task, String report) {
-        return map(context.call(AT_TASK, "review.submit", Map.of("task", task, "report", report), null));
+    public Map<String, Object> submitReview(String task, String report, long revision) {
+        return map(context.call(AT_TASK, "review.submit", Map.of("task", task, "report", report,
+                "revision", revision), null));
     }
 
     private static Map<String, Object> map(Object tree) {

@@ -139,7 +139,65 @@ class ReviewExecutableCliTest {
                 .get("handle");
 
         fails(5, report + " is a draft; submit it first: at-doc submit " + report + " --revision 1", task,
-                "at-task", "review", "submit", "T-0001", "--report", report);
+                "at-task", "review", "submit", "T-0001", "--report", report, "--revision", "1");
+    }
+
+    @Test
+    void createPinsTheTasksCurrentRevision() {
+        inReview("agent");
+        reviewer("agent:reviewer");
+        long revision = (Long) ok(task, "at-task", "show", "T-0001").get("revision");
+        assertEquals(3L, revision);
+
+        var report = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved")
+                .get("handle");
+
+        var refs = (List<?>) ((Map<?, ?>) ok(doc, "at-doc", "show", report).get("frontmatter")).get("refs");
+        assertEquals(revision, ((Map<?, ?>) refs.get(0)).get("revision"));
+    }
+
+    @Test
+    void agentPlusHumanRenewsThePinAfterTheAgentsLink() throws IOException {
+        inReview("agent+human");
+        reviewer("agent:reviewer");
+        var agents = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved")
+                .get("handle");
+        assertEquals("in-review", ((Map<?, ?>) ok(doc, "at-review", "submit", agents, "--revision", "1")
+                .get("task")).get("status"));
+
+        // the Agent's link raised the Task to revision 4; the human's successor copies the Pin at 3
+        reviewer("human:boss");
+        var mine = (String) ok(doc, "at-review", "supersede", agents, "--revision", "2").get("handle");
+        fails(4, mine + " is pinned at T-0001 revision 3, which is now at 4; read what changed with at-task show "
+                + "T-0001, add \"revision: 4\" to its reviews ref", doc, "at-review", "submit", mine,
+                "--revision", "1");
+        assertEquals("draft", status(mine));
+
+        var path = ws.resolve((String) ok(doc, "at-doc", "show", mine).get("path"));
+        Files.writeString(path, Files.readString(path).replace("    revision: 3\n", "    revision: 4\n"));
+        ok(doc, "at-review", "revise", mine, "--revision", "1");
+        ok(doc, "at-review", "approve", mine, "--revision", "2");
+        ok(doc, "at-review", "submit", mine, "--revision", "3");
+        assertEquals("done", ok(task, "at-task", "show", "T-0001").get("status"));
+    }
+
+    @Test
+    void atTaskListsTheHistorySinceAStalePin() {
+        inReview("human");
+        reviewer("human:boss");
+        var report = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved")
+                .get("handle");
+        ok(doc, "at-review", "approve", report, "--revision", "1");
+        ok(task, "at-task", "log", "T-0001", "--message", "one more thing");
+        ok(task, "at-task", "update", "T-0001", "--revision", "3", "--title", "Build it");
+
+        var run = task.run("at-task", "review", "submit", "T-0001", "--report", report, "--revision", "2");
+
+        assertEquals(4, run.exit(), run.stderr());
+        assertEquals(List.of(3L, 4L), List.of(run.problem().get("pinned"), run.problem().get("current")));
+        assertEquals(2, ((List<?>) run.problem().get("history")).size(), run.stderr());
+        assertTrue(String.valueOf(run.problem().get("detail")).endsWith("start a successor with at-review supersede "
+                + report + " --revision 2 and renew the Pin (\"revision: 4\") there"), run.stderr());
     }
 
     @Test

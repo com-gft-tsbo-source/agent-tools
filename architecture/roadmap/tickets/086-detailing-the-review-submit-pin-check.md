@@ -13,6 +13,8 @@ Detailing T-0052, which builds items 8–10 of [Pinning what a ref was read at](
 
 ## Resolution
 
+> Amended by [Renewing a stale review Pin](088-renewing-a-stale-review-pin.md): no `--format md` rendering of the refusal, its History lines stay in `history` (item 4); the hint to renew a Pin follows R's status: `revise` for a draft, `rework` then `revise` for a report in review, `supersede` for an approved one (items 3, 4 and 6).
+
 Grilled with the human on 2026-11-24. Amends [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md) (items 8 and 9), [Detailing pins in common](085-detailing-pins-in-common.md) (item 5: `log` raises no revision) and [Refusing an unsubmitted Review Report](042-refusing-an-unsubmitted-review-report.md) (item 3: the order of the checks). No new term, no ADR.
 
 1. **History lines record their revision**: every write that raises a Task's revision writes its revision as `rN` right after the instant, `- <instant> r7 <author> [run …] [<from> → <to>] — <text>`, `created` included (`r1`). A `log` line, which raises no revision, has none. Readers of a line treat the marker as optional, so old lines still read. Listing by timestamp was rejected (nobody knows when a Pin was written, and the report's `updated` moves on `submit` and `approve`), and so was making `log` raise the revision (an Agent's log would make every reviewer's Pin stale), and dropping the list from the message (083 item 8 relies on it to make renewing cheap).

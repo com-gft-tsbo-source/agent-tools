@@ -211,7 +211,9 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
                     : doc.frontmatter().get("run") instanceof String ended ? ended : null;
             String from = doc.frontmatter().get("status") instanceof String s ? s : null;
             String to = fm.get("status") instanceof String s ? s : null;
-            return new Document(fm, History.append(body, now(), settings.author(), run, from, to, history));
+            long revision = ((Number) doc.frontmatter().get("revision")).longValue() + 1; // what the store writes
+            return new Document(fm, History.append(body, now(), revision, settings.author(), run, from, to,
+                    history));
         };
     }
 }

@@ -4,16 +4,21 @@ import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * The append-only {@code ## History} section at the end of a Task body: one line per transition, reorder or
- * log entry, {@code - <instant> <author> [run <Run>] [<from> → <to>] — <text>}. Only a transition that changes the
- * status writes the bracketed state change; a message cannot reach that position, so the marker cannot be forged
- * (Outputs as a contract).
+ * log entry, {@code - <instant> [r<revision>] <author> [run <Run>] [<from> → <to>] — <text>}. Every write that
+ * raises the Task's revision records the revision it wrote; a log entry raises none and records none, and older
+ * lines have none either (Detailing the review submit Pin check). Only a transition that changes the status writes
+ * the bracketed state change; a message cannot reach that position, so the marker cannot be forged (Outputs as a
+ * contract).
  */
 public final class History {
 
     public static final String HEADING = "## History";
+
+    private static final Pattern REVISION = Pattern.compile("r(\\d+)");
 
     private History() {
     }
@@ -36,16 +41,18 @@ public final class History {
         }
     }
 
-    public static String append(String body, String instant, String author, String run, String text) {
-        return append(body, instant, author, run, null, null, text);
+    /** @param revision the revision the write raises the Task to, {@code null} for a log entry */
+    public static String append(String body, String instant, Long revision, String author, String run, String text) {
+        return append(body, instant, revision, author, run, null, null, text);
     }
 
     /**
-     * @param from the status before a transition, or {@code null} when the status does not change
-     * @param to   the status after it
+     * @param revision the revision the write raises the Task to, {@code null} for a log entry
+     * @param from     the status before a transition, or {@code null} when the status does not change
+     * @param to       the status after it
      */
-    public static String append(String body, String instant, String author, String run, String from, String to,
-            String text) {
+    public static String append(String body, String instant, Long revision, String author, String run, String from,
+            String to, String text) {
         String base = LinkDefinitions.strip(body).stripTrailing();
         boolean hasHeading = headingAt(base) >= 0;
         var sb = new StringBuilder(base);
@@ -56,7 +63,11 @@ public final class History {
         } else {
             sb.append('\n');
         }
-        sb.append("- ").append(instant).append(' ').append(author);
+        sb.append("- ").append(instant).append(' ');
+        if (revision != null) {
+            sb.append('r').append(revision).append(' ');
+        }
+        sb.append(author);
         if (run != null) {
             sb.append(" run ").append(run);
         }
@@ -81,6 +92,33 @@ public final class History {
             }
         }
         return lines;
+    }
+
+    /** The revision a History line records, empty for a log entry or a line older than the marker. */
+    public static Optional<Long> revisionOf(String entry) {
+        String[] words = entry.split(" ", 3);
+        if (words.length < 3) {
+            return Optional.empty();
+        }
+        var matcher = REVISION.matcher(words[1]);
+        return matcher.matches() ? Optional.of(Long.parseLong(matcher.group(1))) : Optional.empty();
+    }
+
+    /**
+     * The History lines after the last line that records a revision at or below {@code revision}, oldest first, log
+     * entries included: what changed since a reader saw the Task at that revision. Every line when none records
+     * one.
+     */
+    public static List<String> since(String body, long revision) {
+        var lines = entries(body);
+        int from = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            var recorded = revisionOf(lines.get(i));
+            if (recorded.isPresent() && recorded.get() <= revision) {
+                from = i + 1;
+            }
+        }
+        return List.copyOf(lines.subList(from, lines.size()));
     }
 
     /**

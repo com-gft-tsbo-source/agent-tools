@@ -121,6 +121,16 @@ class ReviewCliTest {
         }
 
         @Test
+        void stampsTheTasksCurrentRevisionOnItsReviewsRef() {
+            FakeTaskModule.revision(T13, 4);
+
+            var report = report("approved");
+
+            assertEquals(List.of(Map.of("id", T13_ID, "rel", "reviews", "handle", T13, "revision", 4L)),
+                    fm(report).get("refs"));
+        }
+
+        @Test
         void requestingChangesLeavesTheSkeletonEmpty() throws IOException {
             var result = ok("at-review", "create", "--task", T13, "--verdict", "changes-requested");
 
@@ -231,7 +241,8 @@ class ReviewCliTest {
             var result = ok("at-review", "submit", report, "--revision", "1");
 
             assertEquals("review", fm(report).get("status"));
-            assertEquals(List.of("show " + T13, "show " + T13, "review.submit " + T13 + " " + report),
+            // the revision passed on is the report's after its submit
+            assertEquals(List.of("show " + T13, "show " + T13, "review.submit " + T13 + " " + report + " 2"),
                     FakeTaskModule.calls());
             @SuppressWarnings("unchecked")
             var submitted = (Map<String, Object>) result.get("report");
@@ -252,7 +263,8 @@ class ReviewCliTest {
             ok("at-review", "submit", report, "--revision", "2");
 
             assertEquals("approved", fm(report).get("status"));
-            assertEquals(List.of("show " + T13, "review.submit " + T13 + " " + report), FakeTaskModule.calls());
+            assertEquals(List.of("show " + T13, "review.submit " + T13 + " " + report + " 2"),
+                    FakeTaskModule.calls());
         }
 
         @Test
@@ -262,7 +274,7 @@ class ReviewCliTest {
 
             ok("at-review", "submit", report, "--revision", "1");
 
-            assertTrue(FakeTaskModule.calls().contains("review.submit " + T13 + " " + report),
+            assertTrue(FakeTaskModule.calls().contains("review.submit " + T13 + " " + report + " 2"),
                     FakeTaskModule.calls().toString());
         }
 
@@ -275,6 +287,53 @@ class ReviewCliTest {
 
             assertEquals("draft", fm(report).get("status"));
             assertFalse(FakeTaskModule.calls().stream().anyMatch(c -> c.startsWith("review")));
+        }
+
+        @Test
+        void aReportWithoutAPinIsRefusedBeforeAnythingIsWritten() throws IOException {
+            var report = report("approved");
+            edit(report, "    handle: T-0013\n    revision: 1\n", "    handle: T-0013\n");
+            ok("at-review", "revise", report, "--revision", "1");
+            FakeTaskModule.revision(T13, 3);
+
+            var run = run("at-review", "submit", report, "--revision", "2");
+
+            assertEquals(5, run.exit(), run.stderr());
+            assertEquals(report + " has no Pin on its reviews ref to T-0013; add \"revision: 3\" to its reviews "
+                    + "ref, then: at-review revise " + report + " --revision 2", run.problem().get("detail"));
+            assertEquals(2L, run.problem().get("revision"));
+            assertEquals("draft", fm(report).get("status"));
+            assertFalse(FakeTaskModule.calls().stream().anyMatch(c -> c.startsWith("review")));
+        }
+
+        @Test
+        void aStalePinIsAConflictBeforeAnythingIsWritten() {
+            var report = report("approved");
+            FakeTaskModule.revision(T13, 3);
+
+            var run = run("at-review", "submit", report, "--revision", "1");
+
+            assertEquals(4, run.exit(), run.stderr());
+            assertEquals(report + " is pinned at T-0013 revision 1, which is now at 3; read what changed with "
+                    + "at-task show T-0013, add \"revision: 3\" to its reviews ref, then: at-review revise " + report
+                    + " --revision 1", run.problem().get("detail"));
+            assertEquals(1L, run.problem().get("pinned"));
+            assertEquals(3L, run.problem().get("current"));
+            assertEquals("draft", fm(report).get("status"));
+            assertFalse(FakeTaskModule.calls().stream().anyMatch(c -> c.startsWith("review")));
+        }
+
+        @Test
+        void aStalePinOfAReviewedReportNamesRework() {
+            var report = report("approved");
+            FakeTaskModule.refuseNextReview(new ToolException(Problem.rejected("T-0013 needs a human's review.")));
+            fails(5, "needs a human's review", "at-review", "submit", report, "--revision", "1");
+            FakeTaskModule.revision(T13, 2);
+
+            fails(4, "read what changed with at-task show T-0013, send it back to draft with at-review rework "
+                    + report + " --revision 2, add \"revision: 2\" to its reviews ref, then: at-review revise "
+                    + report, "at-review", "submit", report, "--revision", "2");
+            assertEquals(1, FakeTaskModule.calls().stream().filter(c -> c.startsWith("review.submit")).count());
         }
 
         @Test

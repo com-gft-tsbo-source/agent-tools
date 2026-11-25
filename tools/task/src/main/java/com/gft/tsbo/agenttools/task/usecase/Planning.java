@@ -101,7 +101,7 @@ final class Planning {
             checkTemplateAndOutputs(rendered, groupKey, fields.get("role") instanceof String r ? r : null);
         }
         String author = context.settings().author();
-        String text = History.append(description, context.now(), author, null, "created");
+        String text = History.append(description, context.now(), 1L, author, null, "created");
         var stored = context.tasks().create(new NewDocument(type, String.valueOf(body.get("title")), "open",
                 author, null, refs, fields, text, TaskList.directory(context.workspace())));
         return read.detail(stored.entry().id().toString());

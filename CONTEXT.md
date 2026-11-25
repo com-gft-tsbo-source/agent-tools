@@ -176,7 +176,7 @@ What a Task promises: a named file, a Document deriving from it, or an extended 
 _Avoid_: deliverable, artifact, write scope
 
 **History**:
-The append-only log at the end of a Task; every line of a transition that changes the Task's status carries that change, `[from → to]`.
+The append-only log at the end of a Task; every line of a write that raises the Task's revision records that revision, `r7`, and every line of a transition that changes the Task's status carries that change, `[from → to]`. A log entry raises no revision and records none.
 _Avoid_: changelog, audit log
 
 **Blocker**:
