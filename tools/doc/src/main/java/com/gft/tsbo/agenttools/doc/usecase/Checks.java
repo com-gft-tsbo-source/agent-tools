@@ -6,7 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.document.DocumentId;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
-import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue.Severity;
+import com.gft.tsbo.agenttools.common.domain.document.LintReport;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.FindingKinds;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
@@ -25,7 +25,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -85,7 +84,7 @@ public final class Checks {
             }
         }
         skipped.forEach(s -> issues.add(DocumentIssue.error(s.path(), "not indexed: " + s.reason())));
-        return report(entries.size(), issues);
+        return LintReport.of(entries.size(), issues);
     }
 
     /**
@@ -151,7 +150,7 @@ public final class Checks {
             }
             violations.forEach(v -> issues.add(DocumentIssue.error(name, v)));
         });
-        return report(targets.size(), issues);
+        return LintReport.of(targets.size(), issues);
     }
 
     /**
@@ -304,26 +303,5 @@ public final class Checks {
     private static String directoryType(String path) {
         var parent = Path.of(path).getParent();
         return parent == null ? "" : parent.getFileName().toString();
-    }
-
-    private static Map<String, Object> report(int documents, List<DocumentIssue> issues) {
-        var views = new ArrayList<Object>();
-        for (var issue : issues) {
-            var view = new LinkedHashMap<String, Object>();
-            view.put("severity", issue.severity().name().toLowerCase(Locale.ROOT));
-            view.put("document", issue.handle());
-            view.put("message", issue.message());
-            views.add(view);
-        }
-        long errors = issues.stream().filter(i -> i.severity() == Severity.ERROR).count();
-        long warnings = issues.stream().filter(i -> i.severity() == Severity.WARNING).count();
-        long infos = issues.stream().filter(i -> i.severity() == Severity.INFO).count();
-        var result = new LinkedHashMap<String, Object>();
-        result.put("documents", (long) documents);
-        result.put("errors", errors);
-        result.put("warnings", warnings);
-        result.put("infos", infos);
-        result.put("issues", views);
-        return result;
     }
 }

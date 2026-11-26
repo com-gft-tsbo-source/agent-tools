@@ -814,6 +814,42 @@ class DocumentStoreTest {
         }
 
         @Test
+        void theStoresOpenStatusesDecideWhoseStalePinsLintWarnsAbout() {
+            policy = new StorePolicy(policy.toolFields(), policy.frozen(), policy.lint(), policy.owners(),
+                    Set.of("approved"));
+            var store = store();
+            createNote(store, "Source");
+            noteWithRefs(store, "Draft", List.of(ref("NOTE-0001", "derives-from")));
+            noteWithRefs(store, "Approved", List.of(ref("NOTE-0001", "derives-from")));
+            store.update("NOTE-0003", 1, doc -> withField(doc, "status", "approved"));
+            store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "changed"));
+            assertEquals(List.of(), store.lint(store.read("NOTE-0002")));
+            assertEquals(List.of(DocumentIssue.warning("NOTE-0003", "stale-pin: derives-from=NOTE-0001 is pinned "
+                    + "at 1, but its content revision is 2.")), store.lint(store.read("NOTE-0003")));
+        }
+
+        @Test
+        void theDefaultOpenStatusesAreDraftAndReview() {
+            assertEquals(Pins.OPEN, policy.openStatuses());
+        }
+
+        @Test
+        void aWriteResponseGetsStalePinsOnlyWhenAPinIsStale() {
+            var store = store();
+            createNote(store, "Source");
+            var derived = noteWithRefs(store, "Derived", List.of(ref("NOTE-0001", "derives-from")));
+            var fresh = new LinkedHashMap<String, Object>();
+            store.putStalePins(derived, fresh);
+            assertEquals(Map.of(), fresh);
+
+            store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "changed"));
+            var stale = new LinkedHashMap<String, Object>(Map.of("handle", "NOTE-0002"));
+            store.putStalePins(store.read("NOTE-0002"), stale);
+            assertEquals(Map.of("handle", "NOTE-0002", "stale-pins", List.of(
+                    new Pins.Stale("derives-from=NOTE-0001", 1, 2).toTree())), stale);
+        }
+
+        @Test
         void lintReportsAPinAboveTheTargetsRevisionAsAnError() throws IOException {
             var store = store();
             createNote(store, "Source");

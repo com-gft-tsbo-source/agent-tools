@@ -1,11 +1,11 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.StopReason;
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
-import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.Items;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;

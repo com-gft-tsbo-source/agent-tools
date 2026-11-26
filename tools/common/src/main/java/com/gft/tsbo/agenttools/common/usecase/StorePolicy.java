@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.common.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import java.util.List;
 import java.util.Map;
@@ -20,9 +21,12 @@ import java.util.function.Predicate;
  * @param lint       the Tool's own {@code lint} rules, given the Document and whether it is frozen
  * @param owners     the Tool's executables: the store scans, creates and numbers only the types they own
  *                   ({@code x-owner})
+ * @param openStatuses the statuses of a writer whose stale pins {@link DocumentStore#lint} warns about, so a store
+ *                     whose Documents stay open in statuses of their own learns that a source changed (Shared
+ *                     pieces for the roadmap store)
  */
 public record StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
-        BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners) {
+        BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners, Set<String> openStatuses) {
 
     /** The fields the store itself writes: identity, {@code revision}, {@code created}, {@code author}, {@code status}. */
     public static final List<String> STORE_FIELDS = List.of("id", "handle", "type", "revision", "created", "author",
@@ -33,5 +37,12 @@ public record StorePolicy(List<String> toolFields, Predicate<Map<String, Object>
         Objects.requireNonNull(frozen);
         Objects.requireNonNull(lint);
         owners = Set.copyOf(owners);
+        openStatuses = Set.copyOf(openStatuses);
+    }
+
+    /** A policy whose open statuses are the Document lifecycle's, {@link Pins#OPEN}. */
+    public StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
+            BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners) {
+        this(toolFields, frozen, lint, owners, Pins.OPEN);
     }
 }

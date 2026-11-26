@@ -17,4 +17,4 @@ Grilled with the human on 2026-11-26. Amends [Shared pieces for the roadmap stor
 
 1. **The constructor takes the port**: `new BodySkeletons(TextFiles files, List<Path> dirs)` with `render(String name, String title)`, otherwise as 093 item 4 decides. Reading the files with `java.nio.file.Files`, or passing the port to each `render`, was rejected.
 2. **`DocModule` builds it**: `DocModule.drafts` builds `new BodySkeletons(context.files(), skeletons)` from today's directory list (the Workspace's `types/`, then the installation's) and passes it to `Drafts` in place of the `List<Path> skeletons` parameter. `Drafts` keeps `skeletonName` and no longer knows the directories.
-3. **Tests**: `BodySkeletonsTest` reads through a fake `TextFiles`, as the other tests in `common` do.
+3. **Tests**: `BodySkeletonsTest` reads through `NioTextFiles` in a `@TempDir`, as the other tests in `common` do; `common` has no fake `TextFiles`, and a test needs none.

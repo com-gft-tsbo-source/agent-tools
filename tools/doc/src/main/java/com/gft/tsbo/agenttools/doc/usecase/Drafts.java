@@ -6,10 +6,10 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.Pins;
-import com.gft.tsbo.agenttools.common.port.TextFiles;
+import com.gft.tsbo.agenttools.common.domain.document.RefArgument;
+import com.gft.tsbo.agenttools.common.usecase.BodySkeletons;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
-import com.gft.tsbo.agenttools.doc.domain.RefArgument;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,22 +43,19 @@ public final class Drafts {
             "created", "updated", "author", "run", "refs", "evidence");
 
     private final DocumentStore store;
-    private final TextFiles files;
     private final Path documents;
-    private final List<Path> skeletons;
+    private final BodySkeletons skeletons;
     private final String author;
 
     /**
      * @param documents the store's root, {@code <ws>/docs}; a type's Documents go to {@code <documents>/<type>/}
-     * @param skeletons where body skeletons {@code <type>.body.md} are looked up, first match wins: the
-     *                  Workspace's types, then the built-in ones
+     * @param skeletons the body skeletons a new Document starts from
      * @param author    who {@code create} records as the author
      */
-    public Drafts(DocumentStore store, TextFiles files, Path documents, List<Path> skeletons, String author) {
+    public Drafts(DocumentStore store, Path documents, BodySkeletons skeletons, String author) {
         this.store = store;
-        this.files = files;
         this.documents = documents;
-        this.skeletons = List.copyOf(skeletons);
+        this.skeletons = skeletons;
         this.author = author;
     }
 
@@ -116,7 +113,7 @@ public final class Drafts {
         DocumentStore.Stored created;
         try {
             created = store.create(new NewDocument(type.name(), draft.title(), "draft", author, null, refs, fields,
-                    skeleton(skeletonName(type.name(), fields)).replace("{{.title}}", draft.title()),
+                    skeletons.render(skeletonName(type.name(), fields), draft.title()),
                     documents.resolve(type.name())));
         } catch (ToolException e) {
             if (!(e.problem().extensions().get("violations") instanceof List<?> violations)) {
@@ -135,7 +132,7 @@ public final class Drafts {
         result.put("status", fm.get("status"));
         result.put("revision", created.revision());
         result.put("path", created.entry().path());
-        Writes.putStalePins(store, created, result);
+        store.putStalePins(created, result);
         return result;
     }
 
@@ -145,17 +142,6 @@ public final class Drafts {
      */
     private static String skeletonName(String type, Map<String, Object> fields) {
         return Reviews.TYPE.equals(type) && "approved".equals(fields.get("verdict")) ? type + ".approved" : type;
-    }
-
-    /** The named body skeleton, Workspace first, or empty when there is none. */
-    private String skeleton(String name) {
-        for (var dir : skeletons) {
-            var text = files.read(dir.resolve(name + ".body.md"));
-            if (text.isPresent()) {
-                return text.get();
-            }
-        }
-        return "";
     }
 
     /**

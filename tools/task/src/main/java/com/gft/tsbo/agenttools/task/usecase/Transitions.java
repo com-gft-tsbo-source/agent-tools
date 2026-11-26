@@ -6,16 +6,17 @@ import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.task.domain.Entry;
-import com.gft.tsbo.agenttools.task.domain.History;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.TaskHistory;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
@@ -200,7 +201,7 @@ final class Transitions {
                 order);
         // The revisions before the first start; a later Run only needs the targets to exist (Outputs as a contract).
         boolean record = !t.fm().containsKey("enriched") && !enriched.isEmpty()
-                && !History.finishedOnce(context.tasks().read(t.id()).document().body());
+                && !TaskHistory.finishedOnce(context.tasks().read(t.id()).document().body());
         return change(t, revision, "started", fm -> {
             if (record) {
                 fm.put("enriched", enriched);
@@ -232,10 +233,10 @@ final class Transitions {
         String body = stored.document().body();
         // Until the first successful finish every output must be produced since the first start; then it only
         // has to exist (Outputs as a contract).
-        Instant since = History.finishedOnce(body) ? null
-                : History.firstStart(body).map(Instant::parse).orElse(Instant.EPOCH);
+        Instant since = TaskHistory.finishedOnce(body) ? null
+                : TaskHistory.firstStart(body).map(Instant::parse).orElse(Instant.EPOCH);
         // Draft Findings count from the start of the current round (Detailing which Findings finish counts).
-        Instant round = History.roundStart(body).map(Instant::parse).orElse(Instant.EPOCH);
+        Instant round = TaskHistory.roundStart(body).map(Instant::parse).orElse(Instant.EPOCH);
         for (var output : rendered.maps("outputs")) {
             checkOutput(t, output, since, round, violations, findings);
         }
@@ -431,7 +432,7 @@ final class Transitions {
         Revisions.require(t.handle(), t.revision(), revision);
         boolean done = t.state() == TaskState.DONE;
         boolean failed = t.state() == TaskState.OPEN
-                && History.lastRunFailed(context.tasks().read(t.id()).document().body());
+                && TaskHistory.lastRunFailed(context.tasks().read(t.id()).document().body());
         if (!done && !failed) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + "; a review can be "
                     + "requested only for a done Task, or an open one whose last Run failed its output checks."));

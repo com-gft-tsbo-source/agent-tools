@@ -14,6 +14,7 @@ import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
 import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import com.gft.tsbo.agenttools.common.usecase.BodySkeletons;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
@@ -196,8 +197,8 @@ public final class DocModule implements ToolModule {
         var skeletons = new ArrayList<Path>();
         skeletons.add(workspace.types());
         context.environment().installation().ifPresent(home -> skeletons.add(home.resolve("types")));
-        return new Drafts(store(context), context.files(), workspace.root().resolve("docs"), skeletons,
-                context.author());
+        return new Drafts(store(context), workspace.root().resolve("docs"),
+                new BodySkeletons(context.files(), skeletons), context.author());
     }
 
     @SuppressWarnings("unchecked")
