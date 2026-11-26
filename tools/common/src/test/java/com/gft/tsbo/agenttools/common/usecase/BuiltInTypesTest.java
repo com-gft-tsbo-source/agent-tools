@@ -34,10 +34,10 @@ class BuiltInTypesTest {
     }
 
     @Test
-    void theFourteenBuiltInTypesLoad() {
+    void theFifteenBuiltInTypesLoad() {
         var registry = load(Optional.empty());
         assertEquals(Set.of("brief", "analysis", "spec", "adr", "transformation-plan", "group", "task", "set",
-                        "loop", "finding", "review-report", "run", "map", "ticket"),
+                        "loop", "finding", "review-report", "run", "map", "ticket", "research-note"),
                 registry.types().stream().map(DocumentType::name).collect(Collectors.toSet()));
         assertEquals("T", registry.type("task").orElseThrow().prefix());
         assertEquals(Set.of("note"), registry.findingKinds().names());
@@ -49,7 +49,8 @@ class BuiltInTypesTest {
         assertEquals(Map.ofEntries(Map.entry("brief", "at-doc"), Map.entry("analysis", "at-doc"),
                         Map.entry("spec", "at-doc"), Map.entry("adr", "at-doc"),
                         Map.entry("transformation-plan", "at-doc"), Map.entry("finding", "at-doc"),
-                        Map.entry("review-report", "at-doc"), Map.entry("group", "at-task"),
+                        Map.entry("review-report", "at-doc"), Map.entry("research-note", "at-doc"),
+                        Map.entry("group", "at-task"),
                         Map.entry("task", "at-task"), Map.entry("set", "at-task"), Map.entry("map", "at-roadmap"),
                         Map.entry("ticket", "at-roadmap")),
                 registry.types().stream().filter(t -> !Set.of("loop", "run").contains(t.name()))

@@ -19,15 +19,25 @@ import java.util.Map;
  * @param cliMap      {@code x-cli-map}: a free-form object offered as a repeatable {@code key=value} flag
  * @param format      the {@code format}, e.g. {@code date-time} for a timestamp, or {@code null}
  * @param closed      {@code additionalProperties: false}: an object takes only the properties it declares
+ * @param minItems    the {@code minItems} of an array, or {@code null}
+ * @param anyOf       the {@code anyOf} schemas, of which a value must match at least one; empty when not given
  */
 public record Schema(String type, String description, Map<String, Schema> properties, List<String> required,
                      Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap,
-                     String format, boolean closed) {
+                     String format, boolean closed, Integer minItems, List<Schema> anyOf) {
 
     public Schema {
         properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
         required = List.copyOf(required);
         enumValues = List.copyOf(enumValues);
+        anyOf = List.copyOf(anyOf);
+    }
+
+    public Schema(String type, String description, Map<String, Schema> properties, List<String> required,
+                  Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap,
+                  String format, boolean closed) {
+        this(type, description, properties, required, items, enumValues, defaultValue, cliName, cliMap, format,
+                closed, null, List.of());
     }
 
     public Schema(String type, String description, Map<String, Schema> properties, List<String> required,

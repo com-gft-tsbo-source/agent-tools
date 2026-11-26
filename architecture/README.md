@@ -30,7 +30,8 @@ agent-tools/
 │   ├── config.yaml         committed
 │   ├── index/ · logs/      gitignored
 ├── docs/<type>/            the framework's Documents (from P2, via `at-doc` and its Frontends) — committed
-│   └── adr/                framework ADRs, ADR-NNNN-slug.md, written through the doc Tool
+│   ├── adr/                framework ADRs, ADR-NNNN-slug.md, written through the doc Tool
+│   └── research-note/      Research Notes, NOTE-NNNN-slug.md, written by the research skill through at-doc
 ├── tasks/                  the framework's Tasks (from end of P1) — committed
 ├── runs/                   Run records — gitignored
 ├── .claude-plugin/marketplace.json   the agent-tools marketplace: plugins agent-tools-core and agent-tools-framework

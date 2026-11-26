@@ -3,10 +3,10 @@ id: T-01M841PRV76E198FT81T5VRXS1
 handle: T-0042
 type: task
 title: Add the Research Note and adapt the research skill
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-23T11:12:22.391607500Z
-updated: 2026-11-26T13:29:01.420035800Z
+updated: 2026-11-26T13:44:53.011923400Z
 author: agent:meta
 refs:
   - id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
@@ -69,3 +69,8 @@ Not in scope: an empty `sources` in a draft and commands to edit sources (open t
 
 - 2026-11-23T11:12:22.371828200Z agent:meta — created
 - 2026-11-26T13:29:01.420035800Z r2 agent:meta — updated description, inputs, outputs
+- 2026-11-26T13:33:11.874663700Z r3 agent:coder [open → in-progress] — started
+- 2026-11-26T13:35:45.018282000Z agent:coder — Validator learns minItems and anyOf (SchemaValidationTest); type research-note with schema and skeleton; ResearchNoteCliTest and BuiltInTypesTest green
+- 2026-11-26T13:39:08.081314100Z agent:coder — research skill adapted (SKILL.md, ADAPTATIONS.md, patch regenerated, check.sh clean); README layout line; mvn verify green; md output of create, show and schema checked in a scratch Workspace with the skill's steps
+- 2026-11-26T13:39:11.463540100Z r4 agent:coder [in-progress → in-review] — finished: Added the research-note type (NOTE-) with minItems and anyOf enforced by common's validator, its CLI tests, and the research skill writing a Research Note through at-doc; beyond the outputs, look at SchemaValidationTest (new MinItems and AnyOf cases), the anyOf message wording, and that contracts now enforce both keywords too.; waiting for review
+- 2026-11-26T13:44:53.010924800Z r5 human:tsbo [in-review → done] — approved in REVIEW-0054
