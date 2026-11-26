@@ -13,6 +13,8 @@ Detailing T-0041, which adds `at-roadmap import` as [Detailing P2b](076-detailin
 
 ## Resolution
 
+> Amended by [Detailing at-wayfinder import](100-detailing-at-wayfinder-import.md): items 5, 6, 9, 10 and 12: an open ticket with a Resolution, a map label other than `wayfinder:map`, and a `blocked_by` to itself or twice are violations; the History texts name the source and the assignee; tickets get their H1 and missing Map sections are added empty; `gist` links are rebased by `at-wayfinder` after a `dry-run` call of `import-batch`; ADR paths come from `at-doc show`.
+
 > Amended while working on T-0041, decided by the human on 2026-11-26: item 2: `import-batch` carries no `x-leaf`. A leaf's context refuses every call, so its refs into other stores could not be resolved through their owners; `at-wayfinder` calling it from outside an `at-roadmap` chain needs no leaf. `x-leaf` does not hide a command either: `import-batch` is an ordinary command of `at-roadmap`, taking its body through `--body`, without `x-agent`.
 
 Grilled with the human on 2026-11-26. Amends [Detailing P2b](076-detailing-p2b.md) (item 10: two formats, read by a Tool `at-wayfinder` writing through a leaf operation of `at-roadmap`; item 11: the links are rewritten by `at-wayfinder` and rebased by the leaf; item 14: T-0041 builds the leaf, two new Tasks build `at-wayfinder import`). [Spec, ADR Tool and document store](023-spec-adr-tool-and-document-store.md) item 10 (import per Executable, for its own types only) stays unchanged: `at-roadmap` remains the only writer of its store. No new term, no ADR.
