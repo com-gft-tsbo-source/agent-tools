@@ -10,11 +10,11 @@ import com.gft.tsbo.agenttools.common.domain.document.LintReport;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.FindingKinds;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.Scope;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Skipped;
-import com.gft.tsbo.agenttools.doc.domain.Scope;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -70,7 +70,7 @@ public final class Checks {
                         .orElseThrow(() -> new ToolException(Problem.notFound("No Document " + document + ".")));
                 if (!scope.includes(entry.type())) {
                     throw ToolException.usage(scope.refusal(entry.handle().toString(), entry.type(),
-                            Writes.owner(store, entry.type()), "lint"));
+                            Scope.owner(store.types(), entry.type()), "lint"));
                 }
                 entries.add(entry);
             }

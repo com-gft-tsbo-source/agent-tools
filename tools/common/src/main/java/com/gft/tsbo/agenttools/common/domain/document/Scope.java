@@ -1,4 +1,4 @@
-package com.gft.tsbo.agenttools.doc.domain;
+package com.gft.tsbo.agenttools.common.domain.document;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +27,11 @@ public record Scope(String executable, Set<String> types) {
     /** Whether Documents of a type with this owner live in the doc Tool's store: it is {@code at-doc}. */
     public static boolean stored(String owner) {
         return DOC.executable.equals(owner);
+    }
+
+    /** The Executable owning {@code type} ({@code x-owner}); a type the registry does not know is {@code at-doc}'s. */
+    public static String owner(TypeRegistry types, String type) {
+        return types.owner(type).orElse(DOC.executable);
     }
 
     /**

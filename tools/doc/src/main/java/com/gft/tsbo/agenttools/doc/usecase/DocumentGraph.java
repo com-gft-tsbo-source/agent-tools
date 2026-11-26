@@ -10,7 +10,8 @@ import com.gft.tsbo.agenttools.common.domain.graph.Graph.Line;
 import com.gft.tsbo.agenttools.common.domain.graph.Graph.Shape;
 import com.gft.tsbo.agenttools.common.domain.graph.Mermaid;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
-import com.gft.tsbo.agenttools.doc.domain.Scope;
+import com.gft.tsbo.agenttools.common.domain.document.Scope;
+import com.gft.tsbo.agenttools.common.usecase.Documents;
 import java.time.Clock;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -38,9 +39,10 @@ public final class DocumentGraph {
     private final DocumentStore store;
     private final Documents documents;
 
-    public DocumentGraph(DocumentStore store, Clock clock) {
+    /** @param hidden the statuses left out without {@code --all}, as in {@code list} */
+    public DocumentGraph(DocumentStore store, Clock clock, Set<String> hidden) {
         this.store = store;
-        this.documents = new Documents(store, clock);
+        this.documents = new Documents(store, clock, hidden);
     }
 
     private static Map<String, String> classes() {

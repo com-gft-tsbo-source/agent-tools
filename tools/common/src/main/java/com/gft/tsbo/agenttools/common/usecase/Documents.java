@@ -1,4 +1,4 @@
-package com.gft.tsbo.agenttools.doc.usecase;
+package com.gft.tsbo.agenttools.common.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Problem;
@@ -11,10 +11,9 @@ import com.gft.tsbo.agenttools.common.domain.filter.FieldPath;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterHelp;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
-import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
-import com.gft.tsbo.agenttools.doc.domain.Coverage;
-import com.gft.tsbo.agenttools.doc.domain.DocumentQuery;
-import com.gft.tsbo.agenttools.doc.domain.Scope;
+import com.gft.tsbo.agenttools.common.domain.document.Coverage;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentQuery;
+import com.gft.tsbo.agenttools.common.domain.document.Scope;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,8 +29,8 @@ import java.util.stream.Collectors;
 
 /**
  * Reading the Documents of a Workspace (Document queries): {@code find}, {@code list}, {@code show} and
- * {@code reindex}, over the doc Tool's store and its index. Every call first refreshes the index from the files
- * that changed.
+ * {@code reindex}, over a Tool's store and its index. Every call first refreshes the index from the files that
+ * changed.
  */
 public final class Documents {
 
@@ -39,7 +38,7 @@ public final class Documents {
      * The filters of {@code find} and {@code list}, as given on the command line.
      *
      * @param filter the Filter Expressions, combined with AND
-     * @param all    whether {@code superseded} Documents are included
+     * @param all    whether Documents with a hidden status are included
      * @param fields fields added to each summary: stored fields, dot paths and Virtual Fields
      */
     public record Filters(List<String> types, List<String> filter, boolean all, String refTo, String rel,
@@ -55,10 +54,13 @@ public final class Documents {
 
     private final DocumentStore store;
     private final Clock clock;
+    private final Set<String> hidden;
 
-    public Documents(DocumentStore store, Clock clock) {
+    /** @param hidden the statuses {@code find} and {@code list} leave out without {@code --all} */
+    public Documents(DocumentStore store, Clock clock, Set<String> hidden) {
         this.store = store;
         this.clock = clock;
+        this.hidden = Set.copyOf(hidden);
     }
 
     /** The {@code --help} lines of {@code --filter} for the types of {@code scope} among {@code types}. */
@@ -87,7 +89,7 @@ public final class Documents {
     }
 
     /** The entries {@code find} selects for {@code filters}, all of them, in Handle order ({@code graph}). */
-    List<Entry> select(Scope scope, Filters filters) {
+    public List<Entry> select(Scope scope, Filters filters) {
         return matches(scope, filters, filterTypes(schemas(scope, types(scope, filters.types())))).stream()
                 .map(Match::entry).toList();
     }
@@ -102,7 +104,7 @@ public final class Documents {
         var entry = stored.entry();
         if (!scope.includes(entry.type())) {
             throw ToolException.usage(scope.refusal(entry.handle().toString(), entry.type(),
-                    Writes.owner(store, entry.type()), "show"));
+                    Scope.owner(store.types(), entry.type()), "show"));
         }
         var result = new LinkedHashMap<String, Object>();
         result.put("handle", entry.handle().toString());
@@ -162,7 +164,7 @@ public final class Documents {
         if (allowed.isEmpty()) {
             allowed.addAll(scope.types());
         }
-        var query = new DocumentQuery(allowed, filter, filters.all(), refTo, filters.rel(), refFrom, covers);
+        var query = new DocumentQuery(allowed, filter, filters.all(), hidden, refTo, filters.rel(), refFrom, covers);
         var grep = grep(filters.grep());
         var out = new ArrayList<Match>();
         for (var e : index.entries()) {
@@ -183,7 +185,7 @@ public final class Documents {
                 throw ToolException.usage("Unknown Document Type '" + type + "'.");
             }
             if (!scope.includes(type)) {
-                throw ToolException.usage(scope.refusal(type, Writes.owner(store, type), "list"));
+                throw ToolException.usage(scope.refusal(type, Scope.owner(store.types(), type), "list"));
             }
         }
         return given;

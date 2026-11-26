@@ -1,4 +1,4 @@
-package com.gft.tsbo.agenttools.doc.domain;
+package com.gft.tsbo.agenttools.common.domain.document;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ScopeTest {
@@ -85,6 +86,20 @@ class ScopeTest {
         assertEquals("docs/b.md (analysis): use at-doc import",
                 Scope.SPEC.importRefusal("docs/b.md", "analysis", "at-doc"));
         assertEquals("docs/t.md (task): at-task writes it", Scope.DOC.importRefusal("docs/t.md", "task", "at-task"));
+    }
+
+    @Test
+    void theOwnerComesFromTheRegistryAndATypeItDoesNotKnowIsAtDocs() {
+        var document = Map.<String, Object>of("type", "object", "properties", Map.of(
+                "id", Map.of("type", "string"), "type", Map.of("type", "string"), "title", Map.of("type", "string")),
+                "required", List.of("id", "type", "title"));
+        var registry = TypeRegistry.build(List.of(
+                new TypeRegistry.SchemaFile("document.schema.json", true, document),
+                new TypeRegistry.SchemaFile("defs.schema.json", true, Map.of("$defs", Map.of())),
+                new TypeRegistry.SchemaFile("task.schema.json", true, Map.of("x-prefix", "T", "x-owner", "at-task"))),
+                Set.of("at-doc", "at-task"));
+        assertEquals("at-task", Scope.owner(registry, "task"));
+        assertEquals("at-doc", Scope.owner(registry, "unknown"));
     }
 
     @Test

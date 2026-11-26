@@ -1,7 +1,9 @@
 package com.gft.tsbo.agenttools.doc.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.domain.document.Scope;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import java.util.Set;
+import com.gft.tsbo.agenttools.common.usecase.Documents;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
@@ -19,11 +21,9 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.doc.adapter.task.AtTaskTasks;
-import com.gft.tsbo.agenttools.doc.domain.Scope;
 import com.gft.tsbo.agenttools.doc.usecase.Checks;
 import com.gft.tsbo.agenttools.doc.usecase.DocumentGraph;
 import com.gft.tsbo.agenttools.doc.usecase.DocumentPolicy;
-import com.gft.tsbo.agenttools.doc.usecase.Documents;
 import com.gft.tsbo.agenttools.doc.usecase.Drafts;
 import com.gft.tsbo.agenttools.doc.usecase.Imports;
 import com.gft.tsbo.agenttools.doc.usecase.Lifecycle;
@@ -47,6 +47,8 @@ public final class DocModule implements ToolModule {
 
     /** The doc Tool's index: {@code .agent-tools/index/documents.json}. */
     public static final String INDEX = "documents";
+    /** The statuses {@code find}, {@code list} and {@code graph} leave out without {@code --all}. */
+    public static final Set<String> HIDDEN = Set.of("superseded");
     /** The doc Tool's executables: refs to the types they own resolve from its own index. */
     private static final Set<String> EXECUTABLES = Set.of(Scope.DOC.executable(), Scope.SPEC.executable(),
             Scope.REVIEW.executable());
@@ -70,7 +72,7 @@ public final class DocModule implements ToolModule {
         h.put("find", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
         h.put("list", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
         h.put("show", found((docs, r) -> docs.show(Scope.DOC, document(r))));
-        h.put("graph", (r, context) -> Result.ok(new DocumentGraph(store(context), context.clock())
+        h.put("graph", (r, context) -> Result.ok(new DocumentGraph(store(context), context.clock(), HIDDEN)
                 .graph(filters(r), GraphStyles.of(context.config(), context.graphClasses()))));
         h.put("reindex", ok((docs, r) -> docs.reindex()));
         h.put("resolve", (r, context) -> Result.ok(Map.of("results", store(context).resolve(r.strings("refs"))
@@ -132,13 +134,14 @@ public final class DocModule implements ToolModule {
     }
 
     private OperationHandler ok(BiFunction<Documents, OperationRequest, Object> call) {
-        return (request, context) -> Result.ok(call.apply(new Documents(store(context), context.clock()), request));
+        return (request, context) -> Result.ok(call.apply(new Documents(store(context), context.clock(), HIDDEN),
+                request));
     }
 
     /** A body with the Documents it shows ({@code x-cli-objects}). */
     private OperationHandler found(BiFunction<Documents, OperationRequest, Documents.Found> call) {
         return (request, context) -> {
-            var found = call.apply(new Documents(store(context), context.clock()), request);
+            var found = call.apply(new Documents(store(context), context.clock(), HIDDEN), request);
             return Result.ok(found.body(), found.objects());
         };
     }
