@@ -6,8 +6,8 @@ import java.util.Map;
 
 /**
  * Checks a JSON tree against the part of a schema the contract model keeps: type, enum, required
- * properties, undeclared ones where {@code additionalProperties} is false, and the schemas of properties and array
- * items, at any depth. Every adapter validates
+ * properties, undeclared ones where {@code additionalProperties} is false, {@code minItems}, {@code anyOf}, and the
+ * schemas of properties and array items, at any depth. Every adapter validates
  * request bodies with it, so handlers receive only well-shaped values.
  */
 public final class SchemaValidation {
@@ -53,10 +53,27 @@ public final class SchemaValidation {
                 }
             }
         }
-        if (value instanceof List<?> list && schema.items() != null) {
-            for (int i = 0; i < list.size(); i++) {
-                check(schema.items(), list.get(i), path + "[" + i + "]", violations);
+        if (value instanceof List<?> list) {
+            if (schema.minItems() != null && list.size() < schema.minItems()) {
+                violations.add(path + " must have at least " + schema.minItems()
+                        + (schema.minItems() == 1 ? " item" : " items") + ", not " + list.size() + ".");
             }
+            if (schema.items() != null) {
+                for (int i = 0; i < list.size(); i++) {
+                    check(schema.items(), list.get(i), path + "[" + i + "]", violations);
+                }
+            }
+        }
+        if (!schema.anyOf().isEmpty()) {
+            var unmatched = new ArrayList<String>();
+            for (var branch : schema.anyOf()) {
+                var branchViolations = validate(branch, value, path);
+                if (branchViolations.isEmpty()) {
+                    return;
+                }
+                branchViolations.forEach(v -> unmatched.add(v.endsWith(".") ? v.substring(0, v.length() - 1) : v));
+            }
+            violations.add(path + " matches none of its anyOf schemas: " + String.join("; ", unmatched) + ".");
         }
     }
 

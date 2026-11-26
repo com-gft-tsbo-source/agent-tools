@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Research Note: what a research ticket found, the question, the findings with the source of each claim, and the sources; written by the research subagent, derives-from its ticket when it has one.",
+  "x-prefix": "NOTE",
+  "x-owner": "at-doc",
+  "properties": {
+    "status": {"$ref": "#/$defs/lifecycle-status"},
+    "question": {"type": "string", "description": "The question in one line; the body's Question gives its context."},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The sources the findings rest on, in the order the body's Sources numbers them.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "url": {"type": "string", "description": "Where the source is on the web."},
+          "path": {"type": "string", "description": "Where the source is in the Workspace, relative to its root."},
+          "title": {"type": "string"},
+          "accessed": {"type": "string", "format": "date", "description": "The day the source was read, YYYY-MM-DD."}
+        },
+        "required": ["title", "accessed"],
+        "anyOf": [{"required": ["url"]}, {"required": ["path"]}]
+      }
+    }
+  },
+  "required": ["question", "sources"]
+}
