@@ -25,6 +25,8 @@ The stale-pin warning of `lint` checks `Pins.OPEN = {draft, review}`, so it neve
 
 ## Resolution
 
+> Amended by [Body skeletons read through the file port](095-body-skeletons-read-through-the-file-port.md): item 4: the constructor is `new BodySkeletons(TextFiles files, List<Path> dirs)`; `DocModule` builds it and passes it to `Drafts` in place of the directory list.
+
 Grilled with the human on 2026-11-26. Amends [Detailing the roadmap store](084-detailing-the-roadmap-store.md) and [Pinning what a ref was read at](083-pinning-what-a-ref-was-read-at.md):
 - 084 item 2: History is split, `BodySkeletons` is keyed by name.
 - 084 item 4: `Readiness` stays as it is.

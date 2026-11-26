@@ -4,9 +4,9 @@ handle: T-0056
 type: task
 title: Move History, body skeletons and the pin and lint helpers into common
 status: open
-revision: 2
+revision: 3
 created: 2026-11-26T06:58:13.934452100Z
-updated: 2026-11-26T06:58:23.794066100Z
+updated: 2026-11-26T07:06:33.315493900Z
 author: agent:meta
 refs:
   - id: T-01M875YS7ES9ES2A2RFQC99EZN
@@ -19,6 +19,8 @@ review: human
 inputs:
   - name: detail
     glob: architecture/roadmap/tickets/093-shared-pieces-for-the-roadmap-store.md
+  - name: port
+    glob: architecture/roadmap/tickets/095-body-skeletons-read-through-the-file-port.md
   - name: store
     glob: architecture/roadmap/tickets/084-detailing-the-roadmap-store.md
   - name: pins
@@ -61,7 +63,7 @@ Move the pieces a second store needs from `task` and `doc` into `common`, as [Sh
      - `lastRunFailed`, `firstStart`, `roundStart` and `finishedOnce`
 
    Every user in `task` switches to one of the two. `task.domain.History` is deleted.
-2. **`common.usecase.BodySkeletons`** (item 4): `new BodySkeletons(List<Path> dirs)` with `render(String name, String title)`. It reads `<name>.body.md` from the first directory that has it, fills `the `.title` placeholder`, and returns `""` when none has one. `doc`'s `Drafts` uses it in place of its private `skeleton` and the `replace` at its call site, keeping `skeletonName` (the per-verdict `review-report.approved`). `DocModule.drafts` passes today's directory list (the Workspace's `types/`, then the installation's).
+2. **`common.usecase.BodySkeletons`** (item 4, as amended by [Body skeletons read through the file port](architecture/roadmap/tickets/095-body-skeletons-read-through-the-file-port.md), input `port`): `new BodySkeletons(TextFiles files, List<Path> dirs)` with `render(String name, String title)`. It reads `<name>.body.md` through the `TextFiles` port from the first directory that has it, fills the title placeholder (`.title` between double braces), and returns `""` when none has one. `DocModule.drafts` builds `new BodySkeletons(context.files(), skeletons)` from today's directory list (the Workspace's `types/`, then the installation's) and passes it to `Drafts` in place of the `List<Path> skeletons` parameter. `Drafts` uses it in place of its private `skeleton` and the `replace` at its call site, keeping `skeletonName` (the per-verdict `review-report.approved`); it no longer knows the directories.
 3. **`common.domain.document.RefArgument`** (item 7): moved from `doc.domain` unchanged, with its test. `Drafts` and every other user import it from `common`.
 4. **`DocumentStore.putStalePins(Stored written, Map<String, Object> response)`** (item 8): the static `Writes.putStalePins(store, written, response)` becomes this instance method of `common`'s store, with the same behaviour. `Drafts`, `Imports` and `Lifecycle` call it.
 5. **`StorePolicy.openStatuses`** (item 9): a new component, the statuses of a writer whose stale pins `lint` warns about. It is `Pins.OPEN` (`draft`, `review`) by default, through a constructor that keeps today's four-argument calls. The stale-pin check in `DocumentStore`'s `lint` (today `Pins.OPEN.contains(status)`) reads the policy's set.
@@ -80,7 +82,7 @@ What to build on:
 
 Test-first (item 14). In `common`:
 - `HistoryTest` with the generic cases moved from `task`'s `HistoryTest`, the `rN` marker included.
-- `BodySkeletonsTest`: Workspace before built-in, `the `.title` placeholder` filled, a per-verdict name, `""` when none.
+- `BodySkeletonsTest`, reading through a fake `TextFiles`: Workspace before built-in, the title placeholder filled, a per-verdict name, `""` when none.
 - `RefArgumentTest`, moved.
 - `LintReportTest`: the counts per severity and the row order.
 - In `DocumentStoreTest`, a `StorePolicy` with its own `openStatuses` decides which writer's stale pin warns, and the default keeps today's rule. `putStalePins` adds `stale-pins` only when a pin is stale.
@@ -95,3 +97,4 @@ Name in the finish summary any test that had to change beyond its package or imp
 
 - 2026-11-26T06:58:13.904352100Z r1 agent:meta — created
 - 2026-11-26T06:58:23.792559300Z r2 agent:meta — moved before T-0038
+- 2026-11-26T07:06:33.315493900Z r3 agent:meta — updated description, inputs
