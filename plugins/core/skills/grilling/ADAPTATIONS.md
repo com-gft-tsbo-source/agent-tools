@@ -2,4 +2,26 @@
 
 Adapted from `skills/productivity/grilling` in mattpocock/skills, at the release named in agent-tools' `upstream/matt-pocock-skills/upstream.yaml`. Each entry says what this copy changes against upstream and why; the diff itself is `patches/grilling.patch` (ticket 062, Adapted upstream skills).
 
-None yet: an unchanged copy of the pristine import.
+This is the first part of the adaptation (ticket 076 item 4, Detailing P2b; ticket 106, Detailing the grilling adaptation). Recording a Task's dialogue with `at-task dialogue` follows in a later phase (ticket 057, Planned dialogues with the human).
+
+## Upstream's text stays as it is
+
+- **The new sections come after upstream's text**, which is left unchanged apart from the `description`. Why: `scripts/skills/update.sh` merges upstream changes three-way; appended sections keep those merges free of conflicts.
+- **No Workspace wording, glossary or calls to change**: upstream grilling names no tracker, no glossary and no other skill, so "Workspace-only wording", "`CONTEXT.md` as the glossary" and "calls fully qualified" (ticket 062 item 4) find nothing to change. "The user" stays as well. Why: a change without a cause would only cost merges.
+- **`agents/openai.yaml`** stays unchanged, since its short description still fits.
+
+## Agents invoke it with a subject (ticket 106 items 1, 2, 8)
+
+- **`description`**: besides the user's 'grill' phrases, an agent invokes the skill whenever it needs the human's decisions on a subject in a Workspace (a roadmap ticket or Map, detailing or structuring Tasks and Groups); it names `at-roadmap log`. Why: HITL work on tickets, Maps and Tasks is done through this skill, so agents must reach for it themselves.
+- **A section "Starting a session"**: the caller passes the subject's Handle, the purpose, the Run and the frame; the skill reads the subject and the frame first, takes what they decide as settled and asks once for anything essential that is missing. Without a Handle it grills anywhere; with one, it needs a Workspace and the Tool owning the subject, or it says so and stops. Why: a session that knows what it works on neither asks again what is decided nor records into the wrong place.
+
+## Rounds on a ticket or Map are recorded (ticket 106 items 3 to 7)
+
+- **A section "Recording"**: one `at-roadmap log` entry per answered round (`Round N: Q1 <title> — <answer>; …`, with deferred questions and parked points), a closing entry on the confirmed shared understanding, and the History read before the first round so a broken-off session resumes. Each entry is one line, since `log` joins the lines of a message. Why: `log` renews the claimed ticket's Lease (ticket 059 item 13, The roadmap contract), so a long session keeps its claim, and the History carries the decisions across a break.
+- **Only tickets and Maps**: Tasks, Groups and Sets are grilled without recording, which the skill says at the start. Why: a Task's dialogue belongs in its `## Dialogue` section through `at-task dialogue` (ticket 057 item 5), not in its History.
+- **No claims**: the skill never claims, resolves or releases; an unclaimed ticket is still logged; a refusal (exit 5) ends the recording. `--run` only when the caller names one. Why: claiming and resolving are the caller's (wayfinder) or the human's; the skill records the conversation only.
+- **Author**: the session's `AGENT_TOOLS_COMMON_AUTHOR`, else `agent:griller`. Why: without an author set, the Tools would record the entries as written by a human.
+
+## Remarks outside the subject (ticket 106 item 9)
+
+- **A section "Outside the subject"**: such a remark is named and the user takes it in, parks it (logged, repeated in the closing entry and the final summary, for the caller) or drops it; one contradicting an approved decision is named with that decision and parked. The skill creates no ticket or Task. Why: the session stays on its subject without losing what came up, and turning a parked point into a ticket, fog or a Task is the caller's decision.

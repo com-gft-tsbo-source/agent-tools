@@ -3,10 +3,10 @@ id: T-01M841PWFMZPHKVGV1CSDJAKH0
 handle: T-0044
 type: task
 title: Adapt the grilling skill
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-23T11:12:26.116287100Z
-updated: 2026-11-26T14:46:07.817154600Z
+updated: 2026-11-26T14:53:05.847214200Z
 author: agent:meta
 refs:
   - id: T-01M841PJCEJ3XCDXRZE9V0H7DG
@@ -57,3 +57,8 @@ Verification (106 item 12): `check.sh` passes; a dry run in a scratch Workspace 
 
 - 2026-11-23T11:12:26.097858900Z agent:meta — created
 - 2026-11-26T14:46:07.817154600Z r2 agent:meta — updated description, inputs, outputs
+- 2026-11-26T14:47:43.419934600Z r3 agent:author [open → in-progress] — started
+- 2026-11-26T14:49:11.010733200Z agent:author — SKILL.md adapted (description; sections Starting a session, Recording, Outside the subject appended after upstream's unchanged text), ADAPTATIONS.md written, CLAUDE.md Detail step invokes agent-tools-core:grilling; patch refreshed
+- 2026-11-26T14:50:57.317746500Z agent:author — Dry run in a scratch Workspace: Map and grilling ticket claimed by RUN-0001; two rounds and a closing entry logged as agent:griller with --run, one line each, deferred and Parked marked; lease-until renewed from 18:49:34 to 18:50:37; a Map took an entry; log on the resolved ticket exit 5; outside a Workspace exit 2; scratch deleted
+- 2026-11-26T14:51:00.521417300Z r4 agent:author [in-progress → in-review] — finished: grilling adapted (description; Starting a session, Recording via at-roadmap log, Outside the subject appended after upstream's unchanged text), ADAPTATIONS.md, patch refreshed and check.sh consistent, dry run passed; reviewers should also look at the CLAUDE.md Detail step 2 now invoking agent-tools-core:grilling, and the `Set` case read through at-task list since at-task show names only Tasks; waiting for review
+- 2026-11-26T14:53:05.846093300Z r5 human:tsbo [in-review → done] — approved in REVIEW-0056
