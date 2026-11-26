@@ -17,6 +17,8 @@ The wayfinder skill and the skills it calls come from `mattpocock/skills`. They 
 
 > Amended by [Detailing the domain-modeling adaptation](104-detailing-the-domain-modeling-adaptation.md): item 4: the multi-context map is `CONTEXT-MAP.md`; `GLOSSARY-FORMAT.md` keeps its filename, so upstream changes to it still merge three-way.
 
+> Amended by [Detailing the grilling adaptation](106-detailing-the-grilling-adaptation.md): item 4: grilling calls no other skill and names no glossary, so the fully qualified calls and `CONTEXT.md` change nothing in it.
+
 Grilled with the human on 2026-11-19. Amends [A tracker doc for the wayfinder skill](060-a-tracker-doc-for-the-wayfinder-skill.md): the tracker doc becomes part of the adapted setup skill.
 
 1. **Which skills**: six from `mattpocock/skills` — `grilling`, `wayfinder`, `domain-modeling`, `research`, `prototype` and `setup-matt-pocock-skills`, the last because it writes the per-repo configuration (`docs/agents/issue-tracker.md`, `docs/agents/domain.md`) the others read. The set is complete, so the plugin is self-contained.
