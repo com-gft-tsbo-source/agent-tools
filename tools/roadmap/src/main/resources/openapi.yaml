@@ -1,0 +1,355 @@
+openapi: 3.1.0
+info:
+  title: Roadmap Tool
+  version: 0.1.0
+  x-tool: roadmap
+  description: |
+    Deciding a Transformation (The Build Roadmap as Documents, The roadmap contract): Roadmaps, each a Map with one
+    Destination, and the decision tickets that are part of it, in their own store under <ws>/roadmap/map/ and
+    <ws>/roadmap/ticket/ with the index .agent-tools/index/roadmap.json. A ticket names its Map with a part-of ref,
+    always its first ref, and is blocked by the tickets and Maps of its depends-on refs; a blocking edge never
+    points into another store, an ADR, spec or Task is referenced with derives-from or implements. Refs into other
+    stores resolve through their owners. Every call refreshes the index from the files that changed. Operations
+    marked x-agent are Agent Commands. Maps and tickets are named by Handle (MAP-0001, TICKET-0007) or Document ID.
+tags:
+  - name: at-roadmap
+    description: Decide a Transformation with Maps and decision tickets.
+paths:
+  /maps:
+    post:
+      operationId: create
+      tags: [at-roadmap]
+      summary: Create an active Map with its body skeleton, the Destination and the Notes filled in.
+      description: |
+        The body is the skeleton map.body.md (<ws>/.agent-tools/types/, else the built-in one) with {{.title}}
+        filled in: Destination, Notes, Not yet specified and Out of scope, each kept by hand through update.
+        The History records the creation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewMap'}
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /maps/{map}:
+    get:
+      operationId: show
+      tags: [at-roadmap]
+      x-agent: true
+      x-cli-objects: true
+      summary: Show a Map with its Decisions so far and the tickets ruled out.
+      description: |
+        The body as stored, with a generated "## Decisions so far" between Notes and Not yet specified (one line
+        per resolved ticket of the Map: title, link, gist) and one line per out-of-scope ticket appended to Out of
+        scope (title, link, its gist or reason). Neither is stored. No list of tickets: use list --map. A ticket
+        is a usage error (exit 2) naming ticket show.
+      parameters:
+        - $ref: '#/components/parameters/Map'
+      responses:
+        '200': {$ref: '#/components/responses/Document'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      operationId: update
+      tags: [at-roadmap]
+      summary: Replace the title or hand-kept sections of an active Map.
+      description: |
+        Each flag replaces the text of its section, the others and the History stay. A reached Map is frozen
+        (exit 5); a stale revision is a conflict (exit 4); a Tool field edited by hand is refused (exit 5).
+      parameters:
+        - $ref: '#/components/parameters/Map'
+        - $ref: '#/components/parameters/Revision'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MapChanges'}
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents:
+    get:
+      operationId: list
+      tags: [at-roadmap]
+      x-agent: true
+      x-cli-objects: true
+      summary: List Maps and tickets in Handle order.
+      description: |
+        Without --all, every status except withdrawn. Per match id, handle, type, title, status and path, plus the
+        --fields; no bodies (use show or ticket show). total counts all matches, also beyond --limit.
+      parameters:
+        - name: type
+          in: query
+          description: Only Documents of these types (repeatable); fields in --filter and --fields are checked against their schemas.
+          x-cli-values: roadmap-types
+          schema:
+            type: array
+            items: {type: string}
+        - name: map
+          in: query
+          description: Only the tickets that are part of this Map.
+          schema: {type: string}
+        - name: filter
+          in: query
+          description: A Filter Expression over frontmatter and Virtual Fields (repeatable, combined with and), e.g. "kind = grilling and status = open".
+          x-cli-values: roadmap-filter
+          schema:
+            type: array
+            items: {type: string}
+        - name: all
+          in: query
+          description: Also withdrawn tickets.
+          schema: {type: boolean}
+        - name: fields
+          in: query
+          description: 'Fields added to each match, comma-separated, named as in --filter (stored fields, dot paths, Virtual Fields): kind,gist.'
+          schema: {type: string}
+        - name: limit
+          in: query
+          description: At most this many matches; without it, all.
+          schema: {type: integer}
+        - name: offset
+          in: query
+          description: Matches to skip before the --limit ones; only with --limit.
+          schema: {type: integer}
+      responses:
+        '200':
+          description: '{total, documents: [{id, handle, type, title, status, path, …fields}]}.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /tickets:
+    post:
+      operationId: ticket.create
+      tags: [at-roadmap]
+      summary: Create an open ticket in an active Map with its Question.
+      description: |
+        The body is the skeleton ticket.body.md with the Question filled in. refs start with part-of the Map, then
+        depends-on each --blocked-by, then each --ref. A reached Map takes no tickets (exit 5). driver is required
+        for an errand and refused for the other kinds (exit 5), whose driver is derived. A --blocked-by target is a
+        ticket or a Map; any other type, a missing target or an edge that closes a cycle (a Map counts as blocked
+        by its tickets, so a ticket blocked by its own Map is one) is refused (exit 5). --ref refuses part-of and
+        depends-on (exit 2). A ref to a draft Document gets a Pin as at-doc create gives it; a Pin whose target
+        moved since is reported in stale-pins and does not stop the write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewTicket'}
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tickets/{ticket}:
+    get:
+      operationId: ticket.show
+      tags: [at-roadmap]
+      x-agent: true
+      x-cli-objects: true
+      summary: Show a ticket with its driver and the tickets amending it.
+      description: |
+        driver is the stored one of an errand, else derived from the kind (research agent, prototype and grilling
+        human). Each ticket with an amends ref to this one adds a "> Amended by [title](link)" line at the top of
+        the Resolution (else above the History), unless the body already links it in such a line; amended-by lists
+        their Handles. A Map is a usage error (exit 2) naming show.
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+      responses:
+        '200':
+          description: '{handle, path, driver, amended-by, frontmatter, body}.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      operationId: ticket.update
+      tags: [at-roadmap]
+      summary: Change a ticket's title, Question, Map, kind, driver, blocking edges or refs.
+      description: |
+        --title, --question, --map, --kind and --driver only while the ticket is open, --blocked-by and --ref while
+        it is open or claimed (else exit 5); a resolved, out-of-scope or withdrawn ticket is frozen (exit 5).
+        --blocked-by replaces the set of depends-on refs, --blocked-by "" clears it ("" beside a Handle is exit 2);
+        --ref replaces the set of the other refs, keeping the Pin of a ref given again without one. A reached
+        target Map is refused (exit 5); moving out of one is allowed. Changing the kind away from errand drops the
+        driver. status and the fields at-roadmap keeps (run, lease-until, attempts, claimed, resolved, gist,
+        reason) are a usage error (exit 2). Cycles and targets as for ticket create; a stale revision is exit 4.
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+        - $ref: '#/components/parameters/Revision'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TicketChanges'}
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /index:
+    post:
+      operationId: reindex
+      tags: [at-roadmap]
+      summary: Rebuild the index from the files; files without a valid identity are skipped and named.
+      description: |
+        Only the types at-roadmap owns (map, ticket) are indexed. A ref without a handle gets it in the index when
+        its owner resolves it, never in the file.
+      responses:
+        '200':
+          description: '{documents, skipped}: the number of Documents indexed and the skipped files.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /resolutions:
+    get:
+      operationId: resolve
+      tags: [at-roadmap]
+      x-leaf: true
+      summary: Answer refs to the Maps and tickets of the store, from its index alone.
+      description: |
+        Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status, revision}; otherwise
+        {ref, missing: true}, a ref to another Tool's type too. Other Tools call it to resolve refs into the
+        roadmap store; it calls no Tool.
+      parameters:
+        - name: refs
+          in: query
+          required: true
+          x-cli-rest: true
+          description: Handles or Document IDs.
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, missing}]}, one per ref in the order given.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-checks:
+    get:
+      operationId: lint
+      tags: [at-roadmap]
+      x-agent: true
+      summary: Check Maps and tickets against every rule; each issue has a severity, errors exit 5 with the report.
+      description: |
+        Without arguments, the whole store, including files that could not be indexed. The rules of at-doc lint:
+        the effective schema, refs resolved through the owner of their type (a missing target an error, a stale
+        handle a warning, a Stub Owner's answer an info), Pins (stale-pin, a warning on an open or claimed ticket
+        and an active Map whose pinned target moved since), body link names, and hand edits of Tool fields or of a
+        frozen Map or ticket (errors). Errors: no gist from resolved on, no reason for out-of-scope and withdrawn,
+        driver missing on an errand or given on another kind, a first ref that is not the only part-of ref, a
+        depends-on target that is no ticket or Map. Warnings: a Map body without Destination, Notes, Not yet
+        specified or Out of scope, or storing Decisions so far; a ticket body without Question; an open ticket in a
+        reached Map. With errors the report is still the response, in the requested format, with exit 5.
+      parameters:
+        - name: refs
+          in: query
+          x-cli-rest: true
+          description: Handles or Document IDs; all without one.
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: '{documents, errors, warnings, infos, issues: [{severity, document, message}]}; document is a Handle, or a path for a file; the response also with exit 5 for errors; an info never fails.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  parameters:
+    Map:
+      name: map
+      in: path
+      required: true
+      description: Handle or Document ID of a Map.
+      schema: {type: string}
+    Ticket:
+      name: ticket
+      in: path
+      required: true
+      description: Handle or Document ID of a ticket.
+      schema: {type: string}
+    Revision:
+      name: revision
+      in: query
+      required: true
+      description: The revision you last read; a newer one is a conflict (exit 4).
+      schema: {type: integer}
+  schemas:
+    NewMap:
+      type: object
+      additionalProperties: false
+      required: [title, destination]
+      properties:
+        title: {type: string}
+        destination: {type: string, description: 'Where the Roadmap ends: the text of ## Destination.'}
+        notes: {type: string, description: 'The text of ## Notes.'}
+    MapChanges:
+      type: object
+      properties:
+        title: {type: string}
+        destination: {type: string, description: 'Replaces the text of ## Destination.'}
+        notes: {type: string, description: 'Replaces the text of ## Notes.'}
+        not-yet-specified: {type: string, description: 'Replaces the text of ## Not yet specified, the fog of war.'}
+        out-of-scope: {type: string, description: 'Replaces the hand-kept text of ## Out of scope.'}
+    NewTicket:
+      type: object
+      additionalProperties: false
+      required: [map, kind, title, question]
+      properties:
+        map: {type: string, description: 'The active Map the ticket is part of, by Handle.'}
+        kind: {type: string, enum: [research, prototype, grilling, errand]}
+        title: {type: string}
+        question: {type: string, description: 'The text of ## Question.'}
+        driver: {type: string, enum: [agent, human], description: 'Who drives an errand; only for errand.'}
+        blocked-by:
+          type: array
+          items: {type: string}
+          description: 'A ticket or Map that blocks it, by Handle.'
+        ref:
+          type: array
+          items: {type: string}
+          description: '<rel>=<Handle>[@<revision>][:<name>], e.g. derives-from=ADR-0007 or amends=TICKET-0003; not part-of (use --map) or depends-on (use --blocked-by).'
+    TicketChanges:
+      type: object
+      properties:
+        title: {type: string}
+        question: {type: string, description: 'Replaces the text of ## Question.'}
+        map: {type: string, description: 'Moves the ticket into this active Map.'}
+        kind: {type: string, enum: [research, prototype, grilling, errand]}
+        driver: {type: string, enum: [agent, human]}
+        blocked-by:
+          type: array
+          items: {type: string}
+          description: 'Replaces the blocking tickets and Maps, by Handle; "" clears them.'
+        ref:
+          type: array
+          items: {type: string}
+          description: 'Replaces the other refs, as <rel>=<Handle>[@<revision>][:<name>]; not part-of or depends-on.'
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus the exit code.
+      required: [type, title, status, exit]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Document:
+      description: '{handle, path, frontmatter, body}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Written:
+      description: '{handle, id, type, title, status, revision, path, stale-pins}; path is relative to the Workspace root; stale-pins [{ref, pinned, current}] only when a Pin''s target moved since (ref is <rel>=<Handle>).'
+      content:
+        application/json:
+          schema: {type: object}
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

@@ -1,0 +1,143 @@
+package com.gft.tsbo.agenttools.roadmap.usecase;
+
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
+import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
+import com.gft.tsbo.agenttools.common.usecase.StorePolicy;
+import com.gft.tsbo.agenttools.roadmap.domain.Sections;
+import com.gft.tsbo.agenttools.roadmap.domain.TicketKind;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Stream;
+
+/**
+ * The roadmap store's {@link StorePolicy} (The roadmap contract item 9; Detailing the roadmap store item 18): the
+ * fields at-roadmap keeps, when a Map or ticket is frozen, and its own {@code lint} rules.
+ */
+public final class RoadmapPolicy {
+
+    public static final String EXECUTABLE = "at-roadmap";
+    public static final String MAP = "map";
+    public static final String TICKET = "ticket";
+    public static final String PART_OF = "part-of";
+    public static final String DEPENDS_ON = "depends-on";
+    public static final String AMENDS = "amends";
+
+    /** The fields only at-roadmap changes: those the store writes, the Lease's and the Resolution's. */
+    public static final List<String> TOOL_FIELDS = Stream.concat(StorePolicy.STORE_FIELDS.stream(),
+            Stream.of("run", "lease-until", "attempts", "claimed", "resolved", "gist", "reason")).toList();
+
+    /** The statuses in which a ticket is frozen. */
+    public static final Set<String> CLOSED_TICKET = Set.of("resolved", "out-of-scope", "withdrawn");
+
+    /** The statuses whose stale pins {@code lint} warns about: a ticket still deciding, an active Map. */
+    public static final Set<String> OPEN = Set.of("open", "claimed", "active");
+
+    public static final String DESTINATION = "## Destination";
+    public static final String NOTES = "## Notes";
+    public static final String NOT_YET_SPECIFIED = "## Not yet specified";
+    public static final String OUT_OF_SCOPE = "## Out of scope";
+    public static final String DECISIONS = "## Decisions so far";
+    public static final String QUESTION = "## Question";
+    public static final String RESOLUTION = "## Resolution";
+
+    /** The hand-kept sections of a Map body, in their order. */
+    public static final List<String> MAP_SECTIONS = List.of(DESTINATION, NOTES, NOT_YET_SPECIFIED, OUT_OF_SCOPE);
+
+    private RoadmapPolicy() {
+    }
+
+    /** Whether a Map or ticket, given its frontmatter, is frozen: a reached Map, a ticket that is decided. */
+    public static boolean frozen(Map<String, Object> fm) {
+        var status = String.valueOf(fm.get("status"));
+        return MAP.equals(fm.get("type")) ? "reached".equals(status) : CLOSED_TICKET.contains(status);
+    }
+
+    /**
+     * @param frontmatter the frontmatter of a Map or ticket of the store by Handle or Document ID, for the rule on
+     *                    an open ticket in a reached Map
+     */
+    public static StorePolicy of(TypeRegistry types, Function<String, Optional<Map<String, Object>>> frontmatter) {
+        return new StorePolicy(TOOL_FIELDS, RoadmapPolicy::frozen,
+                (stored, frozen) -> issues(types, frontmatter, stored), Set.of(EXECUTABLE), OPEN);
+    }
+
+    private static List<DocumentIssue> issues(TypeRegistry types,
+            Function<String, Optional<Map<String, Object>>> frontmatter, Stored stored) {
+        var handle = stored.entry().handle().toString();
+        var fm = stored.document().frontmatter();
+        var body = stored.document().body();
+        var issues = new ArrayList<DocumentIssue>();
+        if (MAP.equals(stored.entry().type())) {
+            for (var section : MAP_SECTIONS) {
+                if (!Sections.has(body, section)) {
+                    issues.add(DocumentIssue.warning(handle, "The body has no " + section + "; update writes it."));
+                }
+            }
+            if (Sections.has(body, DECISIONS)) {
+                issues.add(DocumentIssue.warning(handle, "The body stores " + DECISIONS + ", which show generates "
+                        + "from the resolved tickets; remove it from the file."));
+            }
+            return issues;
+        }
+        var status = String.valueOf(fm.get("status"));
+        if ("resolved".equals(status) && blank(fm.get("gist"))) {
+            issues.add(DocumentIssue.error(handle, "A resolved ticket has a gist."));
+        }
+        if (Set.of("out-of-scope", "withdrawn").contains(status) && blank(fm.get("reason"))) {
+            issues.add(DocumentIssue.error(handle, "A ticket that is " + status + " has a reason."));
+        }
+        TicketKind.driverProblem(fm.get("kind"), fm.get("driver"))
+                .ifPresent(p -> issues.add(DocumentIssue.error(handle, "driver: " + p + ".")));
+        var refs = refs(fm);
+        long partOf = refs.stream().filter(r -> PART_OF.equals(r.get("rel"))).count();
+        if (refs.isEmpty() || !PART_OF.equals(refs.get(0).get("rel")) || partOf != 1) {
+            issues.add(DocumentIssue.error(handle, "A ticket's first ref is its only part-of ref, naming its Map; "
+                    + (partOf == 1 ? "its part-of ref is not first." : "it has " + partOf + " part-of refs.")));
+        }
+        for (var ref : refs) {
+            if (DEPENDS_ON.equals(ref.get("rel")) && ref.get("id") instanceof String id) {
+                var target = types.typeOf(id).map(DocumentType::name);
+                if (target.isPresent() && !Set.of(MAP, TICKET).contains(target.get())) {
+                    issues.add(DocumentIssue.error(handle, "depends-on " + id + " points at a " + target.get()
+                            + "; a ticket is blocked only by tickets and Maps, reference it with derives-from or "
+                            + "implements."));
+                }
+            }
+        }
+        if (!Sections.has(body, QUESTION)) {
+            issues.add(DocumentIssue.warning(handle, "The body has no " + QUESTION + "."));
+        }
+        if ("open".equals(status) && !refs.isEmpty() && PART_OF.equals(refs.get(0).get("rel"))
+                && refs.get(0).get("id") instanceof String map
+                && frontmatter.apply(map).map(m -> "reached".equals(m.get("status"))).orElse(false)) {
+            var name = refs.get(0).get("handle") instanceof String h ? h : map;
+            issues.add(DocumentIssue.warning(handle, "The ticket is open in the reached Map " + name
+                    + "; move it to an active Map or withdraw it."));
+        }
+        return issues;
+    }
+
+    private static boolean blank(Object value) {
+        return !(value instanceof String s) || s.isBlank();
+    }
+
+    /** The refs of a frontmatter, those that are maps. */
+    @SuppressWarnings("unchecked")
+    static List<Map<String, Object>> refs(Map<String, Object> fm) {
+        var out = new ArrayList<Map<String, Object>>();
+        if (fm.get("refs") instanceof List<?> list) {
+            list.forEach(item -> {
+                if (item instanceof Map<?, ?> m) {
+                    out.add((Map<String, Object>) m);
+                }
+            });
+        }
+        return out;
+    }
+}

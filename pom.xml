@@ -18,6 +18,7 @@
     <module>tools/hello</module>
     <module>tools/task</module>
     <module>tools/template</module>
+    <module>tools/roadmap</module>
     <module>tools/doc</module>
     <module>assembly</module>
   </modules>
@@ -66,6 +67,11 @@
       <dependency>
         <groupId>com.gft.tsbo.agenttools</groupId>
         <artifactId>prompt-runner</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.gft.tsbo.agenttools</groupId>
+        <artifactId>roadmap</artifactId>
         <version>${project.version}</version>
       </dependency>
 

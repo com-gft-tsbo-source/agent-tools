@@ -34,7 +34,7 @@ class OwnersInstalledTest {
                 .load(Optional.of(FakeEnvironment.repositoryRoot()), Optional.empty(), executables);
 
         var owners = types.types().stream().map(DocumentType::owner).collect(java.util.stream.Collectors.toSet());
-        assertEquals(Set.of("at-doc", "at-task", "at-prompt-runner"), owners);
+        assertEquals(Set.of("at-doc", "at-task", "at-prompt-runner", "at-roadmap"), owners);
         assertTrue(executables.containsAll(owners), executables.toString());
     }
 }

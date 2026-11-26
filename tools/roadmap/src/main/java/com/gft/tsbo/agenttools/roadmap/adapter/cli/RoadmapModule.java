@@ -1,0 +1,166 @@
+package com.gft.tsbo.agenttools.roadmap.adapter.cli;
+
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
+import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
+import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
+import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
+import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import com.gft.tsbo.agenttools.common.usecase.BodySkeletons;
+import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
+import com.gft.tsbo.agenttools.common.usecase.Documents;
+import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
+import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
+import com.gft.tsbo.agenttools.roadmap.usecase.Checks;
+import com.gft.tsbo.agenttools.roadmap.usecase.Maps;
+import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapPolicy;
+import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapScope;
+import com.gft.tsbo.agenttools.roadmap.usecase.Tickets;
+import com.gft.tsbo.agenttools.roadmap.usecase.Writes;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
+
+/**
+ * Composition root of the roadmap Tool ({@code at-roadmap}): wires the Workspace's roadmap store, one handler per
+ * operation (The roadmap contract; Detailing the roadmap store).
+ */
+public final class RoadmapModule implements ToolModule {
+
+    /** The roadmap Tool's index: {@code .agent-tools/index/roadmap.json}. */
+    public static final String INDEX = "roadmap";
+
+    private final GsonJsonCodec json = new GsonJsonCodec();
+    private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
+
+    @Override
+    public String name() {
+        return "roadmap";
+    }
+
+    @Override
+    public Map<String, OperationHandler> handlers() {
+        var h = new LinkedHashMap<String, OperationHandler>();
+        h.put("create", (r, context) -> Result.ok(maps(context).create(newMap(r))));
+        h.put("update", (r, context) -> Result.ok(maps(context).update(r.string("map").orElseThrow(), r.revision(),
+                r.bodyObject())));
+        h.put("show", found((context, r) -> maps(context).show(documents(context), r.string("map").orElseThrow())));
+        h.put("list", found((context, r) -> documents(context).find(RoadmapScope.SCOPE, filters(r), r.page())));
+        h.put("ticket.create", (r, context) -> Result.ok(tickets(context).create(newTicket(r))));
+        h.put("ticket.update", (r, context) -> Result.ok(tickets(context).update(r.string("ticket").orElseThrow(),
+                r.revision(), r.bodyObject())));
+        h.put("ticket.show", found((context, r) -> tickets(context).show(documents(context),
+                r.string("ticket").orElseThrow())));
+        h.put("reindex", (r, context) -> Result.ok(documents(context).reindex()));
+        h.put("resolve", (r, context) -> Result.ok(Map.of("results", store(context).resolve(r.strings("refs"))
+                .stream().map(Resolution::toTree).toList())));
+        h.put("lint", (r, context) -> {
+            var report = new Checks(store(context)).lint(r.strings("refs"));
+            return Result.report(report, (long) report.get("errors") > 0);
+        });
+        return h;
+    }
+
+    /** {@code roadmap-types} and {@code roadmap-filter}: the types at-roadmap reads, and their fields. */
+    @Override
+    public List<String> values(String name, InvocationContext context) {
+        var types = new LoadTypes(context.files(), json).require(context.environment().installation(),
+                context.workspace(), context.executables()).types();
+        return switch (name) {
+            case "roadmap-types" -> Documents.typeNames(RoadmapScope.SCOPE, types);
+            case "roadmap-filter" -> Documents.filterHelp(RoadmapScope.SCOPE, types);
+            default -> List.of();
+        };
+    }
+
+    /** A body with the Documents it shows ({@code x-cli-objects}). */
+    private static OperationHandler found(BiFunction<InvocationContext, OperationRequest, Documents.Found> call) {
+        return (request, context) -> {
+            var found = call.apply(context, request);
+            return Result.ok(found.body(), found.objects());
+        };
+    }
+
+    /**
+     * The Maps and tickets of the context's Workspace: {@code roadmap/<type>/} of every type at-roadmap owns; refs
+     * into other stores resolve through their owners.
+     */
+    private DocumentStore store(InvocationContext context) {
+        var workspace = context.requireWorkspace();
+        var types = new LoadTypes(context.files(), json).require(context.environment().installation(),
+                context.workspace(), context.executables());
+        var directories = types.ownedBy(RoadmapPolicy.EXECUTABLE).stream().map(DocumentType::name)
+                .map(name -> roadmap(context).resolve(name)).toList();
+        // The policy's rule on an open ticket in a reached Map reads the Map from the store it belongs to.
+        var store = new AtomicReference<DocumentStore>();
+        store.set(new DocumentStore(workspace, INDEX, directories, RoadmapPolicy.of(types,
+                ref -> store.get().index().find(ref).map(Entry::frontmatter)), context.files(), codec, json, types,
+                context.clock(), new SecureRandom(),
+                own -> new OwnerReferences(types, Set.of(RoadmapPolicy.EXECUTABLE), own, context)));
+        return store.get();
+    }
+
+    private static Path roadmap(InvocationContext context) {
+        return context.requireWorkspace().root().resolve("roadmap");
+    }
+
+    private Documents documents(InvocationContext context) {
+        return new Documents(store(context), context.clock(), RoadmapScope.HIDDEN);
+    }
+
+    private Writes writes(InvocationContext context) {
+        return new Writes(store(context), context.clock(), context.author());
+    }
+
+    private Maps maps(InvocationContext context) {
+        return new Maps(writes(context), roadmap(context).resolve(RoadmapPolicy.MAP), skeletons(context));
+    }
+
+    private Tickets tickets(InvocationContext context) {
+        return new Tickets(writes(context), roadmap(context).resolve(RoadmapPolicy.TICKET), skeletons(context));
+    }
+
+    /** Body skeletons from the Workspace's types, then the built-in ones. */
+    private static BodySkeletons skeletons(InvocationContext context) {
+        var dirs = new ArrayList<Path>();
+        dirs.add(context.requireWorkspace().types());
+        context.environment().installation().ifPresent(home -> dirs.add(home.resolve("types")));
+        return new BodySkeletons(context.files(), dirs);
+    }
+
+    private static Maps.NewMap newMap(OperationRequest r) {
+        var body = r.bodyObject();
+        return new Maps.NewMap((String) body.get("title"), (String) body.get("destination"),
+                (String) body.get("notes"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Tickets.NewTicket newTicket(OperationRequest r) {
+        var body = r.bodyObject();
+        return new Tickets.NewTicket((String) body.get("map"), (String) body.get("kind"), (String) body.get("title"),
+                (String) body.get("question"), (String) body.get("driver"), (List<String>) body.get("blocked-by"),
+                (List<String>) body.get("ref"));
+    }
+
+    /** {@code --map} is {@code --ref-to <Map> --rel part-of}. */
+    private static Documents.Filters filters(OperationRequest r) {
+        var map = r.string("map").orElse(null);
+        return new Documents.Filters(r.strings("type"), r.strings("filter"), r.flag("all"), map,
+                map == null ? null : RoadmapPolicy.PART_OF, null, null, null,
+                r.string("fields").map(f -> Arrays.stream(f.split(",")).map(String::strip)
+                        .filter(s -> !s.isEmpty()).toList()).orElse(List.of()));
+    }
+}

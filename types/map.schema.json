@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Map: one Roadmap with its Destination; its tickets name it with a part-of ref. The body keeps Destination, Notes, Not yet specified and Out of scope by hand; Decisions so far is generated on show, never stored.",
+  "x-prefix": "MAP",
+  "x-owner": "at-roadmap",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["active", "reached"],
+      "description": "active until a human reaches the Destination with reach; a reached Map is frozen and takes no tickets."
+    }
+  },
+  "required": []
+}

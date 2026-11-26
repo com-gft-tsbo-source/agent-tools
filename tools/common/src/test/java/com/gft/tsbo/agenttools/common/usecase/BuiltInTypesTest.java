@@ -26,7 +26,7 @@ import org.junit.jupiter.api.io.TempDir;
 class BuiltInTypesTest {
 
     /** The executables of the Tools that own the built-in types. */
-    static final Set<String> OWNERS = Set.of("at-doc", "at-task", "at-prompt-runner");
+    static final Set<String> OWNERS = Set.of("at-doc", "at-task", "at-prompt-runner", "at-roadmap");
 
     private static TypeRegistry load(Optional<Workspace> workspace) {
         return new LoadTypes(new NioTextFiles(), new GsonJsonCodec())
@@ -34,10 +34,10 @@ class BuiltInTypesTest {
     }
 
     @Test
-    void theTwelveBuiltInTypesLoad() {
+    void theFourteenBuiltInTypesLoad() {
         var registry = load(Optional.empty());
         assertEquals(Set.of("brief", "analysis", "spec", "adr", "transformation-plan", "group", "task", "set",
-                        "loop", "finding", "review-report", "run"),
+                        "loop", "finding", "review-report", "run", "map", "ticket"),
                 registry.types().stream().map(DocumentType::name).collect(Collectors.toSet()));
         assertEquals("T", registry.type("task").orElseThrow().prefix());
         assertEquals(Set.of("note"), registry.findingKinds().names());
@@ -46,9 +46,12 @@ class BuiltInTypesTest {
     @Test
     void eachBuiltInTypeNamesTheExecutableOfItsStore() {
         var registry = load(Optional.empty());
-        assertEquals(Map.of("brief", "at-doc", "analysis", "at-doc", "spec", "at-doc", "adr", "at-doc",
-                        "transformation-plan", "at-doc", "finding", "at-doc", "review-report", "at-doc",
-                        "group", "at-task", "task", "at-task", "set", "at-task"),
+        assertEquals(Map.ofEntries(Map.entry("brief", "at-doc"), Map.entry("analysis", "at-doc"),
+                        Map.entry("spec", "at-doc"), Map.entry("adr", "at-doc"),
+                        Map.entry("transformation-plan", "at-doc"), Map.entry("finding", "at-doc"),
+                        Map.entry("review-report", "at-doc"), Map.entry("group", "at-task"),
+                        Map.entry("task", "at-task"), Map.entry("set", "at-task"), Map.entry("map", "at-roadmap"),
+                        Map.entry("ticket", "at-roadmap")),
                 registry.types().stream().filter(t -> !Set.of("loop", "run").contains(t.name()))
                         .collect(Collectors.toMap(DocumentType::name, DocumentType::owner)));
         assertEquals(Optional.of("at-task"), registry.owner("loop"));
@@ -56,9 +59,19 @@ class BuiltInTypesTest {
     }
 
     @Test
+    void aTicketDeclaresItsMapAndTheTicketsItAmends() {
+        var ticket = load(Optional.empty()).type("ticket").orElseThrow();
+        assertEquals("MAP", load(Optional.empty()).type("map").orElseThrow().prefix());
+        assertEquals("TICKET", ticket.prefix());
+        assertEquals(List.of("map"), ticket.rels().get("part-of").targets());
+        assertEquals(List.of("ticket"), ticket.rels().get("amends").targets());
+    }
+
+    @Test
     void anUninstalledOwnerRefusesTheTypes() {
         var e = assertThrows(TypeLoadException.class, () -> new LoadTypes(new NioTextFiles(), new GsonJsonCodec())
-                .load(Optional.of(FakeEnvironment.repositoryRoot()), Optional.empty(), Set.of("at-doc", "at-task")));
+                .load(Optional.of(FakeEnvironment.repositoryRoot()), Optional.empty(), Set.of("at-doc", "at-task",
+                        "at-roadmap")));
         assertEquals(List.of("run.schema.json: x-owner 'at-prompt-runner' is not installed; no Tool declares that "
                 + "executable."), e.violations());
     }

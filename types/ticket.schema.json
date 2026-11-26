@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ticket: one decision of a Map, first ref part-of its Map; blocked by the tickets and Maps of its depends-on refs. The body holds the Question, the Resolution once resolved, and the History.",
+  "x-prefix": "TICKET",
+  "x-owner": "at-roadmap",
+  "x-rels": {
+    "part-of": {"description": "The Map the ticket belongs to: exactly one, the first ref.", "targets": ["map"]},
+    "amends": {"description": "A resolved ticket whose decision this one changes; shown as Amended by on the amended ticket.", "targets": ["ticket"]}
+  },
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["open", "claimed", "resolved", "out-of-scope", "withdrawn"],
+      "description": "Stored state, changed only by the Tool's commands; blocked and frontier are derived, never stored."
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["research", "prototype", "grilling", "errand"],
+      "description": "What kind of work decides it; research is driven by an Agent, prototype and grilling by a human."
+    },
+    "driver": {
+      "type": "string",
+      "enum": ["agent", "human"],
+      "description": "Who drives an errand; required for errand, refused for the other kinds, whose driver is derived."
+    },
+    "gist": {"type": "string", "description": "The decision in one line; required from resolved on. Written by the Tool."},
+    "reason": {"type": "string", "description": "Why the ticket is out-of-scope or withdrawn. Written by the Tool."},
+    "claimed": {"type": "string", "format": "date-time", "description": "ISO-8601 instant of the current claim; the Lease is counted from it."},
+    "resolved": {"type": "string", "format": "date-time", "description": "ISO-8601 instant of the Resolution."},
+    "lease-until": {"type": "string", "format": "date-time", "description": "ISO-8601 instant until which the claim holds; once expired the ticket is released."},
+    "attempts": {"type": "integer", "default": 0, "description": "Failed Runs so far."}
+  },
+  "required": ["kind"]
+}
