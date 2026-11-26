@@ -255,7 +255,7 @@ public final class Lifecycle {
         view.put("status", fm.get("status"));
         view.put("revision", stored.revision());
         view.put("path", stored.entry().path());
-        Writes.putStalePins(store, stored, view);
+        store.putStalePins(stored, view);
         return view;
     }
 

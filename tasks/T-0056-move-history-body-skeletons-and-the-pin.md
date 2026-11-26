@@ -3,10 +3,10 @@ id: T-01M8BABJRMYEVB86YAHFDHCYW4
 handle: T-0056
 type: task
 title: Move History, body skeletons and the pin and lint helpers into common
-status: open
-revision: 3
+status: done
+revision: 7
 created: 2026-11-26T06:58:13.934452100Z
-updated: 2026-11-26T07:06:33.315493900Z
+updated: 2026-11-26T07:20:08.491645900Z
 author: agent:meta
 refs:
   - id: T-01M875YS7ES9ES2A2RFQC99EZN
@@ -82,7 +82,7 @@ What to build on:
 
 Test-first (item 14). In `common`:
 - `HistoryTest` with the generic cases moved from `task`'s `HistoryTest`, the `rN` marker included.
-- `BodySkeletonsTest`, reading through a fake `TextFiles`: Workspace before built-in, the title placeholder filled, a per-verdict name, `""` when none.
+- `BodySkeletonsTest`, reading through `NioTextFiles` in a `@TempDir`: Workspace before built-in, the title placeholder filled, a per-verdict name, `""` when none.
 - `RefArgumentTest`, moved.
 - `LintReportTest`: the counts per severity and the row order.
 - In `DocumentStoreTest`, a `StorePolicy` with its own `openStatuses` decides which writer's stale pin warns, and the default keeps today's rule. `putStalePins` adds `stale-pins` only when a pin is stale.
@@ -98,3 +98,9 @@ Name in the finish summary any test that had to change beyond its package or imp
 - 2026-11-26T06:58:13.904352100Z r1 agent:meta — created
 - 2026-11-26T06:58:23.792559300Z r2 agent:meta — moved before T-0038
 - 2026-11-26T07:06:33.315493900Z r3 agent:meta — updated description, inputs
+- 2026-11-26T07:09:37.924860100Z r4 agent:coder [open → in-progress] — started
+- 2026-11-26T07:10:44.904100400Z r5 agent:meta — updated description
+- 2026-11-26T07:11:28.223279000Z agent:coder — Baseline mvn verify green on p2b/shared-pieces (off the planning branch of PR #111, which holds the Task's revision 3). Corrected the BodySkeletonsTest line with the human: NioTextFiles in a @TempDir, not a fake.
+- 2026-11-26T07:16:04.430439600Z agent:coder — Split History into common.domain.document.History and task.domain.TaskHistory; added common.usecase.BodySkeletons (TextFiles + dirs) used by Drafts via DocModule; moved RefArgument; DocumentStore.putStalePins replaces Writes.putStalePins; StorePolicy.openStatuses (Pins.OPEN by default) drives lint's stale-pin warning; LintReport replaces Checks.report. Tests written first; mvn verify green; tools/CLAUDE.md updated.
+- 2026-11-26T07:16:06.702974800Z r6 agent:coder [in-progress → in-review] — finished: History, BodySkeletons, RefArgument, LintReport, putStalePins and StorePolicy.openStatuses now live in common, with TaskHistory in task, and mvn verify is green with the doc and task CLI tests unchanged; tests changed beyond package or imports: task's HistoryTest became TaskHistoryTest (generic cases moved to common's HistoryTest, plus a direct test of the three Change predicates) and TaskDomainTest gained only an import; reviewer, look also at Drafts' constructor (BodySkeletons replaces TextFiles and the dir list), tools/CLAUDE.md, and the correction of ticket 095 item 3 and the Task's test line (NioTextFiles in a TempDir, no fake).; waiting for review
+- 2026-11-26T07:20:08.491645900Z r7 human:tsbo [in-review → done] — approved in REVIEW-0047

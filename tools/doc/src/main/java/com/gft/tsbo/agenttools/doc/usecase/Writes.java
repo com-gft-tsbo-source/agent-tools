@@ -4,7 +4,6 @@ import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
-import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.doc.domain.Scope;
@@ -32,17 +31,6 @@ final class Writes {
         return messages.stream().map(String::valueOf)
                 .map(m -> m.endsWith(".") ? m.substring(0, m.length() - 1) : m)
                 .collect(Collectors.joining(separator));
-    }
-
-    /**
-     * Adds {@code stale-pins: [{ref, pinned, current}]} to a write's response when the written Document has a pin
-     * whose target moved since (Detailing pins in common); a stale pin does not stop the write.
-     */
-    static void putStalePins(DocumentStore store, Stored written, Map<String, Object> response) {
-        var stale = store.stalePins(written);
-        if (!stale.isEmpty()) {
-            response.put("stale-pins", stale.stream().map(Pins.Stale::toTree).toList());
-        }
     }
 
     /**

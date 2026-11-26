@@ -1,18 +1,17 @@
-package com.gft.tsbo.agenttools.task.domain;
+package com.gft.tsbo.agenttools.common.domain.document;
 
-import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * The append-only {@code ## History} section at the end of a Task body: one line per transition, reorder or
+ * The append-only {@code ## History} section at the end of a Document body: one line per transition, reorder or
  * log entry, {@code - <instant> [r<revision>] <author> [run <Run>] [<from> → <to>] — <text>}. Every write that
- * raises the Task's revision records the revision it wrote; a log entry raises none and records none, and older
+ * raises the Document's revision records the revision it wrote; a log entry raises none and records none, and older
  * lines have none either (Detailing the review submit Pin check). Only a transition that changes the status writes
  * the bracketed state change; a message cannot reach that position, so the marker cannot be forged (Outputs as a
- * contract).
+ * contract). What a change means is the owning Tool's (Shared pieces for the roadmap store).
  */
 public final class History {
 
@@ -25,29 +24,15 @@ public final class History {
 
     /** A transition from one status to another, as its History line records it. */
     public record Change(String instant, String from, String to, String text) {
-
-        public boolean isStart() {
-            return TaskState.IN_PROGRESS.text().equals(to);
-        }
-
-        /** A successful {@code finish}: from in progress to done or into review. */
-        public boolean isFinish() {
-            return TaskState.IN_PROGRESS.text().equals(from)
-                    && (TaskState.DONE.text().equals(to) || TaskState.IN_REVIEW.text().equals(to));
-        }
-
-        public boolean isFailedRun() {
-            return TaskState.IN_PROGRESS.text().equals(from) && text.startsWith("failed run:");
-        }
     }
 
-    /** @param revision the revision the write raises the Task to, {@code null} for a log entry */
+    /** @param revision the revision the write raises the Document to, {@code null} for a log entry */
     public static String append(String body, String instant, Long revision, String author, String run, String text) {
         return append(body, instant, revision, author, run, null, null, text);
     }
 
     /**
-     * @param revision the revision the write raises the Task to, {@code null} for a log entry
+     * @param revision the revision the write raises the Document to, {@code null} for a log entry
      * @param from     the status before a transition, or {@code null} when the status does not change
      * @param to       the status after it
      */
@@ -106,7 +91,7 @@ public final class History {
 
     /**
      * The History lines after the last line that records a revision at or below {@code revision}, oldest first, log
-     * entries included: what changed since a reader saw the Task at that revision. Every line when none records
+     * entries included: what changed since a reader saw the Document at that revision. Every line when none records
      * one.
      */
     public static List<String> since(String body, long revision) {
@@ -119,49 +104,6 @@ public final class History {
             }
         }
         return List.copyOf(lines.subList(from, lines.size()));
-    }
-
-    /**
-     * Whether the Task's last Run failed its output checks: a Failed Run with no start after it. Edits in between,
-     * such as updates, do not count (Reviewing a done Task).
-     */
-    public static boolean lastRunFailed(String body) {
-        boolean failed = false;
-        for (var change : changes(body)) {
-            if (change.isFailedRun()) {
-                failed = true;
-            } else if (change.isStart()) {
-                failed = false;
-            }
-        }
-        return failed;
-    }
-
-    /** The instant of the Task's first start, if it ever started. */
-    public static Optional<String> firstStart(String body) {
-        return changes(body).stream().filter(Change::isStart).map(Change::instant).findFirst();
-    }
-
-    /**
-     * The instant the current round started: the first start after the last successful {@code finish}, or the first
-     * start when the Task never finished; empty when no round has started since (Detailing which Findings finish
-     * counts).
-     */
-    public static Optional<String> roundStart(String body) {
-        String start = null;
-        for (var change : changes(body)) {
-            if (change.isFinish()) {
-                start = null;
-            } else if (change.isStart() && start == null) {
-                start = change.instant();
-            }
-        }
-        return Optional.ofNullable(start);
-    }
-
-    /** Whether a {@code finish} of the Task ever succeeded, to done or into review. */
-    public static boolean finishedOnce(String body) {
-        return changes(body).stream().anyMatch(Change::isFinish);
     }
 
     /** The state changes the History records, oldest first: its marked lines; an unmarked line is a log or update. */

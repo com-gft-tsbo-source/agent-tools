@@ -884,6 +884,17 @@ public final class DocumentStore {
         return out;
     }
 
+    /**
+     * Adds {@code stale-pins: [{ref, pinned, current}]} to a write's response when the written Document has a pin
+     * whose target moved since (Detailing pins in common); a stale pin does not stop the write.
+     */
+    public void putStalePins(Stored written, Map<String, Object> response) {
+        var stale = stalePins(written);
+        if (!stale.isEmpty()) {
+            response.put("stale-pins", stale.stream().map(Pins.Stale::toTree).toList());
+        }
+    }
+
     /** The refs as {@code <rel> <id>}, how {@link Written#refs} records them. */
     private static List<String> refKeys(List<Map<String, Object>> refs) {
         return refs.stream().filter(r -> r.get("id") instanceof String).map(r -> r.get("rel") + " " + r.get("id"))
@@ -1034,7 +1045,7 @@ public final class DocumentStore {
                 var problem = pinProblem(ref, answer, pin.get(), Set.of());
                 problem.ifPresent(p -> issues.add(DocumentIssue.error(handle, p)));
                 if (problem.isEmpty() && answer.isFound() && answer.revision() != null
-                        && Pins.OPEN.contains(String.valueOf(fm.get("status")))) {
+                        && policy.openStatuses().contains(String.valueOf(fm.get("status")))) {
                     long current = Pins.current(answer.revision(), answer.contentRevision());
                     if (pin.get() < current) {
                         issues.add(DocumentIssue.warning(handle, "stale-pin: " + ref.get("rel") + "="

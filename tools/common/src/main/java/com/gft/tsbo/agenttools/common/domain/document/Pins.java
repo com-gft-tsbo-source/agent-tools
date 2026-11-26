@@ -29,7 +29,7 @@ public final class Pins {
     /** The status a Document target has when a new ref to it is stamped. */
     public static final String DRAFT = "draft";
 
-    /** The statuses of a writer whose stale pins {@code lint} warns about. */
+    /** The statuses of a writer whose stale pins {@code lint} warns about, unless the store's policy names others. */
     public static final Set<String> OPEN = Set.of("draft", "review");
 
     private static final Pattern WITH_PIN = Pattern.compile("(.+)@(\\d+)");

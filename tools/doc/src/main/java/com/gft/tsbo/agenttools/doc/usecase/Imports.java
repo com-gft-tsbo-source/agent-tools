@@ -182,7 +182,7 @@ public final class Imports {
             view.put("title", s.title());
             view.put("status", entry.frontmatter().get("status"));
             view.put("path", entry.path());
-            Writes.putStalePins(store, stored.get(i), view);
+            store.putStalePins(stored.get(i), view);
             out.add(view);
         }
         var result = new LinkedHashMap<String, Object>();
