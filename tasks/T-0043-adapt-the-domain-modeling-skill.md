@@ -3,10 +3,10 @@ id: T-01M841PTQCCY3251RWYPS4HM8M
 handle: T-0043
 type: task
 title: Adapt the domain-modeling skill
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-23T11:12:24.318465200Z
-updated: 2026-11-26T14:11:00.634034100Z
+updated: 2026-11-26T14:24:51.570412400Z
 author: agent:meta
 refs: []
 group: p2b
@@ -55,3 +55,8 @@ Verification (104 item 11): `check.sh` passes; a dry run in a scratch Workspace 
 
 - 2026-11-23T11:12:24.291149900Z agent:meta — created
 - 2026-11-26T14:11:00.633030000Z r2 agent:meta — updated description, inputs, outputs
+- 2026-11-26T14:16:17.744039900Z r3 agent:author [open → in-progress] — started
+- 2026-11-26T14:17:14.367009500Z agent:author — SKILL.md, ADR-FORMAT.md and GLOSSARY-FORMAT.md adapted: CONTEXT.md/CONTEXT-MAP.md, ADRs through at-doc in one store, author, Workspace only
+- 2026-11-26T14:18:14.679706200Z agent:author — ADAPTATIONS.md written; refresh.sh regenerated the patch (3 files), check.sh: 6 skills consistent. Dry run in a scratch Workspace: ADR-0001 created, body filled, revise r2, submit r3 (review) as agent:modeler; ADR-0002 with depends-on=ADR-0001; find and lint clean; CONTEXT.md term added; at-doc outside a Workspace exits 2 naming the missing .agent-tools/; scratch deleted
+- 2026-11-26T14:18:17.575627200Z r4 agent:author [in-progress → in-review] — finished: domain-modeling adapted (CONTEXT.md, ADRs through at-doc in one store, author, Workspace only), patch regenerated and check.sh clean, dry run passed; beyond the outputs look at the 'Workspace root' wording, the new 'Cross-reference with ADRs' subsection and the 'Context Map' heading, none named in ticket 104; waiting for review
+- 2026-11-26T14:24:51.569411100Z r5 human:tsbo [in-review → done] — approved in REVIEW-0055
