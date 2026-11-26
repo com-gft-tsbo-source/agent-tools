@@ -13,6 +13,8 @@ Detailing T-0038, which builds the `roadmap` Tool, its store and `at-roadmap` as
 
 ## Resolution
 
+> Amended by [Detailing the roadmap claiming commands](097-detailing-the-roadmap-claiming-commands.md): item 14: of T-0039's commands only `frontier` carries `x-agent`.
+
 > Amended by [Shared pieces for the roadmap store](093-shared-pieces-for-the-roadmap-store.md): item 2: History is split into `common.domain.document.History` and `task`'s `TaskHistory`, and `BodySkeletons` is keyed by skeleton name; both are built by T-0056 before T-0038; item 4: `Readiness` stays as it is, `roadmap` builds its own instance; item 9: `--blocked-by ""` clears the set in `at-roadmap` only, `at-task` refuses it; item 11: `list` is built on `common`'s `Documents` (T-0057) with `--all`, hiding `withdrawn`; item 12: History lines carry `rN`; items 21 and 22: tests and outputs as 093 items 14 and 15.
 
 Grilled with the human on 2026-11-24. Amends [The roadmap contract](059-the-roadmap-contract.md) (item 1: the Map's type is `map`; item 3: blocking edges never point into the Task List; item 4: the rels are declared in `ticket.schema.json`; item 5: a Map depends on its tickets for the cycle check; the Resolution of a ticket is written by `ticket resolve`, the name `resolve` stays the leaf operation). No new term. ADR: "Deciding is kept apart from implementing", as 059 has it (item 20).
