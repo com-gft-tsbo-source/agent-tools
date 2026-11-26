@@ -9,8 +9,9 @@ info:
     <ws>/roadmap/ticket/ with the index .agent-tools/index/roadmap.json. A ticket names its Map with a part-of ref,
     always its first ref, and is blocked by the tickets and Maps of its depends-on refs; a blocking edge never
     points into another store, an ADR, spec or Task is referenced with derives-from or implements. Refs into other
-    stores resolve through their owners. Every call refreshes the index from the files that changed. Operations
-    marked x-agent are Agent Commands. Maps and tickets are named by Handle (MAP-0001, TICKET-0007) or Document ID.
+    stores resolve through their owners. Every call refreshes the index from the files that changed. A ticket is
+    worked through frontier, next, claim, ticket resolve, log, release and recover, under a Lease whose length
+    comes per kind from roadmap.lease-minutes. Operations marked x-agent are Agent Commands. Maps and tickets are named by Handle (MAP-0001, TICKET-0007) or Document ID.
 tags:
   - name: at-roadmap
     description: Decide a Transformation with Maps and decision tickets.
@@ -256,8 +257,168 @@ paths:
             application/json:
               schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
+  /frontier:
+    get:
+      operationId: frontier
+      tags: [at-roadmap]
+      x-agent: true
+      x-cli-lines: tickets
+      summary: The takeable tickets of a Map, or of every active Map, grouped per Map in creation order.
+      description: |
+        A ticket is takeable when it is open, its Map is active and every depends-on target is closed: a ticket
+        once resolved, out-of-scope or withdrawn, a Map once reached; a target not found stays open. Without a Map,
+        every active Map in creation order, so a Map waiting for another is skipped only as far as its blocked
+        tickets go. Expired Leases are released first (aborted). blocked-by names the resolved tickets that blocked
+        a ticket, with their gist. With nothing takeable it stops instead (one 'stopped' line): exit 11 done when
+        the Map is reached, or without one when no Map is active; exit 14 busy when a ticket is claimed or an open
+        one waits, directly or through open tickets, for a claimed one ({claimed}); exit 10 waiting-for-human
+        otherwise, nothing open or tickets blocked only from outside the Map ({blocked: [{handle, open-blockers}]}).
+      parameters:
+        - $ref: '#/components/parameters/OneMap'
+      responses:
+        '200':
+          description: '{maps: [{handle, title, tickets: [{handle, title, kind, driver, map, blocked-by: [{handle, gist}]}]}]}; driver is derived for every kind but errand.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /next:
+    post:
+      operationId: next
+      tags: [at-roadmap]
+      x-cli-objects: true
+      summary: The first ticket of the frontier, claimed with --claim.
+      description: |
+        The first takeable ticket of the first Map with one, as ticket show gives it; with --claim it is claimed
+        as claim does. Stops as frontier does (exit 10, 11, 14).
+      parameters:
+        - $ref: '#/components/parameters/OneMap'
+        - name: claim
+          in: query
+          description: Claim the ticket in the same step.
+          schema: {type: boolean}
+        - $ref: '#/components/parameters/Run'
+      responses:
+        '200':
+          description: '{handle, path, driver, amended-by, frontmatter, body}.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /tickets/{ticket}/claim:
+    post:
+      operationId: claim
+      tags: [at-roadmap]
+      summary: Claim a takeable ticket for a Run; it becomes claimed under a Lease of its kind's length.
+      description: |
+        Expired Leases are released first. A ticket that is not takeable is refused (exit 5) with its reasons (not
+        open, blocked and by which tickets, its Map reached). Given a Run, the Run holds one claimed ticket at a
+        time, research tickets excepted: a second claim is a conflict (exit 4) naming the held ticket. The Lease
+        runs until now plus roadmap.lease-minutes.<kind> (grilling and prototype 240, research and errand 120).
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tickets/{ticket}/resolution:
+    post:
+      operationId: ticket.resolve
+      tags: [at-roadmap]
+      summary: Resolve a claimed ticket with its Resolution and gist; it is frozen afterwards.
+      description: |
+        The Resolution becomes the ## Resolution section in front of the History, the gist the ticket's line in
+        the Map's Decisions so far; each --ref is added to the refs (not part-of or depends-on, exit 2). The Lease
+        ends. A ticket that is not claimed is refused (exit 5), one claimed by another Run is a conflict (exit 4).
+        A human resolves by claiming first. resolve is the batch leaf operation, not this one.
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Resolution'}
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/history:
+    post:
+      operationId: log
+      tags: [at-roadmap]
+      summary: Append a log entry to a ticket's or Map's History, renewing a claimed ticket's Lease; no revision bump.
+      description: |
+        A claimed ticket's Lease is renewed to now plus its kind's length, even when it has expired, so a long
+        session keeps its claim by logging each round. A frozen ticket or a reached Map takes no entries (exit 5).
+        The Run is not checked; without --run the entry names the ticket's own.
+      parameters:
+        - name: document
+          in: path
+          required: true
+          description: Handle or Document ID of a ticket or Map.
+          schema: {type: string}
+        - name: message
+          in: query
+          required: true
+          description: The log entry.
+          schema: {type: string}
+        - $ref: '#/components/parameters/Run'
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tickets/{ticket}/release:
+    post:
+      operationId: release
+      tags: [at-roadmap]
+      summary: Return a claimed ticket to open after its Run ended without resolving it.
+      description: |
+        aborted (cause outside the ticket) costs no attempt; failed counts one, without a limit. A ticket that is
+        not claimed is refused (exit 5), one claimed by another Run is a conflict (exit 4).
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+        - $ref: '#/components/parameters/Run'
+        - name: outcome
+          in: query
+          required: true
+          description: Why the Run ended.
+          schema: {type: string, enum: [aborted, failed]}
+        - name: reason
+          in: query
+          description: Recorded in the History.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /recovery:
+    post:
+      operationId: recover
+      tags: [at-roadmap]
+      summary: Release every claimed ticket whose Lease has expired, as aborted.
+      responses:
+        '200':
+          description: '{released: [Handles]}.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
+    OneMap:
+      name: map
+      in: query
+      x-cli-rest: true
+      description: Handle or Document ID of one Map; without it, every active Map.
+      schema:
+        type: array
+        maxItems: 1
+        items: {type: string}
+    Run:
+      name: run
+      in: query
+      description: The Run working the ticket, e.g. RUN-0001; recorded in the ticket and its History.
+      schema: {type: string}
     Map:
       name: map
       in: path
@@ -327,6 +488,17 @@ components:
           type: array
           items: {type: string}
           description: 'Replaces the other refs, as <rel>=<Handle>[@<revision>][:<name>]; not part-of or depends-on.'
+    Resolution:
+      type: object
+      additionalProperties: false
+      required: [resolution, gist]
+      properties:
+        resolution: {type: string, description: 'The text of ## Resolution: the decision.'}
+        gist: {type: string, description: 'One line for the Map''s Decisions so far.'}
+        ref:
+          type: array
+          items: {type: string}
+          description: 'Added to the refs, as <rel>=<Handle>[@<revision>][:<name>], e.g. derives-from=NOTE-0002; not part-of or depends-on.'
     Problem:
       type: object
       description: RFC 9457 problem details, plus the exit code.

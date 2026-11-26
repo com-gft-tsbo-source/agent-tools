@@ -3,6 +3,7 @@ package com.gft.tsbo.agenttools.roadmap.adapter.cli;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
@@ -18,6 +19,7 @@ import com.gft.tsbo.agenttools.common.usecase.Documents;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.roadmap.usecase.Checks;
+import com.gft.tsbo.agenttools.roadmap.usecase.Claims;
 import com.gft.tsbo.agenttools.roadmap.usecase.Maps;
 import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapPolicy;
 import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapScope;
@@ -25,6 +27,7 @@ import com.gft.tsbo.agenttools.roadmap.usecase.Tickets;
 import com.gft.tsbo.agenttools.roadmap.usecase.Writes;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -42,6 +45,8 @@ public final class RoadmapModule implements ToolModule {
 
     /** The roadmap Tool's index: {@code .agent-tools/index/roadmap.json}. */
     public static final String INDEX = "roadmap";
+
+    private static final String LEASE_MINUTES = "lease-minutes";
 
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
@@ -71,7 +76,35 @@ public final class RoadmapModule implements ToolModule {
             var report = new Checks(store(context)).lint(r.strings("refs"));
             return Result.report(report, (long) report.get("errors") > 0);
         });
+        h.put("frontier", (r, context) -> {
+            var frontier = claims(context).frontier(oneMap(r));
+            return frontier.stop() != null ? Result.stopped(frontier.stop(), frontier.data())
+                    : Result.ok(frontier.body());
+        });
+        h.put("next", (r, context) -> {
+            var frontier = claims(context).next(oneMap(r), r.flag("claim"), run(r));
+            if (frontier.stop() != null) {
+                return Result.stopped(frontier.stop(), frontier.data());
+            }
+            var found = tickets(context).show(documents(context), frontier.first());
+            return Result.ok(found.body(), found.objects());
+        });
+        h.put("claim", (r, context) -> Result.ok(claims(context).claim(r.string("ticket").orElseThrow(),
+                r.revision(), run(r))));
+        h.put("ticket.resolve", (r, context) -> Result.ok(resolve(claims(context), r)));
+        h.put("log", (r, context) -> Result.ok(claims(context).log(r.string("document").orElseThrow(),
+                r.string("message").orElse(null), run(r))));
+        h.put("release", (r, context) -> Result.ok(claims(context).release(r.string("ticket").orElseThrow(), run(r),
+                r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
+        h.put("recover", (r, context) -> Result.ok(claims(context).recover()));
         return h;
+    }
+
+    /** {@code roadmap.lease-minutes}: the Lease length per ticket kind (Detailing the roadmap claiming commands). */
+    @Override
+    public Map<String, Object> configDefaults() {
+        return Map.of(name(), Map.of(LEASE_MINUTES, Map.of("grilling", 240L, "prototype", 240L, "research", 120L,
+                "errand", 120L)));
     }
 
     /** {@code roadmap-types} and {@code roadmap-filter}: the types at-roadmap reads, and their fields. */
@@ -139,6 +172,50 @@ public final class RoadmapModule implements ToolModule {
         dirs.add(context.requireWorkspace().types());
         context.environment().installation().ifPresent(home -> dirs.add(home.resolve("types")));
         return new BodySkeletons(context.files(), dirs);
+    }
+
+    private Claims claims(InvocationContext context) {
+        return new Claims(writes(context), kind -> leaseLength(context, kind));
+    }
+
+    /** The Lease length of a ticket kind, {@code roadmap.lease-minutes.<kind>}. */
+    private Duration leaseLength(InvocationContext context, String kind) {
+        var key = name() + "." + LEASE_MINUTES + "." + kind;
+        var value = context.config().get(name(), LEASE_MINUTES + "." + kind).orElseThrow(() -> ToolException.usage(
+                "Configuration " + key + " is missing; " + name() + "." + LEASE_MINUTES
+                        + " gives the Lease length in minutes of every ticket kind."));
+        long minutes;
+        try {
+            minutes = value instanceof Number n ? n.longValue() : Long.parseLong(String.valueOf(value).strip());
+        } catch (NumberFormatException e) {
+            minutes = 0;
+        }
+        if (minutes <= 0) {
+            throw ToolException.usage("Configuration " + key + " must be a positive whole number of minutes, not '"
+                    + value + "'.");
+        }
+        return Duration.ofMinutes(minutes);
+    }
+
+    /** The optional positional Map of {@code frontier} and {@code next}. */
+    private static String oneMap(OperationRequest r) {
+        var maps = r.strings("map");
+        if (maps.size() > 1) {
+            throw ToolException.usage("Give at most one Map, not " + maps + "; without one, every active Map.");
+        }
+        return maps.isEmpty() ? null : maps.get(0);
+    }
+
+    private static String run(OperationRequest r) {
+        return r.string("run").orElse(null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> resolve(Claims claims, OperationRequest r) {
+        var body = r.bodyObject();
+        var refs = body.get("ref") instanceof List<?> list ? (List<String>) list : List.<String>of();
+        return claims.resolve(r.string("ticket").orElseThrow(), r.revision(), (String) body.get("resolution"),
+                (String) body.get("gist"), refs, run(r));
     }
 
     private static Maps.NewMap newMap(OperationRequest r) {
