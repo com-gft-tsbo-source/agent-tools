@@ -4,9 +4,9 @@ handle: G-0002
 type: group
 title: P2b - roadmap Tool
 status: enabled
-revision: 1
+revision: 2
 created: 2026-11-23T11:09:31.373751800Z
-updated: 2026-11-23T11:09:31.373751800Z
+updated: 2026-11-26T11:46:39.465495200Z
 author: agent:meta
 refs: []
 key: p2b
@@ -20,7 +20,7 @@ Decide with a Tool of its own: Roadmaps with Map and decision tickets in their o
 How to work on a Task of this Group:
 
 - Read CLAUDE.md and tools/CLAUDE.md first.{{ if not (has "no-code" .task.labels) }} Build and test with `mvn verify` through the Bash tool (see "Environment gotchas (Windows)" in CLAUDE.md); it is green before you start and when you finish.{{ end }}
-- Set AGENT_TOOLS_COMMON_AUTHOR=agent:<role> for every at-task, at-doc, at-spec and at-roadmap call; the role is in the frontmatter of the Task's file.
+- Set AGENT_TOOLS_COMMON_AUTHOR=agent:<role> for every at-task, at-doc, at-spec, at-roadmap and at-wayfinder call; the role is in the frontmatter of the Task's file.
 - Work on a branch `p2b/<short-name>` off the current main.
 {{ if not (has "no-code" .task.labels) }}- Work test-first. Test CLI behaviour end to end through CliHarness in a scratch Workspace; tests never touch the repo's own docs/, tasks/ or roadmap/.
 - Check the `--format md` output of every new or changed command.

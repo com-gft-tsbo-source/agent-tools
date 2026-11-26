@@ -4,13 +4,14 @@ handle: T-0048
 type: task
 title: P2b review
 status: open
-revision: 1
+revision: 2
 created: 2026-11-23T11:12:34.138869000Z
-updated: 2026-11-23T11:12:34.138869000Z
+updated: 2026-11-26T11:46:05.095823000Z
 author: agent:meta
 refs:
-  - id: T-01M841Q2C1GSY8DBAX38RE6VY9
+  - id: T-01M8BTSZBA4B20GVCWD9K9EVEX
     rel: depends-on
+    handle: T-0059
 group: p2b
 role: reviewer
 template: work-on-task
@@ -37,3 +38,4 @@ Review P2b as [Reviewing a phase](architecture/roadmap/tickets/070-reviewing-a-p
 ## History
 
 - 2026-11-23T11:12:34.118748400Z agent:meta — created
+- 2026-11-26T11:46:05.095823000Z r2 agent:meta — updated depends-on
