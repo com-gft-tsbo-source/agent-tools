@@ -3,10 +3,10 @@ id: T-01M841PJCEJ3XCDXRZE9V0H7DG
 handle: T-0039
 type: task
 title: Build the roadmap claiming commands
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-11-23T11:12:15.774382300Z
-updated: 2026-11-26T08:38:57.060331600Z
+updated: 2026-11-26T09:24:58.677046000Z
 author: agent:meta
 refs:
   - id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
@@ -82,3 +82,8 @@ The human runs 'Detail T-0039' before 'Work on T-0039' ([Detailing P2b](architec
 - 2026-11-24T14:47:28.340695300Z agent:meta — updated description
 - 2026-11-24T14:52:26.478852000Z agent:meta — updated description, inputs
 - 2026-11-26T08:38:57.060331600Z r4 agent:meta — updated description, inputs, outputs
+- 2026-11-26T09:02:49.252486100Z r5 agent:coder [open → in-progress] — started
+- 2026-11-26T09:05:23.056647500Z agent:coder — Human decided: frontier's JSON is grouped per Map, {maps: [{handle, title, tickets: [...]}]} with x-cli-lines: tickets (as at-task list's groups), so --format md groups by Map; deviates from 097 item 2's flat {tickets}.
+- 2026-11-26T09:14:05.811595800Z agent:coder — Built usecase.Claims (frontier, next, claim, ticket resolve, log, release, recover) on common's Lease and Readiness, the contract operations, roadmap.lease-minutes in configDefaults; ClaimCliTest (34 tests) green, mvn verify green, --format md checked in a scratch Workspace.
+- 2026-11-26T09:14:08.971420300Z r6 agent:coder [in-progress → in-review] — finished: at-roadmap works through Maps: frontier (grouped per Map) and its stops, next, claim with one non-research claim per Run, ticket resolve, log renewing the Lease, release and recover, Lease lengths per kind from roadmap.lease-minutes; reviewer: the grouped frontier JSON (decided with the human, deviates from 097 item 2), frontier md mixing a table with a section per ticket that has resolved blockers, Writes.instant, and the Contract test's x-agent set.; waiting for review
+- 2026-11-26T09:24:58.673647900Z r7 human:tsbo [in-review → done] — approved in REVIEW-0050

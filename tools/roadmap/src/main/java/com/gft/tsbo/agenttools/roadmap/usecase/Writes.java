@@ -11,6 +11,7 @@ import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,6 +46,10 @@ public final class Writes {
 
     String now() {
         return Timestamps.format(clock.instant());
+    }
+
+    Instant instant() {
+        return clock.instant();
     }
 
     /**
