@@ -3,10 +3,10 @@ id: T-01M841PYFVEQ939C1F1S5ZVH9H
 handle: T-0045
 type: task
 title: Adapt setup with the tracker doc, wayfinder and prototype
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-11-23T11:12:28.171323800Z
-updated: 2026-11-26T15:18:38.612626500Z
+updated: 2026-11-26T16:31:25.293394500Z
 author: agent:meta
 refs:
   - id: T-01M841PMFE9RQQ4ZJK85CRF10F
@@ -87,3 +87,8 @@ Make the wayfinder skill run on `at-roadmap`: adapt `setup-matt-pocock-skills` w
 - 2026-11-23T11:12:28.152055700Z agent:meta — created
 - 2026-11-26T14:46:20.099997900Z r2 agent:meta — updated description, inputs
 - 2026-11-26T15:18:38.611610300Z r3 agent:meta — updated description, inputs, outputs
+- 2026-11-26T15:21:14.882539300Z r4 agent:author [open → in-progress] — started
+- 2026-11-26T15:25:03.101297100Z agent:author — Adapted setup (tracker doc, SKILL.md, domain.md, four files deleted), wayfinder (minimal edits plus an appended Workspace section), prototype step 6, the three ADAPTATIONS.md and README's plugins lines; refresh.sh and check.sh pass
+- 2026-11-26T15:26:00.592577400Z agent:author — Dry run in a scratch Workspace: Map, three tickets wired, frontier, claim, log renewing lease-until, ticket resolve, rule-out, ticket withdraw, stops 14/10/11, show with generated Decisions so far and Out of scope, graph, reach refused for an Agent (exit 5); Workspace deleted
+- 2026-11-26T15:26:04.866476700Z r5 agent:author [in-progress → in-review] — finished: Adapted setup (agent-tools tracker doc, CONTEXT.md, minimal Workspace), wayfinder (minimal edits plus an appended Workspace section) and prototype step 6 with ADAPTATIONS.md, regenerated patches (check.sh passes) and README's plugins lines; the dry run of every tracker-doc operation passed; reviewers should also look at the four deleted setup files (GitHub, GitLab and local trackers, triage labels).; waiting for review
+- 2026-11-26T16:31:25.293394500Z r6 human:tsbo [in-review → done] — approved in REVIEW-0057
