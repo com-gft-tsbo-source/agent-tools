@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: wayfinder Tool
+  version: 1.0.0
+  x-tool: wayfinder
+  description: |
+    Imports Roadmaps charted in wayfinder Markdown into at-roadmap's store. It reads and maps the files; at-roadmap
+    import-batch checks and writes them, all or none, so at-roadmap stays the only writer of its store.
+tags:
+  - name: at-wayfinder
+    description: Importing wayfinder Markdown into at-roadmap.
+paths:
+  /imports/{map-file}:
+    post:
+      operationId: import
+      tags: [at-wayfinder]
+      summary: Import a wayfinder map and the tickets/ directory beside it as one Map with its tickets, all or none.
+      description: |
+        Dialect frontmatter: the map and each ticket are Markdown with YAML frontmatter. A ticket file is NNN-slug.md
+        with id (NNN as a number), title, labels [wayfinder:research|prototype|grilling|task], status open|closed,
+        assignee and blocked_by [ids]; its body holds ## Question and, once closed, ## Resolution. The map has labels
+        [wayfinder:map] and status open; dated notes (a blockquote whose bold lead holds YYYY-MM-DD) above its H1;
+        ## Destination, ## Notes, ## Decisions so far (one "- [title](tickets/NNN-slug.md): gist" line per closed
+        ticket), ## Not yet specified and ## Out of scope.
+
+        Mapping: the map becomes an active Map, titled by its H1 or --title, its dated notes History entries at the
+        start of their day in UTC, oldest first, undated notes and whatever Decisions so far holds besides ticket
+        lines (comments and blank lines dropped) appended to ## Notes, missing sections added empty. A closed ticket
+        with a Resolution becomes resolved with the gist of its Decisions line, an open one without stays open and
+        unclaimed; the label gives the kind (task becomes errand, with --driver); each ticket asks for the Handle
+        TICKET-%04d of its id, is part-of the Map, depends-on its blocked_by tickets, and gets the H1 of its title and
+        the History entry "imported from <file>", naming its assignee if any. An "Amended by" blockquote line at the
+        top of a Resolution gives each ticket linked before its first colon an amends ref to this one.
+
+        Links: links between the files follow them; a dangling link into a directory adr whose file starts with NNNN-
+        or ADR-NNNN- is pointed at the ADR with Handle ADR-NNNN (at-doc show), or stays and is listed in warnings when
+        there is none; other relative links are rebased, links in gists from the Map's new file.
+
+        Every violation of every file, and those import-batch reports, together are exit 5 with
+        files [{source, violations}]; nothing is written. --dry-run checks everything, import-batch included, and
+        writes nothing.
+      parameters:
+        - name: map-file
+          in: path
+          required: true
+          description: The map file, relative to the working directory; its tickets are in tickets/ beside it.
+          schema: {type: string}
+        - name: dialect
+          in: query
+          required: true
+          description: The dialect of wayfinder Markdown.
+          schema: {type: string, enum: [frontmatter]}
+        - name: driver
+          in: query
+          description: Who drives the errands (wayfinder:task tickets); required when there is one.
+          schema: {type: string, enum: [agent, human]}
+        - name: title
+          in: query
+          description: The Map's title instead of the map's H1.
+          schema: {type: string}
+        - name: dry-run
+          in: query
+          description: Check and assign Handles; write nothing.
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: |
+            {source, map: {handle, path}, tickets: [{source, handle, renumbered, kind, status, path}],
+            warnings: [{source, link}]}; tickets in id order, renumbered is the wished Handle when another was taken,
+            else ""; paths are relative to the Workspace root, sources to the working directory.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Imported'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    Imported:
+      type: object
+      required: [source, map, tickets, warnings]
+      properties:
+        source: {type: string}
+        map:
+          type: object
+          properties:
+            handle: {type: string}
+            path: {type: string}
+        tickets:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string}
+              handle: {type: string}
+              renumbered: {type: string}
+              kind: {type: string}
+              status: {type: string}
+              path: {type: string}
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              source: {type: string}
+              link: {type: string}
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus the exit code.
+      required: [type, title, status, exit]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

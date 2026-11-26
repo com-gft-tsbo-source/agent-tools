@@ -3,10 +3,10 @@ id: T-01M8BTSX7V6PJ193GTDTFCJTTJ
 handle: T-0058
 type: task
 title: Build at-wayfinder import
-status: open
-revision: 3
+status: done
+revision: 9
 created: 2026-11-26T11:45:40.620615600Z
-updated: 2026-11-26T12:30:27.658021700Z
+updated: 2026-11-26T13:01:08.348777500Z
 author: agent:meta
 refs:
   - id: T-01M841PPWJ11QN251T5SB7V6ME
@@ -33,7 +33,18 @@ outputs:
   - path: tools/CLAUDE.md
 rework: 0
 attempts: 0
-blockers: []
+blockers:
+  - id: B1
+    question: '099 item 1 names the flag ''--format frontmatter|scratch'', but --format
+      is the reserved global output flag (json|md|text): the contract check refuses
+      a parameter ''format'' (exit 1 for every command of every Tool on the class
+      path). Which name should the source format''s flag take? Recommended: --dialect
+      frontmatter|scratch (alternatives: --from, --source-format, --flavour).'
+    raised-by: agent:coder
+    raised: 2026-11-26T12:49:03.269136700Z
+    answer: Use --dialect frontmatter|scratch.
+    resolved-by: human:tsbo
+    resolved: 2026-11-26T12:59:15.728669400Z
 order: 41.5
 ---
 Add the Tool `wayfinder` (module `tools/wayfinder`, Executable `at-wayfinder`) with one operation `import`, reading the `frontmatter` format of wayfinder Markdown, as [Detailing the roadmap import](architecture/roadmap/tickets/099-detailing-the-roadmap-import.md) items 1 and 5 to 12 decide (input `decision`) and [Detailing at-wayfinder import](architecture/roadmap/tickets/100-detailing-at-wayfinder-import.md) details (input `detail`). It writes through `at-roadmap import-batch` (built by T-0041, `tools/roadmap/src/main/resources/openapi.yaml`, use case `roadmap.usecase.Imports`) via `context.call`; `at-roadmap` stays the only writer of its store.
@@ -58,3 +69,11 @@ The tests (100 item 10): the Map `active` with its H1 and with `--title`; dated 
 - 2026-11-26T11:45:40.601476700Z r1 agent:meta — created
 - 2026-11-26T11:46:06.991805200Z r2 agent:meta — moved after T-0041
 - 2026-11-26T12:30:27.658021700Z r3 agent:meta — updated inputs, outputs, description
+- 2026-11-26T12:38:36.774739900Z r4 agent:coder [open → in-progress] — started
+- 2026-11-26T12:49:01.517421300Z agent:coder — Module tools/wayfinder with contract, use case ImportChart, ports Roadmap/Adrs with adapters AtRoadmapImports/AtDocAdrs, domain MapBody/Decisions/TicketBody; RelativeLinks.rewrite added to common; fixture and ImportCliTest (28 tests) written. The contract check refuses the query parameter 'format': it maps to the reserved global flag --format.
+- 2026-11-26T12:49:03.269136700Z r5 agent:coder [in-progress → open] — blocker raised: 099 item 1 names the flag '--format frontmatter|scratch', but --format is the reserved global output flag (json|md|text): the contract check refuses a parameter 'format' (exit 1 for every command of every Tool on the class path). Which name should the source format's flag take? Recommended: --dialect frontmatter|scratch (alternatives: --from, --source-format, --flavour).
+- 2026-11-26T12:59:15.728669400Z r6 human:tsbo — blocker B1 resolved: Use --dialect frontmatter|scratch.
+- 2026-11-26T12:59:25.575478900Z r7 agent:coder [open → in-progress] — started
+- 2026-11-26T12:59:27.113990800Z agent:coder — Flag renamed to --dialect as the human decided (noted in 099, phase file updated). Fixed two test assertions and ordered the map view; ImportCliTest 28/28 green. README Tools table row and tools/CLAUDE.md line added. mvn verify green, launcher at-wayfinder generated.
+- 2026-11-26T12:59:29.701323800Z r8 agent:coder [in-progress → in-review] — finished: at-wayfinder import --dialect frontmatter maps a wayfinder chart and writes it through at-roadmap import-batch all or none (dry-run call, gists rebased, second call), ADR links via at-doc show; reviewers should also look at common's new RelativeLinks.rewrite, the --dialect note in 099, two choices the tickets left open (an open ticket with a Decisions line is refused; import-batch violations are dropped for files with their own), and the fixture's Amended-by line sitting in 001 so that 002 amends 001 as the test list expects.; waiting for review
+- 2026-11-26T13:01:08.348777500Z r9 human:tsbo [in-review → done] — approved in REVIEW-0053

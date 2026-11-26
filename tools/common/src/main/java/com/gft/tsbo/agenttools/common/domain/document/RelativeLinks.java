@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.common.domain.document;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,6 +27,14 @@ public final class RelativeLinks {
      * @param moved files that move as well, by their old and new absolute path
      */
     public static String relocate(String body, Path from, Path to, Map<Path, Path> moved) {
+        return rewrite(body, destination -> destination(destination, from, to, moved));
+    }
+
+    /**
+     * Every link destination of inline links, images and reference definitions outside code, as {@code rewriter}
+     * returns it; it receives the destination as written, anchor included.
+     */
+    public static String rewrite(String body, UnaryOperator<String> rewriter) {
         var out = new StringBuilder();
         boolean fenced = false;
         for (var line : body.split("(?<=\n)", -1)) {
@@ -37,10 +46,10 @@ public final class RelativeLinks {
             } else {
                 var definition = DEFINITION.matcher(line.stripTrailing());
                 if (definition.matches()) {
-                    out.append(definition.group(1)).append(destination(definition.group(2), from, to, moved))
+                    out.append(definition.group(1)).append(rewriter.apply(definition.group(2)))
                             .append(definition.group(3)).append(line.substring(line.stripTrailing().length()));
                 } else {
-                    out.append(inline(line, from, to, moved));
+                    out.append(inline(line, rewriter));
                 }
             }
         }
@@ -48,14 +57,14 @@ public final class RelativeLinks {
     }
 
     /** Rewrites inline links outside code spans: every second backtick-delimited segment is code. */
-    private static String inline(String line, Path from, Path to, Map<Path, Path> moved) {
+    private static String inline(String line, UnaryOperator<String> rewriter) {
         var segments = line.split("`", -1);
         for (int i = 0; i < segments.length; i += 2) {
             Matcher m = INLINE.matcher(segments[i]);
             var rewritten = new StringBuilder();
             while (m.find()) {
-                m.appendReplacement(rewritten, Matcher.quoteReplacement(m.group(1)
-                        + destination(m.group(2), from, to, moved) + m.group(3)));
+                m.appendReplacement(rewritten, Matcher.quoteReplacement(m.group(1) + rewriter.apply(m.group(2))
+                        + m.group(3)));
             }
             m.appendTail(rewritten);
             segments[i] = rewritten.toString();

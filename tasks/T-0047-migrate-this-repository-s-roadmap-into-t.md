@@ -4,9 +4,9 @@ handle: T-0047
 type: task
 title: Migrate this repository's Roadmap into the roadmap store
 status: open
-revision: 2
+revision: 3
 created: 2026-11-23T11:12:32.145738800Z
-updated: 2026-11-26T11:46:02.349025700Z
+updated: 2026-11-26T13:00:58.470959100Z
 author: agent:meta
 refs:
   - id: T-01M8BTSX7V6PJ193GTDTFCJTTJ
@@ -39,7 +39,7 @@ rework: 0
 attempts: 0
 blockers: []
 ---
-Import `architecture/roadmap/map.md` and `architecture/roadmap/tickets/` into `roadmap/` with `at-wayfinder import architecture/roadmap/map.md --format frontmatter --driver human --title "Roadmap of agent-tools"`, first with `--dry-run`, as [Detailing P2b](architecture/roadmap/tickets/076-detailing-p2b.md) items 9-13 (input `decision`) and [Detailing the roadmap import](architecture/roadmap/tickets/099-detailing-the-roadmap-import.md) (input `import`) decide. A resolved ticket without a line in Decisions so far is refused: add the missing line to the old map first. Then:
+Import `architecture/roadmap/map.md` and `architecture/roadmap/tickets/` into `roadmap/` with `at-wayfinder import architecture/roadmap/map.md --dialect frontmatter --driver human --title "Roadmap of agent-tools"`, first with `--dry-run`, as [Detailing P2b](architecture/roadmap/tickets/076-detailing-p2b.md) items 9-13 (input `decision`) and [Detailing the roadmap import](architecture/roadmap/tickets/099-detailing-the-roadmap-import.md) (input `import`) decide. A resolved ticket without a line in Decisions so far is refused: add the missing line to the old map first. Then:
 
 - Check that `NNN` became `TICKET-0NNN`, that the import reported no `warnings` you cannot explain, that every ticket has its `part-of` ref, that `at-roadmap lint` is clean and that `show` of the Map reads well with `--format md`.
 - Propose a new Destination from [The Build Roadmap as Documents](architecture/roadmap/tickets/047-the-build-roadmap-as-documents.md) item 13 (input `roadmap`) and write it with `update --revision`; the human edits or accepts it at review.
@@ -53,3 +53,4 @@ No code changes; the `wayfinder` Tool stays after the migration. If the import f
 
 - 2026-11-23T11:12:32.127419700Z agent:meta — created
 - 2026-11-26T11:46:02.348490500Z r2 agent:meta — updated description, inputs, depends-on
+- 2026-11-26T13:00:58.470959100Z r3 agent:meta — updated description
