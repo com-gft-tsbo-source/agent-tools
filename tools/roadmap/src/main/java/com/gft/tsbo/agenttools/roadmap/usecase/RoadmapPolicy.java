@@ -69,11 +69,15 @@ public final class RoadmapPolicy {
 
     private static List<DocumentIssue> issues(TypeRegistry types,
             Function<String, Optional<Map<String, Object>>> frontmatter, Stored stored) {
-        var handle = stored.entry().handle().toString();
-        var fm = stored.document().frontmatter();
-        var body = stored.document().body();
+        return issues(types, frontmatter, stored.entry().handle().toString(), stored.entry().type(),
+                stored.document().frontmatter(), stored.document().body());
+    }
+
+    /** The rules of {@code lint} on a Map or ticket that need not be stored yet, as {@code import-batch} checks it. */
+    static List<DocumentIssue> issues(TypeRegistry types, Function<String, Optional<Map<String, Object>>> frontmatter,
+            String handle, String type, Map<String, Object> fm, String body) {
         var issues = new ArrayList<DocumentIssue>();
-        if (MAP.equals(stored.entry().type())) {
+        if (MAP.equals(type)) {
             for (var section : MAP_SECTIONS) {
                 if (!Sections.has(body, section)) {
                     issues.add(DocumentIssue.warning(handle, "The body has no " + section + "; update writes it."));
