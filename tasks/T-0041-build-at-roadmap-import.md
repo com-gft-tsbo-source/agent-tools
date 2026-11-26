@@ -2,40 +2,55 @@
 id: T-01M841PPWJ11QN251T5SB7V6ME
 handle: T-0041
 type: task
-title: Build at-roadmap import
+title: Build the roadmap import-batch operation
 status: open
-revision: 1
+revision: 3
 created: 2026-11-23T11:12:20.387307000Z
-updated: 2026-11-23T11:12:20.387307000Z
+updated: 2026-11-26T11:46:49.939466200Z
 author: agent:meta
 refs:
   - id: T-01M841PMFE9RQQ4ZJK85CRF10F
     rel: depends-on
+    handle: T-0040
 group: p2b
 role: coder
 template: work-on-task
 review: human
 inputs:
   - name: decision
+    glob: architecture/roadmap/tickets/099-detailing-the-roadmap-import.md
+  - name: p2b
     glob: architecture/roadmap/tickets/076-detailing-p2b.md
   - name: contract
     glob: architecture/roadmap/tickets/059-the-roadmap-contract.md
+  - name: store
+    glob: architecture/roadmap/tickets/084-detailing-the-roadmap-store.md
   - name: doc-import
     glob: architecture/roadmap/tickets/023-spec-adr-tool-and-document-store.md
   - name: phase
     glob: architecture/roadmap/phase-2b-roadmap.md
 outputs:
   - path: tools/roadmap/src/main/resources/openapi.yaml
+  - path: tools/common/src/main/java/com/gft/tsbo/agenttools/common/domain/document/RelativeLinks.java
+  - path: tools/CLAUDE.md
 rework: 0
 attempts: 0
 blockers: []
 ---
-Add `at-roadmap import`, as [Detailing P2b](architecture/roadmap/tickets/076-detailing-p2b.md) items 10 and 11 decide (input `decision`): it reads wayfinder's local-markdown format (a map file and a `tickets/` directory) and is atomic in validation like `at-doc import`. Mapping: `closed` with a Resolution to `resolved`, `open` to `open`; the label to `kind` (`task` to `errand`, `driver` from the command line); `gist` from the ticket's line in the map's Decisions so far; the map to an `active` Map and each ticket's `part-of` ref to it, first in `refs` ([The roadmap contract](architecture/roadmap/tickets/059-the-roadmap-contract.md) item 4, input `contract`); `blocked_by` to `depends-on` refs; the map's dated notes to History entries with their date; tickets in id order. Links between tickets and to ADRs rewritten to the new files, other relative links rebased; 'Amended by' notes kept verbatim and turned into `amends` refs.
+Add the leaf operation `import-batch` to `at-roadmap`, as [Detailing the roadmap import](architecture/roadmap/tickets/099-detailing-the-roadmap-import.md) items 2 to 4 decide (input `decision`). It is the one way into the roadmap store for Documents that already have a past: `at-wayfinder import` (T-0058) maps wayfinder Markdown and calls it through `context.call`; `at-roadmap` stays the only writer of its store ([Spec, ADR Tool and document store](architecture/roadmap/tickets/023-spec-adr-tool-and-document-store.md) item 10, input `doc-import`).
 
-Generic and codebase-agnostic: test it on a small fixture in a scratch Workspace, never on this repository's Roadmap (T-0047 migrates that).
+Scope:
 
-The human runs 'Detail T-0041' before 'Work on T-0041' ([Detailing P2b](architecture/roadmap/tickets/076-detailing-p2b.md) item 15).
+- `openapi.yaml`: `import-batch`, a POST with `x-leaf`, no `x-agent`, tags `[at-roadmap]`; request body `{dry-run, documents: [{key, source, type, handle?, title, status, fields, refs: [{rel, key | id | handle}], body, history: [{at, text}]}]}` (on the CLI `--body`); response `{documents: [{key, handle, renumbered, id, path}]}`; exit 5 `rejected` with `documents: [{key, violations}]`. The startup contract check stays green.
+- A use case in `tools/roadmap` (beside `Tickets` and `Maps`): a `map` only `active`, a `ticket` `open`, `resolved`, `out-of-scope` or `withdrawn`, never `claimed`; the Tool fields `gist`, `reason` and `resolved` (default: now) may be set; refs by `key` name a Document of the batch, the rest are resolved as `Writes.otherRefs` does; the `part-of` ref first and only, as `ticket create` orders them. Every Document and History entry carries the current author; the `history` entries are appended in order at their `at`, then `imported` at now, through `common`'s `History.append`.
+- Checks, all before anything is written: `RoadmapPolicy`'s lint rules as errors ([The roadmap contract](architecture/roadmap/tickets/059-the-roadmap-contract.md) item 9, input `contract`; [Detailing the roadmap store](architecture/roadmap/tickets/084-detailing-the-roadmap-store.md), input `store`), `TicketKind.driverProblem`, `Blocking`'s cycle check over the batch and the store, the statuses above. A wished `handle` is kept if free and not retired, else `nextHandle` and `renumbered`, as `at-doc import` does (`doc.usecase.Imports.assignHandles`). Then `DocumentStore.check` and `createAll`; `dry-run` stops after the check and still returns the Handles and paths.
+- Links: each body is rebased with `RelativeLinks.relocate` from its `source` directory to its new file's, the batch's sources moving with their files. Move `RelativeLinks` and `RelativeLinksTest` from `tools/doc` (`doc.domain`) to `common.domain.document`; `at-doc import` uses it from there, unchanged.
+- `tools/CLAUDE.md`, "The Tools so far": `import-batch` in `at-roadmap`'s line, `RelativeLinks` in `common`.
+
+Tests, test-first through `CliHarness` in a scratch Workspace (`RoadmapFixture`), the input from a JSON file the test writes: a Map with dated History and resolved, open and out-of-scope tickets (`gist`, `reason`, `resolved` given and defaulted); `part-of` first; `amends` and `depends-on` refs by key; a wished Handle kept, a gap kept, a taken one renumbered; refused with nothing written: a cycle, a resolved ticket without `gist`, a `claimed` ticket, a non-`active` Map, a driver on a non-errand, an errand without one, a ref to an unknown key; links between the batch's files followed, other relative links rebased; `dry-run` writing nothing; `ticket show` of an imported ticket whose body names its amender adding no computed "Amended by" line; `lint` clean after an import; the `--format md` output; `at-doc import`'s tests green after the move.
 
 ## History
 
 - 2026-11-23T11:12:20.367534100Z agent:meta — created
+- 2026-11-26T11:45:38.009053900Z r2 agent:meta — updated title, description, inputs, outputs
+- 2026-11-26T11:46:49.939466200Z r3 agent:meta — updated description
