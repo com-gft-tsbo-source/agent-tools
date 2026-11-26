@@ -1,30 +1,36 @@
 # ADR Format
 
-ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
+ADRs are Documents of the Workspace's doc store, in `docs/adr/`, named by Handle (`ADR-0007`). They are written only through `at-doc`, never by hand: `at-doc` numbers them, creates `docs/adr/` and keeps their status (draft, review, approved, superseded). All ADRs of a Workspace are in this one store; a decision that belongs to one context names that context in its title or its Context paragraph.
 
-Create the `docs/adr/` directory lazily: only when the first ADR is needed.
+## Writing one
 
-## Template
+1. Run `at-doc create --type adr --title "<short title of the decision>"`. Add `--ref derives-from=<Handle>` for the ticket or Task that drives the decision and `--ref depends-on=<ADR Handle>` for each ADR it builds on, whenever you know them. It returns the Handle, the path and the revision.
+2. Fill in the body of that file along the skeleton's comments: the context, what was decided, and why. A few sentences are enough; replace the comments with your text.
+3. Record the edit with `at-doc revise <Handle> --revision <n>`, `n` being the revision you last read.
+4. Submit it with `at-doc submit <Handle> --revision <n>` and report the Handle. Approving it is the human's.
+
+A draft or reviewed ADR you change the same way: edit the file, `revise`, and `submit` again if it was sent back. An approved ADR is never edited; the human replaces it with `supersede <Handle> --revision <n>`, which starts a new draft you fill in as above.
+
+## Body
 
 ```md
 # {Short title of the decision}
 
 {1-3 sentences: what's the context, what did we decide, and why.}
+
+## Considered Options
+
+## Consequences
 ```
 
 That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why*, not in filling out sections.
 
 ## Optional sections
 
-Only include these when they add genuine value. Most ADRs won't need them.
+Only fill these when they add genuine value. Most ADRs leave them empty.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`): useful when decisions are revisited
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
-
-## Numbering
-
-Scan `docs/adr/` for the highest existing number and increment by one.
 
 ## When to offer an ADR
 

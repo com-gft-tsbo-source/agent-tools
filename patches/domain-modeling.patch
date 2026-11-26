@@ -1,0 +1,199 @@
+diff --git a/ADR-FORMAT.md b/ADR-FORMAT.md
+index d7e61f3..f28d79d 100644
+--- a/ADR-FORMAT.md
++++ b/ADR-FORMAT.md
+@@ -1,31 +1,37 @@
+ # ADR Format
+ 
+-ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
++ADRs are Documents of the Workspace's doc store, in `docs/adr/`, named by Handle (`ADR-0007`). They are written only through `at-doc`, never by hand: `at-doc` numbers them, creates `docs/adr/` and keeps their status (draft, review, approved, superseded). All ADRs of a Workspace are in this one store; a decision that belongs to one context names that context in its title or its Context paragraph.
+ 
+-Create the `docs/adr/` directory lazily: only when the first ADR is needed.
++## Writing one
+ 
+-## Template
++1. Run `at-doc create --type adr --title "<short title of the decision>"`. Add `--ref derives-from=<Handle>` for the ticket or Task that drives the decision and `--ref depends-on=<ADR Handle>` for each ADR it builds on, whenever you know them. It returns the Handle, the path and the revision.
++2. Fill in the body of that file along the skeleton's comments: the context, what was decided, and why. A few sentences are enough; replace the comments with your text.
++3. Record the edit with `at-doc revise <Handle> --revision <n>`, `n` being the revision you last read.
++4. Submit it with `at-doc submit <Handle> --revision <n>` and report the Handle. Approving it is the human's.
++
++A draft or reviewed ADR you change the same way: edit the file, `revise`, and `submit` again if it was sent back. An approved ADR is never edited; the human replaces it with `supersede <Handle> --revision <n>`, which starts a new draft you fill in as above.
++
++## Body
+ 
+ ```md
+ # {Short title of the decision}
+ 
+ {1-3 sentences: what's the context, what did we decide, and why.}
++
++## Considered Options
++
++## Consequences
+ ```
+ 
+ That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why*, not in filling out sections.
+ 
+ ## Optional sections
+ 
+-Only include these when they add genuine value. Most ADRs won't need them.
++Only fill these when they add genuine value. Most ADRs leave them empty.
+ 
+-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`): useful when decisions are revisited
+ - **Considered Options**: only when the rejected alternatives are worth remembering
+ - **Consequences**: only when non-obvious downstream effects need to be called out
+ 
+-## Numbering
+-
+-Scan `docs/adr/` for the highest existing number and increment by one.
+-
+ ## When to offer an ADR
+ 
+ All three of these must be true:
+diff --git a/GLOSSARY-FORMAT.md b/GLOSSARY-FORMAT.md
+index 9c0b4c7..0149141 100644
+--- a/GLOSSARY-FORMAT.md
++++ b/GLOSSARY-FORMAT.md
+@@ -1,4 +1,4 @@
+-# GLOSSARY.md Format
++# CONTEXT.md Format
+ 
+ ## Structure
+ 
+@@ -29,20 +29,20 @@ ## Rules
+ - **Only include terms specific to this project's context.** General programming concepts (timeouts, error types, utility patterns) don't belong even if the project uses them extensively. Before adding a term, ask: is this a concept unique to this context, or a general programming concept? Only the former belongs.
+ - **Group terms under subheadings** when natural clusters emerge. If all terms belong to a single cohesive area, a flat list is fine.
+ 
+-## Single vs multi-context repos
++## Single vs multi-context Workspaces
+ 
+-**Single context (most repos):** One `GLOSSARY.md` at the repo root.
++**Single context (most Workspaces):** One `CONTEXT.md` at the Workspace root.
+ 
+-**Multiple contexts:** A `GLOSSARY-MAP.md` at the repo root lists the contexts, where they live, and how they relate to each other:
++**Multiple contexts:** A `CONTEXT-MAP.md` at the Workspace root lists the contexts, where they live, and how they relate to each other:
+ 
+ ```md
+-# Glossary Map
++# Context Map
+ 
+ ## Contexts
+ 
+-- [Ordering](./src/ordering/GLOSSARY.md): receives and tracks customer orders
+-- [Billing](./src/billing/GLOSSARY.md): generates invoices and processes payments
+-- [Fulfillment](./src/fulfillment/GLOSSARY.md): manages warehouse picking and shipping
++- [Ordering](./src/ordering/CONTEXT.md): receives and tracks customer orders
++- [Billing](./src/billing/CONTEXT.md): generates invoices and processes payments
++- [Fulfillment](./src/fulfillment/CONTEXT.md): manages warehouse picking and shipping
+ 
+ ## Relationships
+ 
+@@ -53,8 +53,8 @@ ## Relationships
+ 
+ The skill infers which structure applies:
+ 
+-- If `GLOSSARY-MAP.md` exists, read it to find contexts
+-- If only a root `GLOSSARY.md` exists, single context
+-- If neither exists, create a root `GLOSSARY.md` lazily when the first term is resolved
++- If `CONTEXT-MAP.md` exists, read it to find contexts
++- If only a root `CONTEXT.md` exists, single context
++- If neither exists, create a root `CONTEXT.md` lazily when the first term is resolved
+ 
+ When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.
+diff --git a/SKILL.md b/SKILL.md
+index a4438c6..e56e32f 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -1,49 +1,52 @@
+ ---
+ name: domain-modeling
+-description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing a GLOSSARY.md, or recording or editing an ADR.
++description: Build and sharpen a project's domain model in an agent-tools Workspace. Use when discussing codebase terminology, writing or editing a CONTEXT.md, or recording or editing an ADR through at-doc.
+ ---
+ 
+ # Domain Modeling
+ 
+-Actively build and sharpen the project's domain model as you design. This is the *active* discipline: challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. (Merely *reading* `GLOSSARY.md` for vocabulary is not this skill: that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
++Actively build and sharpen the project's domain model as you design. This is the *active* discipline: challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. (Merely *reading* `CONTEXT.md` for vocabulary is not this skill: that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
++
++## Workspace
++
++This skill works in an agent-tools Workspace (a directory with `.agent-tools/`). ADRs are Documents of the Workspace's doc store, written only through `at-doc`, called from the `PATH` or the Workspace's `dist/bin`. Keep the `AGENT_TOOLS_COMMON_AUTHOR` the session has set; if none is set, set `AGENT_TOOLS_COMMON_AUTHOR=agent:modeler` for every `at-doc` call. If there is no Workspace or no `at-doc`, say so and stop; write no glossary and no ADR by hand instead.
+ 
+ ## File structure
+ 
+-Most repos have a single context:
++Most Workspaces have a single context:
+ 
+ ```
+ /
+-├── GLOSSARY.md
++├── .agent-tools/
++├── CONTEXT.md
+ ├── docs/
+-│   └── adr/
+-│       ├── 0001-event-sourced-orders.md
+-│       └── 0002-postgres-for-write-model.md
++│   └── adr/                          ← written by at-doc only
++│       ├── ADR-0001-event-sourced-orders.md
++│       └── ADR-0002-postgres-for-write-model.md
+ └── src/
+ ```
+ 
+-If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The map points to where each one lives:
++If a `CONTEXT-MAP.md` exists at the root, the Workspace has multiple contexts. The map points to where each one's glossary lives; the ADRs of every context stay in the one store, and a context-specific ADR names its context in its title or its Context paragraph:
+ 
+ ```
+ /
+-├── GLOSSARY-MAP.md
++├── CONTEXT-MAP.md
+ ├── docs/
+-│   └── adr/                          ← system-wide decisions
++│   └── adr/                          ← all decisions, system-wide and per context
+ ├── src/
+ │   ├── ordering/
+-│   │   ├── GLOSSARY.md
+-│   │   └── docs/adr/                 ← context-specific decisions
++│   │   └── CONTEXT.md
+ │   └── billing/
+-│       ├── GLOSSARY.md
+-│       └── docs/adr/
++│       └── CONTEXT.md
+ ```
+ 
+-Create files lazily: only when you have something to write. If no `GLOSSARY.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the first ADR is needed.
++Create glossary files lazily: only when you have something to write. If no `CONTEXT.md` exists, create one when the first term is resolved. `at-doc` creates `docs/adr/` itself.
+ 
+ ## During the session
+ 
+ ### Challenge against the glossary
+ 
+-When the user uses a term that conflicts with the existing language in `GLOSSARY.md`, call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?"
++When the user uses a term that conflicts with the existing language in `CONTEXT.md`, call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?"
+ 
+ ### Sharpen fuzzy language
+ 
+@@ -57,11 +60,15 @@ ### Cross-reference with code
+ 
+ When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible. Which is right?"
+ 
+-### Update GLOSSARY.md inline
++### Cross-reference with ADRs
++
++When the discussion contradicts an approved ADR (`at-doc find`, `at-doc show <Handle>`), surface it the same way. An approved ADR is never edited: if the user changes the decision, ask them to run `supersede <Handle> --revision <n>`, a human command, then fill in the new draft it creates as below.
++
++### Update CONTEXT.md inline
+ 
+-When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
++When a term is resolved, update `CONTEXT.md` right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
+ 
+-`GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
++`CONTEXT.md` should be totally devoid of implementation details. Do not treat `CONTEXT.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
+ 
+ ### Offer ADRs sparingly
+ 
+@@ -71,4 +78,4 @@ ### Offer ADRs sparingly
+ 2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
+ 3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
+ 
+-If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
++If any of the three is missing, skip the ADR. Write it through `at-doc` as [ADR-FORMAT.md](./ADR-FORMAT.md) describes.
