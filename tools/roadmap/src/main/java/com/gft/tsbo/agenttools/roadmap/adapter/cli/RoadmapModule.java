@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
+import com.gft.tsbo.agenttools.common.domain.graph.GraphStyles;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
@@ -21,8 +22,10 @@ import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.roadmap.usecase.Checks;
 import com.gft.tsbo.agenttools.roadmap.usecase.Claims;
 import com.gft.tsbo.agenttools.roadmap.usecase.Maps;
+import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapGraph;
 import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapPolicy;
 import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapScope;
+import com.gft.tsbo.agenttools.roadmap.usecase.Scoping;
 import com.gft.tsbo.agenttools.roadmap.usecase.Tickets;
 import com.gft.tsbo.agenttools.roadmap.usecase.Writes;
 import java.nio.file.Path;
@@ -97,7 +100,21 @@ public final class RoadmapModule implements ToolModule {
         h.put("release", (r, context) -> Result.ok(claims(context).release(r.string("ticket").orElseThrow(), run(r),
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
         h.put("recover", (r, context) -> Result.ok(claims(context).recover()));
+        h.put("rule-out", (r, context) -> Result.ok(scoping(context).ruleOut(r.string("ticket").orElseThrow(),
+                r.revision(), r.string("reason").orElse(null), run(r))));
+        h.put("ticket.withdraw", (r, context) -> Result.ok(scoping(context).withdraw(r.string("ticket")
+                .orElseThrow(), r.revision(), r.string("reason").orElse(null))));
+        h.put("reach", (r, context) -> Result.ok(scoping(context).reach(r.string("map").orElseThrow(), r.revision(),
+                context.actsAsAgent())));
+        h.put("graph", (r, context) -> Result.ok(new RoadmapGraph(store(context)).graph(oneMap(r), r.flag("all"),
+                GraphStyles.of(context.config(), context.graphClasses()))));
         return h;
+    }
+
+    /** The roadmap graph's classes: the ticket statuses, {@code frontier} and {@code reached}. */
+    @Override
+    public Map<String, String> graphClasses() {
+        return RoadmapGraph.CLASSES;
     }
 
     /** {@code roadmap.lease-minutes}: the Lease length per ticket kind (Detailing the roadmap claiming commands). */
@@ -172,6 +189,10 @@ public final class RoadmapModule implements ToolModule {
         dirs.add(context.requireWorkspace().types());
         context.environment().installation().ifPresent(home -> dirs.add(home.resolve("types")));
         return new BodySkeletons(context.files(), dirs);
+    }
+
+    private Scoping scoping(InvocationContext context) {
+        return new Scoping(writes(context));
     }
 
     private Claims claims(InvocationContext context) {

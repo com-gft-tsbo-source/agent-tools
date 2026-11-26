@@ -3,10 +3,10 @@ id: T-01M841PMFE9RQQ4ZJK85CRF10F
 handle: T-0040
 type: task
 title: Build the roadmap scope commands
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-23T11:12:17.916947600Z
-updated: 2026-11-26T10:01:29.144679800Z
+updated: 2026-11-26T10:30:55.858558800Z
 author: agent:meta
 refs:
   - id: T-01M841PJCEJ3XCDXRZE9V0H7DG
@@ -76,3 +76,7 @@ The human runs 'Detail T-0040' before 'Work on T-0040' ([Detailing P2b](architec
 
 - 2026-11-23T11:12:17.899103000Z agent:meta — created
 - 2026-11-26T10:01:29.143682100Z r2 agent:meta — updated description, inputs, outputs
+- 2026-11-26T10:05:47.799699000Z r3 agent:coder [open → in-progress] — started
+- 2026-11-26T10:13:26.934430400Z agent:coder — Built usecase.Scoping (rule-out, ticket withdraw, reach refusing an Agent through InvocationContext.actsAsAgent) and usecase.RoadmapGraph (graph with the seven classes), the contract operations and graphClasses(); ScopeCliTest (18 tests) and the InvocationContext unit test green, mvn verify green, --format md checked in a scratch Workspace.
+- 2026-11-26T10:13:36.144314600Z r4 agent:coder [in-progress → in-review] — finished: at-roadmap scopes Roadmaps: rule-out (open or claimed of its Run) and ticket withdraw (open) with a reason, reach refusing an Agent through InvocationContext.actsAsAgent and a Map with a claimed ticket, returning left-open, and graph with Map subgraphs and the seven roadmap classes; reviewer: Claims.Graph made package-private for RoadmapGraph's frontier class, stubs drawn outside any subgraph, amends/supersedes edges styled only when an installed Tool defines that class (at-doc's supersedes), ScopeCliTest has 16 tests (the log said 18).; waiting for review
+- 2026-11-26T10:30:55.855728000Z r5 human:tsbo [in-review → done] — approved in REVIEW-0051

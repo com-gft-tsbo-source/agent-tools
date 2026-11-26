@@ -306,8 +306,9 @@ public final class Claims {
     /**
      * The Maps and tickets of the index with their blocking edges: a ticket is blocked by its {@code depends-on}
      * targets until each is closed, a ticket once decided, a Map once reached; a target not found stays open.
+     * {@link RoadmapGraph} draws its frontier from it.
      */
-    private static final class Graph {
+    static final class Graph {
 
         private final List<Entry> entries;
         private final Map<String, Entry> nodes = new HashMap<>();
