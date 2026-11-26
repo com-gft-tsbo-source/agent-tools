@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
+description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases, and whenever an agent needs the human's decisions on a subject in an agent-tools Workspace (a roadmap ticket or Map, detailing or structuring Tasks and Groups); rounds on a ticket or Map are recorded with at-roadmap log.
 ---
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
@@ -28,3 +28,39 @@ Each round the user answers reshapes the tree: settled decisions push the fronti
 Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
+
+## Starting a session
+
+Read this before the first round.
+
+The caller (the user, or an agent that needs the human's decisions) passes:
+
+- the **subject**: the Handle of what the session works on, a ticket, Map, Task, Group or Set; none only for a free-standing idea;
+- the **purpose**: what the session is for, such as detail, structure, build the roadmap, work the ticket;
+- the **Run**, if the caller has one;
+- the **frame**: the inputs that already decide things, such as the phase file, tickets and ADRs.
+
+Before the first round, read the subject (`at-roadmap ticket show` or `at-roadmap show` for a ticket or Map; `at-task show`, `at-task group show` or `at-task list` for a Task, Group or Set) and the frame, and take what they decide as settled. If something essential is missing, such as the purpose of a given Handle, ask for it once, before the first round.
+
+Without a Handle, grill anywhere. With a Handle, the session needs an agent-tools Workspace (a directory with `.agent-tools/`) and the Tool that owns the subject, called from the `PATH` or the Workspace's `dist/bin`; if either is missing, say so and stop.
+
+## Recording
+
+A ticket or a Map keeps the session in its History, so a broken-off session can resume from it. Tasks, Groups and Sets are grilled without recording; say so at the start.
+
+- **Resume**: before the first round, read the History. Take the decisions recorded there as settled and continue from the frontier they leave. A round that was asked but not answered is asked again.
+- **One entry per round**, as soon as the user has answered: `at-roadmap log <Handle> --message "Round N: Q1 <title> — <answer>; Q2 <title> — deferred; Parked: <point>"`. Each entry is a single line; `log` joins the lines of a message.
+- **A closing entry** when the user confirms the shared understanding, repeating the parked points.
+- Pass `--run <Run>` only when the caller named a Run.
+- Keep the `AGENT_TOOLS_COMMON_AUTHOR` the session has set; if none is set, set `AGENT_TOOLS_COMMON_AUTHOR=agent:griller` for every call.
+- Never claim, resolve or release the ticket: that is the caller's or the user's. An unclaimed ticket is still logged. If `log` refuses with exit 5 (a frozen ticket, a reached Map), say so and record nothing more.
+
+## Outside the subject
+
+When the user raises something beyond the subject or outside its frame, name it as such and let the user choose:
+
+- **take it in**: it belongs to this subject after all and becomes a branch of the tree;
+- **park it**: record it in the round's entry as `Parked: …`, repeat it in the closing entry and in your final summary, and leave it to the caller, who may turn it into an open ticket, fog on the Map or a Task;
+- **drop it**.
+
+A remark that contradicts an approved decision (a closed ticket, an approved ADR) is named together with that decision and parked: changing it goes through a new ticket. Create no ticket or Task yourself.
