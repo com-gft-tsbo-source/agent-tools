@@ -1,8 +1,8 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
 import java.util.Set;
-import com.gft.tsbo.agenttools.doc.domain.Scope;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.domain.document.Scope;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.common.usecase.StorePolicy;

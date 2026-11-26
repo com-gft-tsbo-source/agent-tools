@@ -1,4 +1,4 @@
-package com.gft.tsbo.agenttools.doc.domain;
+package com.gft.tsbo.agenttools.common.domain.document;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +14,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class QueryDomainTest {
+
+    private static final Set<String> SUPERSEDED = Set.of("superseded");
 
     private static final Map<String, Object> FRONTMATTER = Map.of(
             "status", "draft",
@@ -33,11 +35,26 @@ class QueryDomainTest {
     @Test
     void theQueryLeavesOutSupersededUnlessAllAndFollowsReferences() {
         var none = FilterExpression.of(List.of(), List.of(), Clock.systemUTC());
-        var query = new DocumentQuery(Set.of(), none, false, Set.of("ADR-1"), "implements", null, null);
+        var query = new DocumentQuery(Set.of(), none, false, SUPERSEDED, Set.of("ADR-1"), "implements", null, null);
         assertTrue(query.matches("SPEC-9", "SPEC-0009", fields(FRONTMATTER)));
         var superseded = fields(Map.of("status", "superseded"));
-        assertFalse(new DocumentQuery(Set.of(), none, false, null, null, null, null).matches("S", "S-1", superseded));
-        assertTrue(new DocumentQuery(Set.of(), none, true, null, null, null, null).matches("S", "S-1", superseded));
+        assertFalse(new DocumentQuery(Set.of(), none, false, SUPERSEDED, null, null, null, null)
+                .matches("S", "S-1", superseded));
+        assertTrue(new DocumentQuery(Set.of(), none, true, SUPERSEDED, null, null, null, null)
+                .matches("S", "S-1", superseded));
+    }
+
+    @Test
+    void theHiddenStatusesAreTheCallersAndAllShowsThem() {
+        var none = FilterExpression.of(List.of(), List.of(), Clock.systemUTC());
+        var withdrawn = fields(Map.of("status", "withdrawn"));
+        var hidden = Set.of("withdrawn");
+        assertFalse(new DocumentQuery(Set.of(), none, false, hidden, null, null, null, null)
+                .matches("W", "W-1", withdrawn));
+        assertTrue(new DocumentQuery(Set.of(), none, true, hidden, null, null, null, null)
+                .matches("W", "W-1", withdrawn));
+        assertTrue(new DocumentQuery(Set.of(), none, false, hidden, null, null, null, null)
+                .matches("S", "S-1", fields(Map.of("status", "superseded"))), "superseded is not hidden here");
     }
 
     private static FieldData fields(Map<String, Object> frontmatter) {

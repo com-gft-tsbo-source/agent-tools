@@ -3,10 +3,10 @@ id: T-01M8BABTGR35K0JABC4QH30206
 handle: T-0057
 type: task
 title: Lift doc's document queries into common
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-11-26T06:58:21.863880200Z
-updated: 2026-11-26T07:29:34.037144700Z
+updated: 2026-11-26T07:45:53.873612500Z
 author: agent:meta
 refs:
   - id: T-01M8BABJRMYEVB86YAHFDHCYW4
@@ -70,3 +70,8 @@ Name in the finish summary any test that had to change beyond its package, impor
 - 2026-11-26T06:58:21.844708700Z r1 agent:meta — created
 - 2026-11-26T06:58:24.662666400Z r2 agent:meta — moved before T-0038
 - 2026-11-26T07:29:34.037144700Z r3 agent:meta — updated description, inputs
+- 2026-11-26T07:32:10.083561200Z r4 agent:coder [open → in-progress] — started
+- 2026-11-26T07:34:22.114091800Z agent:coder — Moved ScopeTest and QueryDomainTest to common; added the hidden-set case and a Scope.owner case (red)
+- 2026-11-26T07:38:08.401138600Z agent:coder — Moved Documents, Scope, DocumentQuery, Coverage into common; Writes.owner became Scope.owner; hidden statuses passed as DocModule.HIDDEN; tools/CLAUDE.md updated; mvn verify green
+- 2026-11-26T07:38:10.571769800Z r5 agent:coder [in-progress → in-review] — finished: Moved doc's Documents, Scope, DocumentQuery and Coverage into common with Writes.owner as Scope.owner and the hidden statuses as a Documents parameter (doc passes DocModule.HIDDEN = {superseded}); doc's CLI tests are unchanged and mvn verify is green; beyond package and imports, QueryDomainTest's DocumentQuery constructions gained the hidden set argument; reviewers should also look at ScopeTest's new Scope.owner case, DocumentGraph's new constructor parameter, the import reordering in doc's use cases and tools/CLAUDE.md.; waiting for review
+- 2026-11-26T07:45:53.873612500Z r6 human:tsbo [in-review → done] — approved in REVIEW-0048
