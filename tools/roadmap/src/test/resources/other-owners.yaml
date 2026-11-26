@@ -1,0 +1,47 @@
+openapi: 3.1.0
+info:
+  title: Other owners
+  version: 0.1.0
+  x-tool: other-owners
+  description: Stand-ins for at-doc, at-task and at-prompt-runner, the owners of the other built-in types, in the tests of the roadmap Tool.
+tags:
+  - name: at-doc
+    description: A stand-in for the doc store.
+  - name: at-task
+    description: A stand-in for the Task List.
+  - name: at-prompt-runner
+    description: A stand-in for the prompt runner.
+paths:
+  /resolutions:
+    get:
+      operationId: resolve
+      tags: [at-doc, at-task, at-prompt-runner]
+      x-leaf: true
+      summary: Answer the refs the test made known; any other is missing.
+      parameters:
+        - name: refs
+          in: query
+          required: true
+          x-cli-rest: true
+          schema:
+            type: array
+            items: {type: string}
+      responses:
+        '200':
+          description: '{results: [{ref, missing}]}.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: {type: string}
+  responses:
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

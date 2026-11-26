@@ -3,10 +3,10 @@ id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
 handle: T-0038
 type: task
 title: Build the roadmap store
-status: open
-revision: 5
+status: done
+revision: 8
 created: 2026-11-23T11:12:13.871831000Z
-updated: 2026-11-26T06:58:50.460739600Z
+updated: 2026-11-26T08:13:57.946063800Z
 author: agent:meta
 refs:
   - id: T-01M8BABTGR35K0JABC4QH30206
@@ -131,3 +131,7 @@ Once `mvn verify` is green, write the ADR "Deciding is kept apart from implement
 - 2026-11-24T14:52:21.827679100Z agent:meta — updated description, inputs
 - 2026-11-24T14:57:50.528713400Z agent:meta — updated depends-on
 - 2026-11-26T06:58:50.459739700Z r5 agent:meta — updated description, depends-on, inputs, outputs
+- 2026-11-26T07:51:02.695724000Z r6 agent:coder [open → in-progress] — started
+- 2026-11-26T08:04:04.424508800Z agent:coder — Types map and ticket with skeletons, the roadmap module (contract, policy, Maps, Tickets, Blocking, Checks) and its CLI tests; 54 roadmap tests green.
+- 2026-11-26T08:12:15.640024200Z r7 agent:coder [in-progress → in-review] — finished: Built the roadmap Tool (at-roadmap) with the map and ticket types, its store, contract, StorePolicy, cycle check and CLI tests, wired it into the build and the owners' tests, and wrote ADR-0009; reviewers should also look at: template now takes roadmap as a test dependency too (it loads the types), ticket update --ref replaces the other refs keeping a re-given ref's Pin, changing an errand's kind drops its driver, and the hand edit of a frozen ticket is linted but not tested until T-0039 can write one.; waiting for review
+- 2026-11-26T08:13:57.937959300Z r8 human:tsbo [in-review → done] — approved in REVIEW-0049

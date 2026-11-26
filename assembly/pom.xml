@@ -41,6 +41,10 @@
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>prompt-runner</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>roadmap</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>com.gft.tsbo.agenttools</groupId>
