@@ -50,4 +50,22 @@ class RelativeLinksTest {
     void nothingChangesWhenTheDirectoryStays() {
         assertEquals("[a](b/c.md)\n", RelativeLinks.relocate("[a](b/c.md)\n", from, from, Map.of()));
     }
+
+    @Test
+    void rewriteHandsEveryDestinationOutsideCodeToTheRewriter() {
+        String body = """
+                [a](a.md#x) `[b](b.md)` ![c](c.png "C")
+                ```
+                [d](d.md)
+                ```
+                [e]: e.md
+                """;
+        assertEquals("""
+                [a](A:a.md#x) `[b](b.md)` ![c](A:c.png "C")
+                ```
+                [d](d.md)
+                ```
+                [e]: A:e.md
+                """, RelativeLinks.rewrite(body, d -> "A:" + d));
+    }
 }
