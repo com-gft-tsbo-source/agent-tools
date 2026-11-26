@@ -28,6 +28,8 @@ To settle: the Document Types and their schemas (`roadmap`/Map, `ticket`), Handl
 
 ## Resolution
 
+> Amended by [Detailing the roadmap scope commands](098-detailing-the-roadmap-scope-commands.md): item 6: `reach` is refused while a ticket of the Map is claimed; item 14: `reach` by an Agent is refused by an author check (exit 5), since `approve` has none.
+
 > Amended by [Detailing the roadmap claiming commands](097-detailing-the-roadmap-claiming-commands.md): item 10: without a Map, `frontier` and `next` span all active Maps in creation order; item 11: the stops across Maps, a ticket blocked only from outside its Map stops as 10 `waiting-for-human`; item 13: `roadmap.lease-minutes` is a mapping keyed by kind; of the starred commands only `frontier` carries `x-agent`.
 
 > Amended by [Detailing the roadmap store](084-detailing-the-roadmap-store.md): item 1: the Map's type is `map`; item 3: `depends-on` points only at tickets and Maps, never into the Task List; item 4: `part-of` and `amends` are declared in `ticket.schema.json`; item 5: for the cycle check a Map depends on its tickets; the ticket's Resolution is written by `ticket resolve`, `resolve` stays the batch leaf operation.
