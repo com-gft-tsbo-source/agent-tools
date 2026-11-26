@@ -44,6 +44,11 @@ public interface InvocationContext {
                 + environment().variable("USERNAME").or(() -> environment().variable("USER")).orElse("unknown"));
     }
 
+    /** Whether an Agent acts: the {@link #author()} starts with {@code agent:}. For what only a human may do. */
+    default boolean actsAsAgent() {
+        return author().startsWith("agent:");
+    }
+
     /**
      * The whole of stdin as text, read on the first call. Only for a parameter whose value is {@code -}; never read
      * implicitly.

@@ -11,7 +11,8 @@ info:
     points into another store, an ADR, spec or Task is referenced with derives-from or implements. Refs into other
     stores resolve through their owners. Every call refreshes the index from the files that changed. A ticket is
     worked through frontier, next, claim, ticket resolve, log, release and recover, under a Lease whose length
-    comes per kind from roadmap.lease-minutes. Operations marked x-agent are Agent Commands. Maps and tickets are named by Handle (MAP-0001, TICKET-0007) or Document ID.
+    comes per kind from roadmap.lease-minutes. A ticket leaves the Roadmap through rule-out or ticket withdraw; a
+    human reaches a Map with reach; graph draws them. Operations marked x-agent are Agent Commands. Maps and tickets are named by Handle (MAP-0001, TICKET-0007) or Document ID.
 tags:
   - name: at-roadmap
     description: Decide a Transformation with Maps and decision tickets.
@@ -403,6 +404,89 @@ paths:
             application/json:
               schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
+  /tickets/{ticket}/out-of-scope:
+    post:
+      operationId: rule-out
+      tags: [at-roadmap]
+      summary: Rule an open or claimed ticket out of scope with a reason; it is frozen afterwards.
+      description: |
+        The reason is the ticket's line under the Map's Out of scope in show. A claimed ticket is ruled out only for
+        its Run (another Run is a conflict, exit 4) and its Lease ends; a ticket neither open nor claimed is refused
+        (exit 5). A blank reason is a usage error (exit 2). A ruled-out ticket closes the blockers of the tickets
+        depending on it, without adding to their blocked-by.
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Reason'
+        - $ref: '#/components/parameters/Run'
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tickets/{ticket}/withdrawal:
+    post:
+      operationId: ticket.withdraw
+      tags: [at-roadmap]
+      summary: Withdraw an open ticket a decision has made obsolete, with a reason; it is frozen afterwards.
+      description: |
+        Only an open ticket (else exit 5). A withdrawn ticket leaves the frontier, appears neither in the Map's
+        Decisions so far nor in its Out of scope, is hidden by list without --all, and closes the blockers of the
+        tickets depending on it. A blank reason is a usage error (exit 2).
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+        - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Reason'
+      responses:
+        '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /maps/{map}/reach:
+    post:
+      operationId: reach
+      tags: [at-roadmap]
+      summary: Reach a Map's Destination; only a human does, and the Map is frozen afterwards.
+      description: |
+        A Destination is a judgement, not the sum of closed tickets: an Agent (common.author agent:…) is refused
+        (exit 5), and so is a Map that is reached already or has a claimed ticket. Open tickets stay, frozen in the
+        Map, and are named in left-open; ticket update --map can still move one into an active Map. A reached Map
+        closes the blockers of the tickets depending on it.
+      parameters:
+        - $ref: '#/components/parameters/Map'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200':
+          description: '{handle, id, type, title, status, revision, path, left-open: [Handles]}: the Written response and the open tickets left in the Map.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
+  /graph:
+    get:
+      operationId: graph
+      tags: [at-roadmap]
+      x-cli-text: mermaid
+      x-cli-fence: mermaid
+      summary: Draw a Map, or every active Map, with its tickets as a Mermaid flowchart.
+      description: |
+        The human's view; an Agent reads frontier. Each Map is a subgraph holding the Map as a hexagon and its
+        tickets, styled by status (open, claimed, resolved, out-of-scope, withdrawn), frontier on the takeable ones
+        and reached on a reached Map. depends-on edges are solid; amends and supersedes are dotted and labelled.
+        A target not drawn is a stub, missing as well when it is not in the store. Styles are overridden per class
+        by common.graph.styles.<class> in the config.
+      parameters:
+        - $ref: '#/components/parameters/OneMap'
+        - name: all
+          in: query
+          description: Also the reached Maps and the withdrawn tickets.
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: The graph; --format text prints it bare, --format md fenced as mermaid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mermaid: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     OneMap:
@@ -430,6 +514,12 @@ components:
       in: path
       required: true
       description: Handle or Document ID of a ticket.
+      schema: {type: string}
+    Reason:
+      name: reason
+      in: query
+      required: true
+      description: Why the ticket leaves the Roadmap; stored as its reason and recorded in the History.
       schema: {type: string}
     Revision:
       name: revision

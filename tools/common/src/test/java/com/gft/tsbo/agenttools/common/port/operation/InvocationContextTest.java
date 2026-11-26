@@ -103,4 +103,14 @@ class InvocationContextTest {
         assertEquals("human:pat", context(Config.empty(), environment().set("USER", "pat")).author());
         assertEquals("human:unknown", context(Config.empty(), environment()).author());
     }
+
+    @Test
+    void anAgentIsAnAuthorStartingWithAgent() {
+        var agent = Config.layered(List.of(Map.of("common", Map.of("author", "agent:meta"))));
+        var human = Config.layered(List.of(Map.of("common", Map.of("author", "human:tsbo"))));
+
+        assertEquals(true, context(agent, environment()).actsAsAgent());
+        assertEquals(false, context(human, environment()).actsAsAgent());
+        assertEquals(false, context(Config.empty(), environment().set("USERNAME", "agent")).actsAsAgent());
+    }
 }
