@@ -21,6 +21,7 @@ import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.roadmap.usecase.Checks;
 import com.gft.tsbo.agenttools.roadmap.usecase.Claims;
+import com.gft.tsbo.agenttools.roadmap.usecase.Imports;
 import com.gft.tsbo.agenttools.roadmap.usecase.Maps;
 import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapGraph;
 import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapPolicy;
@@ -68,6 +69,8 @@ public final class RoadmapModule implements ToolModule {
         h.put("show", found((context, r) -> maps(context).show(documents(context), r.string("map").orElseThrow())));
         h.put("list", found((context, r) -> documents(context).find(RoadmapScope.SCOPE, filters(r), r.page())));
         h.put("ticket.create", (r, context) -> Result.ok(tickets(context).create(newTicket(r))));
+        h.put("import-batch", (r, context) -> Result.ok(imports(context).importBatch(
+                Boolean.TRUE.equals(r.bodyObject().get("dry-run")), documents(r))));
         h.put("ticket.update", (r, context) -> Result.ok(tickets(context).update(r.string("ticket").orElseThrow(),
                 r.revision(), r.bodyObject())));
         h.put("ticket.show", found((context, r) -> tickets(context).show(documents(context),
@@ -189,6 +192,16 @@ public final class RoadmapModule implements ToolModule {
         dirs.add(context.requireWorkspace().types());
         context.environment().installation().ifPresent(home -> dirs.add(home.resolve("types")));
         return new BodySkeletons(context.files(), dirs);
+    }
+
+    private Imports imports(InvocationContext context) {
+        return new Imports(writes(context), context.requireWorkspace().root(),
+                context.environment().workingDirectory());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> documents(OperationRequest r) {
+        return (List<Map<String, Object>>) r.bodyObject().get("documents");
     }
 
     private Scoping scoping(InvocationContext context) {

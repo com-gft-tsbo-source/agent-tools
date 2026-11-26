@@ -6,8 +6,10 @@ import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.usecase.Readiness;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The blocking edges of the roadmap store (The roadmap contract item 5; Detailing the roadmap store item 4): a
@@ -53,16 +55,36 @@ final class Blocking {
      */
     void requireAcyclic(Node ticket) {
         put(ticket);
+        cycle(ticket).ifPresent(cycle -> {
+            throw new ToolException(Problem.rejected(cycle + ". Nothing was written."));
+        });
+    }
+
+    /**
+     * Puts a batch of Maps and tickets as an import leaves them, then names, per node, its first {@code depends-on}
+     * edge that closes a cycle; a node without one is absent.
+     */
+    Map<String, String> cycles(List<Node> batch) {
+        batch.forEach(this::put);
+        var out = new LinkedHashMap<String, String>();
+        for (var node : batch) {
+            cycle(node).ifPresent(cycle -> out.put(node.id(), cycle));
+        }
+        return out;
+    }
+
+    private Optional<String> cycle(Node ticket) {
         var readiness = new Readiness<Node>(Node::id, this::blockingRefs, node -> false);
         for (var target : ticket.dependsOn()) {
             var node = nodes.get(target);
             if (node != null && readiness.closesCycle(ticket, node, nodes)) {
-                throw new ToolException(Problem.rejected("depends-on " + node.handle() + " would close a cycle: "
-                        + node.handle() + (node.id().equals(ticket.id()) ? " is " + name(ticket) + " itself"
-                        : " already waits for " + name(ticket) + (RoadmapPolicy.MAP.equals(node.type())
-                        ? " (a Map waits for its tickets)" : "")) + ". Nothing was written."));
+                return Optional.of("depends-on " + node.handle() + " would close a cycle: " + node.handle()
+                        + (node.id().equals(ticket.id()) ? " is " + name(ticket) + " itself" : " already waits for "
+                        + name(ticket) + (RoadmapPolicy.MAP.equals(node.type()) ? " (a Map waits for its tickets)"
+                        : "")));
             }
         }
+        return Optional.empty();
     }
 
     private static String name(Node ticket) {

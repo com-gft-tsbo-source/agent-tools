@@ -12,7 +12,8 @@ info:
     stores resolve through their owners. Every call refreshes the index from the files that changed. A ticket is
     worked through frontier, next, claim, ticket resolve, log, release and recover, under a Lease whose length
     comes per kind from roadmap.lease-minutes. A ticket leaves the Roadmap through rule-out or ticket withdraw; a
-    human reaches a Map with reach; graph draws them. Operations marked x-agent are Agent Commands. Maps and tickets are named by Handle (MAP-0001, TICKET-0007) or Document ID.
+    human reaches a Map with reach; graph draws them. import-batch writes Maps and tickets mapped from another
+    format, all or none. Operations marked x-agent are Agent Commands. Maps and tickets are named by Handle (MAP-0001, TICKET-0007) or Document ID.
 tags:
   - name: at-roadmap
     description: Decide a Transformation with Maps and decision tickets.
@@ -141,6 +142,38 @@ paths:
             schema: {$ref: '#/components/schemas/NewTicket'}
       responses:
         '200': {$ref: '#/components/responses/Written'}
+        default: {$ref: '#/components/responses/Problem'}
+  /imports:
+    post:
+      operationId: import-batch
+      tags: [at-roadmap]
+      summary: Write Maps and tickets that already have a past, all or none (an import from another format).
+      description: |
+        The one way into the store for Documents with a past (Detailing the roadmap import): a Tool reading another
+        format, such as at-wayfinder import, maps it and calls this. A Map is only active; a ticket is open,
+        resolved, out-of-scope or withdrawn, never claimed. fields may set gist, reason and resolved (default for a
+        resolved ticket: now) besides kind and driver, but no other field at-roadmap keeps. A ref names a Document
+        of the batch by key, or one of any store by id or handle; a ticket's refs are ordered part-of, depends-on,
+        the rest. Every Document and History entry carries the author; the history entries are appended in their
+        order at their at (a date alone is the start of that day in UTC), then "imported" now. A wished handle is
+        kept if free, else the next free one is taken and renumbered names the wished one. Relative links in a body
+        are rebased from its source file to its new file; links between the batch's sources follow their files.
+        Everything is checked before anything is written: the type's schema, the lint rules of at-roadmap as errors
+        (gist, reason, driver, the part-of ref, depends-on targets, the Map's sections, the Question), a part-of
+        Map that is reached, and blocking edges that close a cycle over the batch and the store. Any violation is
+        exit 5 with documents [{key, violations}], and nothing is written; dry-run checks and assigns Handles, and
+        writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportBatch'}
+      responses:
+        '200':
+          description: '{documents: [{key, handle, renumbered, id, path}]}, in the order given; renumbered is the wished Handle when another was taken, else ""; path is relative to the Workspace root; id is "" after a dry-run.'
+          content:
+            application/json:
+              schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
   /tickets/{ticket}:
     get:
@@ -589,6 +622,51 @@ components:
           type: array
           items: {type: string}
           description: 'Added to the refs, as <rel>=<Handle>[@<revision>][:<name>], e.g. derives-from=NOTE-0002; not part-of or depends-on.'
+    ImportBatch:
+      type: object
+      additionalProperties: false
+      required: [documents]
+      properties:
+        dry-run: {type: boolean, description: 'Check and assign Handles; write nothing.'}
+        documents:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/ImportedDocument'}
+    ImportedDocument:
+      type: object
+      additionalProperties: false
+      required: [key, source, type, title, status, body]
+      properties:
+        key: {type: string, description: 'Names the Document within the batch, for its refs and the response.'}
+        source: {type: string, description: 'The file it comes from, relative to the working directory; its relative links are rebased from there.'}
+        type: {type: string, enum: [map, ticket]}
+        handle: {type: string, description: 'The Handle wished for, e.g. TICKET-0007; kept if free.'}
+        title: {type: string}
+        status: {type: string, enum: [active, open, resolved, out-of-scope, withdrawn]}
+        fields:
+          type: object
+          description: 'Further frontmatter: kind and driver of a ticket, and gist, reason, resolved.'
+        refs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [rel]
+            properties:
+              rel: {type: string, description: 'part-of, depends-on, amends, supersedes, derives-from, …'}
+              key: {type: string, description: 'A Document of the batch.'}
+              id: {type: string, description: 'A Document ID in any store.'}
+              handle: {type: string, description: 'A Handle in any store.'}
+        body: {type: string, description: 'The Markdown body, without the History the import writes.'}
+        history:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, text]
+            properties:
+              at: {type: string, description: 'An instant, or a date for the start of that day in UTC.'}
+              text: {type: string}
     Problem:
       type: object
       description: RFC 9457 problem details, plus the exit code.

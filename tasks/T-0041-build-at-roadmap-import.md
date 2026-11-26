@@ -3,10 +3,10 @@ id: T-01M841PPWJ11QN251T5SB7V6ME
 handle: T-0041
 type: task
 title: Build the roadmap import-batch operation
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-11-23T11:12:20.387307000Z
-updated: 2026-11-26T11:46:49.939466200Z
+updated: 2026-11-26T12:20:02.335918100Z
 author: agent:meta
 refs:
   - id: T-01M841PMFE9RQQ4ZJK85CRF10F
@@ -54,3 +54,7 @@ Tests, test-first through `CliHarness` in a scratch Workspace (`RoadmapFixture`)
 - 2026-11-23T11:12:20.367534100Z agent:meta — created
 - 2026-11-26T11:45:38.009053900Z r2 agent:meta — updated title, description, inputs, outputs
 - 2026-11-26T11:46:49.939466200Z r3 agent:meta — updated description
+- 2026-11-26T11:54:49.674988800Z r4 agent:coder [open → in-progress] — started
+- 2026-11-26T11:59:57.739001200Z agent:coder — x-leaf dropped by the human's decision (note in 099). Contract import-batch, use case roadmap.usecase.Imports, RoadmapPolicy.issues and Blocking.cycles opened for unstored Documents, RelativeLinks moved to common; ImportCliTest (22 tests) green.
+- 2026-11-26T12:04:43.474308600Z r5 agent:coder [in-progress → in-review] — finished: import-batch writes mapped Maps and tickets all or none (roadmap.usecase.Imports, without x-leaf by the human's decision noted in 099), RelativeLinks moved to common; reviewers should also look at RoadmapPolicy.issues and Blocking.cycles, opened for unstored Documents, and ImportCliTest.; waiting for review
+- 2026-11-26T12:20:02.335918100Z r6 human:tsbo [in-review → done] — approved in REVIEW-0052
