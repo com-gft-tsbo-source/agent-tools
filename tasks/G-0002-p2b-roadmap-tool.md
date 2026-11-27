@@ -4,9 +4,9 @@ handle: G-0002
 type: group
 title: P2b - roadmap Tool
 status: enabled
-revision: 2
+revision: 3
 created: 2026-11-23T11:09:31.373751800Z
-updated: 2026-11-26T11:46:39.465495200Z
+updated: 2026-11-27T13:19:17.895043400Z
 author: agent:meta
 refs: []
 key: p2b
@@ -15,7 +15,7 @@ vars:
 defaults:
   template: work-on-task
 ---
-Decide with a Tool of its own: Roadmaps with Map and decision tickets in their own store, apart from the Task List and the doc store, usable by the wayfinder skill in Claude Code. See architecture/roadmap/phase-2b-roadmap.md and the tickets it links, above all 058, 059 and 076 (Detailing P2b).
+Decide with a Tool of its own: Roadmaps with Map and decision tickets in their own store, apart from the Task List and the doc store, usable by the wayfinder skill in Claude Code. See architecture/roadmap/phase-2b-roadmap.md and the tickets it links, above all [Moving shared machinery into common](roadmap/ticket/TICKET-0058-moving-shared-machinery-into-common.md), [The roadmap contract](roadmap/ticket/TICKET-0059-the-roadmap-contract.md) and [Detailing P2b](roadmap/ticket/TICKET-0076-detailing-p2b.md).
 
 How to work on a Task of this Group:
 

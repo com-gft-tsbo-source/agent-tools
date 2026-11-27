@@ -1,16 +1,15 @@
 # Editing planning docs
 
-## Wayfinder tracker (local markdown)
+## Roadmap
 
-- The map is `roadmap/map.md`. Tickets are `roadmap/tickets/NNN-slug.md`, with frontmatter `id`, `title`, `labels: [wayfinder:<research|prototype|grilling|task>]`, `status: open|closed`, `assignee`, `blocked_by: [ids]`.
-- A ticket's body holds the `## Question`. The answer goes into a `## Resolution` section when the ticket is closed.
-- The map's "Decisions so far" lists each closed ticket as a one-line gist with a link. Refer to tickets by their title, not by number.
-- A later decision that changes an older ticket adds a note at the top of that ticket's Resolution: `> Amended by [Title](file): …`. The original text stays.
+- The Roadmap is the Map `MAP-0001` with its tickets in `../roadmap/` (the roadmap store), written only through `at-roadmap`; never edit a Map or ticket file by hand. How to read and write them is in the tracker doc, [`docs/agents/issue-tracker.md`](../docs/agents/issue-tracker.md). Sessions use `/agent-tools-core:wayfinder`.
+- A later decision that changes an older ticket gets an `amends` ref to it (`--ref amends=TICKET-NNNN` on `ticket create` or `ticket resolve`). The older ticket's body stays untouched; `ticket show` computes its "Amended by" line.
+- The Map's "Decisions so far" is generated from the gists; there is no hand-written map line.
 - Resolving a ticket also updates the destination files in the same change: `VISION.md`, `README.md`, the affected `roadmap/phase-*.md`, and `../CONTEXT.md` for new terms.
 
 ## ADRs and specs
 
-They are Documents in `../docs/adr/` and `../docs/spec/`, written only through the doc Tool ([Moving the ADRs into docs/](roadmap/tickets/045-moving-the-adrs-into-docs.md)); never write one by hand. Agents use `at-doc`; `at-spec` is the humans' Frontend for the same commands ([Expressive Executables for humans](roadmap/tickets/054-expressive-executables-for-humans.md)).
+They are Documents in `../docs/adr/` and `../docs/spec/`, written only through the doc Tool ([Moving the ADRs into docs/](../roadmap/ticket/TICKET-0045-moving-the-adrs-into-docs.md)); never write one by hand. Agents use `at-doc`; `at-spec` is the humans' Frontend for the same commands ([Expressive Executables for humans](../roadmap/ticket/TICKET-0054-expressive-executables-for-humans.md)).
 
 1. An Agent runs `at-doc create --type adr --title "…"` (or `--type spec`, refs with `--ref <rel>=<Handle>`). The file gets the house body skeleton.
 2. It edits the body in the file, then records the edit with `at-doc revise <Handle> --revision n`.

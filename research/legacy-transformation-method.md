@@ -1,6 +1,6 @@
 # Research: Legacy Transformation Method
 
-Used by: [P7 — Analysis at scale](../architecture/roadmap/phase-7-analysis-at-scale.md); extension points prepared by [Extensible frontmatter and references](../architecture/roadmap/tickets/016-extensible-frontmatter-and-references.md), [Document queries](../architecture/roadmap/tickets/017-document-queries.md), [Source inventory facts](../architecture/roadmap/tickets/018-source-inventory-facts.md) and [Structured Findings](../architecture/roadmap/tickets/019-structured-findings.md).
+Used by: [P7 — Analysis at scale](../architecture/roadmap/phase-7-analysis-at-scale.md); extension points prepared by [Extensible frontmatter and references](../roadmap/ticket/TICKET-0016-extensible-frontmatter-and-references.md), [Document queries](../roadmap/ticket/TICKET-0017-document-queries.md), [Source inventory facts](../roadmap/ticket/TICKET-0018-source-inventory-facts.md) and [Structured Findings](../roadmap/ticket/TICKET-0019-structured-findings.md).
 Date: 2026-11-10. Status: planning input, not a decision. Decisions are made in tickets when P7 is detailed.
 
 ## Question
@@ -154,9 +154,9 @@ The four extension points became tickets on 2026-11-10. Two of them belong to P1
 
 | Extension point | Ticket | Phase |
 |---|---|---|
-| Frontmatter schemas allow additional fields; the reference vocabulary can grow (or reserves `evidence`) | [Extensible frontmatter and references](../architecture/roadmap/tickets/016-extensible-frontmatter-and-references.md) | P1 |
-| `at-doc` retrieval can query any frontmatter field | [Document queries](../architecture/roadmap/tickets/017-document-queries.md) | P2 |
-| `at-source-inventory` writes entity and relation facts as JSONL from day one | [Source inventory facts](../architecture/roadmap/tickets/018-source-inventory-facts.md) | P3 |
-| `finding` accepts a per-template schema for structured fields | [Structured Findings](../architecture/roadmap/tickets/019-structured-findings.md) | P1, P3 |
+| Frontmatter schemas allow additional fields; the reference vocabulary can grow (or reserves `evidence`) | [Extensible frontmatter and references](../roadmap/ticket/TICKET-0016-extensible-frontmatter-and-references.md) | P1 |
+| `at-doc` retrieval can query any frontmatter field | [Document queries](../roadmap/ticket/TICKET-0017-document-queries.md) | P2 |
+| `at-source-inventory` writes entity and relation facts as JSONL from day one | [Source inventory facts](../roadmap/ticket/TICKET-0018-source-inventory-facts.md) | P3 |
+| `finding` accepts a per-template schema for structured fields | [Structured Findings](../roadmap/ticket/TICKET-0019-structured-findings.md) | P1, P3 |
 
 P7 adds the rest. It needs a second, larger Test Project, ideally multi-module with a database and a real domain, to prove the method. Choosing it is a human decision, and Test Project isolation still applies.

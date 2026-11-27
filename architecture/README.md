@@ -1,10 +1,10 @@
 # Architecture
 
-See [VISION.md](VISION.md) for the big picture and [roadmap/](roadmap/map.md) for this repository's Roadmap.
+See [VISION.md](VISION.md) for the big picture and [MAP-0001](../roadmap/map/MAP-0001-roadmap-of-agent-tools.md) for this repository's Roadmap.
 
 ## Repository layout
 
-Decided in [Repository layout](roadmap/tickets/001-repository-layout.md).
+Decided in [Repository layout](../roadmap/ticket/TICKET-0001-repository-layout.md).
 
 ```
 agent-tools/
@@ -14,7 +14,7 @@ agent-tools/
 ├── architecture/
 │   ├── VISION.md
 │   ├── README.md           this file
-│   └── roadmap/            Roadmap: map, tickets, phase files
+│   └── roadmap/            phase files, reviews/
 ├── research/               research notes behind tickets and phases, <slug>.md (planning input, not decisions)
 ├── tools/
 │   ├── CLAUDE.md           working notes for agents: build, adding a Tool, tests
@@ -31,8 +31,10 @@ agent-tools/
 │   ├── index/ · logs/      gitignored
 ├── docs/<type>/            the framework's Documents (from P2, via `at-doc` and its Frontends) — committed
 │   ├── adr/                framework ADRs, ADR-NNNN-slug.md, written through the doc Tool
+│   ├── agents/             issue-tracker.md, domain.md: written by agent-tools-core's setup skill
 │   └── research-note/      Research Notes, NOTE-NNNN-slug.md, written by the research skill through at-doc
 ├── tasks/                  the framework's Tasks (from end of P1) — committed
+├── roadmap/map/ · roadmap/ticket/   this repository's Roadmap (Map MAP-0001 and its tickets), written through at-roadmap — committed
 ├── runs/                   Run records — gitignored
 ├── .claude-plugin/marketplace.json   the agent-tools marketplace: plugins agent-tools-core and agent-tools-framework
 ├── plugins/
@@ -80,6 +82,6 @@ agent-tools/
 | facts | `at-source-inventory` | Scans of source trees into Facts (files, languages, sizes, build units, module graph); drift, summary, `find` | P3 |
 | | `at-facts` | Questions about the Fact Base: `find`, `show`, relation traversal, diff between Scans | P7 |
 
-The `facts` Tool owns the Fact Base (`<ws>/facts/`, format per [Source inventory facts](roadmap/tickets/018-source-inventory-facts.md)) and is exposed through two executables, each a tag-selected subset of one contract ([ADR 0005](../docs/adr/ADR-0005-a-tool-may-expose-several-executables-ea.md)). The `doc` Tool does the same for the Document store in `docs/`; `at-doc` writes every type of the store, and its other executables are Frontends for humans over subsets of those types ([Spec/ADR tool and document store](roadmap/tickets/023-spec-adr-tool-and-document-store.md), [The review Executable](roadmap/tickets/053-the-review-executable.md), [Expressive Executables for humans](roadmap/tickets/054-expressive-executables-for-humans.md)).
+The `facts` Tool owns the Fact Base (`<ws>/facts/`, format per [Source inventory facts](../roadmap/ticket/TICKET-0018-source-inventory-facts.md)) and is exposed through two executables, each a tag-selected subset of one contract ([ADR 0005](../docs/adr/ADR-0005-a-tool-may-expose-several-executables-ea.md)). The `doc` Tool does the same for the Document store in `docs/`; `at-doc` writes every type of the store, and its other executables are Frontends for humans over subsets of those types ([Spec/ADR tool and document store](../roadmap/ticket/TICKET-0023-spec-adr-tool-and-document-store.md), [The review Executable](../roadmap/ticket/TICKET-0053-the-review-executable.md), [Expressive Executables for humans](../roadmap/ticket/TICKET-0054-expressive-executables-for-humans.md)).
 
-Every Tool: one or more executables, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](roadmap/tickets/004-openapi-cli-mapping.md)), shared behaviour per [CLI conventions](roadmap/tickets/005-cli-conventions.md).
+Every Tool: one or more executables, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](../roadmap/ticket/TICKET-0004-openapi-to-cli-mapping.md)), shared behaviour per [CLI conventions](../roadmap/ticket/TICKET-0005-cli-conventions.md).

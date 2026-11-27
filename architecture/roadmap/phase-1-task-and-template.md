@@ -9,7 +9,7 @@
 
 The handover to self-hosting below was done on 2026-11-11: the repo root is the framework's Workspace, and P2 is tracked as Tasks in `tasks/` (Group `p2`).
 
-[Extensible frontmatter and references](tickets/016-extensible-frontmatter-and-references.md) and [Structured Findings](tickets/019-structured-findings.md) are folded into P1a deliverables 2, 3 and 5.
+[Extensible frontmatter and references](../../roadmap/ticket/TICKET-0016-extensible-frontmatter-and-references.md) and [Structured Findings](../../roadmap/ticket/TICKET-0019-structured-findings.md) are folded into P1a deliverables 2, 3 and 5.
 
 ## Prerequisites
 
@@ -18,16 +18,16 @@ The handover to self-hosting below was done on 2026-11-11: the repo root is the 
 
 ## Decisions this phase builds on
 
-- [Document identity and types](tickets/006-document-identity-and-types.md) · [ADR 0001](../../docs/adr/ADR-0001-two-identities-per-document-internal-doc.md)
-- [Task model](tickets/007-task-model.md) · [ADR 0003](../../docs/adr/ADR-0003-a-single-open-blocker-stops-all-processi.md)
-- [Template tool syntax and features](tickets/008-template-tool.md) · [ADR 0004](../../docs/adr/ADR-0004-go-text-template-as-the-single-template.md)
-- [Templated Task definitions](tickets/011-templated-task-definitions.md)
-- [Sets and iteration](tickets/012-sets-and-iteration.md) (P1b)
-- [Recovering from aborted Runs](tickets/013-recovering-from-aborted-runs.md) (Failed Runs and attempts in P1a, the rest in P1b)
-- [Group definitions and variables](tickets/014-group-definitions-and-variables.md)
-- [CLI conventions](tickets/005-cli-conventions.md), [OpenAPI to CLI mapping](tickets/004-openapi-cli-mapping.md), [Declaring executables in the contract](tickets/020-declaring-executables.md)
+- [Document identity and types](../../roadmap/ticket/TICKET-0006-document-identity-and-types.md) · [ADR 0001](../../docs/adr/ADR-0001-two-identities-per-document-internal-doc.md)
+- [Task model](../../roadmap/ticket/TICKET-0007-task-model.md) · [ADR 0003](../../docs/adr/ADR-0003-a-single-open-blocker-stops-all-processi.md)
+- [Template tool syntax and features](../../roadmap/ticket/TICKET-0008-template-tool-syntax-and-features.md) · [ADR 0004](../../docs/adr/ADR-0004-go-text-template-as-the-single-template.md)
+- [Templated Task definitions](../../roadmap/ticket/TICKET-0011-templated-task-definitions.md)
+- [Sets and iteration](../../roadmap/ticket/TICKET-0012-sets-and-iteration.md) (P1b)
+- [Recovering from aborted Runs](../../roadmap/ticket/TICKET-0013-recovering-from-aborted-runs.md) (Failed Runs and attempts in P1a, the rest in P1b)
+- [Group definitions and variables](../../roadmap/ticket/TICKET-0014-group-definitions-and-variables.md)
+- [CLI conventions](../../roadmap/ticket/TICKET-0005-cli-conventions.md), [OpenAPI to CLI mapping](../../roadmap/ticket/TICKET-0004-openapi-to-cli-mapping.md), [Declaring executables in the contract](../../roadmap/ticket/TICKET-0020-declaring-executables-in-the-contract.md)
 
-## Handover to self-hosting (per [Self-hosting Workspace](tickets/010-self-hosting-workspace.md))
+## Handover to self-hosting (per [Self-hosting Workspace](../../roadmap/ticket/TICKET-0010-self-hosting-workspace.md))
 
 After the P1b review:
 
