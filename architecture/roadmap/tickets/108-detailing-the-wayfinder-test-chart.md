@@ -13,6 +13,8 @@ Detailing T-0046, which meets the "done when" of [A tracker doc for the wayfinde
 
 ## Resolution
 
+> Amended by [Detailing the test chart's follow-ups](109-detailing-the-test-chart-follow-ups.md): item 3: `extraKnownMarketplaces` did not register the marketplace; `agent-tools-core` is installed through `/plugin` (marketplace user-wide, plugin at local scope), as `architecture/README.md` documents.
+
 Grilled with the human on 2026-11-26. Details [Detailing P2b](076-detailing-p2b.md) item 8 and amends it and [A tracker doc for the wayfinder skill](060-a-tracker-doc-for-the-wayfinder-skill.md): "one wayfinder session" is one sitting with the human of several Claude Code sessions. No new term, no ADR.
 
 1. **Two places**: T-0046's Agent (`agent:author`) works in this repository: it starts the Task, prepares the scratch Workspace, tells the human what to run, records with `at-task log` and waits while the human runs the wayfinder sessions there (no blocker, the human is present). Afterwards it reads the scratch store and the sessions' transcripts and writes the report.
