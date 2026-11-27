@@ -13,6 +13,8 @@ Detailing T-0044, which adapts the `grilling` skill in its P2b part, as [Detaili
 
 ## Resolution
 
+> Amended by [Detailing the test chart's follow-ups](109-detailing-the-test-chart-follow-ups.md): item 7: an author handed over by the caller comes first, then the session's, then `agent:griller`; wayfinder hands over its own.
+
 Grilled with the human on 2026-11-26. Details [Adapted upstream skills](062-adapted-upstream-skills.md) item 4 and amends [Detailing P2b](076-detailing-p2b.md) item 4: Maps are recorded as well as tickets; grilling gets a handover contract and parks remarks outside its subject. No new term ("subject" is a word of the skill), no ADR.
 
 1. **Subject and handover**: the caller always passes the subject's Handle (ticket, Map, Task, Group, Set), the purpose (detail, structure, build the roadmap, work the ticket), the Run if there is one, and the inputs that frame the session (phase file, tickets, ADRs); only a free-standing idea comes without a Handle. Grilling reads the subject and the frame before round 1 and takes what they decide as settled; when something essential is missing, it asks once, before round 1. `SKILL.md` gets a section "Starting a session".

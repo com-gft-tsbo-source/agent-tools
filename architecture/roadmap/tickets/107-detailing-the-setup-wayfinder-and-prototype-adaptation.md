@@ -13,6 +13,8 @@ Detailing T-0045, which adapts `setup-matt-pocock-skills` with the tracker doc o
 
 ## Resolution
 
+> Amended by [Detailing the test chart's follow-ups](109-detailing-the-test-chart-follow-ups.md): items 3 and 4: wayfinder claims only when called with a ticket or `next`; called with a Map only, it tends the Map (claims nothing, hands grilling the Map); item 6: the closing message names `at-doc approve <NOTE> --revision n`; item 7: the prototype is linked relative to the ticket's file, not the Workspace root.
+
 Grilled with the human on 2026-11-26. Details [Adapted upstream skills](062-adapted-upstream-skills.md) items 3 and 4 and [A tracker doc for the wayfinder skill](060-a-tracker-doc-for-the-wayfinder-skill.md); amends [Detailing P2b](076-detailing-p2b.md) item 4 (wayfinder does not call setup, it sends the user to it) and item 5 (`ticket resolve`; the Research Note is linked from the Resolution's text, not by a ref of the ticket). No new term, no ADR.
 
 1. **Wayfinder's wording, minimal**: only the sentences that would be wrong on `at-roadmap` change: the claim by assignee, labels as the type, blocking rendered in the tracker's UI (the human's view is `at-roadmap graph`), the fallback to the local-markdown tracker, the git branches of research, the skill calls (fully qualified) and the grilling handover. "Issue", "child issue" and "close" stay; the tracker doc maps them. The patch stays small, so upstream changes still merge three-way.

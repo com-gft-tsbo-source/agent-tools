@@ -14,6 +14,8 @@
 
 **In between** ([Shared pieces for the roadmap store](tickets/093-shared-pieces-for-the-roadmap-store.md), [Body skeletons read through the file port](tickets/095-body-skeletons-read-through-the-file-port.md) and [Detailing the document queries in common](tickets/096-detailing-the-document-queries-in-common.md), T-0056 and T-0057 after T-0055, before T-0038): the pieces a second store needs move into `common` with unchanged behaviour of `doc` and `task`. T-0056 splits History and moves the body skeletons, `RefArgument`, `LintReport` and `putStalePins`, and gives each store its open statuses for the stale-pin warning. T-0057 moves `doc`'s document queries.
 
+**In between** ([Detailing the test chart's follow-ups](tickets/109-detailing-the-test-chart-follow-ups.md), T-0060–T-0062 after T-0046, before T-0047): the follow-ups of the [P2b test chart](reviews/p2b-test-chart.md). T-0060 finds why the index's `written` record fell behind a ticket's file, fixes it and drops "Run" from `release --help`. T-0061 gives wayfinder three ways to be called: chart with an idea, work with a ticket or `next`, and tend with a Map only, claiming nothing. T-0062 fixes the wording of the skills, the tracker doc and README's install route.
+
 **Deferred from the P2 review** ([P2 review](reviews/phase-2-review.md), findings 17, 18, 21), each done by the Task that makes it true: "Snapshot" and "effective schema" in `CONTEXT.md` (deliverable 1); the `roadmap` Tool with `at-roadmap` in the Tools table of `architecture/README.md` (deliverable 5); the `plugins/core/` and `plugins/framework/` lines of its layout in line with what P2b builds (deliverable 11).
 
 ## Deliverables
