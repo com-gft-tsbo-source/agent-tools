@@ -1,6 +1,8 @@
 # Todo
 
-# Output
+- Approving a task should require just one command.
+
+## Output
 
 This is just a reminder on small changes that I would like to have:
 
@@ -21,7 +23,7 @@ The 'status/state' output should be one column, merging type and kind to this ru
 - If 'state' is unique accross all 'types' just print 'state'
 - If 'state' is not unique accross all 'status', print 'state(status)' for only the duplicate types.
 
-# Agents
+## Agents
 
 I'd like a more detailed agent configuration for the 'role'. Agents can be specified as '<type 1>/<type 2>/<type 3>/...'.
 - This corresponds to a path on disc: `agents/<type 1>/<type 2>/<type 3>/...`
