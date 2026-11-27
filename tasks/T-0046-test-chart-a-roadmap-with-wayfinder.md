@@ -3,10 +3,10 @@ id: T-01M841Q0G48G586BTY092HY2CY
 handle: T-0046
 type: task
 title: Test-chart a Roadmap with wayfinder
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-11-23T11:12:30.229042000Z
-updated: 2026-11-26T16:56:02.534123200Z
+updated: 2026-11-27T10:26:41.321694200Z
 author: agent:meta
 refs:
   - id: T-01M841PYFVEQ939C1F1S5ZVH9H
@@ -68,3 +68,15 @@ Then tell the human what to run and wait (`at-task log`, no blocker: the human i
 
 - 2026-11-23T11:12:30.207066400Z agent:meta — created
 - 2026-11-26T16:56:02.534123200Z r2 agent:meta — updated description, inputs, outputs
+- 2026-11-27T07:43:04.113194300Z r3 agent:author [open → in-progress] — started
+- 2026-11-27T07:43:20.315989300Z agent:author — Prepared C:\Users\tsbo\Projects\p2b-test-chart: .claude/settings.json (agent-tools-core at project scope from the local marketplace) and start-session.ps1 (dist/bin first on the PATH, no author); waiting for the human's sitting
+- 2026-11-27T07:51:46.625551100Z agent:author — start-session.ps1 refused by the execution policy; added start-session.cmd doing the same
+- 2026-11-27T08:12:53.946856100Z agent:author — Finding: extraKnownMarketplaces in the scratch Workspace's .claude/settings.json did not register the agent-tools marketplace (Claude Code 2.1.302); workaround: /plugin marketplace add plus install --scope project
+- 2026-11-27T08:30:29.556725000Z agent:author — Plugin installed by the human through /plugin: marketplace added user-wide, agent-tools-core installed for this folder only (written to .claude/settings.local.json); skills visible after restart
+- 2026-11-27T08:32:50.458144000Z agent:author — Step 1: wayfinder before setup told the human to run setup and stopped (107 item 9 met)
+- 2026-11-27T08:35:44.639945700Z agent:author — Step 2: setup created .agent-tools/ (empty), docs/agents/issue-tracker.md, docs/agents/domain.md and the Agent skills block in CLAUDE.md, after asking the human to confirm both; at-roadmap list in the scratch Workspace answers with 0 Documents
+- 2026-11-27T08:53:12.371729900Z agent:author — Step 3: charting made MAP-0001 with research TICKET-0001 (resolved, NOTE-0001 in review), grilling 0002-0004, prototype 0005; no errand, rule-out or withdraw yet; lint error on TICKET-0004 (index recorded revision 1, file r2), likely a race with the research subagent
+- 2026-11-27T09:59:16.228187800Z agent:author — Steps 4-5 done: TICKET-0002 grilling, 0006 errand, 0005 prototype resolved; 0007 ruled out; 0003 claimed in error and released (aborted); 0008 created and withdrawn; NOTE-0001 approved by the human. Reading the 9 transcripts next
+- 2026-11-27T10:05:46.736410900Z agent:author — Wrote architecture/roadmap/reviews/p2b-test-chart.md: Run (preparation, 9 sessions, final state, paths not occurred), 19 findings, 19 proposed follow-ups
+- 2026-11-27T10:05:50.052650700Z r4 agent:author [in-progress → in-review] — finished: Ran the wayfinder test chart with the human in C:\Users\tsbo\Projects\p2b-test-chart (one ticket of each kind, a rule-out, a withdraw, the Note approved) and filed the report with 19 findings to decide; reviewers should also look at finding 17 (lint error on TICKET-0004 without a hand edit, evidence in the scratch Workspace's index, so keep it until decided) and at the launcher change from start-session.ps1 to start-session.cmd.; waiting for review
+- 2026-11-27T10:26:41.321694200Z r5 human:tsbo [in-review → done] — approved in REVIEW-0058
