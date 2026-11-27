@@ -3,10 +3,10 @@ id: T-01M841Q2C1GSY8DBAX38RE6VY9
 handle: T-0047
 type: task
 title: Migrate this repository's Roadmap into the roadmap store
-status: open
-revision: 5
+status: done
+revision: 8
 created: 2026-11-23T11:12:32.145738800Z
-updated: 2026-11-27T12:45:32.363697900Z
+updated: 2026-11-27T13:27:47.567701100Z
 author: agent:meta
 refs:
   - id: T-01M8BTSX7V6PJ193GTDTFCJTTJ
@@ -73,3 +73,11 @@ No code changes; the `wayfinder` Tool stays after the migration. If the import f
 - 2026-11-26T13:00:58.470959100Z r3 agent:meta — updated description
 - 2026-11-27T10:53:48.159218600Z r4 agent:meta — updated description, inputs, depends-on
 - 2026-11-27T12:45:32.361585900Z r5 agent:meta — updated description, inputs, outputs
+- 2026-11-27T12:48:20.068013300Z r6 agent:author [open → in-progress] — started
+- 2026-11-27T12:48:42.454097300Z agent:author — Imported map and 112 tickets into roadmap/ as MAP-0001 and TICKET-0001..0113 (dry run first); no warnings, nothing renumbered.
+- 2026-11-27T12:49:53.257140600Z agent:author — Checked the import (Handles, part-of, links relative to own files; three verbatim example links in code spans), lint clean; proposed a new Destination (MAP-0001 r2).
+- 2026-11-27T12:50:17.473561900Z agent:author — Switched the tracker conventions in architecture/CLAUDE.md and CLAUDE.md (Changing a decision, Detail step 3) to at-roadmap and agent-tools-core:wayfinder; gate (b) written. Asking the human for (a) install, setup and (c) the check session.
+- 2026-11-27T13:17:00.130659500Z agent:author — Gate passed: plugin installed, setup run (docs/agents/, Agent skills block), check session tended MAP-0001 without claiming; verified no claimed ticket, ticket show, at-doc lint clean. On the human's word: Tracker note updated, four fog lines duplicating live tickets removed (MAP-0001 r3), Detail branch name made phase-neutral.
+- 2026-11-27T13:22:18.304662800Z agent:author — Deleted architecture/roadmap/map.md and tickets/; links rewritten in CLAUDE.md, architecture/*, phase files, tools/CLAUDE.md, WHITELIST.md, research/, G-0002, T-0048, T-0049, T-0059 (inputs by glob); README layout shows roadmap/ and docs/agents/. Lints clean, mvn verify green.
+- 2026-11-27T13:22:21.494417300Z r7 agent:author [in-progress → in-review] — finished: Migrated the Roadmap into MAP-0001 and TICKET-0001..0113 behind the passed gate and deleted the old files; reviewers should look at the proposed Destination, the Notes and fog edits of MAP-0001 r3 (human's word), the README layout lines, the phase-neutral Detail branch name, and the still-open TICKET-0060 left for a human wayfinder session.; waiting for review
+- 2026-11-27T13:27:47.567701100Z r8 human:tsbo [in-review → done] — approved in REVIEW-0059

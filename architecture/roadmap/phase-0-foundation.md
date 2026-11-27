@@ -7,14 +7,14 @@
 ## Prerequisites
 
 - OpenJDK 21 and Maven installed on the development machine (neither is on the PATH today).
-- Human confirms the Whitelist proposed in [Initial whitelist](tickets/002-initial-whitelist.md) as the first P0 review item.
+- Human confirms the Whitelist proposed in [Initial whitelist](../../roadmap/ticket/TICKET-0002-initial-whitelist.md) as the first P0 review item.
 
 ## Decisions this phase builds on
 
-- Layout: [architecture/README.md](../README.md#repository-layout) / [Repository layout](tickets/001-repository-layout.md)
-- Libraries: [Initial whitelist](tickets/002-initial-whitelist.md)
-- Dispatcher rules and contract checks: [OpenAPI to CLI mapping](tickets/004-openapi-cli-mapping.md)
-- Shared CLI behaviour: [CLI conventions](tickets/005-cli-conventions.md)
+- Layout: [architecture/README.md](../README.md#repository-layout) / [Repository layout](../../roadmap/ticket/TICKET-0001-repository-layout.md)
+- Libraries: [Initial whitelist](../../roadmap/ticket/TICKET-0002-initial-whitelist.md)
+- Dispatcher rules and contract checks: [OpenAPI to CLI mapping](../../roadmap/ticket/TICKET-0004-openapi-to-cli-mapping.md)
+- Shared CLI behaviour: [CLI conventions](../../roadmap/ticket/TICKET-0005-cli-conventions.md)
 
 ## Deliverables
 

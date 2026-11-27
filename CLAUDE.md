@@ -4,13 +4,13 @@ A small agentic framework for source-code **Transformations** (legacy migration,
 
 **"Work on T-NNNN"** (or "Process T-NNNN", "Führe T-NNNN aus") means: `dist/bin/at-template render --task T-NNNN --format text` prints the Task's Prompt (its description, its Group's working rules, its inputs and outputs, the Agent Commands). Follow that Prompt. It is complete by design: what it lacks belongs in the Task, its Group or the template, not in the human's request.
 
-**"Detail T-NNNN"** (or "Detailliere T-NNNN") prepares a Task so that "Work on T-NNNN" needs nothing else ([Complete Task Prompts](architecture/roadmap/tickets/032-complete-task-prompts.md)). Act as `agent:meta`; change no code.
+**"Detail T-NNNN"** (or "Detailliere T-NNNN") prepares a Task so that "Work on T-NNNN" needs nothing else ([Complete Task Prompts](roadmap/ticket/TICKET-0032-complete-task-prompts.md)). Act as `agent:meta`; change no code.
 
 1. Read the Task (`dist/bin/at-task show T-NNNN`), the phase file of its Group and the tickets and code it touches. Render its Prompt with `dist/bin/at-template render --task T-NNNN --format text`.
 2. List what the tickets leave open or what contradicts the code. Settle each point with the human before writing anything: invoke `agent-tools-core:grilling` with the Task as subject, purpose "detail" and the files of step 1 as its frame; decide nothing yourself.
-3. Record the decisions as a new closed ticket in `architecture/roadmap/tickets/`, with the "Amended by" notes, the map line and the phase file, as `architecture/CLAUDE.md` describes.
-4. Update the Task with `dist/bin/at-task update` (body as a JSON file): a full description (scope, what to build on, the tests), named `inputs` (the phase file and the tickets by glob, Documents by Handle), and outputs naming what a person or a follow-up Task relies on (files by `path`, Documents, `enrich` targets; see [Outputs as a contract](architecture/roadmap/tickets/041-outputs-as-a-contract.md)). A description is rendered as a template, so it must not contain `{{`.
-5. Render the Prompt again and check that it is complete. Then branch `p2/plan-<short-name>` off main, commit and open the PR. Before working on code, read `tools/CLAUDE.md`: build, module and package layout, adding a Tool, tests.
+3. Record the decisions as a `grilling` ticket on `MAP-0001` with `at-roadmap`: `ticket create`, `claim`, then `ticket resolve` with its Resolution, `gist` and an `amends` ref to each ticket it amends. Update the phase file as before; `architecture/CLAUDE.md` describes the conventions.
+4. Update the Task with `dist/bin/at-task update` (body as a JSON file): a full description (scope, what to build on, the tests), named `inputs` (the phase file and the tickets by glob, Documents by Handle), and outputs naming what a person or a follow-up Task relies on (files by `path`, Documents, `enrich` targets; see [Outputs as a contract](roadmap/ticket/TICKET-0041-outputs-as-a-contract.md)). A description is rendered as a template, so it must not contain `{{`.
+5. Render the Prompt again and check that it is complete. Then branch `<phase>/plan-<short-name>` off main (`<phase>` is the Task's Group, e.g. `p2b`), commit and open the PR. Before working on code, read `tools/CLAUDE.md`: build, module and package layout, adding a Tool, tests.
 
 ## Vocabulary
 
@@ -21,7 +21,7 @@ Use the terms from `CONTEXT.md` exactly (Transformation, Workspace, Task List, H
 - Big picture and principles: `architecture/VISION.md`
 - Repository layout and the list of Tools: `architecture/README.md`
 - What to build in a phase, and its "done when": `architecture/roadmap/phase-N-*.md`
-- Why something is designed the way it is, and its exact rules: the decision ticket in `architecture/roadmap/tickets/` (index: "Decisions so far" in `architecture/roadmap/map.md`) and the ADRs in `docs/adr/`
+- Why something is designed the way it is, and its exact rules: the decision ticket in `roadmap/ticket/` (index: "Decisions so far" of `MAP-0001`, read with `at-roadmap show MAP-0001`) and the ADRs in `docs/adr/`
 
 The ticket or ADR is the single source of truth. Read it before implementing or changing behaviour it decides.
 
@@ -35,11 +35,11 @@ The ticket or ADR is the single source of truth. Read it before implementing or 
 
 ## Changing a decision
 
-Reopen the Wayfinder map (`/mattpocock-skills:wayfinder architecture/roadmap/map.md`) with a new ticket, rather than editing an existing resolution. Conventions for editing planning docs are in `architecture/CLAUDE.md`.
+Tend the Map (`/agent-tools-core:wayfinder MAP-0001`) and add a new ticket that amends the old one, rather than editing an existing resolution. Conventions for editing planning docs are in `architecture/CLAUDE.md`.
 
 ## Adapted upstream skills
 
-`plugins/core/skills/` holds skills adapted from `mattpocock/skills` ([Adapted upstream skills](architecture/roadmap/tickets/062-adapted-upstream-skills.md)). Edit the adapted skill and record why in its `ADAPTATIONS.md`, then run `scripts/skills/refresh.sh` to regenerate its patch; never edit `upstream/` or `patches/` by hand. A new upstream release comes in with `scripts/skills/update.sh [<tag>]`. Activate the pre-commit hook that runs `scripts/skills/check.sh` once per clone: `git config core.hooksPath scripts/hooks`.
+`plugins/core/skills/` holds skills adapted from `mattpocock/skills` ([Adapted upstream skills](roadmap/ticket/TICKET-0062-adapted-upstream-skills.md)). Edit the adapted skill and record why in its `ADAPTATIONS.md`, then run `scripts/skills/refresh.sh` to regenerate its patch; never edit `upstream/` or `patches/` by hand. A new upstream release comes in with `scripts/skills/update.sh [<tag>]`. Activate the pre-commit hook that runs `scripts/skills/check.sh` once per clone: `git config core.hooksPath scripts/hooks`.
 
 ## Git workflow
 
@@ -54,3 +54,13 @@ Work branch off `main` → commits → PR to `main`. Create the PR with the `gh`
 - Double quotes inside arguments to native programs (e.g. a `gh` title) must be escaped as `\"` in PowerShell 5.1, or the argument is split at the spaces.
 - If `git add <dir>` fails with "unable to create temporary file", stage the files one by one.
 - SSH pushes fail when the user's key isn't loaded ("Permission denied (publickey)"). Report it to the user, who will push.
+
+## Agent skills
+
+### Issue tracker
+
+Maps and tickets live in the Workspace's roadmap store (`roadmap/`), written only through `at-roadmap`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
