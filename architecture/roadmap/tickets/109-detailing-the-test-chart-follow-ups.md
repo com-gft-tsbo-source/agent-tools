@@ -13,6 +13,8 @@ The [P2b test chart](../reviews/p2b-test-chart.md) of T-0046 found 19 things tha
 
 ## Resolution
 
+> Amended by [Detailing the written-record fix](110-detailing-the-written-record-fix.md): items 2 and 11: the coder Task also makes `log` and `release` refuse hand edits; the fix locks each store's index in `common`; `reindex` is the repair; finding 13's "Why the Run ended." is `outcome`'s description.
+
 Grilled with the human on 2026-11-27. This ticket details 108 item 9. It amends [Detailing the grilling adaptation](106-detailing-the-grilling-adaptation.md) item 7, [Detailing the setup, wayfinder and prototype adaptation](107-detailing-the-setup-wayfinder-and-prototype-adaptation.md) items 3, 4, 6 and 7, and 108 item 3. No new term, no ADR. The numbers below are the report's findings and proposals.
 
 1. **Everything concrete is fixed before the migration.** After the migration, this repository's own sessions run the adapted skills every day. Every follow-up with a concrete change (1, 4–17, 18, 19) therefore becomes a p2b Task that T-0047 depends on. T-0048 only checks that they were made. Follow-up 2 needs no further change: 060's Question already carries 108's reading of "one wayfinder session" as one sitting of several sessions. Follow-up 3 needs no action. A later test chart, or the migration's sessions, plans the steering for the kinds that charting does not produce by itself.
