@@ -3,10 +3,10 @@ id: T-01M8EA63Z7HF0KPP71JB49EZ7P
 handle: T-0060
 type: task
 title: Keep the written record in step with the file
-status: open
-revision: 2
+status: done
+revision: 4
 created: 2026-11-27T10:52:58.235081500Z
-updated: 2026-11-27T11:16:47.559276500Z
+updated: 2026-11-27T11:31:59.721691500Z
 author: agent:meta
 refs:
   - id: T-01M841Q0G48G586BTY092HY2CY
@@ -55,3 +55,7 @@ The outputs are the roadmap openapi and `common`'s `DocumentStore.java`. If the 
 
 - 2026-11-27T10:52:58.215080100Z r1 agent:meta — created
 - 2026-11-27T11:16:47.559276500Z r2 agent:meta — updated inputs, outputs, description
+- 2026-11-27T11:22:55.772111500Z r3 agent:coder [open → in-progress] — started
+- 2026-11-27T11:26:10.295997100Z agent:coder — Read the evidence and the code. Reproduced in common's DocumentStoreTest: an index move refused once with a FileSystemException, a stale store's refresh, and a stale store's write each leave written at revision 1 behind a file at revision 2, as TICKET-0004 shows.
+- 2026-11-27T11:31:56.783234800Z agent:coder — Fixed in common: DocumentStore holds the index lock (Workspace.indexLock via TextFiles.lock) and reads the index anew for open, refresh and every write; NioTextFiles retries a move refused with a FileSystemException. log and release refuse hand edits; release and outcome speak of stopped work. mvn verify green.
+- 2026-11-27T11:31:59.719263700Z r4 agent:coder [in-progress → done] — finished: The index's written record stays in step with the file: common's DocumentStore locks each store's index (Workspace.indexLock through TextFiles.lock in NioTextFiles) and reads it anew for every open, refresh and write, NioTextFiles retries a move refused with a FileSystemException, at-roadmap log and release refuse hand edits, and release --help no longer speaks of a Run; an affected Workspace runs at-roadmap reindex, which drops every written record so hand-edit detection and new Pins resume with each Document's next write; reviewers should look at the reload on each write (one index read per write) and at the automatic expiry release in frontier/next/claim, which still writes over a hand edit.

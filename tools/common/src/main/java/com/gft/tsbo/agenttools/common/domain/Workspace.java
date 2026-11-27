@@ -24,6 +24,11 @@ public record Workspace(Path root) {
         return marker().resolve("index").resolve(name + ".json");
     }
 
+    /** The lock file of a Tool's index, e.g. {@code index/tasks.lock}, held while a store reads, changes and saves it. */
+    public Path indexLock(String name) {
+        return marker().resolve("index").resolve(name + ".lock");
+    }
+
     /** The Handles a Tool has deleted, one JSON object per line, e.g. {@code retired/tasks.jsonl}; never reused. */
     public Path retired(String name) {
         return marker().resolve("retired").resolve(name + ".jsonl");

@@ -34,6 +34,19 @@ public interface TextFiles {
     /** Size and modification time, which tell a cache whether to read the file again; empty when it does not exist. */
     Optional<Stamp> stamp(Path path);
 
+    /**
+     * Takes an exclusive lock on {@code path}, creating the file and its parent directories, and waits while another
+     * process or thread holds it. The thread holding it may take it again; it is free once every taking is closed.
+     */
+    Lock lock(Path path);
+
     record Stamp(long size, Instant modified) {
+    }
+
+    /** A lock {@link #lock} took; closing it gives it back. */
+    interface Lock extends AutoCloseable {
+
+        @Override
+        void close();
     }
 }

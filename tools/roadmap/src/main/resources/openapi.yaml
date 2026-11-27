@@ -385,7 +385,8 @@ paths:
       summary: Append a log entry to a ticket's or Map's History, renewing a claimed ticket's Lease; no revision bump.
       description: |
         A claimed ticket's Lease is renewed to now plus its kind's length, even when it has expired, so a long
-        session keeps its claim by logging each round. A frozen ticket or a reached Map takes no entries (exit 5).
+        session keeps its claim by logging each round. A frozen ticket, a reached Map or one with hand edits of
+        Tool fields takes no entries (exit 5).
         The Run is not checked; without --run the entry names the ticket's own.
       parameters:
         - name: document
@@ -406,17 +407,18 @@ paths:
     post:
       operationId: release
       tags: [at-roadmap]
-      summary: Return a claimed ticket to open after its Run ended without resolving it.
+      summary: Return a claimed ticket to open when its work stopped without resolving it.
       description: |
         aborted (cause outside the ticket) costs no attempt; failed counts one, without a limit. A ticket that is
-        not claimed is refused (exit 5), one claimed by another Run is a conflict (exit 4).
+        not claimed or has hand edits of Tool fields is refused (exit 5), one claimed by another Run is a conflict
+        (exit 4).
       parameters:
         - $ref: '#/components/parameters/Ticket'
         - $ref: '#/components/parameters/Run'
         - name: outcome
           in: query
           required: true
-          description: Why the Run ended.
+          description: Why the work stopped.
           schema: {type: string, enum: [aborted, failed]}
         - name: reason
           in: query

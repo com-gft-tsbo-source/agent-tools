@@ -438,6 +438,21 @@ class ClaimCliTest extends RoadmapFixture {
 
             assertEquals(5, fails("reached", "log", m, "--message", "Late."));
         }
+
+        @Test
+        void refusesHandEditsOfToolFieldsAndKeepsThemVisible() throws IOException {
+            var m = map("Parser");
+            var a = ticket(m, "grilling", "Grammar");
+            var path = file(a);
+            Files.writeString(path, Files.readString(path).replace("revision: 1", "revision: 2"));
+            var edited = Files.readString(path);
+
+            assertEquals(5, fails("hand edits of Tool fields: revision (recorded '1')", "log", a, "--message",
+                    "Round 1."));
+
+            assertEquals(edited, Files.readString(path));
+            assertEquals(5, fails("hand edits of Tool fields", "log", a, "--message", "Round 1."));
+        }
     }
 
     @Nested
@@ -472,6 +487,21 @@ class ClaimCliTest extends RoadmapFixture {
             assertEquals(5, fails("not claimed", "release", a, "--outcome", "aborted"));
             claim(a, "--run", "RUN-0001");
             assertEquals(4, fails("RUN-0001", "release", a, "--outcome", "aborted", "--run", "RUN-0002"));
+        }
+
+        @Test
+        void refusesHandEditsOfToolFields() throws IOException {
+            var m = map("Parser");
+            var a = ticket(m, "grilling", "Grammar");
+            claim(a, "--run", "RUN-0001");
+            var path = file(a);
+            Files.writeString(path, Files.readString(path).replace("revision: 2", "revision: 3"));
+            var edited = Files.readString(path);
+
+            assertEquals(5, fails("hand edits of Tool fields: revision (recorded '2')", "release", a, "--outcome",
+                    "aborted", "--run", "RUN-0001"));
+
+            assertEquals(edited, Files.readString(path));
         }
 
         @Test

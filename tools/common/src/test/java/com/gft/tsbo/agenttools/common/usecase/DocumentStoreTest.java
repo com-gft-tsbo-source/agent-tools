@@ -25,8 +25,10 @@ import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -58,7 +61,7 @@ class DocumentStoreTest {
 
     private Workspace workspace;
     private Path installation;
-    private final NioTextFiles files = new NioTextFiles();
+    private NioTextFiles files = new NioTextFiles();
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-11T09:00:00Z"), ZoneOffset.UTC);
@@ -491,6 +494,76 @@ class DocumentStoreTest {
 
             assertEquals(List.of(new DocumentStore.Skipped("notes/NOTE-0001-twin.md",
                     "duplicate Handle NOTE-0001, also used by notes/NOTE-0001-one.md.")), skipped);
+        }
+    }
+
+    /** The written state stays in step with the file however other processes and the file system interfere. */
+    @Nested
+    class KeepingTheWrittenRecord {
+
+        private Optional<DocumentStore.HandEdit> handEditSeenAfresh() {
+            var fresh = store();
+            return fresh.handEdit(fresh.read("NOTE-0001"));
+        }
+
+        @Test
+        void aMoveOfTheIndexRefusedForAMomentStillRecordsTheWrite() {
+            createNote(store(), "One");
+            var index = workspace.index("notes");
+            var refusals = new AtomicInteger(2);
+            files = new NioTextFiles((source, target) -> {
+                if (target.equals(index) && refusals.getAndDecrement() > 0) {
+                    throw new FileSystemException(target.toString(), null,
+                            "The process cannot access the file because it is being used by another process");
+                }
+                Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            });
+
+            store().update("NOTE-0001", 1, doc -> withField(doc, "summary", "s"));
+
+            assertEquals(Optional.of(new DocumentStore.HandEdit(false, Map.of())), handEditSeenAfresh());
+        }
+
+        @Test
+        void aRefreshOfAStoreOpenedBeforeAnotherWroteKeepsTheNewRecord() {
+            createNote(store(), "One");
+            var stale = store();
+            stale.index();
+            store().update("NOTE-0001", 1, doc -> withField(doc, "summary", "s"));
+
+            stale.refresh();
+
+            assertEquals(Optional.of(new DocumentStore.HandEdit(false, Map.of())), handEditSeenAfresh());
+        }
+
+        @Test
+        void aWriteOfAStoreOpenedBeforeAnotherWroteKeepsTheOthersRecord() {
+            var store = store();
+            createNote(store, "One");
+            createNote(store, "Two");
+            var stale = store();
+            stale.index();
+            store().update("NOTE-0001", 1, doc -> withField(doc, "summary", "s"));
+
+            stale.update("NOTE-0002", 1, doc -> withField(doc, "summary", "t"));
+
+            assertEquals(Optional.of(new DocumentStore.HandEdit(false, Map.of())), handEditSeenAfresh());
+            assertEquals(2L, store().read("NOTE-0001").revision());
+        }
+
+        @Test
+        void aHandEditMadeMeanwhileIsStillToldApart() throws IOException {
+            var store = store();
+            createNote(store, "One");
+            createNote(store, "Two");
+            var stale = store();
+            stale.index();
+            var path = workspace.root().resolve("notes/NOTE-0001-one.md");
+            Files.writeString(path, Files.readString(path).replace("revision: 1", "revision: 2"));
+
+            stale.update("NOTE-0002", 1, doc -> withField(doc, "summary", "t"));
+
+            assertEquals(Map.of("revision", 1L), handEditSeenAfresh().orElseThrow().toolFields());
         }
     }
 
