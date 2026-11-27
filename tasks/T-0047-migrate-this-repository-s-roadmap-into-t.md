@@ -4,9 +4,9 @@ handle: T-0047
 type: task
 title: Migrate this repository's Roadmap into the roadmap store
 status: open
-revision: 4
+revision: 5
 created: 2026-11-23T11:12:32.145738800Z
-updated: 2026-11-27T10:53:48.159602700Z
+updated: 2026-11-27T12:45:32.363697900Z
 author: agent:meta
 refs:
   - id: T-01M8BTSX7V6PJ193GTDTFCJTTJ
@@ -35,6 +35,8 @@ inputs:
     glob: architecture/roadmap/tickets/076-detailing-p2b.md
   - name: import
     glob: architecture/roadmap/tickets/099-detailing-the-roadmap-import.md
+  - name: this
+    glob: architecture/roadmap/tickets/113-detailing-the-roadmap-migration.md
   - name: roadmap
     glob: architecture/roadmap/tickets/047-the-build-roadmap-as-documents.md
   - name: adr-move
@@ -43,20 +45,24 @@ inputs:
     glob: architecture/roadmap/phase-2b-roadmap.md
   - name: follow-ups
     glob: architecture/roadmap/tickets/109-detailing-the-test-chart-follow-ups.md
+  - name: tracker-doc
+    glob: plugins/core/skills/setup-matt-pocock-skills/issue-tracker-agent-tools.md
 outputs:
-  - path: architecture/CLAUDE.md
   - path: CLAUDE.md
+  - path: architecture/CLAUDE.md
+  - path: roadmap/map/MAP-0001-roadmap-of-agent-tools.md
+  - path: docs/agents/issue-tracker.md
 rework: 0
 attempts: 0
 blockers: []
 ---
-Import `architecture/roadmap/map.md` and `architecture/roadmap/tickets/` into `roadmap/` with `at-wayfinder import architecture/roadmap/map.md --dialect frontmatter --driver human --title "Roadmap of agent-tools"`, first with `--dry-run`, as [Detailing P2b](architecture/roadmap/tickets/076-detailing-p2b.md) items 9-13 (input `decision`) and [Detailing the roadmap import](architecture/roadmap/tickets/099-detailing-the-roadmap-import.md) (input `import`) decide. A resolved ticket without a line in Decisions so far is refused: add the missing line to the old map first. Then:
+Import `architecture/roadmap/map.md` and `architecture/roadmap/tickets/` into `roadmap/` with `at-wayfinder import architecture/roadmap/map.md --dialect frontmatter --driver human --title "Roadmap of agent-tools"`, first with `--dry-run`, as [Detailing P2b](architecture/roadmap/tickets/076-detailing-p2b.md) items 9-13 (input `decision`), [Detailing the roadmap import](architecture/roadmap/tickets/099-detailing-the-roadmap-import.md) (input `import`) and [Detailing the roadmap migration](architecture/roadmap/tickets/113-detailing-the-roadmap-migration.md) (input `this`) decide. A dry run on 2026-11-27 was clean (111 tickets, 103 resolved and 8 open, `MAP-0001`, no warnings, nothing renumbered); tickets resolved since then add to that. A resolved ticket without a line in Decisions so far is refused: add the missing line to the old map first. Then:
 
 - Check that links in the imported bodies are relative to their own files, as 109 item 7 decides, and that `NNN` became `TICKET-0NNN`, that the import reported no `warnings` you cannot explain, that every ticket has its `part-of` ref, that `at-roadmap lint` is clean and that `show` of the Map reads well with `--format md`.
 - Propose a new Destination from [The Build Roadmap as Documents](architecture/roadmap/tickets/047-the-build-roadmap-as-documents.md) item 13 (input `roadmap`) and write it with `update --revision`; the human edits or accepts it at review.
-- Switch the tracker section of `architecture/CLAUDE.md`, and the 'Changing a decision' section and step 3 of 'Detail T-NNNN' in CLAUDE.md, to `at-roadmap` and `agent-tools-core:wayfinder`.
-- The gate of item 12, before deleting anything: (a) ask the human to install `agent-tools-core` as `architecture/README.md` describes (the local marketplace through `/plugin`, the plugin at local scope) and wait for the confirmation; (b) the switch above is written; (c) run a check session `/agent-tools-core:wayfinder <MAP>` with the Map only on this repository: it must tend the map ([Detailing the test chart's follow-ups](architecture/roadmap/tickets/109-detailing-the-test-chart-follow-ups.md) item 5), show the migrated Map and its frontier and claim nothing; then show one ticket with `ticket show`. If one fails, raise a Blocker and delete nothing.
-- Only then delete `architecture/roadmap/map.md` and `architecture/roadmap/tickets/`, and update the links in every active file (CLAUDE.md, `architecture/*`, the phase files, `tools/CLAUDE.md`, `WHITELIST.md`, and the descriptions and inputs of open Tasks, the P2b review and close Tasks among them); frozen ADRs, Review Reports and done Tasks keep theirs.
+- Switch the tracker conventions as 113 item 5 decides, taking the exact command spellings from the tracker doc (input `tracker-doc`). In `architecture/CLAUDE.md`, the tracker section says that the Roadmap is `MAP-0001` in `roadmap/`, written only through `at-roadmap`, never by hand; it points to `docs/agents/issue-tracker.md` rather than restating it; an amendment is an `amends` ref of the amending ticket, resolved bodies stay untouched and `show` computes the "Amended by" line; there is no hand-written map line, Decisions so far is generated; "Resolving a ticket also updates the destination files" stays. In CLAUDE.md, "Changing a decision" opens `/agent-tools-core:wayfinder MAP-0001` to tend the map and add a ticket, and step 3 of "Detail T-NNNN" creates a `grilling` ticket on MAP-0001 with `at-roadmap`, claims it and resolves it with its Resolution, `gist` and `amends` refs, and updates the phase file as before.
+- The gate of 076 item 12, before deleting anything, in the order of 113 item 2. Once the switch above is written, ask the human in one request to (a) install `agent-tools-core` as `architecture/README.md` describes (the local marketplace through `/plugin`, the plugin at local scope), run `/agent-tools-core:setup-matt-pocock-skills` in this repository and accept its drafts (it writes `docs/agents/issue-tracker.md`, `docs/agents/domain.md` and the `## Agent skills` block in CLAUDE.md), and (c) run the check session `/agent-tools-core:wayfinder MAP-0001` in a fresh Claude Code session: it must tend the map ([Detailing the test chart's follow-ups](architecture/roadmap/tickets/109-detailing-the-test-chart-follow-ups.md) item 5), show the migrated Map and its frontier and claim nothing. Both skills are the human's to call. Wait for the confirmation in your session; no Blocker for waiting. Then reconcile setup's `## Agent skills` block with your switched sections so nothing is said twice, check that `at-doc lint` stays clean with `docs/agents/` in the doc store's directory, show one ticket with `at-roadmap ticket show` and verify through `at-roadmap` that no ticket is claimed. If one step fails, raise a Blocker and delete nothing.
+- Only then delete `architecture/roadmap/map.md` and `architecture/roadmap/tickets/`, and update the links in every active file as 113 items 3 and 4 decide: CLAUDE.md, `architecture/*`, the phase files, `tools/CLAUDE.md`, `WHITELIST.md`, `research/legacy-transformation-method.md`, the Group descriptions (G-0002 names "058, 059 and 076"; G-0001 if it links tickets), and the descriptions and inputs of open Tasks (T-0048, T-0049 and T-0059 among them). Links become relative Markdown paths to `roadmap/ticket/TICKET-0NNN-<slug>.md`, the path the import reports, keeping their text; open Tasks' inputs become globs such as `roadmap/ticket/TICKET-0076-*.md`, since an input by `id` resolves only Documents of the doc store. Bare numbers in prose, such as "076 item 12", stay. Frozen, keeping their links: `architecture/roadmap/reviews/*`, everything in `docs/` (ADRs, Review Reports), done Tasks, this Task's own description and inputs, and test code and fixtures. Phase files and `reviews/` stay in `architecture/roadmap/`. Afterwards no active file links to the old paths (phase "done when" 7).
 
 No code changes; the `wayfinder` Tool stays after the migration. If the import falls short, raise a Blocker rather than editing the store by hand.
 
@@ -66,3 +72,4 @@ No code changes; the `wayfinder` Tool stays after the migration. If the import f
 - 2026-11-26T11:46:02.348490500Z r2 agent:meta — updated description, inputs, depends-on
 - 2026-11-26T13:00:58.470959100Z r3 agent:meta — updated description
 - 2026-11-27T10:53:48.159218600Z r4 agent:meta — updated description, inputs, depends-on
+- 2026-11-27T12:45:32.361585900Z r5 agent:meta — updated description, inputs, outputs
