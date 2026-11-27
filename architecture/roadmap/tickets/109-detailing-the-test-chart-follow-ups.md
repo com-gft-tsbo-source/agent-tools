@@ -13,6 +13,8 @@ The [P2b test chart](../reviews/p2b-test-chart.md) of T-0046 found 19 things tha
 
 ## Resolution
 
+> Amended by [Detailing the wayfinder invocation](111-detailing-the-wayfinder-invocation.md): item 5: a call without argument tends the Map `next` returns, else the first active Map, and stops on 11; a ticket alone names its Map; `next` claims before the Map is loaded; on 10 wayfinder names tending and `reach`; tending always grills with the Map as subject and fires no research subagents.
+
 > Amended by [Detailing the written-record fix](110-detailing-the-written-record-fix.md): items 2 and 11: the coder Task also makes `log` and `release` refuse hand edits; the fix locks each store's index in `common`; `reindex` is the repair; finding 13's "Why the Run ended." is `outcome`'s description.
 
 Grilled with the human on 2026-11-27. This ticket details 108 item 9. It amends [Detailing the grilling adaptation](106-detailing-the-grilling-adaptation.md) item 7, [Detailing the setup, wayfinder and prototype adaptation](107-detailing-the-setup-wayfinder-and-prototype-adaptation.md) items 3, 4, 6 and 7, and 108 item 3. No new term, no ADR. The numbers below are the report's findings and proposals.
