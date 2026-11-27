@@ -1,5 +1,5 @@
 diff --git a/SKILL.md b/SKILL.md
-index a004450..b4c66b0 100644
+index a004450..6ac37c3 100644
 --- a/SKILL.md
 +++ b/SKILL.md
 @@ -23,4 +23,4 @@ ## Rules that apply to both
@@ -7,4 +7,4 @@ index a004450..b4c66b0 100644
  4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
  5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
 -6. **Capture it when done.** Fold any validated decision into the real code, then capture the prototype itself as a **primary source**: commit it to a throwaway branch, out of main, and leave a context pointer to that branch on the implementation issue. Capture the answer too (the verdict and the question it settled) in the issue or a commit. The main branch keeps only the validated decision.
-+6. **Capture it when done.** Capture the prototype itself as a **primary source**, without a commit or a branch: it stays where rule 1 put it in the agent-tools Workspace, marked as a prototype, or in a scratch directory outside the Workspace when the user wants the Workspace untouched; ask which before you build it. Capture the answer too (the verdict and the question it settled) in the ticket's resolution, linking the prototype by its path relative to the Workspace root; without a ticket, give both in your final message. The decision lives in that resolution, not in the real code. Deleting the prototype is the user's call.
++6. **Capture it when done.** Capture the prototype itself as a **primary source**, without a commit or a branch: it stays where rule 1 put it in the agent-tools Workspace, marked as a prototype, or in a scratch directory outside the Workspace when the user wants the Workspace untouched; ask which before you build it. Capture the answer too (the verdict and the question it settled) in the ticket's resolution, linking the prototype by its path relative to the ticket's file; without a ticket, give both in your final message. The decision lives in that resolution, not in the real code. Deleting the prototype is the user's call.

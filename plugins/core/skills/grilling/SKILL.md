@@ -25,7 +25,7 @@ Word each question so "yes" accepts your recommended answer.
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
+Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the Workspace, dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Look outside the Workspace (other projects, the user's home, installed toolchains) only with the user's consent. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
 
@@ -38,6 +38,7 @@ The caller (the user, or an agent that needs the human's decisions) passes:
 - the **subject**: the Handle of what the session works on, a ticket, Map, Task, Group or Set; none only for a free-standing idea;
 - the **purpose**: what the session is for, such as detail, structure, build the roadmap, work the ticket;
 - the **Run**, if the caller has one;
+- the **author**, if the caller hands over its own (wayfinder does);
 - the **frame**: the inputs that already decide things, such as the phase file, tickets and ADRs.
 
 Before the first round, read the subject (`at-roadmap ticket show` or `at-roadmap show` for a ticket or Map; `at-task show`, `at-task group show` or `at-task list` for a Task, Group or Set) and the frame, and take what they decide as settled. If something essential is missing, such as the purpose of a given Handle, ask for it once, before the first round.
@@ -52,7 +53,7 @@ A ticket or a Map keeps the session in its History, so a broken-off session can 
 - **One entry per round**, as soon as the user has answered: `at-roadmap log <Handle> --message "Round N: Q1 <title> — <answer>; Q2 <title> — deferred; Parked: <point>"`. Each entry is a single line; `log` joins the lines of a message.
 - **A closing entry** when the user confirms the shared understanding, repeating the parked points.
 - Pass `--run <Run>` only when the caller named a Run.
-- Keep the `AGENT_TOOLS_COMMON_AUTHOR` the session has set; if none is set, set `AGENT_TOOLS_COMMON_AUTHOR=agent:griller` for every call.
+- Set `AGENT_TOOLS_COMMON_AUTHOR` for every call to the author the caller handed over; without one, keep the session's; if none is set, use `agent:griller`.
 - Never claim, resolve or release the ticket: that is the caller's or the user's. An unclaimed ticket is still logged. If `log` refuses with exit 5 (a frozen ticket, a reached Map), say so and record nothing more.
 
 ## Outside the subject

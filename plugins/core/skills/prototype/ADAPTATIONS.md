@@ -11,3 +11,7 @@ Only step 6 is adapted in this phase (ticket 076 item 4, Detailing P2b; ticket 1
 - **"Fold any validated decision into the real code" is dropped**: the decision lives in the resolution. Why: a prototype ticket decides; building the decision is later work.
 - **Deleting the prototype is the user's call.** Why: the skill cannot know when the prototype has served its purpose.
 - **`agents/openai.yaml`** stays unchanged.
+
+## Fixes from the P2b test chart (ticket 109 item 7; ticket 112)
+
+- **The prototype is linked by its path relative to the ticket's file**, not the Workspace root. This replaces the link in the entry "The answer goes into the ticket's resolution" above. Why: one link convention for bodies in the store, as its generated lines use; a link relative to the Workspace root breaks where the ticket is read (finding 8).
