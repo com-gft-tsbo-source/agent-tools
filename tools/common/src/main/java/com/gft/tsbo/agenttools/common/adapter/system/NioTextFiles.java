@@ -4,22 +4,45 @@ import com.gft.tsbo.agenttools.common.port.TextFiles;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.time.Instant;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Stream;
 
 /** Text files on the local file system, UTF-8. */
 public final class NioTextFiles implements TextFiles {
+
+    /** Replaces a file by another, as {@link Files#move} does; a test makes it fail. */
+    @FunctionalInterface
+    public interface Mover {
+        void move(Path source, Path target) throws IOException;
+    }
+
+    private final Mover mover;
+
+    public NioTextFiles() {
+        this((source, target) -> Files.move(source, target, StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE));
+    }
+
+    public NioTextFiles(Mover mover) {
+        this.mover = mover;
+    }
 
     @Override
     public boolean isDirectory(Path path) {
@@ -52,14 +75,16 @@ public final class NioTextFiles implements TextFiles {
 
     /**
      * Replaces {@code target} atomically. On Windows a virus scanner or indexer may hold the target for a moment,
-     * which refuses the replace; a few short retries ride that out.
+     * which refuses the replace as denied access or as a sharing violation; a few short retries ride that out.
      */
-    private static void move(Path source, Path target) throws IOException {
+    private void move(Path source, Path target) throws IOException {
         for (int attempt = 1; ; attempt++) {
             try {
-                Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                mover.move(source, target);
                 return;
-            } catch (AccessDeniedException e) {
+            } catch (NoSuchFileException | AtomicMoveNotSupportedException e) {
+                throw e;
+            } catch (FileSystemException e) {
                 if (attempt == 10) {
                     throw e;
                 }
@@ -125,6 +150,46 @@ public final class NioTextFiles implements TextFiles {
             return Optional.empty();
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the attributes of " + path, e);
+        }
+    }
+
+    /** The locks of this JVM by file: each is taken from the system once, its holding thread counted by {@code thread}. */
+    private static final Map<Path, Held> HELD = new ConcurrentHashMap<>();
+
+    private static final class Held {
+        private final ReentrantLock thread = new ReentrantLock();
+        private FileChannel channel;
+    }
+
+    @Override
+    public Lock lock(Path path) {
+        var file = path.toAbsolutePath().normalize();
+        var held = HELD.computeIfAbsent(file, f -> new Held());
+        held.thread.lock();
+        if (held.thread.getHoldCount() == 1) {
+            try {
+                Files.createDirectories(file.getParent());
+                held.channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                held.channel.lock();
+            } catch (IOException e) {
+                release(held);
+                throw new UncheckedIOException("Cannot lock " + path, e);
+            }
+        }
+        return () -> release(held);
+    }
+
+    /** Gives one taking back; the last one closes the channel, which frees the system's lock. */
+    private static void release(Held held) {
+        try {
+            if (held.thread.getHoldCount() == 1 && held.channel != null) {
+                held.channel.close();
+                held.channel = null;
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot unlock a file", e);
+        } finally {
+            held.thread.unlock();
         }
     }
 

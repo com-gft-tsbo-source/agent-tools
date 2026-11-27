@@ -166,6 +166,25 @@ class LintCliTest extends RoadmapFixture {
                 "x"));
     }
 
+    /** A written record behind its file, as a lost index save leaves it (TICKET-0004 of the P2b test chart). */
+    @Test
+    void reindexRepairsAWrittenRecordBehindItsFile() throws IOException {
+        var t = ticket(map, "grilling", "A");
+        var index = ws.resolve(".agent-tools/index/roadmap.json");
+        var before = Files.readString(index);
+        ok("ticket", "update", t, "--revision", "1", "--title", "B");
+        Files.writeString(index, before);
+
+        assertIssue("error " + t + ": hand edit of Tool fields: revision (recorded '1')", issues());
+        assertEquals(5, fails("hand edits of Tool fields", "ticket", "update", t, "--revision", "2", "--title",
+                "C"));
+
+        ok("reindex");
+
+        assertEquals(List.of(), issues());
+        assertEquals(3L, ok("ticket", "update", t, "--revision", "2", "--title", "C").get("revision"));
+    }
+
     @Test
     void exitsFiveWithTheReportInTheRequestedFormat() throws IOException {
         var t = ticket(map, "research", "A");

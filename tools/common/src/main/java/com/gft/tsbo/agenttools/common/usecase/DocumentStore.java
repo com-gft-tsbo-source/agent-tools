@@ -38,6 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.random.RandomGenerator;
 import java.util.stream.Stream;
@@ -49,7 +50,9 @@ import java.util.stream.Stream;
  * the body's link definitions and validates the frontmatter against its type; a violation rejects the write (exit
  * 5). A Document with a lifecycle also keeps {@code content-revision}, the revision of its last content write.
  * Every write records the Document's written state in its index entry, so {@link #handEdit} can tell hand edits
- * apart. What is particular to the Tool comes from its {@link StorePolicy}.
+ * apart. Opening, refreshing and every write hold the index's lock and read the index anew from its file first, so
+ * no process saves an index older than what another one saved. What is particular to the Tool comes from its
+ * {@link StorePolicy}.
  */
 public final class DocumentStore {
 
@@ -118,6 +121,8 @@ public final class DocumentStore {
     private final References references;
     private DocumentIndex index;
     private Reindexed opened;
+    /** How often this instance holds the index's lock now; the outermost taking reads the index anew. */
+    private int locked;
 
     /**
      * @param indexName   e.g. {@code notes} for {@code .agent-tools/index/notes.json}
@@ -201,9 +206,31 @@ public final class DocumentStore {
      */
     public DocumentIndex index() {
         if (index == null) {
-            opened = open();
+            locked(() -> {
+                if (index == null) {
+                    opened = open();
+                }
+                return null;
+            });
         }
         return index;
+    }
+
+    /**
+     * Runs {@code work} under the index's lock. The outermost taking drops the index read before, so the work reads
+     * it anew from its file: another process may have saved it since.
+     */
+    private <T> T locked(Supplier<T> work) {
+        try (var lock = files.lock(workspace.indexLock(indexName))) {
+            if (locked++ == 0) {
+                index = null;
+            }
+            try {
+                return work.get();
+            } finally {
+                locked--;
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -224,11 +251,13 @@ public final class DocumentStore {
      * {@code handle} gets it in the index when it resolves, never in its file.
      */
     public Reindexed reindex() {
-        var scanned = scan(directories);
-        index = scanned.index();
-        fillHandles();
-        saveIndex();
-        return scanned;
+        return locked(() -> {
+            var scanned = scan(directories);
+            index = scanned.index();
+            fillHandles();
+            saveIndex();
+            return scanned;
+        });
     }
 
     /** {@link #reindex} without asking any owner: the index of a store opened without one. */
@@ -299,7 +328,10 @@ public final class DocumentStore {
             index();
             return opened;
         }
-        return update();
+        return locked(() -> {
+            opened = open();
+            return opened;
+        });
     }
 
     private Reindexed update() {
@@ -391,6 +423,10 @@ public final class DocumentStore {
      * revision (e.g. a log entry). The rules are still checked.
      */
     public Stored amend(String idOrHandle, UnaryOperator<Document> change) {
+        return locked(() -> amendLocked(idOrHandle, change));
+    }
+
+    private Stored amendLocked(String idOrHandle, UnaryOperator<Document> change) {
         var stored = read(idOrHandle);
         var changed = change.apply(stored.document());
         var fm = new LinkedHashMap<>(changed.frontmatter());
@@ -438,6 +474,10 @@ public final class DocumentStore {
     }
 
     private Stored create(NewDocument spec, Handle handle, Set<String> previousRefs) {
+        return locked(() -> createLocked(spec, handle, previousRefs));
+    }
+
+    private Stored createLocked(NewDocument spec, Handle handle, Set<String> previousRefs) {
         var type = type(spec);
         if (handle == null) {
             handle = nextHandle(type.prefix(), List.of());
@@ -479,6 +519,10 @@ public final class DocumentStore {
      *                       rules, as {@link #check} names them; nothing is written then
      */
     public List<Stored> createAll(List<Creation> creations) {
+        return locked(() -> createAllLocked(creations));
+    }
+
+    private List<Stored> createAllLocked(List<Creation> creations) {
         var prepared = prepare(creations);
         var broken = new ArrayList<Object>();
         for (var p : prepared) {
@@ -595,6 +639,10 @@ public final class DocumentStore {
      * @throws ToolException conflict (exit 4) on a stale revision, rejected (exit 5) on broken rules
      */
     public Stored update(String idOrHandle, long expectedRevision, UnaryOperator<Document> change) {
+        return locked(() -> updateLocked(idOrHandle, expectedRevision, change));
+    }
+
+    private Stored updateLocked(String idOrHandle, long expectedRevision, UnaryOperator<Document> change) {
         var stored = read(idOrHandle);
         Revisions.require(stored.entry().handle(), stored.revision(), expectedRevision);
         var changed = change.apply(stored.document());
@@ -772,6 +820,13 @@ public final class DocumentStore {
      * checks that nothing still refers to the Document.
      */
     public void delete(String idOrHandle, String author) {
+        locked(() -> {
+            deleteLocked(idOrHandle, author);
+            return null;
+        });
+    }
+
+    private void deleteLocked(String idOrHandle, String author) {
         var entry = read(idOrHandle).entry();
         files.delete(workspace.root().resolve(entry.path()));
         index().remove(entry.id());

@@ -227,7 +227,8 @@ public final class Claims {
      * Appends a log entry to a ticket's or Map's History without a revision bump; a claimed ticket's Lease is
      * renewed to now plus its kind's length, expired or not.
      *
-     * @throws ToolException usage (exit 2) for an empty message; rejected (exit 5) for a frozen ticket or Map
+     * @throws ToolException usage (exit 2) for an empty message; rejected (exit 5) for a frozen ticket or Map, or
+     *                       one with hand edits of Tool fields
      */
     public Map<String, Object> log(String ref, String message, String run) {
         if (message == null || message.isBlank()) {
@@ -235,6 +236,7 @@ public final class Claims {
         }
         var stored = writes.store().read(ref);
         var handle = stored.entry().handle().toString();
+        writes.refuseToolFieldEdits(stored);
         var fm = stored.document().frontmatter();
         if (RoadmapPolicy.frozen(fm)) {
             throw new ToolException(Problem.rejected(handle + " is " + fm.get("status")
@@ -258,11 +260,12 @@ public final class Claims {
      * a limit.
      *
      * @throws ToolException usage (exit 2) for another outcome or a Map; rejected (exit 5) for a ticket that is not
-     *                       claimed; conflict (exit 4) for another Run
+     *                       claimed or has hand edits of Tool fields; conflict (exit 4) for another Run
      */
     public Map<String, Object> release(String ticket, String run, String outcome, String reason) {
         Lease.requireOutcome(outcome);
         var stored = writes.read(ticket, RoadmapPolicy.TICKET, "release", "show");
+        writes.refuseToolFieldEdits(stored);
         LEASE.checkRelease(stored.entry().handle().toString(), stored.document().frontmatter(), run);
         return writes.written(releaseNow(stored, outcome, reason == null ? "no reason given" : reason));
     }
