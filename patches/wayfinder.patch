@@ -1,5 +1,5 @@
 diff --git a/SKILL.md b/SKILL.md
-index 975d6bf..da17e3c 100644
+index 975d6bf..4de8641 100644
 --- a/SKILL.md
 +++ b/SKILL.md
 @@ -18,11 +18,11 @@ ## Refer by name
@@ -16,7 +16,7 @@ index 975d6bf..da17e3c 100644
  
  ### The map body
  
-@@ -62,11 +62,11 @@ ## Question
+@@ -62,21 +62,21 @@ ## Question
  <the decision or investigation this ticket resolves>
  ```
  
@@ -29,9 +29,10 @@ index 975d6bf..da17e3c 100644
 -Blocking uses the tracker's **native** dependency relationship: essential because it renders the frontier _visually_ in the tracker's own UI, so the human sees what's takeable without opening the map. Only a tracker that lacks native blocking falls back to a body convention. A ticket is **unblocked** when every ticket blocking it is closed; the **frontier** is the open, unblocked, unclaimed children, the edge of the known.
 +Blocking uses the tracker's **native** dependency relationship, never a body convention: the tracker's graph of the map renders the frontier _visually_, so the human sees what's takeable without opening the map. A ticket is **unblocked** when every ticket blocking it is closed; the **frontier** is the open, unblocked, unclaimed children, the edge of the known.
  
- The answer isn't part of the body; it's recorded on resolution (see [Work through the map](#work-through-the-map)). Assets created while resolving a ticket are linked from the issue, not pasted in.
+-The answer isn't part of the body; it's recorded on resolution (see [Work through the map](#work-through-the-map)). Assets created while resolving a ticket are linked from the issue, not pasted in.
++The answer isn't part of the body; it's recorded on resolution (see [Work through the map](#work-through-the-map)). Assets created while resolving a ticket are linked from the issue, by a path relative to the ticket's file, not pasted in.
  
-@@ -74,9 +74,9 @@ ## Ticket Types
+ ## Ticket Types
  
  Every ticket is either **HITL** (human in the loop, worked _with_ a human who speaks for themselves) or **AFK**, driven by the agent alone. A HITL ticket only resolves through that live exchange; the agent never stands in for the human's side of it (a grilling agent that answers its own questions has broken this).
  
@@ -44,7 +45,7 @@ index 975d6bf..da17e3c 100644
  - **Task** (HITL or AFK): Manual work that must happen before a _decision_ can be made: nothing to decide, prototype, or research, but the discussion is blocked until it's done. Signing up for a service so its API can be judged, provisioning access, moving data so its shape can be seen. This is the one type that _does_ rather than decides, and it earns its place by unblocking a decision, not by delivering the destination. The agent drives it alone where it can (AFK); otherwise it hands the human a precise checklist (HITL). Resolved when the work is done; the answer records what was done and any resulting facts (credentials location, new URLs, row counts) later tickets depend on.
  
  ## Fog of war
-@@ -98,31 +98,76 @@ ## Out of scope
+@@ -98,31 +98,77 @@ ## Out of scope
  
  Out-of-scope work never graduates (the frontier stops at the destination), so it returns only if the destination is redrawn, and then as a fresh effort, not a resumption.
  
@@ -68,11 +69,12 @@ index 975d6bf..da17e3c 100644
 +1. **Name the destination.** Call the Skill tool twice, for "agent-tools-core:grilling" and "agent-tools-core:domain-modeling", to pin down what this map is finding its way to: the spec, decision, or change. The destination fixes the scope, so it's settled first.
  2. **Map the frontier.** Grill again, **breadth-first** this time: fan out across the whole space rather than deep on any one thread, surfacing the open decisions and the first steps takeable now. **If this surfaces no fog** (the way to the destination is already clear, the whole journey small enough for one session), you don't need a map. Stop and ask the user how they'd like to proceed.
 -3. **Create the map** (label `wayfinder:map`): Destination and Notes filled in, Decisions-so-far empty, the fog sketched into **Not yet specified**.
-+3. **Create the map**: Destination and Notes filled in, Decisions-so-far empty, the fog sketched into **Not yet specified**. Grilling in steps 1 and 2 had no map to record on, so log one entry on the new map with the decisions that named the destination and the points grilling parked, and place those points (see [Parked points](#parked-points)).
++3. **Create the map**: Destination and Notes filled in, Decisions-so-far empty, the fog sketched into **Not yet specified**. Grilling in steps 1 and 2 had no map to record on, so log one entry on the new map with the decisions that named the destination and the points grilling parked, and place those points (see [Parked points](#parked-points)). What steps 1 and 2 ruled beyond the destination is a decision, not a parked point: write each as a line in **Out of scope** (the tracker's `update --out-of-scope`), not only into that entry.
  4. **Create the tickets you can specify now** as child issues of the map, then wire blocking edges in a **second pass** (issues need ids before they can reference each other). Write cross-references in that pass too, with real ids: a placeholder `#<n>` auto-links to an unrelated issue. Wiring sorts them into the frontier and the blocked; everything you can't yet specify stays in the fog: the **Not yet specified** section.
 -5. **Fire the research subagents.** For each `research` ticket you just created, spin up a subagent with a fresh context window that calls the Skill tool with "research" to resolve it in parallel, capturing its findings on a throwaway `research/<name>` branch with a context pointer from the ticket. Push the branch but open no PR: it is never merged.
+-6. Stop: charting is one session's work; it hand-resolves nothing.
 +5. **Fire the research subagents.** For each `research` ticket you just created, spin up a subagent with a fresh context window that calls the Skill tool with "agent-tools-core:research" to resolve it in parallel (see [Research tickets](#research-tickets)). It pushes no branch: its findings go into the ticket's resolution.
- 6. Stop: charting is one session's work; it hand-resolves nothing.
++6. Stop with the closing message (see [Research tickets](#research-tickets)): charting is one session's work; it hand-resolves nothing.
  
  ### Work through the map
  
@@ -103,7 +105,7 @@ index 975d6bf..da17e3c 100644
 +
 +## In an agent-tools Workspace
 +
-+The tracker is the Workspace's roadmap store, written through `at-roadmap` (from the `PATH` or the Workspace's `dist/bin`) as the tracker doc says. Keep the `AGENT_TOOLS_COMMON_AUTHOR` the session has set; if none is set, set `AGENT_TOOLS_COMMON_AUTHOR=agent:wayfinder` for every call. A session in Claude Code has no Run: claim, log and resolve without `--run`. A session that stops without resolving its ticket releases the claim (`release --outcome aborted` with the reason).
++The tracker is the Workspace's roadmap store, written through `at-roadmap` (from the `PATH` or the Workspace's `dist/bin`) as the tracker doc says. Keep the `AGENT_TOOLS_COMMON_AUTHOR` the session has set; if none is set, set `AGENT_TOOLS_COMMON_AUTHOR=agent:wayfinder` for every call. Research subagents act as `agent:researcher` instead (see [Research tickets](#research-tickets)). A session in Claude Code has no Run: claim, log and resolve without `--run`. A session that stops without resolving its ticket releases the claim (`release --outcome aborted` with the reason).
 +
 +### Handing over to grilling
 +
@@ -111,7 +113,8 @@ index 975d6bf..da17e3c 100644
 +
 +- the **subject**: the ticket's Handle, or the map's when the session tends it (see [Tend the map](#tend-the-map));
 +- the **purpose**: "work the ticket", or "build the roadmap" for the map;
-+- the **frame**: the map, the resolved tickets the ticket rests on (the gists the frontier lists) and whatever the map's Notes name.
++- the **frame**: the map, the resolved tickets the ticket rests on (the gists the frontier lists) and whatever the map's Notes name;
++- the **author**: this skill's own, the session's `AGENT_TOOLS_COMMON_AUTHOR` or else `agent:wayfinder`, so the subject's History reads as one actor.
 +
 +Grilling records each round on the subject itself; it never claims or resolves, that stays with this skill. While charting (steps 1 and 2) there is no map yet: grill without a subject, and log the outcome on the map once step 3 has created it.
 +
@@ -126,8 +129,8 @@ index 975d6bf..da17e3c 100644
 +
 +### Research tickets
 +
-+Each research subagent claims its own ticket, then resolves it through "agent-tools-core:research", which writes a Research Note (with a `derives-from` ref to the ticket) and submits it. The subagent then resolves the ticket with a short answer that links the Note in its text, and a gist; the ticket gets no ref of its own to the Note. Approving the Note is the human's: name the Notes awaiting approval in your closing message.
++The subagent's prompt names the ticket's Handle, says that the subagent is the research agent, and tells it to set `AGENT_TOOLS_COMMON_AUTHOR=agent:researcher` for every call, `at-roadmap` included, and not to log. Each research subagent claims its own ticket, then resolves it through "agent-tools-core:research", which writes a Research Note (with a `derives-from` ref to the ticket) and submits it. The subagent then resolves the ticket with a short answer that links the Note in its text, and a gist; the ticket gets no ref of its own to the Note. Approving the Note is the human's: in the message that ends the session, name each submitted Note with `at-doc approve <NOTE> --revision n`, and the research tickets whose subagent has not finished yet.
 +
 +### Logging and prototypes
 +
-+Grilling logs its own rounds. On a prototype or task ticket, log one line per round of the human's reactions or per step of the work, which also keeps the claim alive. A prototype stays in the Workspace or a scratch directory, never on a branch; the resolution links it.
++Grilling logs its own rounds. On a prototype or task ticket, log one line per round of the human's reactions or per step of the work, which also keeps the claim alive. A prototype or a task's files stay in the Workspace, or in a scratch directory on the human's word (ask before you build), never on a branch; the resolution links them.

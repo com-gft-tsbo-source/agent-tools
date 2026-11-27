@@ -3,10 +3,10 @@ id: T-01M8EA6ZPX19VRQR6NM2EFRGTH
 handle: T-0062
 type: task
 title: Fix the skills' wording from the test chart
-status: open
-revision: 2
+status: done
+revision: 4
 created: 2026-11-27T10:53:26.637960100Z
-updated: 2026-11-27T12:17:07.244774000Z
+updated: 2026-11-27T12:22:12.122769500Z
 author: agent:meta
 refs:
   - id: T-01M8EA6761NVQAG94S4S09Y06P
@@ -100,3 +100,9 @@ The finish summary lists each finding with the sentence that now covers it, and 
 
 - 2026-11-27T10:53:26.620144800Z r1 agent:meta — created
 - 2026-11-27T12:17:07.244774000Z r2 agent:meta — updated description, inputs
+- 2026-11-27T12:19:00.420216500Z r3 agent:author [open → in-progress] — started
+- 2026-11-27T12:22:00.285028400Z agent:author — Wayfinder: charting step 3 Out of scope lines, research subagent prompt (agent:researcher, no log, research agent), author handed to grilling, link base in the asset sentence, task files beside prototypes, closing message with at-doc approve.
+- 2026-11-27T12:22:02.644381500Z agent:author — Grilling: caller's author first, facts from the Workspace only, outside with consent. Research: skips the background agent as the research agent, agent:researcher for every call. Prototype rule 6: relative to the ticket's file.
+- 2026-11-27T12:22:05.419780300Z agent:author — Setup steps 2, 3 and 5 binding / agent-tools-core only; tracker doc: Refer by name relative to the file, --blocked-by replaces the set (open or claimed, per --help), --body path relative to the Workspace, read via show. README install paragraph after the tree.
+- 2026-11-27T12:22:08.002961400Z agent:author — ADAPTATIONS.md entries added to five skills; refresh.sh regenerated five patches; check.sh: 6 skills consistent with upstream v1.3.2.
+- 2026-11-27T12:22:12.122769500Z r4 agent:author [in-progress → done] — finished: Fixed the wording of findings 1, 4-9, 11, 14-16, 18 and 19: wayfinder (4: charting step 3 Out of scope lines; 5: research subagent prompt and agent:researcher exception; 7: author bullet in Handing over; 8: asset sentence relative to the ticket's file; 11: task files in Logging and prototypes; 16: closing message with at-doc approve, charting step 6), grilling (7: caller's author in Starting a session and Recording; 14: facts from the Workspace, outside with consent), research (6: skips the background agent as the research agent; 5: agent:researcher for every call), prototype rule 6 (8), setup steps 2, 3 and 5 (15), tracker doc (8: Refer by name; 9: --blocked-by in Blocking and Update a ticket; 18: --body path; 19: read via show), README install paragraph (1). Upstream sentences changed: wayfinder asset sentence and step 6, grilling's fact sentence, setup steps 2, 3 and 5, research's opening paragraph (one sentence added). Reviewers: the regenerated patches/*.patch and the new ADAPTATIONS.md entries; Update a ticket says --blocked-by works while open or claimed, as at-roadmap ticket update --help states.

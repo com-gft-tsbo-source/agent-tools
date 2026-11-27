@@ -1,5 +1,5 @@
 diff --git a/SKILL.md b/SKILL.md
-index ffc9eb8..b144f65 100644
+index ffc9eb8..4c4299a 100644
 --- a/SKILL.md
 +++ b/SKILL.md
 @@ -1,12 +1,14 @@
@@ -10,9 +10,9 @@ index ffc9eb8..b144f65 100644
  ---
  
 -Spin up a **background agent** to do the research, so you keep working while it reads. Start it with a fresh context window.
-+Spin up a **background agent** to do the research, so you keep working while it reads. Start it with a fresh context window. Pass it the question and, when the research decides a ticket, the ticket's Handle.
++Spin up a **background agent** to do the research, so you keep working while it reads. Start it with a fresh context window. Pass it the question and, when the research decides a ticket, the ticket's Handle. When your prompt says you are the research agent (wayfinder's research subagent), you already are that background agent: skip spinning one up and do its job below directly.
 +
-+It works in an agent-tools Workspace and calls `at-doc` from the `PATH` or the Workspace's `dist/bin`, with `AGENT_TOOLS_COMMON_AUTHOR=agent:researcher` set for every call. If there is no Workspace or no `at-doc`, it says so and stops; it writes no loose Markdown file instead.
++It works in an agent-tools Workspace and calls `at-doc` from the `PATH` or the Workspace's `dist/bin`, with `AGENT_TOOLS_COMMON_AUTHOR=agent:researcher` set for every call, `at-roadmap` included. If there is no Workspace or no `at-doc`, it says so and stops; it writes no loose Markdown file instead.
  
  Its job:
  

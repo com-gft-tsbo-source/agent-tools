@@ -29,7 +29,7 @@ Look at the current repo to understand its starting state. Read whatever exists;
 
 ### 2. Present findings and ask
 
-Summarise what's present and what's missing. Then take the sections in order. One section, one answer, then the next.
+Summarise what's present and what's missing. Then take the sections in order. One section, one answer, then the next: never ask about two sections in one message.
 
 Lead each section with the recommended answer so the user can accept it in a word. Give a one-line explainer only when the choice genuinely branches; skip the section entirely when exploration already settled it (Section A when `.agent-tools/` exists, Section C when there's no monorepo).
 
@@ -48,7 +48,7 @@ Show the user a draft of:
 - The `## Agent skills` block to add to whichever of `CLAUDE.md` / `AGENTS.md` is being edited (see step 4 for selection rules)
 - The contents of `docs/agents/issue-tracker.md` and `docs/agents/domain.md`
 
-Let them edit before writing.
+Let them edit before writing. Write nothing before the user has seen and accepted the draft.
 
 ### 4. Write
 
@@ -85,4 +85,4 @@ Then write the docs files using the seed templates in this skill folder as a sta
 
 ### 5. Done
 
-Tell the user the setup is complete and which engineering skills will now read from these files. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to restart from scratch.
+Tell the user the setup is complete and which skills of `agent-tools-core` (`/agent-tools-core:<name>`) will now read from these files; name no other skill. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to restart from scratch.

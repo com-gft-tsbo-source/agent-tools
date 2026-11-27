@@ -56,6 +56,8 @@ agent-tools/
 └── workspaces/             development Workspaces — gitignored
 ```
 
+**Installing `agent-tools-core`** in Claude Code: run `/plugin` → Add Marketplace with this repository's directory, which makes the marketplace known user-wide; then install `agent-tools-core` "just for this folder" in the Workspace that uses it (local scope, written to `.claude/settings.local.json`). The skills call `at-roadmap` and `at-doc` from the `PATH` or the Workspace's `dist/bin`.
+
 - Maven coordinates: groupId `com.gft.tsbo.agenttools`, artifactId = Tool name.
 - Build output stays in each module's `target/`; `dist/` is assembled from it.
 - Prompt Templates in `dist/prompts/` can be overridden per Workspace.

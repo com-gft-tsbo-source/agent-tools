@@ -25,3 +25,11 @@ The adaptation follows ticket 107 items 8 to 10 (Detailing the setup, wayfinder 
 
 - **`disable-model-invocation: true`** stays, and wayfinder sends the user here instead of invoking setup. Why: setup edits `CLAUDE.md` or `AGENTS.md`, the human's choice (ticket 107 item 9).
 - **`agents/openai.yaml`** stays unchanged, since its short description still fits.
+
+## Fixes from the P2b test chart (ticket 109 items 7, 8, 10; ticket 112 items 9, 10)
+
+- **Step 2 asks one section per message, and step 3 writes nothing before the draft is accepted**. Why: setup asked two sections' questions in one prompt and wrote straight after it, without showing the drafts (finding 15).
+- **Step 5 names only skills of `agent-tools-core`** (`/agent-tools-core:<name>`), without a list of names. Why: the closing message named upstream skills the adapted set does not have (finding 15); a list would go stale when a skill is added.
+- **Tracker doc, "Refer by name"**: the link is the `path` made relative to the file the text is written into; the example links from a ticket to a ticket. Why: links from the Workspace root broke when a ticket's file was opened (finding 8).
+- **Tracker doc, `--blocked-by`**: Blocking and "Update a ticket" say that it replaces the whole set, and when it is allowed. Why: rewiring a ticket after a resolution needed `--help`, which first showed that `--blocked-by` replaces the whole set (finding 9).
+- **Tracker doc, Conventions**: `--body` files go by a path relative to the Workspace, and Maps and tickets are read through `show` and `ticket show`, not by reading their files. Why: an absolute path was rewritten by Git Bash and the call failed (finding 18); sessions read ticket files by hand and bypassed the Tool (finding 19).

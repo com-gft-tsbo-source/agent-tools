@@ -25,3 +25,8 @@ This is the first part of the adaptation (ticket 076 item 4, Detailing P2b; tick
 ## Remarks outside the subject (ticket 106 item 9)
 
 - **A section "Outside the subject"**: such a remark is named and the user takes it in, parks it (logged, repeated in the closing entry and the final summary, for the caller) or drops it; one contradicting an approved decision is named with that decision and parked. The skill creates no ticket or Task. Why: the session stays on its subject without losing what came up, and turning a parked point into a ticket, fog or a Task is the caller's decision.
+
+## Fixes from the P2b test chart (ticket 109 items 3, 10; ticket 112)
+
+- **The caller's author comes first**: "Starting a session" lists the author among what the caller may pass, and Recording uses it before the session's `AGENT_TOOLS_COMMON_AUTHOR` and `agent:griller`. This replaces the entry "Author" above. Why: grilling counted wayfinder's own `agent:wayfinder` prefix as "the session's" author, a case its wording did not decide (finding 7).
+- **Facts come from the Workspace**: upstream's "a fact from the environment (filesystem, tools, etc.)" becomes a fact from the Workspace; looking outside it (other projects, the user's home, installed toolchains) needs the user's consent. This is the one upstream sentence changed besides the `description`, against the entry "The new sections come after upstream's text" above. Why: grilling gathered facts itself, ran toolchains' `--version`, listed `~/Projects` and cited the user's unrelated projects in a question (finding 14).

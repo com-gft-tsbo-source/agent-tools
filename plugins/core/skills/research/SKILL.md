@@ -3,9 +3,9 @@ name: research
 description: Investigate a question against high-trust primary sources and capture the findings as a Research Note through at-doc. Use when the user wants a topic researched, docs or API facts gathered, or reading legwork delegated to a background agent.
 ---
 
-Spin up a **background agent** to do the research, so you keep working while it reads. Start it with a fresh context window. Pass it the question and, when the research decides a ticket, the ticket's Handle.
+Spin up a **background agent** to do the research, so you keep working while it reads. Start it with a fresh context window. Pass it the question and, when the research decides a ticket, the ticket's Handle. When your prompt says you are the research agent (wayfinder's research subagent), you already are that background agent: skip spinning one up and do its job below directly.
 
-It works in an agent-tools Workspace and calls `at-doc` from the `PATH` or the Workspace's `dist/bin`, with `AGENT_TOOLS_COMMON_AUTHOR=agent:researcher` set for every call. If there is no Workspace or no `at-doc`, it says so and stops; it writes no loose Markdown file instead.
+It works in an agent-tools Workspace and calls `at-doc` from the `PATH` or the Workspace's `dist/bin`, with `AGENT_TOOLS_COMMON_AUTHOR=agent:researcher` set for every call, `at-roadmap` included. If there is no Workspace or no `at-doc`, it says so and stops; it writes no loose Markdown file instead.
 
 Its job:
 

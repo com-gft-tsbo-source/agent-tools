@@ -9,3 +9,8 @@ Adapted from `skills/engineering/research` in mattpocock/skills, at the release 
 - **The author `agent:researcher`**: set for every `at-doc` call. Why: the Tools record who wrote and submitted the Note.
 - **No Workspace, no fallback**: without a Workspace or `at-doc` the agent says so and stops. Why: the adapted skills work only in a Workspace; a loose file would bypass the store.
 - **`description`**: names the Research Note instead of a Markdown file in the repo. `agents/openai.yaml` stays unchanged, since its short description still fits.
+
+## Fixes from the P2b test chart (ticket 109 item 10; ticket 112 items 3, 4)
+
+- **Run as the research agent itself, the skill does the research directly**: when its prompt says it is the research agent (wayfinder's research subagent), it skips spinning up a background agent. Why: the wording assumed the caller is the parent; wayfinder's subagent, already that agent, had to ignore the sentence to do the research (finding 6).
+- **`agent:researcher` for every call**, `at-roadmap` included. This replaces the entry "The author `agent:researcher`" above. Why: the research subagent also claims and resolves its ticket through `at-roadmap` (ticket 107 item 12, finding 5).
