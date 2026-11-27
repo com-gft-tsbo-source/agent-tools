@@ -13,6 +13,8 @@ The [P2b test chart](../reviews/p2b-test-chart.md) of T-0046 found 19 things tha
 
 ## Resolution
 
+> Amended by [Detailing the skills' wording fixes](112-detailing-the-skills-wording-fixes.md): items 3, 4, 7, 8 and 10: research subagents act as `agent:researcher` for every call and do not log, and research skips its background agent when started as the research agent; wayfinder states the link base in upstream's asset sentence and a task's files in its "Logging and prototypes" sentence; the closing message also names research tickets still running; `--blocked-by` replaces the set under Blocking too; README's install route follows the repository tree.
+
 > Amended by [Detailing the wayfinder invocation](111-detailing-the-wayfinder-invocation.md): item 5: a call without argument tends the Map `next` returns, else the first active Map, and stops on 11; a ticket alone names its Map; `next` claims before the Map is loaded; on 10 wayfinder names tending and `reach`; tending always grills with the Map as subject and fires no research subagents.
 
 > Amended by [Detailing the written-record fix](110-detailing-the-written-record-fix.md): items 2 and 11: the coder Task also makes `log` and `release` refuse hand edits; the fix locks each store's index in `common`; `reindex` is the repair; finding 13's "Why the Run ended." is `outcome`'s description.
