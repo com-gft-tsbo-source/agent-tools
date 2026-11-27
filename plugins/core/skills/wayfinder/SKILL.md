@@ -102,7 +102,11 @@ Ruling something out of scope is a scoping act, not a step on the route. When a 
 
 ## Invocation
 
-Two modes. Either way, **never resolve more than one ticket per session**, with the exception of research tickets.
+Three modes, told apart by the call. Whichever, **never resolve more than one ticket per session**, with the exception of research tickets.
+
+- `/agent-tools-core:wayfinder <loose idea>`: [Chart the map](#chart-the-map).
+- `/agent-tools-core:wayfinder [<MAP>] <TICKET>` or `/agent-tools-core:wayfinder [<MAP>] next`: [Work through the map](#work-through-the-map).
+- `/agent-tools-core:wayfinder <MAP>`, or the call alone: [Tend the map](#tend-the-map).
 
 ### Chart the map
 
@@ -117,13 +121,23 @@ User invokes with a loose idea.
 
 ### Work through the map
 
-User invokes with a map (its Handle or link). A ticket is **optional**: without one, you pick the next decision, not the user.
+User invokes with a ticket (its Handle or link, alone or after its map's) or with the word `next` (alone or after a map's Handle). A ticket alone names its map: the map it is `part-of`. A map with a ticket of another map is refused.
 
-1. Load the **map**: the low-res view, not every ticket body.
-2. Choose the ticket. If the user named one, use it. Otherwise take the first frontier ticket in order. **Claim it** through the tracker before any work.
+1. Load the **map**: the low-res view, not every ticket body. With `next`, step 2 comes first: load the map of the ticket it claimed.
+2. Choose the ticket. If the user named one, use it and **claim it** through the tracker (`at-roadmap claim <TICKET> --revision n`) before any work. With `next`, claim the first frontier ticket through the tracker in one step: `at-roadmap next <MAP> --claim`, or `at-roadmap next --claim` over every active map. When it stops because nothing is takeable (14, 10 or 11), tell the user what the stop means, as the tracker doc's "Frontier" puts it, and stop; on 10 also name the two ways on: tending the map (`/agent-tools-core:wayfinder <MAP>`) to graduate fog, or the human reaching it (`at-roadmap reach`). Never switch to tending by yourself.
 3. Resolve it as the type the ticket carries (see [Ticket Types](#ticket-types)). Read the type, not just the body: the body never states the type. **Zoom as needed**: fetch the full body of any related or closed ticket on demand; call the Skill tool for whichever skills the `## Notes` block names, fully qualified (`agent-tools-core:<name>`). If in doubt, call the Skill tool twice, for "agent-tools-core:grilling" and "agent-tools-core:domain-modeling".
 4. Record the resolution: write the answer as the ticket's **resolution** with its one-line gist, which **closes** it, and **append a context pointer** to the map's Decisions-so-far (skip that where the tracker doc says it is generated).
 5. Add newly-surfaced tickets (create-then-wire); graduate any fog the answer has made specifiable, clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the answer reveals that a ticket (this one or another) sits beyond the destination, **rule it out of scope** rather than resolving it on the route. If the decision invalidates other parts of the map, update or delete those tickets.
+
+### Tend the map
+
+User invokes with a map only (its Handle or link), or with nothing. Tending maintains the map: it claims nothing and resolves nothing.
+
+1. **Choose the map.** The named one. Without one, the map of the ticket `at-roadmap next` (without `--claim`) returns; when it stops with 14 or 10, the first active map in creation order (`at-roadmap list --type map --filter 'status = active'`); when it stops with 11, tell the user that every map is reached or none is active, name charting (`/agent-tools-core:wayfinder <idea>`) and stop. Name the map you chose, title and Handle, and go on.
+2. **Show it**: load the map and its frontier (`at-roadmap frontier <MAP> --format md`). Ask the user what to do: create, wire or update tickets, graduate fog, withdraw a ticket or rule it out of scope, change the hand-kept sections.
+3. **Grill on the map**: hand grilling the map as subject (see [Handing over to grilling](#handing-over-to-grilling)), also for a change the user asks for directly, so each change is a logged round with its reason. Graduating fog confirms each new ticket's type, blockers and question with the user before creating it. Place what grilling parks (see [Parked points](#parked-points)).
+4. **Write the confirmed changes**: new tickets create-then-wire; clear each graduated patch from **Not yet specified** so it lives only as its new ticket.
+5. Stop. Tending fires no research subagents: name the research tickets it created in your closing message, for a later `next` to resolve.
 
 The user may run unblocked tickets in parallel, so expect other sessions to be editing the tracker concurrently.
 
@@ -135,7 +149,7 @@ The tracker is the Workspace's roadmap store, written through `at-roadmap` (from
 
 When a HITL ticket or the map needs the human's decisions, call the Skill tool with "agent-tools-core:grilling" and pass, as its "Starting a session" asks:
 
-- the **subject**: the ticket's Handle, or the map's when the session works the map itself (graduating fog, restructuring it);
+- the **subject**: the ticket's Handle, or the map's when the session tends it (see [Tend the map](#tend-the-map));
 - the **purpose**: "work the ticket", or "build the roadmap" for the map;
 - the **frame**: the map, the resolved tickets the ticket rests on (the gists the frontier lists) and whatever the map's Notes name.
 

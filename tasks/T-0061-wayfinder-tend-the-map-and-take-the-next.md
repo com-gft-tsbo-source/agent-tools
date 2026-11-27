@@ -3,10 +3,10 @@ id: T-01M8EA6761NVQAG94S4S09Y06P
 handle: T-0061
 type: task
 title: 'Wayfinder: tend the map and take the next ticket'
-status: open
-revision: 2
+status: done
+revision: 4
 created: 2026-11-27T10:53:01.527357600Z
-updated: 2026-11-27T11:52:12.028461600Z
+updated: 2026-11-27T11:55:47.203160400Z
 author: agent:meta
 refs:
   - id: T-01M841Q0G48G586BTY092HY2CY
@@ -64,3 +64,7 @@ No test chart: `check.sh` is the check here, and T-0047's gate (c) calls `/agent
 
 - 2026-11-27T10:53:01.500973000Z r1 agent:meta — created
 - 2026-11-27T11:52:12.028461600Z r2 agent:meta — updated inputs, description
+- 2026-11-27T11:54:18.430761000Z r3 agent:author [open → in-progress] — started
+- 2026-11-27T11:55:01.102688800Z agent:author — Rewrote the Invocation section: three modes, Work through with a ticket or next, new Tend the map; Handing over to grilling names Tend the map.
+- 2026-11-27T11:55:43.686023200Z agent:author — Added the ADAPTATIONS.md entry (tickets 109, 111); refresh.sh regenerated only patches/wayfinder.patch; check.sh: 6 skills consistent with upstream v1.3.2.
+- 2026-11-27T11:55:47.203160400Z r4 agent:author [in-progress → done] — finished: Wayfinder now has three modes told apart by the call: upstream's 'Two modes' sentence, the Work through intro ('A ticket is optional') and steps 1 and 2 ('Otherwise take the first frontier ticket') changed, Tend the map is new, and Handing over to grilling names it; a reviewer should also read the call list at the top of Invocation and the exact at-roadmap calls, especially the fallback 'list --type map --filter status = active' for the first active Map.
