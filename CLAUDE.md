@@ -4,6 +4,13 @@ A small agentic framework for source-code **Transformations** (legacy migration,
 
 **"Work on T-NNNN"** (or "Process T-NNNN", "Führe T-NNNN aus") means: `dist/bin/at-template render --task T-NNNN --format text` prints the Task's Prompt (its description, its Group's working rules, its inputs and outputs, the Agent Commands). Follow that Prompt. It is complete by design: what it lacks belongs in the Task, its Group or the template, not in the human's request.
 
+**What comes next** ([One next across Tasks and tickets](roadmap/ticket/TICKET-0117-one-next-across-tasks-and-tickets.md); by hand until `at-prompt-runner next` exists):
+
+1. A ticket that concerns a not-done Task comes first: one an open Blocker names (`dist/bin/at-task next` lists them), or one an input glob of the Task matches while it is unresolved (`dist/bin/at-task show T-NNNN`, `dist/bin/at-roadmap ticket show`). Its own blockers come before it; a `grilling` or `prototype` ticket needs the human.
+2. Else the Task `dist/bin/at-task next` hands out.
+3. When the Task List is empty, the frontier of `MAP-0001` (`dist/bin/at-roadmap frontier MAP-0001`).
+4. Last the Map itself: the human graduates fog into tickets, derives the next phase or reaches the Map.
+
 **"Detail T-NNNN"** (or "Detailliere T-NNNN") prepares a Task so that "Work on T-NNNN" needs nothing else ([Complete Task Prompts](roadmap/ticket/TICKET-0032-complete-task-prompts.md)). It is Detailing, part of working the Task List, not deciding ([An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md)). Act as `agent:meta`; change no code.
 
 1. Read the Task (`dist/bin/at-task show T-NNNN`), the phase file of its Group and the tickets and code it touches. Render its Prompt with `dist/bin/at-template render --task T-NNNN --format text`.
