@@ -1,7 +1,7 @@
 ---
 kinds: [migration, creation, documentation]
 requires: [task.handle, task.title]
-agent-commands: [at-task start, at-task log, at-task blocker add, at-task finish, at-doc schema, at-doc create, at-doc lint]
+agent-commands: [at-task start, at-task log, at-task blocker add, at-task finish, at-doc schema, at-doc create, at-doc lint, at-roadmap ticket create]
 ---
 # {{ .task.handle }}: {{ with index .task "display" }}{{ . }}{{ else }}{{ .task.title }}{{ end }}
 
@@ -26,6 +26,12 @@ You work on one Task of the Group "{{ .group.title }}".
 Read the inputs before you change anything. They decide the rules; decide nothing they leave open or
 contradict, ask the human with `at-task blocker add` instead.
 {{- end }}
+
+When your work raises a question no input decides, open a ticket for it: `at-roadmap ticket create` on the
+Workspace's Map, open and undecided. If it concerns a Task of the Task List (a decision missing or
+contradicted), it blocks: run `at-task blocker add` naming the ticket, which ends your Run; when in doubt, it
+blocks. If it is a future feature or an independent idea, it does not block: name it in your finish summary
+and go on.
 {{- with index .task "outputs" }}
 
 ## Outputs
