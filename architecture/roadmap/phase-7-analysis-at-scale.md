@@ -14,4 +14,4 @@
 
 **Prerequisites**: P1–P5 built, including the four extension-point tickets above. P7 does not need P6.
 
-**To add detail**: resolve the map's "Analysis at scale (P7)" fog through new tickets, using [Legacy Transformation Method](../../research/legacy-transformation-method.md) as input. It is planning input, not a decision. New terms go into `CONTEXT.md` when settled.
+**To add detail**: resolve the map's "Analysis at scale (P7)" fog through new tickets, using [Legacy Transformation Method](../../research/legacy-transformation-method.md) as input. It is planning input, not a decision. New terms go into `CONTEXT.md` when settled. Decide [Contexts in the doc store](../../roadmap/ticket/TICKET-0105-contexts-in-the-doc-store.md) here: it waits for a Workspace with several contexts, and P7 is the first phase likely to meet one (the [P2b review](reviews/phase-2b-review.md), finding 8, said P8, which does not exist).
