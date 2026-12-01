@@ -56,3 +56,7 @@ The adaptation follows ticket 107 (Detailing the setup, wayfinder and prototype 
 - **Assets are linked by a path relative to the ticket's file**: one clause in upstream's asset sentence. Why: Resolutions linked from the Workspace root and broke when the ticket's file was opened; the store's generated lines link relative to the file (finding 8).
 - **A task's files**, like a prototype's, stay in the Workspace or in a scratch directory on the human's word, asked before building. Upstream's Ticket Types stays unchanged. Why: nothing said where an errand's output goes, and the errand session created a top-level directory without asking (finding 11).
 - **The closing message** names each submitted Note with `at-doc approve <NOTE> --revision n`, and the research tickets whose subagent has not finished yet; charting's step 6 stops with it. This replaces the entry "Approval" above. Why: nothing named the command, and `at-spec`, the human's Frontend, refuses a `research-note` (finding 16, ticket 109 item 4).
+
+## Fixes from the P2b review (ticket 118 item 4)
+
+- **Work-through step 5** confirms graduated fog by pointing to Tend's rule (step 3), without repeating it; it adds no logging rule and leaves newly-surfaced tickets as they are. Why: fog graduated in a work-through session went unconfirmed; ticket 109 item 5 covered only Tend (review finding 6).
