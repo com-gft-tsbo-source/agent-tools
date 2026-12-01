@@ -3,10 +3,10 @@ id: T-01M8RTY9YZF3PPXXGBG8NGQTQ3
 handle: T-0063
 type: task
 title: Fix the import source path and the review submit hint
-status: open
-revision: 2
+status: done
+revision: 4
 created: 2026-12-01T12:58:12.339858300Z
-updated: 2026-12-01T13:09:10.463621900Z
+updated: 2026-12-01T13:28:06.877638600Z
 author: agent:meta
 refs:
   - id: T-01M841Q4AASJHCHGG6QWCC6QE9
@@ -52,3 +52,7 @@ Nothing else changes. Branch `p2b/review-fixes`.
 
 - 2026-12-01T12:58:12.298932100Z r1 agent:meta — created
 - 2026-12-01T13:09:10.463621900Z r2 agent:meta — updated description
+- 2026-12-01T13:12:58.225811900Z r3 agent:coder [open → in-progress] — started
+- 2026-12-01T13:15:30.072764800Z agent:coder — Tests first: ImportCliTest$Sources (inside/outside the Workspace, run with --workspace from outside) and the hint wording in TaskCliTest and ReviewExecutableCliTest; then ImportChart.Source.key relative to the Workspace root or absolute, rebaseGists from Source.path, the contract texts of wayfinder, doc and task, the hint and its Javadoc in Transitions.
+- 2026-12-01T13:28:03.677548900Z agent:coder — mvn verify green; --format md and --help checked end to end (import from outside the Workspace, inside relative, outside absolute).
+- 2026-12-01T13:28:06.874343200Z r4 agent:coder [in-progress → done] — finished: at-wayfinder import names sources relative to the Workspace or absolute, and at-task review submit's draft hint names at-review submit; beyond the outputs see ReviewExecutableCliTest (renamed test, new wording), task/openapi.yaml's review submit help and the reflowed import --help paragraph; branch stacked on p2b/plan-review-fixes (PR 150).

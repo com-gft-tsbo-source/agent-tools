@@ -511,8 +511,9 @@ final class Transitions {
 
     /**
      * Only a Review Report in review or approved carries a verdict (Refusing an unsubmitted Review Report); at-task
-     * never changes it. The hint for a draft names at-doc submit, the Agents' generic path; at-review submit submits
-     * first and never meets it (Expressive Executables for humans).
+     * never changes it. The hint for a draft names at-review submit: only it checks the report's reviews Pin before it
+     * submits, so a stale report is not frozen first (Pinning what a ref was read at, Detailing the review submit Pin
+     * check); at-doc submit would skip that check.
      */
     private void checkSubmitted(Documents.Item report) {
         String status = String.valueOf(report.status());
@@ -520,7 +521,7 @@ final class Transitions {
             return;
         }
         String detail = switch (status) {
-            case "draft" -> report.handle() + " is a draft; submit it first: at-doc submit " + report.handle()
+            case "draft" -> report.handle() + " is a draft; submit it first: at-review submit " + report.handle()
                     + " --revision " + report.revision();
             case "superseded" -> report.handle() + " is superseded; its verdict has been replaced, link its "
                     + "successor instead.";

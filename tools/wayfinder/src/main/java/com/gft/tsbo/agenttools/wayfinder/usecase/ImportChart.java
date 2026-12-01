@@ -55,7 +55,7 @@ public final class ImportChart {
 
     /**
      * @param workspace        the Workspace root, which the roadmap store's paths are relative to
-     * @param workingDirectory what the map file and every source are relative to
+     * @param workingDirectory what the map file is relative to
      * @param now              the import time, for the History entries naming the source
      */
     public ImportChart(TextFiles files, DocumentCodec codec, Dialect dialect, Roadmap roadmap, Adrs adrs,
@@ -70,7 +70,11 @@ public final class ImportChart {
         this.now = now;
     }
 
-    /** A file of the chart: where it is, and what is wrong with it. */
+    /**
+     * A file of the chart: where it is, and what is wrong with it. Its key, which every response, message and History
+     * line names it by, is relative to the Workspace root when the file lies in it, else absolute, so a stored History
+     * line does not depend on where the caller stood.
+     */
     private class Source {
         final Path path;
         final String key;
@@ -78,7 +82,9 @@ public final class ImportChart {
 
         Source(Path path) {
             this.path = path;
-            this.key = workingDirectory.relativize(path).toString().replace('\\', '/');
+            var file = path.toAbsolutePath().normalize();
+            var root = workspace.toAbsolutePath().normalize();
+            this.key = (file.startsWith(root) ? root.relativize(file) : file).toString().replace('\\', '/');
         }
 
         Path dir() {
@@ -350,12 +356,14 @@ public final class ImportChart {
      * the store keeps them as written, and the Map's show lists them from there.
      */
     private List<Imported> rebaseGists(Chart chart, List<Imported> documents, List<Written> written) {
+        var sources = new HashMap<String, Path>();
+        sources(chart).forEach(s -> sources.put(s.key, s.path));
         var moved = new HashMap<Path, Path>();
         var paths = new HashMap<String, Path>();
         for (var w : written) {
             var path = workspace.resolve(w.path()).normalize();
             paths.put(w.key(), path);
-            moved.put(workingDirectory.resolve(w.key()).normalize(), path);
+            moved.put(sources.get(w.key()), path);
         }
         var mapDir = paths.get(chart.map.key).getParent();
         return documents.stream().map(d -> {

@@ -563,7 +563,8 @@ paths:
       tags: [at-review]
       summary: Create a draft Review Report for a Task under review and return its path.
       description: |
-        Writes a reviews ref to the Task (as given) and the verdict; the title defaults to "Review of <Handle>".
+        Writes a reviews ref to the Task, pinned at the revision it read, and the verdict; the title defaults to
+        "Review of <Handle>".
         The body is the review-report skeleton with {{.title}} filled in; edit the draft in the file, then revise it.
         Asks at-task for the Task first: refused (exit 5) unless it is in-review, and (exit 4) when it already has
         a Review Report in draft or review, which the message names. A ref to a Document missing from the store or

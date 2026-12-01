@@ -132,13 +132,13 @@ class ReviewExecutableCliTest {
     }
 
     @Test
-    void reviewSubmitNamesAtDocForADraft() {
+    void reviewSubmitNamesAtReviewSubmitForADraft() {
         inReview("agent");
         reviewer("agent:reviewer");
         var report = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved")
                 .get("handle");
 
-        fails(5, report + " is a draft; submit it first: at-doc submit " + report + " --revision 1", task,
+        fails(5, report + " is a draft; submit it first: at-review submit " + report + " --revision 1", task,
                 "at-task", "review", "submit", "T-0001", "--report", report, "--revision", "1");
     }
 
