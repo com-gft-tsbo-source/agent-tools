@@ -249,7 +249,7 @@ class MapCliTest extends RoadmapFixture {
             var contract = new LoadContract(new SnakeYamlCodec()).load(new RoadmapModule().contract(), "openapi.yaml");
 
             assertEquals(List.of(), ContractChecks.check(contract));
-            assertEquals(Set.of("show", "list", "ticket.show", "lint", "frontier"), contract.operationsOf("at-roadmap").stream()
+            assertEquals(Set.of("show", "list", "ticket.create", "ticket.show", "lint", "frontier"), contract.operationsOf("at-roadmap").stream()
                     .filter(Operation::agent).map(Operation::id).collect(Collectors.toSet()));
             assertEquals(0, run("--help").exit());
         }

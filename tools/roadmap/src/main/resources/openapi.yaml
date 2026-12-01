@@ -126,6 +126,7 @@ paths:
     post:
       operationId: ticket.create
       tags: [at-roadmap]
+      x-agent: true
       summary: Create an open ticket in an active Map with its Question.
       description: |
         The body is the skeleton ticket.body.md with the Question filled in. refs start with part-of the Map, then

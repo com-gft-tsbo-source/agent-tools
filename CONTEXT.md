@@ -35,8 +35,12 @@ What reaching the end of a Roadmap looks like; fixes its scope. Reached by a hum
 _Avoid_: goal, milestone
 
 **Ticket**:
-A question of a Roadmap whose resolution is a decision (research, prototype, grilling) or the errand that unblocks one; resolved once, in place.
+A question of a Roadmap whose resolution is a decision (research, prototype, grilling) or the errand that unblocks one; resolved once, in place. A Detail ticket records implementation detail instead.
 _Avoid_: Task, issue, job
+
+**Detail ticket**:
+A Ticket of the kind `detail` recording a Detailing's decisions that concern several Tasks of the Task List; names those Tasks, never amends a decision and never stops the work.
+_Avoid_: detailing grilling, implementation ticket
 
 **Errand**:
 The Ticket type for work that must happen before a decision can be made; driven by an Agent or a human (`driver`).
@@ -166,6 +170,10 @@ _Avoid_: Blocker, Q&A, chat
 **Consult Level**:
 How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`.
 _Avoid_: HITL mode, autonomy level
+
+**Detailing**:
+Completing a Task, adapting it to new tickets, findings and rules, and checking that its wording and preconditions still hold; part of working the Task List, not deciding. Done today in a grilling session, later by the Preflight; it records what concerns one Task in the Task and what concerns several in a Detail ticket.
+_Avoid_: planning, refinement
 
 **Draft**:
 A Task in status `draft`: not detailed enough to be executed yet; its Preflight details it, or a human does and releases it with `approve`. Its dependants wait.

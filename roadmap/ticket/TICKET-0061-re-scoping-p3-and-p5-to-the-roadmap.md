@@ -4,9 +4,9 @@ handle: TICKET-0061
 type: ticket
 title: Re-scoping P3 and P5 to the Roadmap
 status: open
-revision: 1
+revision: 2
 created: 2026-11-27T12:48:31.695019700Z
-updated: 2026-11-27T12:48:31.695019700Z
+updated: 2026-12-01T12:02:37.653710600Z
 author: agent:author
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -18,6 +18,9 @@ refs:
   - id: TICKET-01M8EGSPYF49SB59CX1QFG9WJP
     rel: depends-on
     handle: TICKET-0057
+  - id: TICKET-01M8RQ6HJ51173NXFXFV0P1C3X
+    rel: depends-on
+    handle: TICKET-0117
 kind: grilling
 ---
 # Re-scoping P3 and P5 to the Roadmap
@@ -32,3 +35,4 @@ To settle: which Prompt Templates of the [Prompt inventory](TICKET-0009-prompt-i
 
 - 2026-11-27T12:48:30.468215400Z agent:author — imported from architecture/roadmap/tickets/061-re-scoping-p3-and-p5-to-the-roadmap.md
 - 2026-11-27T12:48:31.617150900Z r1 agent:author — imported
+- 2026-12-01T12:02:37.652193500Z r2 agent:meta — updated blocked-by
