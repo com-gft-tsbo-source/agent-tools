@@ -17,12 +17,12 @@ paths:
       summary: Import a wayfinder map and the tickets beside it as one Map with its tickets, all or none.
       description: |
         Dialect frontmatter: the map and each ticket are Markdown with YAML frontmatter, the tickets in tickets/ beside
-        the map. A ticket file is NNN-slug.md
-        with id (NNN as a number), title, labels [wayfinder:research|prototype|grilling|task], status open|closed,
-        assignee and blocked_by [ids]; its body holds ## Question and, once closed, ## Resolution. The map has labels
-        [wayfinder:map] and status open; dated notes (a blockquote whose bold lead holds YYYY-MM-DD) above its H1;
-        ## Destination, ## Notes, ## Decisions so far (one "- [title](tickets/NNN-slug.md): gist" line per closed
-        ticket), ## Not yet specified and ## Out of scope.
+        the map. A ticket file is NNN-slug.md with id (NNN as a number), title, labels
+        [wayfinder:research|prototype|grilling|task], status open|closed, assignee and blocked_by [ids]; its body
+        holds ## Question and, once closed, ## Resolution. The map has labels [wayfinder:map] and status open; dated
+        notes (a blockquote whose bold lead holds YYYY-MM-DD) above its H1; ## Destination, ## Notes, ## Decisions so
+        far (one "- [title](tickets/NNN-slug.md): gist" line per closed ticket), ## Not yet specified and ## Out of
+        scope.
 
         Mapping: the map becomes an active Map, titled by its H1 or --title, its dated notes History entries at the
         start of their day in UTC, oldest first, undated notes and whatever Decisions so far holds besides ticket
@@ -85,7 +85,8 @@ paths:
           description: |
             {source, map: {handle, path}, tickets: [{source, handle, renumbered, kind, status, path}],
             warnings: [{source, link}]}; tickets in id order, renumbered is the wished Handle when another was taken,
-            else ""; paths are relative to the Workspace root, sources to the working directory.
+            else ""; paths are relative to the Workspace root, sources relative to the Workspace root when the file
+            lies in it, else absolute.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Imported'}

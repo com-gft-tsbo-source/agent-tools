@@ -309,7 +309,8 @@ paths:
       description: |
         The Review Report must be in review or approved: an Agent submits it first with at-doc submit, while
         at-review submit submits it and calls this in one command. A draft or superseded Report is refused
-        (exit 5) for either verdict, a draft naming at-doc submit; at-task never changes it. Then revision must be
+        (exit 5) for either verdict, a draft naming at-review submit, which checks the Pin before it submits;
+        at-task never changes it. Then revision must be
         the Report's (exit 4), and its reviews ref must carry a Pin equal to the Task's revision: without one it is
         refused (exit 5), with another one it is a conflict (exit 4) carrying pinned, current and history, the
         History lines written since the Pin. The message says how to renew the Pin in the Report's status: revise

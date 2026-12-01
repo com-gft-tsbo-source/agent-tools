@@ -295,6 +295,40 @@ class ImportCliTest {
         }
     }
 
+    /** Run from outside the Workspace with {@code --workspace}: sources do not depend on where the caller stands. */
+    @Nested
+    class Sources {
+
+        private Map<String, Object> importsFromOutside(String mapFile) {
+            cli.environment().cd(dir);
+            return ok(cli, "at-wayfinder", "import", mapFile, "--dialect", "frontmatter", "--driver", "agent",
+                    "--workspace", "ws");
+        }
+
+        @Test
+        void aChartInTheWorkspaceIsNamedRelativeToTheWorkspaceRoot() throws IOException {
+            var imported = importsFromOutside("ws/" + MAP);
+            assertEquals(MAP, imported.get("source"));
+            assertEquals("chart/tickets/001-brewing-model.md", list(imported.get("tickets")).get(0).get("source"));
+            assertTrue(file("MAP-0001").contains("agent:coder — imported from chart/map.md\n"), file("MAP-0001"));
+            assertTrue(file("TICKET-0002").contains("agent:coder — imported from chart/tickets/002-cache-survey.md\n"));
+        }
+
+        @Test
+        void aChartOutsideTheWorkspaceIsNamedByItsAbsolutePath() throws IOException {
+            var outside = dir.resolve("outside");
+            Files.move(ws.resolve("chart"), outside);
+            var chart = outside.toAbsolutePath().normalize().toString().replace('\\', '/');
+            var imported = importsFromOutside("outside/map.md");
+            assertEquals(chart + "/map.md", imported.get("source"));
+            assertEquals(chart + "/tickets/001-brewing-model.md", list(imported.get("tickets")).get(0).get("source"));
+            assertTrue(file("MAP-0001").contains("agent:coder — imported from " + chart + "/map.md\n"),
+                    file("MAP-0001"));
+            assertTrue(file("TICKET-0002").contains("agent:coder — imported from " + chart
+                    + "/tickets/002-cache-survey.md\n"));
+        }
+    }
+
     @Nested
     class Refused {
 
