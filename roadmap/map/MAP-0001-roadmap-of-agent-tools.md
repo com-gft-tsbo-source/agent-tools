@@ -4,9 +4,9 @@ handle: MAP-0001
 type: map
 title: Roadmap of agent-tools
 status: active
-revision: 3
+revision: 4
 created: 2026-11-27T12:48:31.679379300Z
-updated: 2026-11-27T13:16:50.521251400Z
+updated: 2026-12-01T15:13:48.927676000Z
 author: agent:author
 refs: []
 ---
@@ -38,8 +38,8 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 
 ## Not yet specified
 
-- **prompt-runner (P3)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
-- **source-inventory (P3)**: Fact format, storage and P3 content are settled ([Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)). Still open: the built-in kind list and Extractor declaration format in detail, the manifest-file catalogue for build units; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
+- **prompt-runner (P3b)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
+- **source-inventory (P3b)**: Fact format, storage and P3b content are settled ([Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)). Still open: the built-in kind list and Extractor declaration format in detail, the manifest-file catalogue for build units; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
 - **Orchestrator (P5)**: selection, stop conditions and retries are settled ([Task model](../ticket/TICKET-0007-task-model.md), [Recovering from aborted Runs](../ticket/TICKET-0013-recovering-from-aborted-runs.md)), as are its judgement calls and the Stop Summary ([Prompt inventory](../ticket/TICKET-0009-prompt-inventory.md)). Still open: the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
 - **Review gates**: the mechanism is settled (per-Task `review` field, checklist partials per Document Type). Still open: the default `review` setting per role/Document Type, and the content of the built-in checklists.
 - **Group hierarchy and shared variables**: nested Groups, and inheriting or propagating variables across Groups, including shared secrets such as API keys (deferred by [Managing Groups](../ticket/TICKET-0024-managing-groups.md); today the Workspace config is the only layer above Groups).
@@ -107,3 +107,4 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 - 2026-11-27T12:49:50.911462800Z r2 agent:author — updated destination
 - 2026-11-27T13:16:50.509163900Z r3 agent:author — updated notes, not-yet-specified
 - 2026-12-01T14:04:26.393866900Z agent:meta — **2026-12-01** P2b is closed: done and reviewed ([P2b review](../../architecture/roadmap/reviews/phase-2b-review.md)); the open tickets [A Group for open points](../ticket/TICKET-0094-a-group-for-open-points.md), [Sources after create](../ticket/TICKET-0102-sources-after-create.md), [A skill for Agents using the Tools](../ticket/TICKET-0103-a-skill-for-agents-using-the-tools.md) and the new [Releasing an expired Lease over a hand edit](../ticket/TICKET-0119-releasing-an-expired-lease-over-a-hand-e.md) went to P3, [Contexts in the doc store](../ticket/TICKET-0105-contexts-in-the-doc-store.md) to P7; [A tracker doc for the wayfinder skill](../ticket/TICKET-0060-a-tracker-doc-for-the-wayfinder-skill.md) is resolved ([Detailing the P2b closing](../ticket/TICKET-0118-detailing-the-p2b-closing.md)).
+- 2026-12-01T15:13:48.921168300Z r4 agent:meta — updated not-yet-specified

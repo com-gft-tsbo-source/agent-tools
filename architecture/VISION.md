@@ -78,7 +78,8 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | [P0](roadmap/phase-0-foundation.md) | Foundation: build, Whitelist, `common` (Documents I/O, contract loader + checks, CLI dispatcher, conventions), launchers, `dist/` — separate for human review | done (reviewed 2026-11-11) |
 | [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting; split into [P1a](roadmap/phase-1a-task-core-and-template.md) (engine, Documents, `at-task` core, `at-template`) and [P1b](roadmap/phase-1b-sets-loops-recovery.md) (Sets, Loops, recovery) | done (P1a and P1b reviewed 2026-11-11); handed over to self-hosting |
 | [P2](roadmap/phase-2-specs-and-documents.md) | `doc` Tool with `at-doc` (every Document, store-wide queries and checks) and the Frontends `at-spec` (specs, ADRs) and `at-review` (Review Reports); framework Brief + Transformation Plan | next; tracked as Tasks (Group `p2`) |
-| [P3](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
+| [P3](roadmap/phase-3-preflight-and-waits.md) | Preflight for every Task, re-run when its preconditions change; machine-readable History; a Task waits on its own while a ticket that concerns it is undecided | outline |
+| [P3b](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
 | [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Meta-Agent prompts, Parallel Mode | outline |
 | [P6](roadmap/phase-6-api-and-mcp.md) | HTTP API and MCP adapters from the same contracts | outline |
