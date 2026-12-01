@@ -11,6 +11,7 @@ import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.wayfinder.adapter.doc.AtDocAdrs;
 import com.gft.tsbo.agenttools.wayfinder.adapter.roadmap.AtRoadmapImports;
+import com.gft.tsbo.agenttools.wayfinder.usecase.Dialect;
 import com.gft.tsbo.agenttools.wayfinder.usecase.ImportChart;
 import java.util.Map;
 
@@ -30,9 +31,9 @@ public final class WayfinderModule implements ToolModule {
     }
 
     private Result importChart(OperationRequest r, InvocationContext context) {
-        var chart = new ImportChart(context.files(), codec, new AtRoadmapImports(context), new AtDocAdrs(context),
-                context.requireWorkspace().root(), context.environment().workingDirectory(),
-                Timestamps.format(context.clock().instant()));
+        var chart = new ImportChart(context.files(), codec, Dialect.of(r.string("dialect").orElseThrow(), codec),
+                new AtRoadmapImports(context), new AtDocAdrs(context), context.requireWorkspace().root(),
+                context.environment().workingDirectory(), Timestamps.format(context.clock().instant()));
         return Result.ok(chart.run(r.string("map-file").orElseThrow(), r.string("driver").orElse(null),
                 r.string("title").orElse(null), r.flag("dry-run")));
     }

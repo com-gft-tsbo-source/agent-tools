@@ -30,22 +30,23 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * {@code at-wayfinder import --dialect frontmatter} (Detailing the roadmap import items 5 to 12, Detailing
- * at-wayfinder import): reads a map and the {@code tickets/} beside it, maps them to Maps and tickets and writes them
- * through the roadmap store's import, all or none. Links in bodies and History follow through the import; this use
- * case points dangling ADR links at the doc store and rebases the gists, which the store keeps as written.
+ * {@code at-wayfinder import} (Detailing the roadmap import items 5 to 12, Detailing at-wayfinder import, Detailing
+ * the scratch import): reads a map and the tickets beside it in one {@link Dialect}, maps them to Maps and tickets and
+ * writes them through the roadmap store's import, all or none. Links in bodies and History follow through the import;
+ * this use case points dangling ADR links at the doc store and rebases the gists and reasons, which the store keeps
+ * as written.
  */
 public final class ImportChart {
 
-    private static final Pattern FILE = Pattern.compile("^(\\d+)-.*\\.md$");
-    private static final Pattern LABEL = Pattern.compile("^wayfinder:(research|prototype|grilling|task)$");
     private static final Pattern ADR = Pattern.compile("^(?:ADR-)?(\\d{4})-.+");
     private static final Pattern SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:");
     private static final String DECISIONS = "Decisions so far";
     private static final String NOTES = "Notes";
+    private static final String OUT_OF_SCOPE = "Out of scope";
 
     private final TextFiles files;
     private final DocumentCodec codec;
+    private final Dialect dialect;
     private final Roadmap roadmap;
     private final Adrs adrs;
     private final Path workspace;
@@ -57,10 +58,11 @@ public final class ImportChart {
      * @param workingDirectory what the map file and every source are relative to
      * @param now              the import time, for the History entries naming the source
      */
-    public ImportChart(TextFiles files, DocumentCodec codec, Roadmap roadmap, Adrs adrs, Path workspace,
-            Path workingDirectory, String now) {
+    public ImportChart(TextFiles files, DocumentCodec codec, Dialect dialect, Roadmap roadmap, Adrs adrs,
+            Path workspace, Path workingDirectory, String now) {
         this.files = files;
         this.codec = codec;
+        this.dialect = dialect;
         this.roadmap = roadmap;
         this.adrs = adrs;
         this.workspace = workspace;
@@ -89,8 +91,9 @@ public final class ImportChart {
         String title;
         String status;
         String kind;
-        String assignee;
+        String remark;
         String gist;
+        String reason;
         List<Long> blockedBy = List.of();
         Set<String> amendedBy = Set.of();
         String body;
@@ -150,8 +153,7 @@ public final class ImportChart {
         var chart = new Chart(mapPath);
         readTickets(chart);
         if (driver == null && chart.tickets.stream().anyMatch(t -> "errand".equals(t.kind))) {
-            throw ToolException.usage("The chart has wayfinder:task tickets; say who drives them with --driver "
-                    + "agent|human.");
+            throw ToolException.usage("The chart has task tickets; say who drives them with --driver agent|human.");
         }
         readMap(chart, mapText, title);
         var documents = documents(chart, driver);
@@ -170,7 +172,7 @@ public final class ImportChart {
     }
 
     private void readTickets(Chart chart) {
-        var dir = chart.map.dir().resolve("tickets");
+        var dir = chart.map.dir().resolve(dialect.tickets());
         if (!files.isDirectory(dir)) {
             return;
         }
@@ -184,19 +186,20 @@ public final class ImportChart {
             if (ticket.id != null) {
                 var other = byId.putIfAbsent(ticket.id, ticket);
                 if (other != null) {
-                    ticket.violations.add("id " + ticket.id + " is taken by " + other.key);
+                    ticket.violations.add(dialect.number() + " " + ticket.id + " is taken by " + other.key);
                 }
             }
         }
+        var blockedBy = dialect.blockedBy();
         for (var ticket : chart.tickets) {
             var seen = new HashSet<Long>();
             for (var id : ticket.blockedBy) {
                 if (!seen.add(id)) {
-                    ticket.violations.add("blocked_by names " + id + " twice");
+                    ticket.violations.add(blockedBy + " names " + id + " twice");
                 } else if (id.equals(ticket.id)) {
-                    ticket.violations.add("blocked_by names the ticket itself");
+                    ticket.violations.add(blockedBy + " names the ticket itself");
                 } else if (!byId.containsKey(id)) {
-                    ticket.violations.add("blocked_by names " + id + ", which is no ticket of the chart");
+                    ticket.violations.add(blockedBy + " names " + id + ", which is no ticket of the chart");
                 }
             }
         }
@@ -209,89 +212,15 @@ public final class ImportChart {
     }
 
     private void readTicket(Ticket ticket) {
-        Document document;
-        try {
-            document = codec.parse(read(ticket.path));
-        } catch (DocumentFormatException e) {
-            ticket.violations.add(e.getMessage());
-            return;
-        }
-        var fm = document.frontmatter();
-        ticket.id = number(ticket, "id", fm.get("id"));
-        if (fm.get("id") == null) {
-            ticket.violations.add("has no id");
-        }
-        var name = FILE.matcher(ticket.path.getFileName().toString());
-        if (!name.matches()) {
-            ticket.violations.add("the file name is not NNN-slug.md");
-        } else if (ticket.id != null && Long.parseLong(name.group(1)) != ticket.id) {
-            ticket.violations.add("the file name says " + Long.parseLong(name.group(1)) + ", its id " + ticket.id);
-        }
-        if (fm.get("title") instanceof String t && !t.isBlank()) {
-            ticket.title = t.strip();
-        } else {
-            ticket.violations.add("has no title");
-        }
-        boolean resolution = TicketBody.hasResolution(document.body());
-        var status = fm.get("status");
-        if (status == null) {
-            ticket.violations.add("has no status");
-        } else if ("closed".equals(status)) {
-            ticket.status = "resolved";
-            if (!resolution) {
-                ticket.violations.add("is closed without a ## Resolution");
-            }
-        } else if ("open".equals(status)) {
-            ticket.status = "open";
-            if (resolution) {
-                ticket.violations.add("is open but has a ## Resolution");
-            }
-        } else {
-            ticket.violations.add("status " + status + " is neither open nor closed");
-        }
-        labels(ticket, fm.get("labels"));
-        if (fm.get("assignee") instanceof String a && !a.isBlank()) {
-            ticket.assignee = a.strip();
-        } else if (fm.get("assignee") != null) {
-            ticket.assignee = String.valueOf(fm.get("assignee"));
-        }
-        if (fm.get("blocked_by") instanceof List<?> list) {
-            var ids = new ArrayList<Long>();
-            list.forEach(v -> Optional.ofNullable(number(ticket, "blocked_by", v)).ifPresent(ids::add));
-            ticket.blockedBy = ids;
-        } else if (fm.get("blocked_by") != null) {
-            ticket.violations.add("blocked_by is no list of ids");
-        }
-        ticket.body = document.body();
-    }
-
-    private static void labels(Ticket ticket, Object labels) {
-        var list = labels instanceof List<?> l ? l : labels == null ? List.of() : List.of(labels);
-        for (var label : list) {
-            var m = LABEL.matcher(String.valueOf(label));
-            if (m.matches() && ticket.kind == null) {
-                ticket.kind = "task".equals(m.group(1)) ? "errand" : m.group(1);
-            } else {
-                ticket.violations.add("label " + label + " is unknown; a ticket has one wayfinder:<research|"
-                        + "prototype|grilling|task>");
-            }
-        }
-        if (ticket.kind == null && list.isEmpty()) {
-            ticket.violations.add("has no wayfinder:<research|prototype|grilling|task> label");
-        }
-    }
-
-    private static Long number(Source source, String field, Object value) {
-        if (value instanceof Number n) {
-            return n.longValue();
-        }
-        if (value instanceof String s && s.strip().matches("\\d+")) {
-            return Long.parseLong(s.strip());
-        }
-        if (value != null) {
-            source.violations.add(field + " " + value + " is no number");
-        }
-        return null;
+        var read = dialect.ticket(ticket.path.getFileName().toString(), read(ticket.path));
+        ticket.violations.addAll(read.violations());
+        ticket.id = read.number();
+        ticket.title = read.title();
+        ticket.status = read.status();
+        ticket.kind = read.kind();
+        ticket.remark = read.remark();
+        ticket.blockedBy = read.blockedBy();
+        ticket.body = read.body();
     }
 
     private void readMap(Chart chart, String text, String title) {
@@ -302,15 +231,7 @@ public final class ImportChart {
             chart.map.violations.add(e.getMessage());
             return;
         }
-        var fm = document.frontmatter();
-        if (!List.of("wayfinder:map").equals(fm.get("labels"))) {
-            chart.map.violations.add("its labels are " + fm.get("labels") + ", not [wayfinder:map]");
-        }
-        if ("closed".equals(fm.get("status"))) {
-            chart.map.violations.add("is closed; a Map is imported active");
-        } else if (!"open".equals(fm.get("status"))) {
-            chart.map.violations.add("status " + fm.get("status") + " is not open");
-        }
+        chart.map.violations.addAll(dialect.map(document.frontmatter()));
         var body = MapBody.parse(document.body());
         chart.title = title != null ? title : body.title();
         if (chart.title == null) {
@@ -331,13 +252,16 @@ public final class ImportChart {
         for (var ticket : chart.tickets) {
             var gist = decisions.gists().get(ticket.key);
             if ("resolved".equals(ticket.status) && gist == null) {
-                ticket.violations.add("is closed but has no line in the map's Decisions so far");
+                ticket.violations.add("is resolved but has no line in the map's Decisions so far");
             } else if (gist != null && !"resolved".equals(ticket.status)) {
-                ticket.violations.add("has a line in the map's Decisions so far but is not closed");
+                ticket.violations.add("has a line in the map's Decisions so far but is not resolved");
             } else if (decisions.twice().contains(ticket.key)) {
                 ticket.violations.add("has more than one line in the map's Decisions so far");
             }
             ticket.gist = gist == null ? null : adrLinks(chart, chart.map, gist);
+        }
+        if (dialect.rulesOut()) {
+            body = reasons(chart, body);
         }
         body = body.without(DECISIONS).with(NOTES, String.join("\n\n", notes));
         for (var section : MapBody.SECTIONS) {
@@ -351,6 +275,29 @@ public final class ImportChart {
                 .forEach(n -> history.add(new Entry(n.date(), adrLinks(chart, chart.map, n.text()))));
         history.add(new Entry(now, "imported from " + chart.map.key));
         chart.history = history;
+    }
+
+    /**
+     * Each ruled-out ticket's {@code reason}: its line in the map's Out of scope, shaped like a Decisions line
+     * (Detailing the scratch import item 12). The body without the ticket lines, which the roadmap store generates
+     * from the reasons; the section's other lines stay as written (Ruled-out lines in the scratch import).
+     */
+    private MapBody reasons(Chart chart, MapBody body) {
+        var section = body.section(OUT_OF_SCOPE).map(MapBody.Section::text);
+        var lines = Decisions.parse(section.orElse(""), link -> chart.ticket(chart.map.dir(), link));
+        for (var ticket : chart.tickets) {
+            var reason = lines.gists().get(ticket.key);
+            if ("out-of-scope".equals(ticket.status) && reason == null) {
+                ticket.violations.add("is out of scope but has no line in the map's Out of scope");
+            } else if (reason != null && !"out-of-scope".equals(ticket.status)) {
+                ticket.violations.add("has a line in the map's Out of scope but is not out of scope");
+            } else if (lines.twice().contains(ticket.key)) {
+                ticket.violations.add("has more than one line in the map's Out of scope");
+            }
+            ticket.reason = reason == null ? null : adrLinks(chart, chart.map, reason);
+        }
+        return section.isEmpty() ? body : body.with(OUT_OF_SCOPE,
+                Decisions.without(section.get(), link -> chart.ticket(chart.map.dir(), link)));
     }
 
     private List<Imported> documents(Chart chart, String driver) {
@@ -387,8 +334,10 @@ public final class ImportChart {
             if (ticket.gist != null) {
                 fields.put("gist", ticket.gist);
             }
-            var imported = "imported from " + ticket.key + (ticket.assignee == null ? ""
-                    : ", assignee: " + ticket.assignee);
+            if (ticket.reason != null) {
+                fields.put("reason", ticket.reason);
+            }
+            var imported = "imported from " + ticket.key + (ticket.remark == null ? "" : ", " + ticket.remark);
             out.add(new Imported(ticket.key, ticket.key, "ticket", "TICKET-%04d".formatted(ticket.id), ticket.title,
                     ticket.status, fields, refs, adrLinks(chart, ticket, TicketBody.withTitle(ticket.body,
                     ticket.title)), List.of(new Entry(now, imported))));
@@ -397,8 +346,8 @@ public final class ImportChart {
     }
 
     /**
-     * The gists rebased from the map to the Map's new file, links to the chart's files following them; the store
-     * keeps a gist as written, and the Map's Decisions so far shows it from there.
+     * The gists and reasons rebased from the map to the Map's new file, links to the chart's files following them;
+     * the store keeps them as written, and the Map's show lists them from there.
      */
     private List<Imported> rebaseGists(Chart chart, List<Imported> documents, List<Written> written) {
         var moved = new HashMap<Path, Path>();
@@ -409,17 +358,16 @@ public final class ImportChart {
             moved.put(workingDirectory.resolve(w.key()).normalize(), path);
         }
         var mapDir = paths.get(chart.map.key).getParent();
-        return documents.stream().map(d -> d.fields().get("gist") instanceof String gist
-                ? new Imported(d.key(), d.source(), d.type(), d.handle(), d.title(), d.status(),
-                        withGist(d.fields(), RelativeLinks.relocate(gist, chart.map.dir(), mapDir, moved)),
-                        d.refs(), d.body(), d.history())
-                : d).toList();
-    }
-
-    private static Map<String, Object> withGist(Map<String, Object> fields, String gist) {
-        var out = new LinkedHashMap<>(fields);
-        out.put("gist", gist);
-        return out;
+        return documents.stream().map(d -> {
+            var fields = new LinkedHashMap<>(d.fields());
+            for (var field : List.of("gist", "reason")) {
+                if (fields.get(field) instanceof String text) {
+                    fields.put(field, RelativeLinks.relocate(text, chart.map.dir(), mapDir, moved));
+                }
+            }
+            return new Imported(d.key(), d.source(), d.type(), d.handle(), d.title(), d.status(), fields, d.refs(),
+                    d.body(), d.history());
+        }).toList();
     }
 
     /**

@@ -6,10 +6,10 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * The body of a wayfinder map: the notes above its H1, the H1, the text before the first section, and its
+ * The body of a wayfinder map: the notes above its first heading, the H1, the text before the first section, and its
  * {@code ##} sections in their order.
  *
- * @param notes    the paragraphs above the H1, each as written
+ * @param notes    the paragraphs above the first heading (the H1, or the first section without one), each as written
  * @param title    the H1's text, {@code null} when there is none
  * @param preamble the text between the H1 and the first section, stripped
  * @param sections the sections, each with its text stripped of blank lines around it
@@ -38,7 +38,7 @@ public record MapBody(List<String> notes, String title, String preamble, List<Se
         var notes = new ArrayList<String>();
         var block = new ArrayList<String>();
         int i = 0;
-        for (; i < lines.size() && !lines.get(i).startsWith("# "); i++) {
+        for (; i < lines.size() && !lines.get(i).startsWith("# ") && !lines.get(i).startsWith("## "); i++) {
             if (lines.get(i).isBlank()) {
                 flush(block, notes);
             } else {
@@ -49,13 +49,17 @@ public record MapBody(List<String> notes, String title, String preamble, List<Se
         if (i == lines.size()) {
             return new MapBody(notes, null, "", List.of());
         }
-        var title = lines.get(i).substring(2).strip();
+        String title = null;
+        if (lines.get(i).startsWith("# ")) {
+            title = lines.get(i).substring(2).strip();
+            i++;
+        }
         var preamble = new ArrayList<String>();
         var sections = new ArrayList<Section>();
         String name = null;
         var text = new ArrayList<String>();
         boolean fenced = false;
-        for (i++; i < lines.size(); i++) {
+        for (; i < lines.size(); i++) {
             var line = lines.get(i);
             fenced ^= Markdown.isFence(line);
             if (!fenced && line.startsWith("## ")) {

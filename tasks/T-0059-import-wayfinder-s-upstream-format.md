@@ -3,10 +3,10 @@ id: T-01M8BTSZBA4B20GVCWD9K9EVEX
 handle: T-0059
 type: task
 title: Import wayfinder's upstream format
-status: open
-revision: 5
+status: done
+revision: 12
 created: 2026-11-26T11:45:42.782066000Z
-updated: 2026-12-01T08:06:29.293068300Z
+updated: 2026-12-01T08:46:25.401639700Z
 author: agent:meta
 refs:
   - id: T-01M841Q2C1GSY8DBAX38RE6VY9
@@ -19,6 +19,8 @@ review: human
 inputs:
   - name: this
     glob: roadmap/ticket/TICKET-0114-*.md
+  - name: ruled-out
+    glob: roadmap/ticket/TICKET-0115-*.md
   - name: decision
     glob: roadmap/ticket/TICKET-0099-*.md
   - name: frontmatter
@@ -36,7 +38,22 @@ outputs:
   - path: architecture/README.md
 rework: 0
 attempts: 0
-blockers: []
+blockers:
+  - id: B1
+    question: 'TICKET-0114 item 12 keeps a wontfix ticket''s line verbatim in the
+      map''s ## Out of scope, but at-roadmap show (Maps.show) appends a generated
+      line for every out-of-scope ticket from its reason, so show would list it twice.
+      Should at-wayfinder (a) drop the ticket''s line from ## Out of scope, as Decisions
+      so far is dropped, keeping lines that link no ticket (recommended); (b) keep
+      it and accept the duplicate; or (c) should at-roadmap show skip tickets already
+      linked there (a change to at-roadmap)?'
+    raised-by: agent:coder
+    raised: 2026-12-01T08:15:17.558177500Z
+    answer: '(a), decided in TICKET-0115 (Ruled-out lines in the scratch import):
+      drop each line of the map''s ## Out of scope that links a ticket of the batch,
+      after taking its reason; keep every other line as written.'
+    resolved-by: human:tsbo
+    resolved: 2026-12-01T08:32:14.031900000Z
 order: 47.5
 ---
 Add `--dialect scratch` to `at-wayfinder import`: it reads upstream wayfinder's local tracker (`.scratch/<effort>/map.md`, tickets in `issues/NN-slug.md`) and writes through `at-roadmap import-batch` as `--dialect frontmatter` does. The mapping is decided in [Detailing the scratch import](roadmap/ticket/TICKET-0114-detailing-the-scratch-import.md) (input `this`), which details [Detailing the roadmap import](roadmap/ticket/TICKET-0099-detailing-the-roadmap-import.md) items 1 and 13 (input `decision`); everything [Detailing at-wayfinder import](roadmap/ticket/TICKET-0100-detailing-at-wayfinder-import.md) (input `frontmatter`) decides for `frontmatter` and does not name its format holds for `scratch` too. Upstream's format is described in its `issue-tracker-local.md` and `wayfinder/SKILL.md` (inputs `upstream-tracker`, `upstream-wayfinder`); read them, never change them.
@@ -63,3 +80,12 @@ Generic and codebase-agnostic: the fixture names nothing of this repository.
 - 2026-11-26T13:01:01.170405400Z r3 agent:meta — updated description
 - 2026-11-27T13:18:41.467963500Z r4 agent:author — updated description, inputs
 - 2026-12-01T08:06:29.293068300Z r5 agent:meta — updated description, inputs, outputs
+- 2026-12-01T08:13:49.604787900Z r6 agent:coder [open → in-progress] — started
+- 2026-12-01T08:15:15.741455400Z agent:coder — Dialect seam (FrontmatterDialect, ScratchDialect, domain ScratchTicket), MapBody notes stop at the first heading, reasons from Out of scope, contract updated; fixture and tests not yet written.
+- 2026-12-01T08:15:17.558177500Z r7 agent:coder [in-progress → open] — blocker raised: TICKET-0114 item 12 keeps a wontfix ticket's line verbatim in the map's ## Out of scope, but at-roadmap show (Maps.show) appends a generated line for every out-of-scope ticket from its reason, so show would list it twice. Should at-wayfinder (a) drop the ticket's line from ## Out of scope, as Decisions so far is dropped, keeping lines that link no ticket (recommended); (b) keep it and accept the duplicate; or (c) should at-roadmap show skip tickets already linked there (a change to at-roadmap)?
+- 2026-12-01T08:32:14.031900000Z r8 human:tsbo — blocker B1 resolved: (a), decided in TICKET-0115 (Ruled-out lines in the scratch import): drop each line of the map's ## Out of scope that links a ticket of the batch, after taking its reason; keep every other line as written.
+- 2026-12-01T08:32:26.068440900Z r9 agent:meta — updated inputs
+- 2026-12-01T08:32:29.684997100Z r10 agent:coder [open → in-progress] — started
+- 2026-12-01T08:37:49.233742000Z agent:coder — Out of scope ticket lines dropped per TICKET-0115; scratch fixture and ImportScratchCliTest (30 tests) added, ImportCliTest's dialect test now refuses an unknown dialect; README and tools/CLAUDE.md updated; mvn verify green; --format md checked on a real run.
+- 2026-12-01T08:37:52.283739100Z r11 agent:coder [in-progress → in-review] — finished: at-wayfinder import --dialect scratch reads upstream's .scratch tracker behind a Dialect seam shared with frontmatter; beyond the outputs, review ImportChart, the new Dialect/FrontmatterDialect/ScratchDialect/ScratchTicket, MapBody.parse (notes now stop at the first heading of any level), Decisions.without, two reworded frontmatter violations (closed to resolved) and the driver message, tools/CLAUDE.md and the fixture.; waiting for review
+- 2026-12-01T08:46:25.401639700Z r12 human:tsbo [in-review → done] — approved in REVIEW-0060
