@@ -3,10 +3,10 @@ id: T-01M841Q4AASJHCHGG6QWCC6QE9
 handle: T-0048
 type: task
 title: P2b review
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-11-23T11:12:34.138869000Z
-updated: 2026-11-27T13:18:36.842308500Z
+updated: 2026-12-01T12:37:46.708687900Z
 author: agent:meta
 refs:
   - id: T-01M8BTSZBA4B20GVCWD9K9EVEX
@@ -41,3 +41,8 @@ Review P2b as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.m
 - 2026-11-26T11:46:05.095823000Z r2 agent:meta — updated depends-on
 - 2026-11-27T10:53:54.591901400Z r3 agent:meta — updated description
 - 2026-11-27T13:18:36.840303300Z r4 agent:author — updated description, inputs
+- 2026-12-01T12:07:45.630992500Z r5 agent:reviewer [open → in-progress] — started
+- 2026-12-01T12:10:15.224542600Z agent:reviewer — mvn verify green at the start (exit 0, 2026-12-01); branch p2b/phase-review off main
+- 2026-12-01T12:20:17.077789100Z agent:reviewer — Checked done-when 1-9 with tests and scratch-Workspace runs, the 19 test-chart follow-ups against TICKET-0109, and drift; wrote architecture/roadmap/reviews/phase-2b-review.md (9 met, 14 drift rows, 23 findings)
+- 2026-12-01T12:20:25.107816000Z r6 agent:reviewer [in-progress → in-review] — finished: Wrote the P2b review: all nine done-when items met, all 19 test-chart follow-ups made as TICKET-0109 decides, 23 findings (7 fix in P2b, 5 defer to P3, 11 accept); beyond the output, look at finding 7 (the repo's at-roadmap index went stale on a branch switch, run at-roadmap reindex) and findings 3, 4, 6 (small code and skill fixes proposed for P2b); waiting for review
+- 2026-12-01T12:37:46.708687900Z r7 human:tsbo [in-review → done] — approved in REVIEW-0061
