@@ -23,6 +23,23 @@ public record Decisions(Map<String, String> gists, Set<String> twice, String lef
     private static final Pattern COMMENT = Pattern.compile("(?s)<!--.*?-->");
     private static final Pattern LINE = Pattern.compile("^\\s*[-*+]\\s+\\[[^\\]]*\\]\\(([^)\\s]+)[^)]*\\)(.*)$");
 
+    /**
+     * The text without its lines linking a ticket of the chart, everything else as written; for a map's Out of scope,
+     * whose ticket lines the roadmap store generates (Ruled-out lines in the scratch import).
+     *
+     * @param ticket the key of the chart's ticket a link destination names, if it names one
+     */
+    public static String without(String text, Function<String, Optional<String>> ticket) {
+        var kept = new ArrayList<String>();
+        for (var line : Markdown.lines(text)) {
+            var m = LINE.matcher(line);
+            if (!m.matches() || ticket.apply(m.group(1)).isEmpty()) {
+                kept.add(line);
+            }
+        }
+        return Markdown.strip(kept);
+    }
+
     /** @param ticket the key of the chart's ticket a link destination names, if it names one */
     public static Decisions parse(String text, Function<String, Optional<String>> ticket) {
         var gists = new LinkedHashMap<String, String>();

@@ -14,9 +14,10 @@ paths:
     post:
       operationId: import
       tags: [at-wayfinder]
-      summary: Import a wayfinder map and the tickets/ directory beside it as one Map with its tickets, all or none.
+      summary: Import a wayfinder map and the tickets beside it as one Map with its tickets, all or none.
       description: |
-        Dialect frontmatter: the map and each ticket are Markdown with YAML frontmatter. A ticket file is NNN-slug.md
+        Dialect frontmatter: the map and each ticket are Markdown with YAML frontmatter, the tickets in tickets/ beside
+        the map. A ticket file is NNN-slug.md
         with id (NNN as a number), title, labels [wayfinder:research|prototype|grilling|task], status open|closed,
         assignee and blocked_by [ids]; its body holds ## Question and, once closed, ## Resolution. The map has labels
         [wayfinder:map] and status open; dated notes (a blockquote whose bold lead holds YYYY-MM-DD) above its H1;
@@ -32,9 +33,25 @@ paths:
         the History entry "imported from <file>", naming its assignee if any. An "Amended by" blockquote line at the
         top of a Resolution gives each ticket linked before its first colon an amends ref to this one.
 
+        Dialect scratch: upstream wayfinder's local tracker, the map .scratch/<effort>/map.md without frontmatter, the
+        tickets in issues/ beside it. A ticket file is NN-slug.md with an H1, and above its first ## section the lines
+        "Type: research|prototype|grilling|task", "Status: <status>" and "Blocked by: NN, NN" (each at most once, the
+        key may be bold); its body holds ## Question, ## Answer once resolved and ## Comments. The map has the
+        sections of frontmatter's; ## Out of scope holds one "- [title](issues/NN-slug.md): gist and why" line per
+        wontfix ticket.
+
+        Mapping: the map is read as in frontmatter, without frontmatter to check; with neither an H1 nor --title it
+        is a violation. Each ticket asks for the Handle TICKET-%04d of its NN and is titled by its H1; Type gives the
+        kind as the label does; Status resolved becomes resolved with the gist of its Decisions line, wontfix becomes
+        out-of-scope with the reason of its Out of scope line, which is dropped from the section (at-roadmap show
+        generates it), its other lines kept as written; an absent Status, claimed, needs-triage, needs-info,
+        ready-for-agent and ready-for-human stay open and unclaimed, the History entry naming the status given; any
+        other Status is a violation. Blocked by gives the depends-on refs. The header lines are dropped from the body,
+        ## Answer becomes ## Resolution, where "Amended by" lines count as in frontmatter, and ## Comments stays.
+
         Links: links between the files follow them; a dangling link into a directory adr whose file starts with NNNN-
         or ADR-NNNN- is pointed at the ADR with Handle ADR-NNNN (at-doc show), or stays and is listed in warnings when
-        there is none; other relative links are rebased, links in gists from the Map's new file.
+        there is none; other relative links are rebased, links in gists and reasons from the Map's new file.
 
         Every violation of every file, and those import-batch reports, together are exit 5 with
         files [{source, violations}]; nothing is written. --dry-run checks everything, import-batch included, and
@@ -43,16 +60,17 @@ paths:
         - name: map-file
           in: path
           required: true
-          description: The map file, relative to the working directory; its tickets are in tickets/ beside it.
+          description: The map file, relative to the working directory; its tickets are in tickets/ (frontmatter) or
+            issues/ (scratch) beside it.
           schema: {type: string}
         - name: dialect
           in: query
           required: true
           description: The dialect of wayfinder Markdown.
-          schema: {type: string, enum: [frontmatter]}
+          schema: {type: string, enum: [frontmatter, scratch]}
         - name: driver
           in: query
-          description: Who drives the errands (wayfinder:task tickets); required when there is one.
+          description: Who drives the errands (the task tickets); required when there is one.
           schema: {type: string, enum: [agent, human]}
         - name: title
           in: query

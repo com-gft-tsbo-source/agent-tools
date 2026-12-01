@@ -387,9 +387,9 @@ class ImportCliTest {
         }
 
         @Test
-        void dialectIsRequiredAndOnlyFrontmatterKnown() {
+        void dialectIsRequiredAndAnUnknownOneRefused() {
             assertEquals(2, cli.run("at-wayfinder", "import", MAP, "--driver", "agent").exit());
-            assertEquals(2, cli.run("at-wayfinder", "import", MAP, "--dialect", "scratch", "--driver", "agent")
+            assertEquals(2, cli.run("at-wayfinder", "import", MAP, "--dialect", "markdown", "--driver", "agent")
                     .exit());
         }
 
