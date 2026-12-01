@@ -3,10 +3,10 @@ id: T-01M841Q68NHPP56HE967TG72HB
 handle: T-0049
 type: task
 title: Close P2b
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-11-23T11:12:36.133850100Z
-updated: 2026-12-01T12:58:26.236154700Z
+updated: 2026-12-01T14:38:02.629773000Z
 author: agent:meta
 refs:
   - id: T-01M841Q4AASJHCHGG6QWCC6QE9
@@ -68,3 +68,9 @@ MAP-0001, TICKET-0060 and the ticket of step 4 are not among the outputs: a Task
 - 2026-11-23T11:12:36.114290700Z agent:meta — created
 - 2026-11-27T13:18:39.266466900Z r2 agent:author — updated description, inputs
 - 2026-12-01T12:58:26.236154700Z r3 agent:meta — updated depends-on, description, inputs, outputs
+- 2026-12-01T14:02:38.261914700Z r4 agent:meta [open → in-progress] — started
+- 2026-12-01T14:03:25.345629900Z agent:meta — Steps 1-2: at-roadmap lint clean, no reindex needed; TICKET-0060 claimed and resolved naming T-0045 and T-0046.
+- 2026-12-01T14:04:24.522757500Z agent:meta — Steps 3-8: README rows, TICKET-0119 created (finding 5), P3/P7 phase files, Decision lines, Status line, CLAUDE.md State line.
+- 2026-12-01T14:04:48.684086800Z agent:meta — Steps 9-10: closing entry logged on MAP-0001; at-doc lint and at-roadmap lint clean, all written relative links resolve.
+- 2026-12-01T14:04:51.562916700Z r5 agent:meta [in-progress → in-review] — finished: Closed P2b: TICKET-0060 resolved, TICKET-0119 created for finding 5, README rows fixed, deferrals and open tickets placed in P3 (0094, 0102, 0103, 0119) and P7 (0105), Decision lines, Status line, State line and the Map's closing entry written; a reviewer should also look at TICKET-0060's Resolution, TICKET-0119's Question and the MAP-0001 History entry, which are not outputs.; waiting for review
+- 2026-12-01T14:38:02.629773000Z r6 human:tsbo [in-review → done] — approved in REVIEW-0062

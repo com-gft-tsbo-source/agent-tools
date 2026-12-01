@@ -62,48 +62,48 @@ Review of [P2b](../phase-2b-roadmap.md) by `agent:reviewer` in T-0048, as [Revie
 ## Findings
 
 1. **TICKET-0060 "A tracker doc for the wayfinder skill" is still open**, an errand on MAP-0001's frontier, although T-0045 delivered it. Source: Done when 7, Drift row 5. `at-roadmap next` would hand out finished work. Proposed: **fix in P2b**, in T-0049: claim and resolve it with a Resolution naming T-0045 and a gist. Reason: one command; the frontier must be true before P3 works it.
-   Decision:
+   Decision: fix in P2b, done in T-0049 ([Detailing the P2b closing](../../../roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md)).
 2. **README's `roadmap` row lists only the commands of T-0038.** Source: Done when 9, Drift row 1. Proposed: **fix in P2b**, in T-0049 or a docs Task before it. Reason: README is where the list of Tools is meant to be true; one row.
-   Decision:
+   Decision: fix in P2b, done in T-0049 ([Detailing the P2b closing](../../../roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md)).
 3. **`at-wayfinder import` names its sources relative to the caller's working directory.** Source: Done when 4, Drift row 10. Run from the repo with `--workspace ws2`, History reads "imported from ../../AppData/Local/Temp/…/ws2/src/fm/tickets/001-model.md"; from inside the Workspace "src/fm/map.md". `ImportChart.java:81` relativizes to `workingDirectory`. The migration ran from the repo root, so this repository's History is sound. Proposed: **fix in P2b**: relative to the Workspace when the file lies in it, else absolute; with a test. The hard line break in `import --help` ("…NNN-slug.md" / "with id …", `wayfinder/openapi.yaml`) goes along. Reason: a stored History line must not depend on where the caller stood.
-   Decision:
+   Decision: fix in P2b, done in T-0063 ([Detailing the P2b closing](../../../roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md)).
 4. **`at-task review submit` on a draft report points to `at-doc submit`, which skips the Pin check.** Source: Done when 2, Drift row 8. `at-doc submit` freezes a report with a stale Pin into `review` (exit 0, `stale-pins` in the response); the next `at-task review submit` then refuses with exit 4 and asks for `rework`. Proposed: **fix in P2b**: the hint names `at-review submit R --revision n`; `at-review create --help`'s "(as given)" (Drift row 9) goes along. Reason: the hint leads an Agent around a check 083 and 086 placed on purpose; one line.
-   Decision:
+   Decision: fix in P2b, done in T-0063 ([Detailing the P2b closing](../../../roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md)).
 5. **The automatic release of an expired Lease writes over a hand edit.** Source: follow-up 17. `Claims.releaseExpired()` (`Claims.java:278`) calls `releaseNow` without `refuseToolFieldEdits`; `frontier`, `next`, `claim` and `recover` run it. T-0060's finish summary names it; no ticket records it. Proposed: **defer to P3**, through a new ticket on MAP-0001. Reason: the same gap 110 item 4 closed for `log` and `release`, outside its decided scope; it bites only when a hand-edited ticket's Lease expires, and P3 drives tickets with Leases.
-   Decision:
+   Decision: defer to P3 ([its phase file](../phase-3-analysis-and-authoring.md)), through [Releasing an expired Lease over a hand edit](../../../roadmap/ticket/TICKET-0119-releasing-an-expired-lease-over-a-hand-e.md), created in T-0049 ([Detailing the P2b closing](../../../roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md)).
 6. **Fog graduated while working through the Map is still unconfirmed.** Source: test chart finding 10, follow-up 10. The chart's case happened in a work-through session; 0109 item 5 put the confirmation into Tend (W:138), but work-through step 5 (W:130) still says "graduate any fog the answer has made specifiable" without confirming or logging on the Map. Proposed: **fix in P2b**: one clause in W:130 pointing to Tend's rule, with an `ADAPTATIONS.md` entry and the regenerated patch. Reason: this repository's sessions work through the Map daily since the migration.
-   Decision:
+   Decision: fix in P2b, done in T-0064 ([Detailing the P2b closing](../../../roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md)).
 7. **A branch switch looks like a hand edit to `at-roadmap lint`.** Source: Done when 7, Drift row 7. The gitignored `.agent-tools/index/roadmap.json` was last written on `p3/plan-uninterrupted-task-list` (0ef2ebb, TICKET-0061 at r2); this checkout has r1, so lint reports "hand edit of Tool fields: revision (recorded '2'); every write is refused until they are restored." and every write to TICKET-0061 is refused. A fresh index lints clean; `reindex` repairs it. Proposed: **accept** the local state (the human runs `at-roadmap reindex` here); **defer to P3** a lint message that names `reindex` when the file's revision is below the record, and one line in TD and `architecture/CLAUDE.md`: "after switching branches, run `at-roadmap reindex`". Reason: no committed defect, but every developer of this repository switches branches.
-   Decision:
+   Decision: accept the local state; the lint message naming `reindex` and the line in TD and `architecture/CLAUDE.md` deferred to P3 ([its phase file](../phase-3-analysis-and-authoring.md)).
 8. **Open tickets 0094 (A Group for open points), 0102 (Sources after create), 0103 (A skill for Agents using the Tools) and 0105 (Contexts in the doc store) belong to no phase.** Source: Drift row 14. Proposed: **fix in P2b**, in T-0049: name each in a later phase file; the human picks the phase (0094, 0102, 0103 suggest P3; 0105 says it waits for a Workspace with several contexts). Reason: as [Closing P2](../../../roadmap/ticket/TICKET-0073-closing-p2.md) decides.
-   Decision:
+   Decision: fix in P2b, done in T-0049 ([Detailing the P2b closing](../../../roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md)): 0094, 0102 and 0103 to P3, 0105 to P7 (the review said P8; there is none).
 9. **`at-task lint` reports a bare array**, while `at-doc lint` and `at-roadmap lint` return `LintReport` with counts. Source: Done when 2. 082 item 10 and 093 item 10 keep `task`'s `Issue` on purpose; `task/openapi.yaml:589` documents it. Proposed: **defer to P3**. Reason: a consistency gap, not a broken contract.
-   Decision:
+   Decision: defer to P3 ([its phase file](../phase-3-analysis-and-authoring.md)).
 10. **`common` knows doc's lifecycle statuses through `Pins`** (`Pins.java:27–33`, used by `DocumentStore` lines 187, 618, 654, 888). Source: Done when 1. Decided by 085 items 1, 10 and 093 item 9. Proposed: **accept**. Reason: the wording of the item holds; a `StorePolicy` component for lifecycle statuses can come when a fourth store needs it.
-    Decision:
+    Decision: accept.
 11. **prototype's `UI.md` and `LOGIC.md` still send prototypes to a throwaway branch.** Source: Drift row 6. Proposed: **accept**. Reason: already scheduled in the P3 phase file.
-    Decision:
+    Decision: accept.
 12. **README's `research/` and `docs/research-note/` lines overlap.** Source: Drift row 2. Proposed: **defer to P3**. Reason: harmless until the first Note is written here; settle then whether `research/` keeps planning notes.
-    Decision:
+    Decision: defer to P3 ([its phase file](../phase-3-analysis-and-authoring.md)).
 13. **The phase file does not name TICKET-0115** under deliverable 8. Source: Drift row 4. Proposed: **accept**. Reason: `ticket show TICKET-0114` computes its "Amended by" line, and `tools/CLAUDE.md` links it.
-    Decision:
+    Decision: accept.
 14. **Test chart follow-up 3 ("a later chart plans the steering") has no target.** Source: Done when 6. Proposed: **accept**. Reason: no skill change is needed and every path worked once steered.
-    Decision:
+    Decision: accept.
 15. **TD's author line omits the research exception.** Source: follow-up 5. Proposed: **accept**. Reason: 112 item 3 places it in wayfinder and research only.
-    Decision:
+    Decision: accept.
 16. **`roadmap.lease-minutes` is checked only when a kind's length is used**: `…LEASE_MINUTES__GRILLING=0 at-roadmap frontier` → exit 0; only a `claim` of a grilling ticket → exit 2. Source: Done when 3. Proposed: **accept**. Reason: 097 item 5 sets no time, and no bad value is ever used.
-    Decision:
+    Decision: accept.
 17. **The `anyOf` violation reads as if both fields were required** ("…url is required; …path is required."). Source: Done when 5. Proposed: **accept**. Reason: `SchemaValidationTest$AnyOf#anyObjectMatchingNoBranchIsRefusedNamingEachBranch` decides this form.
-    Decision:
+    Decision: accept.
 18. **`at-template` row in README** names only rendering. Source: Drift row 3. Proposed: **fix in P2b**, together with finding 2. Reason: same table, one row.
-    Decision:
+    Decision: fix in P2b, done in T-0049 ([Detailing the P2b closing](../../../roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md)).
 19. **Small ticket drift**: 077 item 6 (`depends-on` in `TaskGraph`), 082 item 13 (`ReferencesTest`), 042 item 4 (`status` on the draft refusal). Source: Drift rows 11–13. Proposed: **accept**. Reason: the code is consistent with the later tickets; amending them buys nothing.
-    Decision:
+    Decision: accept.
 20. **`reach`'s Agent check trusts the author the caller sets.** Source: Done when 3. Proposed: **accept**. Reason: 098 item 2 decides an author check, not authentication.
-    Decision:
+    Decision: accept.
 21. **Frozen review files keep links to the deleted `../tickets/NNN-….md`** (`p2b-test-chart.md` line 3, `phase-2-review.md`). Source: Done when 7. Proposed: **accept**. Reason: 113 item 4 freezes `reviews/*`; the numbers map one to one to `TICKET-0NNN`.
-    Decision:
+    Decision: accept.
 22. **`release --help` still says "one claimed by another Run is a conflict"** (`roadmap/openapi.yaml:413`). Source: follow-up 13. Proposed: **accept**. Reason: true, it goes with `--run`; 110 item 5 fixed its exact scope.
-    Decision:
+    Decision: accept.
 23. **No test runs two `DocumentStore`s writing at once under the real lock.** Source: follow-up 17. The lock is tested on `NioTextFiles` with threads, the stale stores one after another. Proposed: **accept**. Reason: 110 item 2 asked for the two reproductions, and both exist.
-    Decision:
+    Decision: accept.
