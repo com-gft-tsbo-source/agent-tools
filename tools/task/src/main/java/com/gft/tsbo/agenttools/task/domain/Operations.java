@@ -23,6 +23,7 @@ public final class Operations {
     public static final Operation RELEASE = Operation.lifecycle("release");
     public static final Operation RECOVER = Operation.lifecycle("recover");
     public static final Operation REDO = Operation.lifecycle("redo");
+    public static final Operation APPROVE = Operation.lifecycle("approve");
     /** A member's line when its Group's update changes its rendering. */
     public static final Operation GROUP_UPDATE = Operation.content("group update");
     /** A Lease that expired, released before {@code next} or {@code start}. */

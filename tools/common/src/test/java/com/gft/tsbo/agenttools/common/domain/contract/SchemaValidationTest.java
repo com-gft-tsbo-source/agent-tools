@@ -111,4 +111,27 @@ class SchemaValidationTest {
                     SchemaValidation.validate(schema, Map.of(), "body"));
         }
     }
+
+    @Nested
+    class IfThen {
+
+        /** A field allowed only beside one value of another, as reopen-to beside verdict changes-requested. */
+        private final Schema report = SchemaTrees.toSchema(Map.of("type", "object",
+                "properties", Map.of("verdict", Map.of("type", "string"), "reopen-to", Map.of("type", "string")),
+                "if", Map.of("required", List.of("reopen-to")),
+                "then", Map.of("properties", Map.of("verdict", Map.of("enum", List.of("changes-requested"))))));
+
+        @Test
+        void aValueMatchingIfMustMatchThen() {
+            assertEquals(List.of("body.verdict must be one of [changes-requested], not approved."),
+                    SchemaValidation.validate(report, Map.of("verdict", "approved", "reopen-to", "draft"), "body"));
+        }
+
+        @Test
+        void aValueMatchingThenOrNotIfPasses() {
+            assertEquals(List.of(), SchemaValidation.validate(report,
+                    Map.of("verdict", "changes-requested", "reopen-to", "draft"), "body"));
+            assertEquals(List.of(), SchemaValidation.validate(report, Map.of("verdict", "approved"), "body"));
+        }
+    }
 }

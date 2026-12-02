@@ -69,7 +69,8 @@ final class Planning {
                 new Handle("G", 0));
     }
 
-    Map<String, Object> create(Map<String, Object> body) {
+    /** @param draft create a draft, which a human details and releases with {@code approve} */
+    Map<String, Object> create(Map<String, Object> body, boolean draft) {
         ensureDefaultGroup();
         var order = context.order();
         String groupKey = body.get("group") instanceof String g ? g : Entry.DEFAULT_GROUP;
@@ -97,6 +98,10 @@ final class Planning {
             throw ToolException.usage("A " + type + " has no " + foreign + ".");
         }
         checkIteration(type, fields);
+        if (draft) {
+            refuseDraft(type, fields);
+            fields.put("stage", "preflight");
+        }
         if (Entry.TASK.equals(type)) {
             fields.put("rework", 0L);
         }
@@ -113,9 +118,20 @@ final class Planning {
         }
         String author = context.settings().author();
         String text = History.append(description, context.now(), 1L, author, null, Operations.CREATE, "created");
-        var stored = context.tasks().create(new NewDocument(type, String.valueOf(body.get("title")), "open",
+        var status = draft ? TaskState.DRAFT : TaskState.OPEN;
+        var stored = context.tasks().create(new NewDocument(type, String.valueOf(body.get("title")), status.text(),
                 author, null, refs, fields, text, TaskList.directory(context.workspace())));
         return read.detail(stored.entry().id().toString());
+    }
+
+    /** Only a Task with a prompt is a draft: no Set, Loop, Command, callable or Update Task (exit 5). */
+    private static void refuseDraft(String type, Map<String, Object> fields) {
+        String kind = !Entry.TASK.equals(type) ? type
+                : fields.containsKey("command") ? "Command Task"
+                : fields.containsKey("update") ? "Update Task" : null;
+        if (kind != null) {
+            throw new ToolException(Problem.rejected("Only a Task with a prompt can be a draft, not a " + kind + "."));
+        }
     }
 
     /** The shape rules of Sets and iteration (exit 5), Loop steps recursively, plus the references they make. */
@@ -150,10 +166,11 @@ final class Planning {
                     + " are kept by at-task itself.");
         }
         var e = context.task(ref);
+        // A human details a draft through them (Drafts and Consult Levels item 2).
         var whileOpen = body.keySet().stream().filter(OPEN_ONLY::contains).toList();
-        if (!whileOpen.isEmpty() && e.state() != TaskState.OPEN) {
+        if (!whileOpen.isEmpty() && e.state() != TaskState.OPEN && e.state() != TaskState.DRAFT) {
             throw new ToolException(Problem.rejected(e.handle() + " is " + e.status() + "; " + whileOpen
-                    + " change only while it is open."));
+                    + " change only while it is open or a draft."));
         }
         var order = context.order();
         String groupKey = body.get("group") instanceof String g ? g : e.group();

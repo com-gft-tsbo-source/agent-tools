@@ -39,10 +39,12 @@ final class TaskGraph {
     private static Map<String, String> classes() {
         var styles = new LinkedHashMap<String, String>();
         // nodes
+        styles.put("draft", "fill:#ffffff,stroke:#6b7280,color:#111827,stroke-dasharray:4 2");
         styles.put("ready", "fill:#dbeafe,stroke:#2563eb,color:#1e3a8a");
         styles.put("waiting", "fill:#f3f4f6,stroke:#6b7280,color:#111827");
         styles.put("blocked", "fill:#fee2e2,stroke:#dc2626,color:#7f1d1d");
         styles.put("in-progress", "fill:#fef3c7,stroke:#d97706,color:#78350f");
+        styles.put("awaiting-approval", "fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-dasharray:4 2");
         styles.put("in-review", "fill:#ede9fe,stroke:#7c3aed,color:#4c1d95");
         styles.put("done", "fill:#dcfce7,stroke:#16a34a,color:#14532d");
         styles.put("cancelled", "fill:#f3f4f6,stroke:#9ca3af,color:#6b7280,stroke-dasharray:4 2");

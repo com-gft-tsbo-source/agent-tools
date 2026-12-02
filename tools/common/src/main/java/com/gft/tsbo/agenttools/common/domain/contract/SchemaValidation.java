@@ -6,7 +6,8 @@ import java.util.Map;
 
 /**
  * Checks a JSON tree against the part of a schema the contract model keeps: type, enum, required
- * properties, undeclared ones where {@code additionalProperties} is false, {@code minItems}, {@code anyOf}, and the
+ * properties, undeclared ones where {@code additionalProperties} is false, {@code minItems}, {@code anyOf},
+ * {@code if}/{@code then}, and the
  * schemas of properties and array items, at any depth. Every adapter validates
  * request bodies with it, so handlers receive only well-shaped values.
  */
@@ -74,6 +75,9 @@ public final class SchemaValidation {
                 branchViolations.forEach(v -> unmatched.add(v.endsWith(".") ? v.substring(0, v.length() - 1) : v));
             }
             violations.add(path + " matches none of its anyOf schemas: " + String.join("; ", unmatched) + ".");
+        }
+        if (schema.ifSchema() != null && validate(schema.ifSchema(), value, path).isEmpty()) {
+            check(schema.thenSchema(), value, path, violations);
         }
     }
 

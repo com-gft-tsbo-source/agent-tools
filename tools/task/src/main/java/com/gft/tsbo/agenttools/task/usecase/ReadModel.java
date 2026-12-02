@@ -62,6 +62,7 @@ final class ReadModel {
         } else {
             displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
+            e.string("stage").ifPresent(s -> view.put("stage", s));
             view.put("state", derived(e, byId, order));
             view.put("group", e.group());
             e.string("role").ifPresent(r -> view.put("role", r));

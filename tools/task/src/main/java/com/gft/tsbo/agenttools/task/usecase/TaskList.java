@@ -69,8 +69,9 @@ public final class TaskList {
 
     // --- planning
 
-    public Map<String, Object> create(Map<String, Object> body) {
-        return planning.create(body);
+    /** @param draft create the Task as a draft */
+    public Map<String, Object> create(Map<String, Object> body, boolean draft) {
+        return planning.create(body, draft);
     }
 
     public Map<String, Object> update(String ref, long revision, Map<String, Object> body) {
@@ -151,6 +152,10 @@ public final class TaskList {
         return transitions.submitReview(ref, reportRef, reportRevision);
     }
 
+    public Map<String, Object> approve(String ref, long revision) {
+        return transitions.approve(ref, revision);
+    }
+
     // --- recovery
 
     public Map<String, Object> release(String ref, String run, String outcome, String reason) {
@@ -161,8 +166,9 @@ public final class TaskList {
         return recovery.recover();
     }
 
-    public Map<String, Object> redo(String ref, String group, List<String> statuses, boolean dryRun) {
-        return redo.redo(ref, group, statuses, dryRun);
+    /** @param to {@code draft} or {@code open}, {@code null} for {@code open} */
+    public Map<String, Object> redo(String ref, String group, List<String> statuses, String to, boolean dryRun) {
+        return redo.redo(ref, group, statuses, to, dryRun);
     }
 
     // --- views

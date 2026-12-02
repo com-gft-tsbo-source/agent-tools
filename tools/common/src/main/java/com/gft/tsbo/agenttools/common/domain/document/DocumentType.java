@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * A Document Type with its effective schema: the common Document fields, the type's own fields and those of
@@ -27,6 +28,17 @@ public record DocumentType(String name, String prefix, String owner, String desc
 
     public boolean declares(String field) {
         return schema.properties().containsKey(field);
+    }
+
+    /**
+     * Its Documents may be in the Document lifecycle, and then have a content revision: its {@code status} is the
+     * lifecycle's or left open (a Workspace type). A type with statuses of its own has none, even where a name
+     * matches: a Task's {@code draft} is not the lifecycle's.
+     */
+    public boolean hasLifecycle() {
+        var status = schema.properties().get("status");
+        return status == null || status.enumValues().isEmpty()
+                || Pins.LIFECYCLE.equals(Set.copyOf(status.enumValues()));
     }
 
     /** A built-in rel, or one this type declares. */
