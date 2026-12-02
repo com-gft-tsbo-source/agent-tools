@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.usecase.Lease;
+import com.gft.tsbo.agenttools.roadmap.domain.Operations;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +52,7 @@ public final class Scoping {
             next.put("status", "out-of-scope");
             next.put("reason", reason.strip());
             return new Document(next, History.append(document.body(), writes.now(), revision + 1, writes.author(),
-                    recorded, from, "out-of-scope", "ruled out: " + reason.strip()));
+                    recorded, from, "out-of-scope", Operations.RULE_OUT, List.of(), "ruled out: " + reason.strip()));
         }));
     }
 
@@ -76,7 +77,7 @@ public final class Scoping {
             next.put("status", "withdrawn");
             next.put("reason", reason.strip());
             return new Document(next, History.append(document.body(), writes.now(), revision + 1, writes.author(),
-                    null, "open", "withdrawn", "withdrawn: " + reason.strip()));
+                    null, "open", "withdrawn", Operations.TICKET_WITHDRAW, List.of(), "withdrawn: " + reason.strip()));
         }));
     }
 
@@ -110,7 +111,7 @@ public final class Scoping {
             var next = new LinkedHashMap<>(document.frontmatter());
             next.put("status", "reached");
             return new Document(next, History.append(document.body(), writes.now(), revision + 1, writes.author(),
-                    null, "active", "reached", "reached"));
+                    null, "active", "reached", Operations.REACH, List.of(), "reached"));
         }));
         written.put("left-open", handles(tickets, "open"));
         return written;

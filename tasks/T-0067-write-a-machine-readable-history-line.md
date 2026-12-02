@@ -3,10 +3,10 @@ id: T-01M8S4B7C7562EG9WSFV48GY6Z
 handle: T-0067
 type: task
 title: Write a machine-readable History line
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-12-01T15:42:32.861359400Z
-updated: 2026-12-02T12:05:50.581895900Z
+updated: 2026-12-02T12:36:19.495581600Z
 author: agent:meta
 refs:
   - id: T-01M8V0R576VZK82GH3YVT5QYDH
@@ -67,3 +67,7 @@ Give the History line in `common` the fixed structure of [Enforcing Preflight an
 - 2026-12-01T15:42:32.813787900Z r1 agent:meta — created
 - 2026-12-02T09:18:29.669359000Z r2 agent:meta — updated depends-on
 - 2026-12-02T12:05:50.581895900Z r3 agent:meta — updated inputs, outputs, description
+- 2026-12-02T12:08:43.351396800Z r4 agent:coder [open → in-progress] — started
+- 2026-12-02T12:29:22.684853100Z agent:coder log lifecycle — History line structured: Operation/Kind/Entry, parse/parsed in common; task and roadmap declare domain.Operations and pass one to every line; tests updated and added; mvn verify green.
+- 2026-12-02T12:29:25.837507600Z r5 agent:coder [in-progress → in-review] finish lifecycle — finished: The History line carries operation, class and fields (History.Operation, Entry, parsed); task and roadmap mark every line through their domain.Operations; reviewer: look at the operation chosen for cases the ticket leaves implicit (Update Task's closing line and Loop snapshots are snapshot, instances cancelled by a failed expansion are fail, redo's releases are redo, recover vs expire), the {fields} of group update derived from the body keys with unset mapped to vars/defaults, and the work branch p3/history-line, which carries the unmerged detailing commit f6432a7.; waiting for review
+- 2026-12-02T12:36:19.495581600Z r6 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0067

@@ -1,7 +1,9 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.document.History.Operation;
 import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Operations;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,19 +26,28 @@ final class Recovery {
     }
 
     Map<String, Object> release(String ref, String run, String outcome, String reason) {
+        return release(Operations.RELEASE, ref, run, outcome, reason);
+    }
+
+    /** @param operation what releases it: {@code release} or {@code redo} */
+    Map<String, Object> release(Operation operation, String ref, String run, String outcome, String reason) {
         Lease.requireOutcome(outcome);
         var t = context.task(ref);
         TaskListContext.LEASE.checkRelease(t.handle().toString(), t.fm(), run);
-        return read.detail(releaseNow(t, outcome, reason == null ? "no reason given" : reason));
+        return read.detail(releaseNow(t, operation, outcome, reason == null ? "no reason given" : reason));
     }
 
     /** Releases every in-progress Task whose Lease has expired; returns their Handles. */
     List<String> releaseExpired() {
+        return releaseExpired(Operations.EXPIRE);
+    }
+
+    private List<String> releaseExpired(Operation operation) {
         var released = new ArrayList<String>();
         Instant now = context.clock().instant();
         for (var t : context.order().tasks()) {
             if (TaskListContext.LEASE.expired(t.fm(), now)) {
-                releaseNow(t, "aborted", Lease.EXPIRED);
+                releaseNow(t, operation, "aborted", Lease.EXPIRED);
                 released.add(t.handle().toString());
             }
         }
@@ -44,13 +55,13 @@ final class Recovery {
     }
 
     Map<String, Object> recover() {
-        return Map.of("released", releaseExpired());
+        return Map.of("released", releaseExpired(Operations.RECOVER));
     }
 
-    private String releaseNow(Entry t, String outcome, String reason) {
+    private String releaseNow(Entry t, Operation operation, String outcome, String reason) {
         long limit = context.settings().attemptsLimit();
         String run = t.string("run").orElse(null);
-        return context.change(t, t.revision(), Lease.releaseLine(outcome, reason), fm -> {
+        return context.change(t, t.revision(), operation, Lease.releaseLine(outcome, reason), fm -> {
             var released = TaskListContext.LEASE.release(fm, outcome, limit);
             if (released.overLimit()) {
                 fm.put("blockers", context.withBlocker(Entry.maps(fm.get("blockers")), "at-task",

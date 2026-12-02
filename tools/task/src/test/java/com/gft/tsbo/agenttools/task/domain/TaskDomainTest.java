@@ -47,12 +47,15 @@ class TaskDomainTest {
 
     @Test
     void historyAppendsBelowTheDescriptionAndKeepsIt() {
-        String body = History.append("Do it.\n", "2026-11-11T09:00:00Z", 1L, "human:a", null, "created");
-        body = History.append(body, "2026-11-11T10:00:00Z", null, "agent:coder", "RUN-0001", "halfway\nthere");
-        assertEquals("Do it.\n\n## History\n\n- 2026-11-11T09:00:00Z r1 human:a — created\n"
-                + "- 2026-11-11T10:00:00Z agent:coder run RUN-0001 — halfway there\n", body);
+        String body = History.append("Do it.\n", "2026-11-11T09:00:00Z", 1L, "human:a", null, Operations.CREATE,
+                "created");
+        body = History.append(body, "2026-11-11T10:00:00Z", null, "agent:coder", "RUN-0001", Operations.LOG,
+                "halfway\nthere");
+        assertEquals("Do it.\n\n## History\n\n- 2026-11-11T09:00:00Z r1 human:a create content — created\n"
+                + "- 2026-11-11T10:00:00Z agent:coder run RUN-0001 log lifecycle — halfway there\n", body);
         assertEquals("Do it.\n", History.description(body));
         assertEquals(2, History.entries(body).size());
-        assertEquals("## History\n\n- t a — x\n", History.append("", "t", null, "a", null, "x"));
+        assertEquals("## History\n\n- t a log lifecycle — x\n", History.append("", "t", null, "a", null,
+                Operations.LOG, "x"));
     }
 }

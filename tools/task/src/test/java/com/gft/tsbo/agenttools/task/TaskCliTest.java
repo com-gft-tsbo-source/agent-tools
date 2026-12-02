@@ -165,6 +165,30 @@ class TaskCliTest {
         }
 
         @Test
+        void everyOperationWritesItsMarkedLine() {
+            String report = report("T-0001", "review", "approved", "");
+            assertEquals(0, submit(report).exit());
+            ok("create", "--title", "Other");
+            ok("update", "T-0002", "--revision", "1", "--title", "Another", "--role", "coder");
+            ok("blocker", "add", "T-0002", "--question", "Which table?");
+
+            var history = ((List<?>) json("show", "T-0001").get("history")).stream()
+                    .map(l -> String.valueOf(l).substring(String.valueOf(l).indexOf(' ') + 1)).toList();
+            assertEquals(List.of("r1 human:tester create content — created",
+                    "r2 human:tester [open → in-progress] start lifecycle — started",
+                    "r3 human:tester [in-progress → in-review] finish lifecycle — finished; waiting for review",
+                    "r4 human:tester [in-review → done] review submit lifecycle — approved in " + report), history);
+            var other = (List<?>) json("show", "T-0002").get("history");
+            assertTrue(String.valueOf(other.get(1)).endsWith(" r2 human:tester update content {title, role} — "
+                    + "updated"), other.toString());
+            assertTrue(String.valueOf(other.get(2)).endsWith(" r3 human:tester blocker add lifecycle — blocker "
+                    + "raised: Which table?"), other.toString());
+
+            String md = ok("show", "T-0001", "--format", "md").stdout();
+            assertTrue(md.contains("[in-review → done] review submit lifecycle — approved in " + report), md);
+        }
+
+        @Test
         void theRevisionIsRequired() {
             String report = report("T-0001", "review", "approved", "");
             var run = cli.run("at-task", "review", "submit", "T-0001", "--report", report);
@@ -223,10 +247,10 @@ class TaskCliTest {
             assertEquals(current, problem.get("current"));
             var history = (List<?>) problem.get("history");
             assertEquals(2, history.size(), history.toString());
-            assertTrue(String.valueOf(history.get(0)).endsWith("human:tester — a note in between"),
+            assertTrue(String.valueOf(history.get(0)).endsWith("human:tester log lifecycle — a note in between"),
                     history.toString());
-            assertTrue(String.valueOf(history.get(1)).contains(" r" + current + " human:tester — "),
-                    history.toString());
+            assertTrue(String.valueOf(history.get(1)).contains(" r" + current
+                    + " human:tester update content {title} — updated"), history.toString());
             assertEquals("in-review", json("show", "T-0001").get("status"));
             assertEquals(current, revision("T-0001"));
         }
@@ -253,11 +277,12 @@ class TaskCliTest {
         void theHistoryRecordsTheRevisionOfEachWriteButNotOfALog() {
             ok("log", "T-0001", "--message", "noted");
             var history = (List<?>) json("show", "T-0001").get("history");
-            assertTrue(String.valueOf(history.get(0)).matches("\\S+ r1 human:tester — created"), history.toString());
-            assertTrue(String.valueOf(history.get(1)).matches("\\S+ r2 human:tester \\[open → in-progress] "
-                    + "— .*"), history.toString());
-            assertTrue(String.valueOf(history.get(history.size() - 1)).matches("\\S+ human:tester — noted"),
+            assertTrue(String.valueOf(history.get(0)).matches("\\S+ r1 human:tester create content — created"),
                     history.toString());
+            assertTrue(String.valueOf(history.get(1)).matches("\\S+ r2 human:tester \\[open → in-progress] "
+                    + "start lifecycle — .*"), history.toString());
+            assertTrue(String.valueOf(history.get(history.size() - 1)).matches(
+                    "\\S+ human:tester log lifecycle — noted"), history.toString());
         }
 
         @Test
@@ -867,9 +892,9 @@ class TaskCliTest {
 
             assertEquals(5, cli.run("at-task", "finish", "T-0001").exit());
             String history = history("T-0001");
-            assertTrue(history.contains("human:tester [open → in-progress] — started"), history);
-            assertTrue(history.contains("human:tester — finished: all done, honestly"), history);
-            assertTrue(history.contains("[in-progress → open] — failed run: "), history);
+            assertTrue(history.contains("human:tester [open → in-progress] start lifecycle — started"), history);
+            assertTrue(history.contains("human:tester log lifecycle — finished: all done, honestly"), history);
+            assertTrue(history.contains("[in-progress → open] fail lifecycle — failed run: "), history);
         }
 
         @Test

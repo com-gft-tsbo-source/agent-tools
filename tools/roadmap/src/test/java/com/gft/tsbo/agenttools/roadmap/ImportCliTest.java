@@ -160,11 +160,11 @@ class ImportCliTest extends RoadmapFixture {
         void appendsTheDatedHistoryThenImported() throws IOException {
             imported(example());
             var map = text("MAP-0001");
-            int charted = map.indexOf("- 2026-11-01T00:00:00.000000000Z agent:meta — Charted.");
-            int resolved = map.indexOf("- 2026-11-03T10:00:00.000000000Z agent:meta — [First]");
-            int imported = map.indexOf("- 2026-11-10T09:00:00.000000000Z r1 agent:meta — imported");
+            int charted = map.indexOf("- 2026-11-01T00:00:00.000000000Z agent:meta import content — Charted.");
+            int resolved = map.indexOf("- 2026-11-03T10:00:00.000000000Z agent:meta import content — [First]");
+            int imported = map.indexOf("- 2026-11-10T09:00:00.000000000Z r1 agent:meta import content — imported");
             assertTrue(charted > 0 && charted < resolved && resolved < imported, map);
-            assertTrue(text("TICKET-0001").contains("r1 agent:meta — imported"));
+            assertTrue(text("TICKET-0001").contains("r1 agent:meta import content — imported"));
         }
 
         @Test

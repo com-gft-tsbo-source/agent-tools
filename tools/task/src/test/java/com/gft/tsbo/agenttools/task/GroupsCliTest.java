@@ -152,7 +152,8 @@ class GroupsCliTest {
                     changed.get("re-rendered"));
             assertEquals("u", json("show", "T-0001").get("display"));
             assertTrue(lastHistory("T-0001").toString()
-                    .endsWith("r2 human:tester — re-rendered by group update G-0001"), lastHistory("T-0001").toString());
+                    .endsWith("r2 human:tester group update content {vars} — re-rendered by group update G-0001"),
+                    lastHistory("T-0001").toString());
             assertEquals("1", revision("T-0003"));
             assertEquals("2", revision("G-0001"));
         }

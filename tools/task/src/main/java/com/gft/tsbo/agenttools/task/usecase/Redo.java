@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import java.util.ArrayList;
@@ -156,23 +157,23 @@ final class Redo {
 
     private void apply(Plan plan, String reason) {
         for (var e : plan.release()) {
-            recovery.release(e.id(), null, "aborted", reason);
+            recovery.release(Operations.REDO, e.id(), null, "aborted", reason);
         }
         for (var e : plan.cancel()) {
             var current = context.entry(e.id());
-            context.change(current, current.revision(), "cancelled: " + reason,
+            context.change(current, current.revision(), Operations.REDO, "cancelled: " + reason,
                     fm -> fm.put("status", TaskState.CANCELLED.text()), null, false);
         }
         for (var e : plan.reset()) {
             var current = context.entry(e.id());
-            context.change(current, current.revision(), "reopened: " + reason, fm -> {
+            context.change(current, current.revision(), Operations.REDO, "reopened: " + reason, fm -> {
                 fm.put("status", TaskState.OPEN.text());
                 fm.put("attempts", 0L);
             }, null, false);
         }
         for (var e : plan.reopen()) {
             var current = context.entry(e.id());
-            context.change(current, current.revision(), "reopened: " + reason, fm -> {
+            context.change(current, current.revision(), Operations.REDO, "reopened: " + reason, fm -> {
                 fm.put("status", TaskState.OPEN.text());
                 fm.put("attempts", 0L);
                 fm.put("rework", 0L);

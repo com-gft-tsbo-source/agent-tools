@@ -1,0 +1,41 @@
+package com.gft.tsbo.agenttools.task.domain;
+
+import com.gft.tsbo.agenttools.common.domain.document.History.Operation;
+
+/**
+ * The operations {@code at-task} writes History for, named by their command path or, for what no command does, by
+ * their cause; their classes follow Enforcing Preflight and ticket waits in at-task, item 6, and The class of the
+ * History operations 0120 leaves open.
+ */
+public final class Operations {
+
+    public static final Operation CREATE = Operation.content("create");
+    public static final Operation UPDATE = Operation.content("update");
+    public static final Operation START = Operation.lifecycle("start");
+    public static final Operation LOG = Operation.lifecycle("log");
+    public static final Operation FINISH = Operation.lifecycle("finish");
+    public static final Operation CANCEL = Operation.lifecycle("cancel");
+    public static final Operation MOVE = Operation.lifecycle("move");
+    public static final Operation BLOCKER_ADD = Operation.lifecycle("blocker add");
+    public static final Operation BLOCKER_RESOLVE = Operation.lifecycle("blocker resolve");
+    public static final Operation REVIEW_REQUEST = Operation.lifecycle("review request");
+    public static final Operation REVIEW_SUBMIT = Operation.lifecycle("review submit");
+    public static final Operation RELEASE = Operation.lifecycle("release");
+    public static final Operation RECOVER = Operation.lifecycle("recover");
+    public static final Operation REDO = Operation.lifecycle("redo");
+    /** A member's line when its Group's update changes its rendering. */
+    public static final Operation GROUP_UPDATE = Operation.content("group update");
+    /** A Lease that expired, released before {@code next} or {@code start}. */
+    public static final Operation EXPIRE = Operation.lifecycle("expire");
+    /** A Failed Run at {@code finish}, a failed Set production or Loop expansion. */
+    public static final Operation FAIL = Operation.lifecycle("fail");
+    /** A Loop expanded; the instances it creates are {@link #CREATE}. */
+    public static final Operation EXPAND = Operation.lifecycle("expand");
+    /** A Set produced. */
+    public static final Operation PRODUCE = Operation.content("produce");
+    /** A snapshot appended to a Set. */
+    public static final Operation SNAPSHOT = Operation.content("snapshot");
+
+    private Operations() {
+    }
+}

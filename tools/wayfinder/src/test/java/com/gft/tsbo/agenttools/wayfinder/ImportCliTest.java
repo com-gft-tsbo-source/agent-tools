@@ -155,12 +155,12 @@ class ImportCliTest {
         void datedNotesBecomeHistoryOldestFirstAtTheStartOfTheirDay() throws IOException {
             imports("--driver", "agent");
             var body = file("MAP-0001");
-            int reopened = body.indexOf("- 2026-02-15T00:00:00.000000000Z agent:coder — **Reopened 2026-02-15** after the "
-                    + "first brew.");
-            int later = body.indexOf("- 2026-03-02T00:00:00.000000000Z agent:coder — **2026-03-02** Reopened for the "
-                    + "[timings](../ticket/TICKET-0006-timings.md).");
-            int from = body.indexOf("agent:coder — imported from chart/map.md");
-            int imported = body.indexOf("agent:coder — imported\n");
+            int reopened = body.indexOf("- 2026-02-15T00:00:00.000000000Z agent:coder import content — "
+                    + "**Reopened 2026-02-15** after the first brew.");
+            int later = body.indexOf("- 2026-03-02T00:00:00.000000000Z agent:coder import content — "
+                    + "**2026-03-02** Reopened for the [timings](../ticket/TICKET-0006-timings.md).");
+            int from = body.indexOf("agent:coder import content — imported from chart/map.md");
+            int imported = body.indexOf("agent:coder import content — imported\n");
             assertTrue(reopened > 0 && later > reopened && from > later && imported > from, body);
         }
 
@@ -242,9 +242,10 @@ class ImportCliTest {
         void eachTicketGetsItsH1AndAHistoryNamingItsSourceAndAssignee() throws IOException {
             imports("--driver", "agent");
             assertTrue(file("TICKET-0001").contains("\n# Brewing model\n\n## Question\n"));
-            assertTrue(file("TICKET-0003").contains("agent:coder — imported from "
+            assertTrue(file("TICKET-0003").contains("agent:coder import content — imported from "
                     + "chart/tickets/003-kettle-prototype.md, assignee: Jane Doe\n"));
-            assertTrue(file("TICKET-0002").contains("agent:coder — imported from chart/tickets/002-cache-survey.md\n"));
+            assertTrue(file("TICKET-0002").contains("agent:coder import content — imported from "
+                    + "chart/tickets/002-cache-survey.md\n"));
         }
 
         @Test
@@ -310,8 +311,10 @@ class ImportCliTest {
             var imported = importsFromOutside("ws/" + MAP);
             assertEquals(MAP, imported.get("source"));
             assertEquals("chart/tickets/001-brewing-model.md", list(imported.get("tickets")).get(0).get("source"));
-            assertTrue(file("MAP-0001").contains("agent:coder — imported from chart/map.md\n"), file("MAP-0001"));
-            assertTrue(file("TICKET-0002").contains("agent:coder — imported from chart/tickets/002-cache-survey.md\n"));
+            assertTrue(file("MAP-0001").contains("agent:coder import content — imported from chart/map.md\n"),
+                    file("MAP-0001"));
+            assertTrue(file("TICKET-0002").contains("agent:coder import content — imported from "
+                    + "chart/tickets/002-cache-survey.md\n"));
         }
 
         @Test
@@ -322,9 +325,9 @@ class ImportCliTest {
             var imported = importsFromOutside("outside/map.md");
             assertEquals(chart + "/map.md", imported.get("source"));
             assertEquals(chart + "/tickets/001-brewing-model.md", list(imported.get("tickets")).get(0).get("source"));
-            assertTrue(file("MAP-0001").contains("agent:coder — imported from " + chart + "/map.md\n"),
+            assertTrue(file("MAP-0001").contains("agent:coder import content — imported from " + chart + "/map.md\n"),
                     file("MAP-0001"));
-            assertTrue(file("TICKET-0002").contains("agent:coder — imported from " + chart
+            assertTrue(file("TICKET-0002").contains("agent:coder import content — imported from " + chart
                     + "/tickets/002-cache-survey.md\n"));
         }
     }

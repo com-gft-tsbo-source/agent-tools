@@ -5,8 +5,10 @@ import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
+import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.History;
+import com.gft.tsbo.agenttools.common.domain.document.History.Operation;
 import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.template.PromptTemplate;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
@@ -14,17 +16,18 @@ import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
+import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
-import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -109,7 +112,7 @@ final class Planning {
             checkTemplateAndOutputs(rendered, groupKey, fields.get("role") instanceof String r ? r : null);
         }
         String author = context.settings().author();
-        String text = History.append(description, context.now(), 1L, author, null, "created");
+        String text = History.append(description, context.now(), 1L, author, null, Operations.CREATE, "created");
         var stored = context.tasks().create(new NewDocument(type, String.valueOf(body.get("title")), "open",
                 author, null, refs, fields, text, TaskList.directory(context.workspace())));
         return read.detail(stored.entry().id().toString());
@@ -173,7 +176,7 @@ final class Planning {
             checkOutputs(context.testRender(probe, stored.body(), order).maps("outputs"));
         }
         var changed = new ArrayList<>(body.keySet());
-        return change(e, revision, "updated " + String.join(", ", changed), fm -> {
+        return change(e, revision, Operations.UPDATE, changed, "updated", fm -> {
             body.forEach((key, value) -> {
                 if (!key.equals("description") && !key.equals("depends-on")) {
                     fm.put(key, value);
@@ -193,7 +196,7 @@ final class Planning {
         if (e.state() == TaskState.DONE) {
             throw new ToolException(Problem.rejected(e.handle() + " is done; it cannot be cancelled."));
         }
-        return change(e, revision, "cancelled" + (reason == null ? "" : ": " + reason),
+        return change(e, revision, Operations.CANCEL, List.of(), "cancelled" + (reason == null ? "" : ": " + reason),
                 fm -> fm.put("status", TaskState.CANCELLED.text()), null, false);
     }
 
@@ -238,10 +241,11 @@ final class Planning {
         var changed = rerendered(g, after);
 
         String history = "re-rendered by group update " + g.handle();
+        var fields = groupFieldsChanged(body, unset);
         var raised = new ArrayList<Map<String, Object>>();
         try {
             for (var member : changed) {
-                raised.add(item(member, "revision", raise(member.id(), history)));
+                raised.add(item(member, "revision", raise(member.id(), fields, history)));
             }
             var stored = context.tasks().update(g.id(), revision, doc -> new Document(
                     groupFields(doc.frontmatter(), body, unset),
@@ -336,24 +340,38 @@ final class Planning {
         }
     }
 
+    /** The Group's keys a {@code group update} changes: those of its body, {@code unset} by what it removes. */
+    private static List<String> groupFieldsChanged(Map<String, Object> body, List<String> unset) {
+        var fields = new LinkedHashSet<String>();
+        for (var key : body.keySet()) {
+            if (!key.equals("unset")) {
+                fields.add(key);
+            }
+        }
+        for (var entry : unset) {
+            fields.add(entry.startsWith("var.") ? "vars" : "defaults");
+        }
+        return List.copyOf(fields);
+    }
+
     /** Raises a member's revision with a History line; a member written in between is read once more. */
-    private long raise(String id, String history) {
+    private long raise(String id, List<String> fields, String history) {
         try {
-            return raiseOnce(id, history);
+            return raiseOnce(id, fields, history);
         } catch (ToolException e) {
             if (e.problem().exit() != ExitCode.CONFLICT) {
                 throw e;
             }
-            return raiseOnce(id, history);
+            return raiseOnce(id, fields, history);
         }
     }
 
-    private long raiseOnce(String id, String history) {
+    private long raiseOnce(String id, List<String> fields, String history) {
         var current = context.entry(id);
         var stored = context.tasks().update(id, current.revision(), doc -> {
             long next = ((Number) doc.frontmatter().get("revision")).longValue() + 1; // what the store writes
             return new Document(doc.frontmatter(), History.append(doc.body(), context.now(), next,
-                    context.settings().author(), null, null, null, history));
+                    context.settings().author(), null, null, null, Operations.GROUP_UPDATE, fields, history));
         });
         return new Entry(stored.entry()).revision();
     }
@@ -537,7 +555,7 @@ final class Planning {
             order.groups().forEach(g -> ranks.put(g.group(), g.id().equals(moving.id()) ? value : g.order()));
             checkGroupOrder(ranks);
         }
-        context.change(moving, moving.revision(), "moved " + (before != null ? "before " : "after ")
+        context.change(moving, moving.revision(), Operations.MOVE, "moved " + (before != null ? "before " : "after ")
                 + target.handle(), fm -> fm.put("order", value), null, false);
         var reordered = context.order();
         var list = (moving.isGroup() ? reordered.groups() : reordered.tasks()).stream()
@@ -666,8 +684,9 @@ final class Planning {
         }
     }
 
-    private Map<String, Object> change(Entry e, long revision, String history, Consumer<Map<String, Object>> edit,
-            String description, boolean testRender) {
-        return read.detail(context.change(e, revision, history, edit, description, testRender));
+    private Map<String, Object> change(Entry e, long revision, Operation operation, List<String> fields,
+            String history, Consumer<Map<String, Object>> edit, String description, boolean testRender) {
+        return read.detail(context.change(e, revision, operation, fields, history, edit, description,
+                testRender));
     }
 }

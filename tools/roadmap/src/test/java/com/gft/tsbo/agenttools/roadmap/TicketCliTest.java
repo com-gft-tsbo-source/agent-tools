@@ -52,7 +52,7 @@ class TicketCliTest extends RoadmapFixture {
             assertFalse(frontmatter("TICKET-0002").containsKey("driver"));
             var text = Files.readString(file("TICKET-0002"));
             assertTrue(text.contains("# Grammar\n\n## Question\n\nPEG or LR?\n\n## History\n\n"
-                    + "- 2026-11-10T09:00:00.000000000Z r1 agent:meta — created\n"), text);
+                    + "- 2026-11-10T09:00:00.000000000Z r1 agent:meta ticket create content — created\n"), text);
         }
 
         @Test
@@ -132,7 +132,7 @@ class TicketCliTest extends RoadmapFixture {
             assertEquals(2L, updated.get("revision"));
             var text = Files.readString(file(t));
             assertTrue(text.contains("# Lexer and tokens\n\n## Question\n\nHand-written or generated?\n"), text);
-            assertTrue(text.contains("r2 agent:meta — updated title, question\n"), text);
+            assertTrue(text.contains("r2 agent:meta ticket update content {title, question} — updated\n"), text);
         }
 
         @Test
@@ -331,6 +331,7 @@ class TicketCliTest extends RoadmapFixture {
             var md = run("ticket", "show", "TICKET-0001", "--format", "md");
             assertEquals(0, md.exit(), md.stderr());
             assertTrue(md.stdout().contains("What about Lexer?"), md.stdout());
+            assertTrue(md.stdout().contains("r1 agent:meta ticket create content — created"), md.stdout());
         }
     }
 }

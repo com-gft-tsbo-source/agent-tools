@@ -7,12 +7,14 @@ import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.History;
+import com.gft.tsbo.agenttools.common.domain.document.History.Operation;
 import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
@@ -202,7 +204,7 @@ final class Transitions {
         // The revisions before the first start; a later Run only needs the targets to exist (Outputs as a contract).
         boolean record = !t.fm().containsKey("enriched") && !enriched.isEmpty()
                 && !TaskHistory.finishedOnce(context.tasks().read(t.id()).document().body());
-        return change(t, revision, "started", fm -> {
+        return change(t, revision, Operations.START, "started", fm -> {
             if (record) {
                 fm.put("enriched", enriched);
             }
@@ -215,7 +217,7 @@ final class Transitions {
         var stored = context.tasks().amend(t.id(), doc -> {
             String run = doc.frontmatter().get("run") instanceof String r ? r : null;
             return new Document(doc.frontmatter(), History.append(doc.body(), context.now(), null,
-                    context.settings().author(), run, message));
+                    context.settings().author(), run, Operations.LOG, message));
         });
         return read.detail(stored.entry().id().toString());
     }
@@ -252,7 +254,7 @@ final class Transitions {
                 .forEach(f -> context.documents().approve(f.handle(), f.revision()));
         boolean review = !"none".equals(rendered.review());
         String history = "finished" + (summary == null ? "" : ": " + summary) + (review ? "; waiting for review" : "");
-        return change(t, t.revision(), history, fm -> {
+        return change(t, t.revision(), Operations.FINISH, history, fm -> {
             fm.put("status", (review ? TaskState.IN_REVIEW : TaskState.DONE).text());
             TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
@@ -363,8 +365,8 @@ final class Transitions {
     private void failedRun(Entry t, List<String> violations) {
         long limit = context.settings().attemptsLimit();
         var released = new Lease.Released[1];
-        context.tasks().update(t.id(), t.revision(), context.edited(t, "failed run: " + String.join(" ", violations),
-                fm -> {
+        context.tasks().update(t.id(), t.revision(), context.edited(t, Operations.FAIL, List.of(),
+                "failed run: " + String.join(" ", violations), fm -> {
                     released[0] = TaskListContext.LEASE.release(fm, "failed", limit);
                     if (released[0].overLimit()) {
                         fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), "at-task",
@@ -382,7 +384,8 @@ final class Transitions {
     }
 
     private void raiseBlocker(Entry t, String raisedBy, String question) {
-        context.tasks().update(t.id(), t.revision(), context.edited(t, "blocker raised: " + question, fm -> {
+        context.tasks().update(t.id(), t.revision(), context.edited(t, Operations.BLOCKER_ADD, List.of(),
+                "blocker raised: " + question, fm -> {
             fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), raisedBy, question));
             if (TaskListContext.LEASE.claimed(fm)) {
                 fm.put("status", TaskState.OPEN.text());
@@ -408,7 +411,8 @@ final class Transitions {
         if (blocker.get("resolved") != null) {
             throw new ToolException(Problem.rejected(blockerId + " of " + t.handle() + " is already resolved."));
         }
-        return change(t, t.revision(), "blocker " + blockerId + " resolved: " + answer, fm -> {
+        String history = "blocker " + blockerId + " resolved: " + answer;
+        return change(t, t.revision(), Operations.BLOCKER_RESOLVE, history, fm -> {
             var list = new ArrayList<Map<String, Object>>();
             for (var b : Entry.maps(fm.get("blockers"))) {
                 var copy = new LinkedHashMap<>(b);
@@ -441,7 +445,7 @@ final class Transitions {
             throw new ToolException(Problem.rejected(t.handle() + " has an open Blocker; resolve it first."));
         }
         String history = "review requested (" + review + ")" + (reason == null ? "" : ": " + reason);
-        return change(t, revision, history, fm -> {
+        return change(t, revision, Operations.REVIEW_REQUEST, history, fm -> {
             fm.put("status", TaskState.IN_REVIEW.text());
             fm.put("review", review);
             fm.remove("agent-approval");
@@ -479,14 +483,14 @@ final class Transitions {
                     throw new ToolException(Problem.rejected(t.handle() + " needs a human's review; "
                             + report.handle() + " is by " + report.author() + "."));
                 }
-                return change(t, t.revision(), "approved by an Agent in " + report.handle()
+                return change(t, t.revision(), Operations.REVIEW_SUBMIT, "approved by an Agent in " + report.handle()
                         + "; waiting for the human", f -> f.put("agent-approval", reportId));
             }
             if (bothNeeded && t.string("agent-approval").isEmpty()) {
                 throw new ToolException(Problem.rejected(t.handle() + " is reviewed by an Agent, then by the human; "
                         + "no Agent has approved it yet."));
             }
-            return change(t, t.revision(), "approved in " + report.handle(),
+            return change(t, t.revision(), Operations.REVIEW_SUBMIT, "approved in " + report.handle(),
                     f -> f.put("status", TaskState.DONE.text()));
         }
         if (!"changes-requested".equals(verdict)) {
@@ -494,7 +498,7 @@ final class Transitions {
                     + "', not approved or changes-requested."));
         }
         long rework = t.counter("rework") + 1;
-        return change(t, t.revision(), "changes requested in " + report.handle(), f -> {
+        return change(t, t.revision(), Operations.REVIEW_SUBMIT, "changes requested in " + report.handle(), f -> {
             f.put("status", TaskState.OPEN.text());
             f.put("rework", rework);
             f.remove("agent-approval");
@@ -571,7 +575,8 @@ final class Transitions {
     }
 
     /** A transition: no new description, no test render (the definition is unchanged). */
-    private Map<String, Object> change(Entry e, long revision, String history, Consumer<Map<String, Object>> edit) {
-        return read.detail(context.change(e, revision, history, edit, null, false));
+    private Map<String, Object> change(Entry e, long revision, Operation operation, String history,
+            Consumer<Map<String, Object>> edit) {
+        return read.detail(context.change(e, revision, operation, history, edit, null, false));
     }
 }

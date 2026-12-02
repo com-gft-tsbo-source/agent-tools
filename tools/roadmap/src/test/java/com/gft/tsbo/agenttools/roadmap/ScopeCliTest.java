@@ -69,8 +69,8 @@ class ScopeCliTest extends RoadmapFixture {
             assertEquals("out-of-scope", written.get("status"));
             assertEquals(2L, written.get("revision"));
             assertEquals("Caching waits for the next Roadmap.", frontmatter(t).get("reason"));
-            assertTrue(text(t).contains("r2 agent:meta [open → out-of-scope] — ruled out: Caching waits for the next "
-                    + "Roadmap."), text(t));
+            assertTrue(text(t).contains("r2 agent:meta [open → out-of-scope] rule-out content — ruled out: Caching "
+                    + "waits for the next Roadmap."), text(t));
             assertTrue(body(m).contains("Caching waits for the next Roadmap."), body(m));
             assertEquals(5, fails("out-of-scope", "rule-out", t, "--revision", "2", "--reason", "Again."));
         }
@@ -90,8 +90,8 @@ class ScopeCliTest extends RoadmapFixture {
             assertFalse(fm.containsKey("run"), fm.toString());
             assertFalse(fm.containsKey("lease-until"), fm.toString());
             assertFalse(fm.containsKey("claimed"), fm.toString());
-            assertTrue(text(t).contains("r3 agent:meta run RUN-0001 [claimed → out-of-scope] — ruled out: Later."),
-                    text(t));
+            assertTrue(text(t).contains("r3 agent:meta run RUN-0001 [claimed → out-of-scope] rule-out content — "
+                    + "ruled out: Later."), text(t));
         }
 
         @Test
@@ -135,8 +135,8 @@ class ScopeCliTest extends RoadmapFixture {
 
             assertEquals("withdrawn", written.get("status"));
             assertEquals("The parser decision made it obsolete.", frontmatter(a).get("reason"));
-            assertTrue(text(a).contains("r2 agent:meta [open → withdrawn] — withdrawn: The parser decision made it "
-                    + "obsolete."), text(a));
+            assertTrue(text(a).contains("r2 agent:meta [open → withdrawn] ticket withdraw content — withdrawn: The "
+                    + "parser decision made it obsolete."), text(a));
             assertFalse(body(m).contains("obsolete"), body(m));
             assertFalse(body(m).contains("Caching"), body(m));
             assertEquals(1L, ok("list", "--type", "ticket").get("total"));
@@ -180,7 +180,7 @@ class ScopeCliTest extends RoadmapFixture {
             assertEquals("reached", written.get("status"));
             assertEquals(2L, written.get("revision"));
             assertEquals(List.of(a), written.get("left-open"));
-            assertTrue(text(m).contains("r2 human:tsbo [active → reached] — reached"), text(m));
+            assertTrue(text(m).contains("r2 human:tsbo [active → reached] reach lifecycle — reached"), text(m));
             assertEquals(5, fails("reached", "update", m, "--revision", "2", "--notes", "More."));
             assertEquals(5, fails("reached", "log", m, "--message", "More."));
             assertEquals(5, fails("reached", "reach", m, "--revision", "2"));
