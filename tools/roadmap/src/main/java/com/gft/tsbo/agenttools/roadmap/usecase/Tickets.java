@@ -9,6 +9,7 @@ import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.usecase.BodySkeletons;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.common.usecase.Documents;
+import com.gft.tsbo.agenttools.roadmap.domain.Operations;
 import com.gft.tsbo.agenttools.roadmap.domain.Sections;
 import com.gft.tsbo.agenttools.roadmap.domain.TicketKind;
 import java.nio.file.Path;
@@ -80,7 +81,7 @@ public final class Tickets {
         }
         var body = skeletons.render(RoadmapPolicy.TICKET, ticket.title());
         body = Sections.replace(body, RoadmapPolicy.QUESTION, ticket.question(), List.of());
-        body = History.append(body, writes.now(), 1L, writes.author(), null, "created");
+        body = History.append(body, writes.now(), 1L, writes.author(), null, Operations.TICKET_CREATE, "created");
         var created = writes.store().create(new NewDocument(RoadmapPolicy.TICKET, ticket.title(), "open",
                 writes.author(), null, refs, fields, body, directory));
         return writes.written(created);
@@ -169,8 +170,8 @@ public final class Tickets {
                 next.put("driver", driver);
             }
             next.put("refs", newRefs);
-            body = History.append(body, writes.now(), revision + 1, writes.author(), run,
-                    "updated " + String.join(", ", changed));
+            body = History.append(body, writes.now(), revision + 1, writes.author(), run, null, null,
+                    Operations.TICKET_UPDATE, changed, "updated");
             return new Document(next, body);
         });
         return writes.written(updated);

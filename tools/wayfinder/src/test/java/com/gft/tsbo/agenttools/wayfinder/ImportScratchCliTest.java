@@ -148,7 +148,7 @@ class ImportScratchCliTest {
             var body = file("MAP-0001");
             assertEquals("Garden", frontmatter("MAP-0001").get("title"));
             assertTrue(body.contains("\n# Garden\n\n## Destination\n\nThe garden waters itself"), body);
-            assertTrue(body.contains("agent:coder — **2026-04-10** Narrowed"), body);
+            assertTrue(body.contains("agent:coder import content — **2026-04-10** Narrowed"), body);
             assertTrue(body.contains("> A note without a date."), body);
         }
 
@@ -156,8 +156,8 @@ class ImportScratchCliTest {
         void theMapsNotesDecisionsAndSectionsAreReadAsInFrontmatter() throws IOException {
             imports("--driver", "agent");
             var body = file("MAP-0001");
-            assertTrue(body.contains("- 2026-04-10T00:00:00.000000000Z agent:coder — **2026-04-10** Narrowed to the "
-                    + "[valve choice](../ticket/TICKET-0001-valve-choice.md)."), body);
+            assertTrue(body.contains("- 2026-04-10T00:00:00.000000000Z agent:coder import content — "
+                    + "**2026-04-10** Narrowed to the [valve choice](../ticket/TICKET-0001-valve-choice.md)."), body);
             var notes = body.substring(body.indexOf("## Notes"), body.indexOf("## Not yet specified"));
             assertTrue(notes.contains("- Bed is a domain term.") && notes.contains("> A note without a date."), notes);
             assertFalse(body.contains("## Decisions so far"), body);
@@ -262,14 +262,16 @@ class ImportScratchCliTest {
         @Test
         void theHistoryNamesTheSourceAndTheStatusGiven() throws IOException {
             imports("--driver", "agent");
-            assertTrue(file("TICKET-0003").contains("agent:coder — imported from " + ISSUES
+            assertTrue(file("TICKET-0003").contains("agent:coder import content — imported from " + ISSUES
                     + "03-drip-prototype.md, status: claimed\n"));
-            assertTrue(file("TICKET-0007").contains("agent:coder — imported from " + ISSUES
+            assertTrue(file("TICKET-0007").contains("agent:coder import content — imported from " + ISSUES
                     + "07-frost-alert.md, status: ready-for-agent\n"));
-            assertTrue(file("TICKET-0004").contains("agent:coder — imported from " + ISSUES
+            assertTrue(file("TICKET-0004").contains("agent:coder import content — imported from " + ISSUES
                     + "04-schedule-export.md\n"));
-            assertTrue(file("TICKET-0001").contains("agent:coder — imported from " + ISSUES + "01-valve-choice.md\n"));
-            assertTrue(file("TICKET-0005").contains("agent:coder — imported from " + ISSUES + "05-lawn-robot.md\n"));
+            assertTrue(file("TICKET-0001").contains("agent:coder import content — imported from " + ISSUES
+                    + "01-valve-choice.md\n"));
+            assertTrue(file("TICKET-0005").contains("agent:coder import content — imported from " + ISSUES
+                    + "05-lawn-robot.md\n"));
         }
 
         @Test

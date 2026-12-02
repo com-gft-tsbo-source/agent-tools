@@ -263,7 +263,7 @@ class ClaimCliTest extends RoadmapFixture {
             assertEquals("claimed", claimed.get("status"));
             assertEquals(2L, claimed.get("revision"));
             assertEquals(at(Duration.ofMinutes(120)), frontmatter(a).get("lease-until"));
-            assertTrue(text(a).contains("run RUN-0001 [open → claimed] — claimed"), text(a));
+            assertTrue(text(a).contains("run RUN-0001 [open → claimed] claim lifecycle — claimed"), text(a));
         }
 
         @Test
@@ -324,7 +324,8 @@ class ClaimCliTest extends RoadmapFixture {
             claim(b, "--run", "RUN-0001");
 
             assertEquals("open", frontmatter(a).get("status"));
-            assertTrue(text(a).contains("[claimed → open] — released (aborted): lease expired"), text(a));
+            assertTrue(text(a).contains("[claimed → open] expire lifecycle — released (aborted): lease expired"),
+                    text(a));
         }
     }
 
@@ -348,7 +349,8 @@ class ClaimCliTest extends RoadmapFixture {
             assertFalse(fm.containsKey("lease-until"));
             assertFalse(fm.containsKey("claimed"));
             assertTrue(text(a).contains("## Resolution\n\nA PEG grammar.\n\nNo GLR.\n\n## History"), text(a));
-            assertTrue(text(a).contains("run RUN-0001 [claimed → resolved] — resolved"), text(a));
+            assertTrue(text(a).contains("run RUN-0001 [claimed → resolved] ticket resolve content — resolved"),
+                    text(a));
             assertEquals(5, fails("resolved", "ticket", "update", a, "--revision", "3", "--title", "X"));
             assertEquals(5, fails("resolved", "log", a, "--message", "More."));
             assertEquals(0L, ok("lint").get("errors"));
@@ -403,7 +405,7 @@ class ClaimCliTest extends RoadmapFixture {
 
             assertEquals(2L, logged.get("revision"));
             assertEquals(at(Duration.ofMinutes(60 + 240)), frontmatter(a).get("lease-until"));
-            assertTrue(text(a).contains("run RUN-0001 — Round 1: the human wants PEG."), text(a));
+            assertTrue(text(a).contains("run RUN-0001 log lifecycle — Round 1: the human wants PEG."), text(a));
         }
 
         @Test
@@ -469,8 +471,8 @@ class ClaimCliTest extends RoadmapFixture {
 
             assertEquals("open", released.get("status"));
             assertEquals(0L, frontmatter(a).get("attempts"));
-            assertTrue(text(a).contains("run RUN-0001 [claimed → open] — released (aborted): Session ended."),
-                    text(a));
+            assertTrue(text(a).contains("run RUN-0001 [claimed → open] release lifecycle — released (aborted): "
+                    + "Session ended."), text(a));
             for (int i = 1; i <= 3; i++) {
                 claim(a);
                 ok("release", a, "--outcome", "failed");

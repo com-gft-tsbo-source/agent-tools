@@ -6,9 +6,11 @@ import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
 import com.gft.tsbo.agenttools.common.domain.document.History;
+import com.gft.tsbo.agenttools.common.domain.document.History.Operation;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.common.usecase.Readiness;
+import com.gft.tsbo.agenttools.roadmap.domain.Operations;
 import com.gft.tsbo.agenttools.roadmap.domain.Sections;
 import com.gft.tsbo.agenttools.roadmap.domain.TicketKind;
 import java.time.Duration;
@@ -63,7 +65,7 @@ public final class Claims {
      * @throws ToolException not found (exit 3), usage (exit 2) for a ticket
      */
     public Frontier frontier(String map) {
-        releaseExpired();
+        releaseExpired(Operations.EXPIRE);
         var graph = new Graph(List.copyOf(writes.store().index().entries()));
         List<Entry> maps;
         if (map != null) {
@@ -146,7 +148,7 @@ public final class Claims {
      *                       a second claim in the Run or a stale revision; usage (exit 2) for a Map
      */
     public Map<String, Object> claim(String ticket, long revision, String run) {
-        releaseExpired();
+        releaseExpired(Operations.EXPIRE);
         var stored = writes.read(ticket, RoadmapPolicy.TICKET, "claim", "show");
         var handle = stored.entry().handle().toString();
         writes.refuseToolFieldEdits(stored);
@@ -172,7 +174,7 @@ public final class Claims {
             var fm = new LinkedHashMap<>(document.frontmatter());
             LEASE.claim(fm, run, writes.instant(), length);
             return new Document(fm, History.append(document.body(), writes.now(), revision + 1, writes.author(), run,
-                    "open", "claimed", "claimed"));
+                    "open", "claimed", Operations.CLAIM, List.of(), "claimed"));
         });
         return writes.written(updated);
     }
@@ -218,7 +220,7 @@ public final class Claims {
             next.put("refs", merged);
             var body = Sections.replace(document.body(), RoadmapPolicy.RESOLUTION, resolution, List.of());
             return new Document(next, History.append(body, writes.now(), revision + 1, writes.author(), recorded,
-                    "claimed", "resolved", "resolved"));
+                    "claimed", "resolved", Operations.TICKET_RESOLVE, List.of(), "resolved"));
         });
         return writes.written(updated);
     }
@@ -250,7 +252,7 @@ public final class Claims {
                 LEASE.renew(next, writes.instant(), length);
             }
             return new Document(next, History.append(document.body(), writes.now(), null, writes.author(), recorded,
-                    message));
+                    Operations.LOG, message));
         });
         return writes.written(amended);
     }
@@ -267,34 +269,35 @@ public final class Claims {
         var stored = writes.read(ticket, RoadmapPolicy.TICKET, "release", "show");
         writes.refuseToolFieldEdits(stored);
         LEASE.checkRelease(stored.entry().handle().toString(), stored.document().frontmatter(), run);
-        return writes.written(releaseNow(stored, outcome, reason == null ? "no reason given" : reason));
+        return writes.written(releaseNow(stored, Operations.RELEASE, outcome,
+                reason == null ? "no reason given" : reason));
     }
 
     /** {@code {released: [Handles]}}: every ticket whose Lease has expired, released as aborted. */
     public Map<String, Object> recover() {
-        return Map.of("released", releaseExpired());
+        return Map.of("released", releaseExpired(Operations.RECOVER));
     }
 
-    private List<String> releaseExpired() {
+    private List<String> releaseExpired(Operation operation) {
         var released = new ArrayList<String>();
         var now = writes.instant();
         for (var e : List.copyOf(writes.store().index().entries())) {
             if (RoadmapPolicy.TICKET.equals(e.type()) && LEASE.expired(e.frontmatter(), now)) {
-                releaseNow(writes.store().read(e.id().toString()), "aborted", Lease.EXPIRED);
+                releaseNow(writes.store().read(e.id().toString()), operation, "aborted", Lease.EXPIRED);
                 released.add(e.handle().toString());
             }
         }
         return released;
     }
 
-    private Stored releaseNow(Stored stored, String outcome, String reason) {
+    private Stored releaseNow(Stored stored, Operation operation, String outcome, String reason) {
         long revision = stored.revision();
         var run = stored.document().frontmatter().get(Lease.RUN) instanceof String r ? r : null;
         return writes.store().update(stored.entry().handle().toString(), revision, document -> {
             var fm = new LinkedHashMap<>(document.frontmatter());
             LEASE.release(fm, outcome, Long.MAX_VALUE);
             return new Document(fm, History.append(document.body(), writes.now(), revision + 1, writes.author(), run,
-                    "claimed", "open", Lease.releaseLine(outcome, reason)));
+                    "claimed", "open", operation, List.of(), Lease.releaseLine(outcome, reason)));
         });
     }
 

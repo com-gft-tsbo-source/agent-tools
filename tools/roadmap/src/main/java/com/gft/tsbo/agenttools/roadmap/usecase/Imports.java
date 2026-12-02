@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.domain.document.RelativeLinks;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Creation;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
+import com.gft.tsbo.agenttools.roadmap.domain.Operations;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -275,9 +276,9 @@ public final class Imports {
             }
             var text = RelativeLinks.relocate(String.valueOf(entry.get("text")), item.source.getParent(),
                     item.target.getParent(), moved);
-            body = History.append(body, at, null, writes.author(), null, text);
+            body = History.append(body, at, null, writes.author(), null, Operations.IMPORT, text);
         }
-        body = History.append(body, writes.now(), 1L, writes.author(), null, "imported");
+        body = History.append(body, writes.now(), 1L, writes.author(), null, Operations.IMPORT, "imported");
         var fm = new LinkedHashMap<String, Object>(fields);
         fm.put("type", item.type);
         fm.put("status", item.text("status"));

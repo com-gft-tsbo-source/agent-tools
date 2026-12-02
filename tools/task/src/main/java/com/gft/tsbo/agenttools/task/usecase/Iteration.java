@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.Items;
+import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
@@ -117,7 +118,7 @@ final class Iteration {
             long attempts = e.counter("attempts") + 1;
             boolean blocked = attempts > context.settings().attemptsLimit();
             var current = context.entry(e.id());
-            context.change(current, current.revision(), "failed: " + reason, fm -> {
+            context.change(current, current.revision(), Operations.FAIL, "failed: " + reason, fm -> {
                 fm.put("attempts", attempts);
                 if (blocked) {
                     fm.put("blockers", context.withBlocker(Entry.maps(fm.get("blockers")), "at-task",
@@ -144,7 +145,7 @@ final class Iteration {
             history = snapshot.summary();
         }
         var current = context.entry(set.id());
-        context.change(current, current.revision(), history,
+        context.change(current, current.revision(), Operations.PRODUCE, history,
                 fm -> fm.put("status", TaskState.DONE.text()), null, false);
     }
 
@@ -328,15 +329,15 @@ final class Iteration {
         } catch (RuntimeException e) {
             for (var id : created) {
                 var instance = context.entry(id);
-                context.change(instance, instance.revision(), "cancelled: the expansion of " + loop.handle()
-                        + " failed", f -> f.put("status", TaskState.CANCELLED.text()), null, false);
+                context.change(instance, instance.revision(), Operations.FAIL, "cancelled: the expansion of "
+                        + loop.handle() + " failed", f -> f.put("status", TaskState.CANCELLED.text()), null, false);
             }
             throw new Failure("expanding " + loop.handle() + " failed after " + created.size() + " instances: "
                     + e.getMessage());
         }
         var current = context.entry(loop.id());
-        context.change(current, current.revision(), "expanded " + rounds.size() + " rounds of " + set.handle()
-                + " snapshot " + snapshots(set).size() + " (" + items.size() + " items, " + kept.size()
+        context.change(current, current.revision(), Operations.EXPAND, "expanded " + rounds.size() + " rounds of "
+                + set.handle() + " snapshot " + snapshots(set).size() + " (" + items.size() + " items, " + kept.size()
                 + " kept) into " + total + " instances",
                 f -> f.put("status", TaskState.IN_PROGRESS.text()), null, false);
     }
@@ -416,7 +417,7 @@ final class Iteration {
         String title = step.get("title") instanceof String t ? t : loop.title() + " " + type;
         String description = step.get("description") instanceof String d ? d : "";
         String body = History.append(description, context.now(), 1L, context.settings().author(), null,
-                "created by expanding " + loop.handle() + ", round " + roundIndex);
+                Operations.CREATE, "created by expanding " + loop.handle() + ", round " + roundIndex);
         var stored = context.tasks().create(new NewDocument(type, title, TaskState.OPEN.text(),
                 context.settings().author(), null, refs, fields, body, TaskList.directory(context.workspace())));
         return stored.entry().id().toString();
@@ -436,13 +437,14 @@ final class Iteration {
         var snapshot = produce(set, Map.of());
         appendHistory(set, snapshot.summary() + " (Update Task " + task.handle() + ")");
         var current = context.entry(task.id());
-        context.change(current, current.revision(), "updated " + set.handle() + ": snapshot " + snapshot.number(),
+        context.change(current, current.revision(), Operations.SNAPSHOT,
+                "updated " + set.handle() + ": snapshot " + snapshot.number(),
                 fm -> fm.put("status", TaskState.DONE.text()), null, false);
     }
 
     private void appendHistory(Entry entry, String line) {
         var current = context.entry(entry.id());
-        context.change(current, current.revision(), line, fm -> { }, null, false);
+        context.change(current, current.revision(), Operations.SNAPSHOT, line, fm -> { }, null, false);
     }
 
     private static String sha256(String text) {

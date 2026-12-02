@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.History;
+import com.gft.tsbo.agenttools.common.domain.document.History.Operation;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
@@ -148,9 +149,16 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
      * @param testRender  render the result first; a failure is a usage error
      * @return the ID of the changed entry
      */
-    String change(Entry e, long revision, String history, Consumer<Map<String, Object>> edit, String description,
-            boolean testRender) {
-        var stored = tasks.update(e.id(), revision, edited(e, history, edit, description, testRender));
+    String change(Entry e, long revision, Operation operation, String history, Consumer<Map<String, Object>> edit,
+            String description, boolean testRender) {
+        return change(e, revision, operation, List.of(), history, edit, description, testRender);
+    }
+
+    /** @param fields the keys the change sets, named in its History line */
+    String change(Entry e, long revision, Operation operation, List<String> fields, String history,
+            Consumer<Map<String, Object>> edit, String description, boolean testRender) {
+        var stored = tasks.update(e.id(), revision, edited(e, operation, fields, history, edit, description,
+                testRender));
         return stored.entry().id().toString();
     }
 
@@ -194,8 +202,8 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
         return list;
     }
 
-    UnaryOperator<Document> edited(Entry e, String history, Consumer<Map<String, Object>> edit, String description,
-            boolean testRender) {
+    UnaryOperator<Document> edited(Entry e, Operation operation, List<String> fields, String history,
+            Consumer<Map<String, Object>> edit, String description, boolean testRender) {
         return doc -> {
             var fm = new LinkedHashMap<>(doc.frontmatter());
             edit.accept(fm);
@@ -213,7 +221,7 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
             String to = fm.get("status") instanceof String s ? s : null;
             long revision = ((Number) doc.frontmatter().get("revision")).longValue() + 1; // what the store writes
             return new Document(fm, History.append(body, now(), revision, settings.author(), run, from, to,
-                    history));
+                    operation, fields, history));
         };
     }
 }

@@ -8,6 +8,7 @@ import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.usecase.BodySkeletons;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.common.usecase.Documents;
+import com.gft.tsbo.agenttools.roadmap.domain.Operations;
 import com.gft.tsbo.agenttools.roadmap.domain.Sections;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -65,7 +66,7 @@ public final class Maps {
         if (map.notes() != null) {
             body = section(body, RoadmapPolicy.NOTES, map.notes());
         }
-        body = History.append(body, writes.now(), 1L, writes.author(), null, "created");
+        body = History.append(body, writes.now(), 1L, writes.author(), null, Operations.CREATE, "created");
         var created = writes.store().create(new NewDocument(RoadmapPolicy.MAP, map.title(), "active",
                 writes.author(), null, List.of(), Map.of(), body, directory));
         return writes.written(created);
@@ -105,8 +106,8 @@ public final class Maps {
                     body = section(body, SECTIONS.get(field), text);
                 }
             }
-            body = History.append(body, writes.now(), revision + 1, writes.author(), run,
-                    "updated " + String.join(", ", changed));
+            body = History.append(body, writes.now(), revision + 1, writes.author(), run, null, null,
+                    Operations.UPDATE, changed, "updated");
             return new Document(fm, body);
         });
         return writes.written(updated);

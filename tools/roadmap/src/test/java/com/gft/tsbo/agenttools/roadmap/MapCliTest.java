@@ -54,7 +54,7 @@ class MapCliTest extends RoadmapFixture {
 
                     ## History
 
-                    - 2026-11-10T09:00:00.000000000Z r1 agent:meta — created
+                    - 2026-11-10T09:00:00.000000000Z r1 agent:meta create content — created
                     """), text);
             assertTrue(Files.exists(ws.resolve(".agent-tools/index/roadmap.json")));
         }
@@ -80,8 +80,9 @@ class MapCliTest extends RoadmapFixture {
             var text = Files.readString(file(map));
             assertTrue(text.contains("# Parser rewrite\n\n## Destination\n\nWhere Parser ends.\n\n## Notes\n\nNew notes."
                     + "\n\n## Not yet specified\n\n- the lexer\n\n## Out of scope\n\n## History\n\n"), text);
-            assertTrue(text.contains("r1 agent:meta — created\n"), text);
-            assertTrue(text.contains("r2 agent:meta — updated title, notes, not-yet-specified\n"), text);
+            assertTrue(text.contains("r1 agent:meta create content — created\n"), text);
+            assertTrue(text.contains("r2 agent:meta update content {title, notes, not-yet-specified} — updated\n"),
+                    text);
         }
 
         @Test
