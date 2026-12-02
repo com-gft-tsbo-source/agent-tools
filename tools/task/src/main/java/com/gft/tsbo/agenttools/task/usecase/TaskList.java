@@ -57,7 +57,7 @@ public final class TaskList {
         this.read = new ReadModel(context, readiness);
         this.planning = new Planning(context, read);
         this.recovery = new Recovery(context, read);
-        this.redo = new Redo(context, recovery);
+        this.redo = new Redo(context, recovery, read);
         this.graph = new TaskGraph(context, read);
         var iteration = new Iteration(context, readiness);
         this.transitions = new Transitions(context, readiness, read, recovery, iteration);
@@ -69,13 +69,23 @@ public final class TaskList {
 
     // --- planning
 
-    /** @param draft create the Task as a draft */
-    public Map<String, Object> create(Map<String, Object> body, boolean draft) {
-        return planning.create(body, draft);
+    /**
+     * @param draft   create the Task as a draft
+     * @param omit    record {@code preflight: none}, the human's {@code --no-preflight}
+     * @param asAgent whether an Agent calls
+     */
+    public Map<String, Object> create(Map<String, Object> body, boolean draft, boolean omit, boolean asAgent) {
+        return planning.create(body, draft, omit, asAgent);
     }
 
-    public Map<String, Object> update(String ref, long revision, Map<String, Object> body) {
-        return planning.update(ref, revision, body);
+    /** @param omit the human's {@code --preflight none} */
+    public Map<String, Object> update(String ref, long revision, Map<String, Object> body, boolean omit,
+            boolean asAgent) {
+        return planning.update(ref, revision, body, omit, asAgent);
+    }
+
+    public Map<String, Object> refine(String ref, long revision, Map<String, Object> body) {
+        return planning.refine(ref, revision, body);
     }
 
     public Map<String, Object> cancel(String ref, long revision, String reason) {
@@ -152,8 +162,12 @@ public final class TaskList {
         return transitions.submitReview(ref, reportRef, reportRevision);
     }
 
-    public Map<String, Object> approve(String ref, long revision) {
-        return transitions.approve(ref, revision);
+    public Map<String, Object> approve(String ref, long revision, boolean asAgent) {
+        return transitions.approve(ref, revision, asAgent);
+    }
+
+    public Map<String, Object> preflight(String ref, long revision, String reason, boolean asAgent) {
+        return redo.preflight(ref, revision, reason, asAgent);
     }
 
     // --- recovery

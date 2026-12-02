@@ -1,9 +1,13 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.document.History.Operation;
+import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,10 +28,12 @@ final class Redo {
 
     private final TaskListContext context;
     private final Recovery recovery;
+    private final ReadModel read;
 
-    Redo(TaskListContext context, Recovery recovery) {
+    Redo(TaskListContext context, Recovery recovery, ReadModel read) {
         this.context = context;
         this.recovery = recovery;
+        this.read = read;
     }
 
     /** What a redo changes, in the order it changes it. */
@@ -74,7 +80,7 @@ final class Redo {
         }
         var plan = plan(starts, order);
         if (!dryRun) {
-            apply(plan, reason, drafted);
+            apply(plan, reason, drafted, Operations.REDO, "reopened: " + reason);
         }
         var result = new LinkedHashMap<String, Object>();
         result.put("dry-run", dryRun);
@@ -83,6 +89,33 @@ final class Redo {
         result.put("cancelled", handles(plan.cancel()));
         result.put("reset", handles(plan.reset()));
         return result;
+    }
+
+    /**
+     * The human command {@code preflight}: an {@code open} or {@code done} Task with a Preflight goes to {@code draft}
+     * with {@code stage: preflight}; on a done Task it walks as {@code redo --to draft} does, so its dependants wait
+     * again (Drafts and Consult Levels item 4, Detailing T-0069 item 3, Detailing T-0070).
+     */
+    Map<String, Object> preflight(String ref, long revision, String reason, boolean asAgent) {
+        if (asAgent) {
+            throw new ToolException(Problem.rejected("Only a human runs a Task's Preflight again (preflight)."));
+        }
+        var t = context.task(ref);
+        Revisions.require(t.handle(), t.revision(), revision);
+        if (!t.hasPreflight()) {
+            throw new ToolException(Problem.rejected(t.handle() + " has no Preflight."));
+        }
+        if (t.state() != TaskState.OPEN && t.state() != TaskState.DONE) {
+            throw new ToolException(Problem.rejected(t.handle() + " is " + t.status()
+                    + "; preflight takes an open or done Task."));
+        }
+        String line = "preflight" + (reason == null ? "" : ": " + reason);
+        if (t.state() == TaskState.OPEN) {
+            context.change(t, revision, Operations.PREFLIGHT, line, Transitions::toDraft, null, false);
+        } else {
+            apply(plan(List.of(t), context.order()), "preflight " + t.handle(), t, Operations.PREFLIGHT, line);
+        }
+        return read.detail(t.id());
     }
 
     private Plan plan(List<Entry> starts, PlannedOrder order) {
@@ -171,8 +204,12 @@ final class Redo {
         }
     }
 
-    /** @param drafted the entry {@code --to draft} sends to {@code draft}, or {@code null} */
-    private void apply(Plan plan, String reason, Entry drafted) {
+    /**
+     * @param drafted      the entry {@code --to draft} sends to {@code draft}, or {@code null}
+     * @param draftedOp    the operation of the drafted entry's line, {@code redo} or {@code preflight}
+     * @param draftedLine  the message of that line
+     */
+    private void apply(Plan plan, String reason, Entry drafted, Operation draftedOp, String draftedLine) {
         for (var e : plan.release()) {
             recovery.release(Operations.REDO, e.id(), null, "aborted", reason);
         }
@@ -191,11 +228,15 @@ final class Redo {
         for (var e : plan.reopen()) {
             var current = context.entry(e.id());
             boolean toDraft = drafted != null && drafted.id().equals(e.id());
-            context.change(current, current.revision(), Operations.REDO, "reopened: " + reason, fm -> {
+            context.change(current, current.revision(), toDraft ? draftedOp : Operations.REDO,
+                    toDraft ? draftedLine : "reopened: " + reason, fm -> {
                 if (toDraft) {
                     Transitions.toDraft(fm);
                 } else {
                     fm.put("status", TaskState.OPEN.text());
+                    if (fm.containsKey("stage")) {
+                        fm.put("stage", Preflight.EXECUTE);
+                    }
                 }
                 fm.put("attempts", 0L);
                 fm.put("rework", 0L);

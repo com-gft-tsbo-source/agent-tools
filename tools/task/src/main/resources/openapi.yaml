@@ -23,10 +23,19 @@ paths:
         --draft creates the Task as a draft with stage preflight: not detailed enough to be executed yet, so
         next never hands it out and its dependants wait; a human details it and releases it with approve. Only
         a Task with a prompt is a draft; a Set, Loop, Command, callable or Update Task refuses it (exit 5).
+        A Task with a preflight block, its own fields over a copy of its Group's defaults.preflight, is created
+        as a draft with stage preflight that next hands out for its Preflight Run; a Loop's block goes to its
+        Instance Tasks. A Set, Command, callable or Update Task refuses a block (exit 5), and a Command or Update
+        Task takes none from its Group. --no-preflight, a human's only (exit 5 for an Agent), records
+        preflight none over any block.
       parameters:
         - name: draft
           in: query
           description: Create the Task as a draft.
+          schema: {type: boolean}
+        - name: preflight
+          in: query
+          description: --no-preflight omits the Preflight (a human only); recorded as preflight none.
           schema: {type: boolean}
       requestBody:
         required: true
@@ -42,7 +51,11 @@ paths:
       x-cli-objects: true
       x-cli-lines: tasks
       summary: List Tasks, Sets and Loops in Planned Order, under their Groups.
-      description: Without --all, entries that are done or cancelled are left out; a --filter never brings them back.
+      description: |
+        Without --all, entries that are done or cancelled are left out; a --filter never brings them back.
+        In --format md the column stages shows P for a Task with a Preflight, and status/state appends the
+        Stage while it is not Execute: draft/ready · preflight for a draft waiting for its Preflight Run,
+        in-progress · preflight while it runs.
       parameters:
         - name: all
           in: query
@@ -79,9 +92,17 @@ paths:
       operationId: update
       tags: [at-task]
       summary: Change descriptive fields (inputs and outputs only while open or a draft).
-      description: State changes happen only through transitions; a status field is a usage error.
+      description: |
+        State changes happen only through transitions; a status field is a usage error. A preflight block is
+        merged field by field over the Task's and turns its Preflight on: an open Task becomes a draft with
+        stage preflight. --preflight none, a human's only (exit 5 for an Agent), omits it; a draft stays one
+        until a human releases it with approve. Both only while the Task is open or a draft (exit 5).
       parameters:
         - $ref: '#/components/parameters/Revision'
+        - name: preflight
+          in: query
+          description: none omits the Task's Preflight (a human only).
+          schema: {type: string, enum: [none]}
       requestBody:
         required: true
         content:
@@ -246,6 +267,9 @@ paths:
         Passing checks move the Task to in-review (review is not none) or done; conforming Findings are approved.
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
+        A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
+        changed it under approve human, otherwise to open with stage execute; attempts is reset. A Preflight
+        Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: summary
@@ -351,11 +375,52 @@ paths:
       tags: [at-task]
       summary: Release a draft, or confirm a Task awaiting approval; it becomes open with stage execute.
       description: |
-        A human command. It confirms a Task whose Preflight changed it (awaiting-approval), or releases a draft
-        without a Preflight once a human has detailed it. Any other status is rejected (exit 5).
+        A human command (exit 5 for an Agent). It confirms a Task whose Preflight changed it (awaiting-approval),
+        or releases a draft without a Preflight once a human has detailed it. A draft with a Preflight passes
+        its Preflight Run instead; it and any other status are rejected (exit 5).
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/preflight:
+    post:
+      operationId: preflight
+      tags: [at-task]
+      summary: Run a Task's Preflight again; it becomes a draft with stage preflight.
+      description: |
+        A human command (exit 5 for an Agent), for an open or done Task with a Preflight, e.g. after its
+        preconditions changed. A done Task's dependants are reopened as by redo, so they wait again. Without a
+        Preflight, or in any other status, it is rejected (exit 5).
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+        - name: reason
+          in: query
+          description: Recorded in the History.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/refinement:
+    post:
+      operationId: refine
+      tags: [at-task]
+      x-agent: true
+      summary: Change the description, inputs, outputs or vars of your Task during its Preflight Run.
+      description: |
+        Only while the Task is in-progress with stage preflight (exit 5 otherwise). A refine that changes
+        nothing writes nothing. A Task it changed under approve human waits for the human's approve after
+        finish; otherwise finish moves it to open with stage execute.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskRefinement'}
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -681,6 +746,7 @@ components:
         command: {type: string, description: Makes a Command Task (no role, no template).}
         callable: {type: boolean, description: A Command Task only a Set's task generator runs.}
         update: {type: string, description: Makes an Update Task that recalculates this Set when next reaches it.}
+        preflight: {$ref: '#/components/schemas/PreflightBlock'}
         type: {type: string, enum: [task, set, loop], description: The entry to create; task by default.}
         generator:
           type: object
@@ -712,6 +778,23 @@ components:
         role: {type: string, enum: [analyst, author, coder, reviewer, meta]}
         template: {type: string}
         review: {type: string}
+        preflight: {$ref: '#/components/schemas/PreflightBlock'}
+    TaskRefinement:
+      type: object
+      additionalProperties: false
+      properties:
+        description: {type: string}
+        inputs: {type: array, items: {type: object}}
+        outputs: {type: array, items: {type: object}}
+        vars: {type: object, x-cli-map: true, x-cli-name: var, description: Replaces the Task's vars.}
+    PreflightBlock:
+      type: object
+      additionalProperties: false
+      description: The Preflight block; a field left out is preflight-task, the Task's role and human.
+      properties:
+        template: {type: string, description: The Prompt Template of the Preflight Run.}
+        role: {type: string, enum: [analyst, author, coder, reviewer, meta], description: The role of the Preflight Run.}
+        approve: {type: string, enum: [agent, human], description: Who approves a Task its Preflight changed.}
     NewGroup:
       type: object
       required: [key, title]

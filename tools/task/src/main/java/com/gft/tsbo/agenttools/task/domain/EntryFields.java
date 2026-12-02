@@ -12,10 +12,10 @@ public final class EntryFields {
 
     public static final List<String> COMMON = List.of("type", "title", "description", "group", "depends-on");
     public static final List<String> TASK = List.of("role", "template", "review", "display", "labels", "inputs",
-            "outputs", "vars", "render", "delims", "command", "callable", "update");
+            "outputs", "vars", "render", "delims", "command", "callable", "update", "preflight");
     public static final List<String> SET = List.of("generator", "format", "separator", "key", "mode", "timeout",
             "vars", "render", "delims");
-    public static final List<String> LOOP = List.of("for-each", "do", "vars", "render", "delims");
+    public static final List<String> LOOP = List.of("for-each", "do", "vars", "render", "delims", "preflight");
     public static final List<String> GENERATORS = List.of("command", "task", "template", "list", "outputs-of");
 
     private EntryFields() {
@@ -74,6 +74,9 @@ public final class EntryFields {
             String where = at + " do[" + i + "]";
             if (Entry.SET.equals(type) && "static".equals(step.get("mode"))) {
                 problems.add(where + ": a static Set cannot be a step of a Loop.");
+            }
+            if (step.containsKey(Preflight.FIELD)) {
+                problems.add(where + ": a step takes its Loop's preflight, not one of its own.");
             }
             problems.addAll(check(type, step, where));
         }

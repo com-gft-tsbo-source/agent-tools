@@ -29,6 +29,10 @@
       "items": {"type": "object", "description": "One step, written with the fields of its type minus the Tool-maintained ones."}
     },
     "vars": {"type": "object", "description": "Loop layer of vars.*, visible to its steps."},
+    "preflight": {
+      "$ref": "#/$defs/preflight",
+      "description": "The Preflight block each Instance Task with a prompt takes on expansion; its steps set none of their own."
+    },
     "render": {"type": "boolean", "default": true, "description": "false switches rendering of this Loop off."},
     "delims": {
       "type": "array",

@@ -3,10 +3,10 @@ id: T-01M8S4E3E8EKT41A1AC63NMN5T
 handle: T-0070
 type: task
 title: Add the Preflight block and refine to at-task
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-12-01T15:44:07.129882200Z
-updated: 2026-12-02T14:19:33.144841700Z
+updated: 2026-12-02T14:41:36.370754100Z
 author: agent:meta
 refs:
   - id: T-01M8S4BCAE4BWZCGY1B28AGWSG
@@ -60,3 +60,7 @@ Tests: CLI tests through CliHarness in a scratch Workspace (extend `DraftsCliTes
 - 2026-12-01T15:44:07.094840000Z r1 agent:meta — created
 - 2026-12-02T13:36:44.408263300Z r2 agent:meta update content {description, inputs} — updated
 - 2026-12-02T14:19:33.143337200Z r3 agent:meta update content {inputs, outputs, description} — updated
+- 2026-12-02T14:23:19.113240200Z r4 agent:coder [open → in-progress] start lifecycle — started
+- 2026-12-02T14:39:33.878036700Z agent:coder log lifecycle — Built the Preflight block (Task, Group defaults, Loop), --no-preflight and --preflight none (human only), refine, the Preflight Run (start from draft, finish without output checks, back to draft otherwise), the command preflight, approve refusing drafts with a Preflight and Agents, and the stages column; PreflightCliTest (33 tests), TaskHistoryTest, MarkdownListCliTest adjusted; mvn verify green.
+- 2026-12-02T14:39:37.400922900Z r5 agent:coder [in-progress → in-review] finish lifecycle — finished: Preflight block, refine, preflight and the Preflight Run built test-first; review also domain/Preflight.java, Transitions.backToStage and finishPreflight, Redo.preflight, TaskHistory.isExecuteStart, the shared defs.schema.json preflight def, approve now refused to an Agent, and that a filter cannot reach preflight.approve (anyOf reads as text); find --format md has no Tasks, so only list shows the Stage.; waiting for review
+- 2026-12-02T14:41:36.361334500Z r6 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0070

@@ -19,6 +19,7 @@ import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
@@ -41,9 +42,9 @@ final class Planning {
 
     /** The fields {@code update} may change; everything else is kept by transitions. */
     private static final List<String> UPDATABLE = List.of("title", "description", "display", "labels", "vars",
-            "depends-on", "inputs", "outputs", "group", "role", "template", "review");
+            "depends-on", "inputs", "outputs", "group", "role", "template", "review", "preflight");
     private static final List<String> OPEN_ONLY = List.of("depends-on", "inputs", "outputs", "group", "role",
-            "template", "review");
+            "template", "review", "preflight");
     static final String ENABLED = "enabled";
     static final String DISABLED = "disabled";
 
@@ -69,8 +70,15 @@ final class Planning {
                 new Handle("G", 0));
     }
 
-    /** @param draft create a draft, which a human details and releases with {@code approve} */
-    Map<String, Object> create(Map<String, Object> body, boolean draft) {
+    /**
+     * @param draft     create a draft, which a human details and releases with {@code approve}
+     * @param omit      the human's {@code --no-preflight}: record {@code preflight: none} over any block
+     * @param asAgent   whether an Agent calls; only a human omits the Preflight (Detailing T-0070 item 2)
+     */
+    Map<String, Object> create(Map<String, Object> body, boolean draft, boolean omit, boolean asAgent) {
+        if (omit && asAgent) {
+            throw new ToolException(Problem.rejected("Only a human omits a Task's Preflight (--no-preflight)."));
+        }
         ensureDefaultGroup();
         var order = context.order();
         String groupKey = body.get("group") instanceof String g ? g : Entry.DEFAULT_GROUP;
@@ -82,6 +90,10 @@ final class Planning {
             allowed = EntryFields.of(type);
         } catch (IllegalArgumentException e) {
             throw ToolException.usage(e.getMessage());
+        }
+        if (body.containsKey(Preflight.FIELD) && !allowed.contains(Preflight.FIELD)) {
+            throw new ToolException(Problem.rejected("Only a Task with a prompt or a Loop has a Preflight, not a "
+                    + type + "."));
         }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("group", groupKey);
@@ -98,9 +110,10 @@ final class Planning {
             throw ToolException.usage("A " + type + " has no " + foreign + ".");
         }
         checkIteration(type, fields);
-        if (draft) {
+        preflightOnCreate(type, body, defaults, fields, omit);
+        if (draft || Entry.TASK.equals(type) && Preflight.has(fields)) {
             refuseDraft(type, fields);
-            fields.put("stage", "preflight");
+            fields.put("stage", Preflight.STAGE);
         }
         if (Entry.TASK.equals(type)) {
             fields.put("rework", 0L);
@@ -118,10 +131,37 @@ final class Planning {
         }
         String author = context.settings().author();
         String text = History.append(description, context.now(), 1L, author, null, Operations.CREATE, "created");
-        var status = draft ? TaskState.DRAFT : TaskState.OPEN;
+        var status = fields.containsKey("stage") ? TaskState.DRAFT : TaskState.OPEN;
         var stored = context.tasks().create(new NewDocument(type, String.valueOf(body.get("title")), status.text(),
                 author, null, refs, fields, text, TaskList.directory(context.workspace())));
         return read.detail(stored.entry().id().toString());
+    }
+
+    /**
+     * The Preflight block of a new Task or Loop (Detailing T-0070 items 1 and 2): the Task's own fields over a copy of
+     * its Group's block; {@code omit} records {@code none} over both. A Command or Update Task refuses a block of its
+     * own (exit 5) and takes none from its Group; {@code none} comes only from {@code omit}.
+     */
+    private static void preflightOnCreate(String type, Map<String, Object> body, Map<String, Object> defaults,
+            Map<String, Object> fields, boolean omit) {
+        if (Entry.SET.equals(type) || !fields.containsKey(Preflight.FIELD) && !omit) {
+            return;
+        }
+        Object own = body.get(Preflight.FIELD);
+        if (own != null && !(own instanceof Map<?, ?>)) {
+            throw new ToolException(Problem.rejected("Only a human omits a Task's Preflight, with --no-preflight."));
+        }
+        boolean noPrompt = fields.containsKey("command") || fields.containsKey("update");
+        if (noPrompt && own != null) {
+            refuseDraft(type, fields);
+        }
+        if (omit) {
+            fields.put(Preflight.FIELD, Preflight.NONE);
+        } else if (noPrompt) {
+            fields.remove(Preflight.FIELD);
+        } else if (Entry.TASK.equals(type)) {
+            fields.put(Preflight.FIELD, Preflight.merged(defaults.get(Preflight.FIELD), own));
+        }
     }
 
     /** Only a Task with a prompt is a draft: no Set, Loop, Command, callable or Update Task (exit 5). */
@@ -155,7 +195,24 @@ final class Planning {
         }
     }
 
-    Map<String, Object> update(String ref, long revision, Map<String, Object> body) {
+    /**
+     * @param omit    the human's {@code --preflight none}
+     * @param asAgent whether an Agent calls; only a human omits the Preflight (Detailing T-0070 item 2)
+     */
+    Map<String, Object> update(String ref, long revision, Map<String, Object> body, boolean omit, boolean asAgent) {
+        if (omit) {
+            if (asAgent) {
+                throw new ToolException(Problem.rejected("Only a human omits a Task's Preflight (--preflight none)."));
+            }
+            if (body.containsKey(Preflight.FIELD)) {
+                throw ToolException.usage("Give either a preflight block or --preflight none, not both.");
+            }
+            var withNone = new LinkedHashMap<>(body);
+            withNone.put(Preflight.FIELD, Preflight.NONE);
+            body = withNone;
+        } else if (body.containsKey(Preflight.FIELD) && !(body.get(Preflight.FIELD) instanceof Map<?, ?>)) {
+            throw new ToolException(Problem.rejected("Only a human omits a Task's Preflight, with --preflight none."));
+        }
         if (body.containsKey("status")) {
             throw ToolException.usage("A Task's status changes only through transitions (start, finish, "
                     + "review submit, blocker add, cancel), not through update.");
@@ -182,6 +239,11 @@ final class Planning {
         if (body.containsKey("group")) {
             checkDependants(e, groupKey, order);
         }
+        if (body.get(Preflight.FIELD) instanceof Map<?, ?> && (!e.isTask() || e.fm().containsKey("command")
+                || e.fm().containsKey("update"))) {
+            throw new ToolException(Problem.rejected("Only a Task with a prompt has a Preflight; " + e.handle()
+                    + " has none."));
+        }
         if (body.containsKey("outputs") && e.isTask()) {
             var stored = context.tasks().read(e.id()).document();
             var probe = new LinkedHashMap<>(stored.frontmatter());
@@ -193,9 +255,12 @@ final class Planning {
             checkOutputs(context.testRender(probe, stored.body(), order).maps("outputs"));
         }
         var changed = new ArrayList<>(body.keySet());
+        var changes = body;
         return change(e, revision, Operations.UPDATE, changed, "updated", fm -> {
-            body.forEach((key, value) -> {
-                if (!key.equals("description") && !key.equals("depends-on")) {
+            changes.forEach((key, value) -> {
+                if (key.equals(Preflight.FIELD)) {
+                    setPreflight(fm, value);
+                } else if (!key.equals("description") && !key.equals("depends-on")) {
                     fm.put(key, value);
                 }
             });
@@ -206,6 +271,59 @@ final class Planning {
                 fm.put("refs", kept);
             }
         }, body.get("description") instanceof String s ? s : null, true);
+    }
+
+    /**
+     * A block is merged field by field over the Task's; turning the Preflight on puts an open Task into {@code draft}
+     * (Enforcing Preflight and ticket waits in at-task item 2). {@code none} leaves a draft for the human's
+     * {@code approve} (The Preflight in P3 item 3).
+     */
+    private static void setPreflight(Map<String, Object> fm, Object value) {
+        if (Preflight.NONE.equals(value)) {
+            fm.put(Preflight.FIELD, Preflight.NONE);
+            return;
+        }
+        fm.put(Preflight.FIELD, Preflight.merged(fm.get(Preflight.FIELD), value));
+        if (TaskState.OPEN.text().equals(fm.get("status"))) {
+            Transitions.toDraft(fm);
+        }
+    }
+
+    /** The fields {@code refine} changes (Preflight and Quality check item 4). */
+    private static final List<String> REFINABLE = List.of("description", "inputs", "outputs", "vars");
+
+    /**
+     * The Agent Command {@code refine}: changes the Task's own {@code description}, {@code inputs}, {@code outputs}
+     * and {@code vars}, only during its Preflight Run; a refine that changes nothing writes nothing (Detailing
+     * T-0070 item 3).
+     */
+    Map<String, Object> refine(String ref, long revision, Map<String, Object> body) {
+        var foreign = body.keySet().stream().filter(k -> !REFINABLE.contains(k)).toList();
+        if (!foreign.isEmpty()) {
+            throw ToolException.usage("refine changes only " + REFINABLE + ", not " + foreign + ".");
+        }
+        var e = context.task(ref);
+        if (e.state() != TaskState.IN_PROGRESS || !Preflight.STAGE.equals(e.fm().get("stage"))) {
+            throw new ToolException(Problem.rejected(e.handle() + " is " + e.status()
+                    + e.string("stage").map(s -> " (stage " + s + ")").orElse("")
+                    + "; refine changes a Task only during its Preflight Run."));
+        }
+        Revisions.require(e.handle(), e.revision(), revision);
+        var stored = context.tasks().read(e.id()).document();
+        var changed = body.keySet().stream().filter(key -> key.equals("description")
+                ? !String.valueOf(body.get(key)).strip().equals(History.description(stored.body()).strip())
+                : !body.get(key).equals(stored.frontmatter().get(key))).toList();
+        if (changed.isEmpty()) {
+            return read.detail(e.id());
+        }
+        if (changed.contains("outputs")) {
+            var probe = new LinkedHashMap<>(stored.frontmatter());
+            probe.put("outputs", body.get("outputs"));
+            checkOutputs(context.testRender(probe, stored.body(), context.order()).maps("outputs"));
+        }
+        return change(e, revision, Operations.REFINE, changed, "refined", fm -> changed.stream()
+                .filter(key -> !key.equals("description")).forEach(key -> fm.put(key, body.get(key))),
+                changed.contains("description") ? (String) body.get("description") : null, true);
     }
 
     Map<String, Object> cancel(String ref, long revision, String reason) {
@@ -419,6 +537,10 @@ final class Planning {
             var declared = schema == null ? null : schema.properties().get(field);
             if (declared == null) {
                 throw ToolException.usage("Default '" + field + "' is not a Task field.");
+            }
+            if (field.equals(Preflight.FIELD) && !(value instanceof Map<?, ?>)) {
+                throw new ToolException(Problem.rejected("No Group omits the Preflight for its Tasks; a default "
+                        + "preflight is a block."));
             }
             out.put(field, value instanceof String text && declared.type() != null
                     ? typed(field, declared.type(), text) : value);
