@@ -1,0 +1,62 @@
+---
+id: ADR-01M8TWYME05G6FZ66X4Z7HG8Q9
+handle: ADR-0011
+type: adr
+title: Deciding is kept apart from implementing
+status: review
+revision: 3
+content-revision: 2
+created: 2026-12-02T08:11:49.076860000Z
+updated: 2026-12-02T08:13:50.216505600Z
+author: human:tsbo
+refs:
+  - id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
+    rel: derives-from
+    handle: T-0038
+  - id: ADR-01M86SHF905RQ5RVHXME2C4YEZ
+    rel: depends-on
+    handle: ADR-0007
+  - id: ADR-01M86SNBT4XJ4ANC7AAGX6F0YT
+    rel: depends-on
+    handle: ADR-0008
+  - id: ADR-01M8BEAV33A79XERVG3XSCJ7Z5
+    rel: supersedes
+    handle: ADR-0009
+  - id: T-01M8S4B4QNBSZEASGNAWD2Z9V5
+    rel: derives-from
+    handle: T-0066
+submitted:
+  by: agent:meta
+  at: 2026-12-02T08:13:50.216505600Z
+  revision: 3
+---
+# Deciding is kept apart from implementing
+
+A Transformation has three kinds of work, each with a Tool of its own. The `roadmap` Tool (`at-roadmap`) builds its architecture: Roadmaps, each a Map with one Destination, and the decision tickets that are part of it, of the kinds `research`, `prototype`, `grilling` and `errand`, beside them the `detail` tickets that record the decisions of one Detailing for several Tasks. `at-task`, `at-doc` and their Frontends implement it: Tasks, Groups and the Documents in `docs/`. `prompt-runner` executes it and handles the interaction with the human.
+
+Maps and tickets live in a store of their own, `roadmap/map/` and `roadmap/ticket/` with the index `.agent-tools/index/roadmap.json`, and with their own Document Types, `map` and `ticket`, owned by `at-roadmap`. `at-doc` never sees that store; `at-task` reads from it only a ticket's status, through `at-roadmap resolve`, for the readiness of its own Tasks, and never writes it. The Roadmap never writes `docs/` or the Task List. A ticket references ADRs, specs, Tasks and other Documents by Handle, read-only and resolved through the owning Tool's `resolve` ([ADR 0007](ADR-0007-one-handle-namespace-refs-resolved-acros.md)), which the Tools call in-process through their contracts ([ADR 0008](ADR-0008-tools-call-each-other-in-process-through.md)). What both sides need, the Document store, readiness, Run and Lease, History, the document queries, lives in `common`; no Tool imports another Tool's code.
+
+No blocking edge points into another store. A ticket is blocked only by tickets and Maps (`depends-on`), so its readiness and the cycle check stay within the roadmap store; an ADR, spec or Task is referenced with `derives-from` or `implements`. Decided work that has to be implemented first waits in the Roadmap as an `errand` ticket. A decision that surfaces while implementing goes back through the Blocker protocol: the Blocker names a new ticket, which the human triages ([ADR 0010](ADR-0010-a-single-open-blocker-stops-all-processi.md)).
+
+A Task waits on a ticket without an edge. A ticket concerns a not-done Task when an open Blocker of the Task names it, an input glob of the Task matches it, or the Task has an `awaits` ref to it. While such a ticket is unresolved (not resolved, ruled out or withdrawn), `at-task next` skips the Task and `start` refuses it; its dependants wait through `depends-on`. This is the Task's readiness, as a Blocker's is, and it stops nothing else. No deadlock can arise, since no ticket waits on a Task: `depends-on` targets only tickets and Maps.
+
+Handing out across the stores is the bridge's work, not either store's: `at-prompt-runner next` gives one order, the tickets that concern a not-done Task first (their own blockers before them), then a ready Task, then the rest of the Map's frontier, last the Map itself ([One next across Tasks and tickets](../../roadmap/ticket/TICKET-0117-one-next-across-tasks-and-tickets.md)). It only shows and claims nothing; it hands out an agent-driven ticket and stops at a human-driven one, by the ticket's `driver`. Until it exists, the human walks that order by hand.
+
+We chose this because deciding and implementing are different loops. Mapping tickets onto Tasks works technically but mixes them: a disabled Group would hide the frontier, and an open decision would look like work to be done. A separate store keeps the frontier of open decisions in view and lets either side change without the other. Blocking edges across stores would hide deadlocks: a Task's Blocker naming a ticket is an edge in neither store, so no cycle check could see it. Reading a ticket's status is enough for a Task to wait on it and safe, since waits run only from Tasks to tickets.
+
+## Considered Options
+
+- **Tickets as Tasks in the Task List** (the wayfinder skill on `at-task` and `at-doc`): no new Tool, but deciding and implementing share one store and one lifecycle, and the frontier disappears behind Groups.
+- **Tickets as Documents in `docs/`** (a type of `at-doc`): one store less, but the lifecycle of a Document (draft, review, approved) is not a ticket's (open, claimed, resolved), and `at-doc` would carry claiming and blocking.
+- **Blocking edges from tickets to Tasks** (a ticket waits for a Task directly): simpler to state, but readiness and cycles would span two stores, and a deadlock through a Blocker would go unseen.
+- **`at-task` reads nothing of the roadmap store** (ADR 0009 as it stood): the stores stay fully apart, but `at-task next` hands out a Task whose input an open ticket would provide as long as no Blocker names it, and a Task can wait on a ticket only while a Blocker stops the whole line.
+- **A shared `next` over tickets and Tasks**: rejected by ADR 0009 because it would hand a grilling ticket to an Agent. A ticket's `driver` answers that: only an agent-driven ticket (`research`, an `errand` with `driver agent`) is handed out, a human-driven one (`grilling`, `prototype`, an `errand` with `driver human`) stops. It lives in `at-prompt-runner`; `at-task next` and `at-roadmap next` stay within their stores.
+
+## Consequences
+
+- `types/map.schema.json` and `types/ticket.schema.json` name `x-owner: at-roadmap`; every Tool that loads the types needs `at-roadmap` installed, and the Tools that load them in their tests take `roadmap` as a test dependency. `at-task` calls `at-roadmap resolve` in-process for the status of the tickets that concern a Task.
+- `at-roadmap` refuses a `depends-on` target that is no ticket or Map (exit 5), and `lint` reports one as an error. For the cycle check a Map counts as blocked by its tickets.
+- `awaits` is a Task ref to a ticket, set by the Task's Preflight through `refine` or by the human at triage. `at-task` treats it as no dependency and only checks that its target exists; it stays after the ticket is decided, as a record that `show` marks as decided.
+- A `detail` ticket names the Tasks it details in its field `tasks` and the decision tickets whose implementation it pins down with the rel `details`, never `amends`. It is created, claimed and resolved in one go, never stops the work, and `at-roadmap show` lists it under "Details", neither in Decisions so far nor in the frontier or `next`.
+- Implementation waits as an `errand`; feedback from implementation comes back through Blockers and ticket waits, never through an edge between the stores.
+- The parts both sides need go into `common` before a second Tool uses them.
