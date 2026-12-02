@@ -18,7 +18,8 @@ import java.util.Optional;
 
 /**
  * The reviewer's task in {@code at-review} (The review Executable): a Review Report is written for the Task under
- * review, one open report per Task, and {@code submit} hands its verdict to {@code at-task review submit}. The other
+ * review, one open report per Task, and {@code submit} hands its verdict to {@code at-task review submit}, approving
+ * an approving draft on the way (Faster approvals with at-review). The other
  * lifecycle commands are {@link Lifecycle}'s within {@link Scope#REVIEW}.
  */
 public final class Reviews {
@@ -83,11 +84,12 @@ public final class Reviews {
     }
 
     /**
-     * {@code {report, task}}: submits a draft (draft to review) and links it to the Task it reviews through
-     * {@code at-task review submit}, passing the report's revision after the submit; a report in review or approved
-     * is only linked. Before anything is written, the {@code reviews} Pin must be the Task's revision (Pinning what
-     * a ref was read at). Not atomic: when the link fails, the report stays in review and a second {@code submit}
-     * links it.
+     * {@code {report, task}}: moves a draft out of draft and links it to the Task it reviews through
+     * {@code at-task review submit}, passing the report's revision after that write; a report in review or approved
+     * is only linked. A draft whose verdict is {@code approved} when {@code submit} runs is approved as by
+     * {@code approve}, any other draft submitted to review (Faster approvals with at-review). Before anything is
+     * written, the {@code reviews} Pin must be the Task's revision (Pinning what a ref was read at). Not atomic: when
+     * the link fails, the report stays in review or approved and a second {@code submit} links it.
      *
      * @throws ToolException usage (exit 2) for another type, rejected (exit 5) for a superseded report, one without
      *                       exactly one {@code reviews} ref or without a Pin on it, or a Task not in review,
@@ -115,7 +117,9 @@ public final class Reviews {
         Map<String, Object> report;
         long linked;
         if ("draft".equals(status)) {
-            report = lifecycle.submit(Scope.REVIEW, handle, revision);
+            report = "approved".equals(stored.document().frontmatter().get("verdict"))
+                    ? lifecycle.approve(Scope.REVIEW, handle, revision)
+                    : lifecycle.submit(Scope.REVIEW, handle, revision);
             linked = store.read(handle).revision();
         } else if ("review".equals(status) || "approved".equals(status)) {
             report = view(stored);

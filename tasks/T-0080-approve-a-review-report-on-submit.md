@@ -3,10 +3,10 @@ id: T-01M8V0R576VZK82GH3YVT5QYDH
 handle: T-0080
 type: task
 title: Approve a Review Report on submit
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-12-02T09:18:11.195050600Z
-updated: 2026-12-02T09:18:25.006986700Z
+updated: 2026-12-02T09:45:05.187243400Z
 author: agent:meta
 refs: []
 group: p3
@@ -44,3 +44,8 @@ Tests: `create --verdict approved` writes a draft with the approval body, `chang
 
 - 2026-12-02T09:18:11.147959300Z r1 agent:meta — created
 - 2026-12-02T09:18:25.006001500Z r2 agent:meta — updated labels
+- 2026-12-02T09:37:26.773717100Z r3 agent:coder [open → in-progress] — started
+- 2026-12-02T09:39:29.431005400Z agent:coder — Reviews.submit approves an approving draft (Lifecycle.approve) before linking; contract descriptions of review.create/submit and tools/CLAUDE.md updated; tests adjusted and added in ReviewCliTest and ReviewExecutableCliTest
+- 2026-12-02T09:43:14.949231700Z agent:coder — mvn verify green; md output of at-review create/submit checked in a scratch Workspace
+- 2026-12-02T09:43:22.110828500Z r4 agent:coder [in-progress → in-review] — finished: at-review submit now approves a draft whose verdict is approved (as approve records it) and links it, so the Task is done in one command; create already pre-fills the approval skeleton (TICKET-0071), unchanged; reviewer: note at-task still judges a human review by the report's author, so an Agent-created approving draft submitted by a human is refused for a human-review Task, and the submit response of an approving draft carries approve's superseded list; waiting for review
+- 2026-12-02T09:45:05.187243400Z r5 human:tsbo [in-review → done] — approved in REVIEW-0065
