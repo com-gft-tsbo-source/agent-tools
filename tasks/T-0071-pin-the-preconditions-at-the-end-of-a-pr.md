@@ -4,9 +4,9 @@ handle: T-0071
 type: task
 title: Pin the preconditions at the end of a Preflight
 status: open
-revision: 1
+revision: 2
 created: 2026-12-01T15:44:10.101509000Z
-updated: 2026-12-01T15:44:10.101509000Z
+updated: 2026-12-02T12:06:09.054639600Z
 author: agent:meta
 refs:
   - id: T-01M8S4B7C7562EG9WSFV48GY6Z
@@ -30,6 +30,10 @@ inputs:
     glob: roadmap/ticket/TICKET-0120-*.md
   - name: pins
     glob: roadmap/ticket/TICKET-0083-*.md
+  - name: history-detail
+    glob: roadmap/ticket/TICKET-0125-*.md
+  - name: classes
+    glob: roadmap/ticket/TICKET-0124-*.md
 outputs:
   - path: types/task.schema.json
 rework: 0
@@ -47,3 +51,4 @@ Tests: CLI tests in a scratch Workspace: a content change of the Task, of an inp
 ## History
 
 - 2026-12-01T15:44:10.059580600Z r1 agent:meta — created
+- 2026-12-02T12:06:09.054639600Z r2 agent:meta — updated inputs
