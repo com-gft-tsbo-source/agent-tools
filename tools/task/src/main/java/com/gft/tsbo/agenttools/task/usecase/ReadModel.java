@@ -11,6 +11,13 @@ import com.gft.tsbo.agenttools.common.domain.filter.FieldKind;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Cell;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Halves;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Mark;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Plain;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Ref;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Refs;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
@@ -215,7 +222,9 @@ final class ReadModel {
         var byId = context.byIdOrHandle(entries);
         var groups = new ArrayList<Object>();
         var shown = new ArrayList<FieldData>();
+        var rows = new ArrayList<Entry>();
         long index = 0;
+        long matched = 0;
         for (var g : order.groups()) {
             long total = 0;
             var tasks = new ArrayList<Object>();
@@ -230,9 +239,11 @@ final class ReadModel {
                     if (page.includes(index++)) {
                         tasks.add(view);
                         shown.add(fields);
+                        rows.add(t);
                     }
                 }
             }
+            matched += total;
             if (!tasks.isEmpty()) {
                 var view = groupHeader(g);
                 view.put("total", total);
@@ -240,7 +251,34 @@ final class ReadModel {
                 groups.add(view);
             }
         }
-        return Result.ok(Map.of("groups", groups), objects(LISTED, shown));
+        long listed = matched;
+        return Result.ok(Map.of("groups", groups), objects(LISTED, shown),
+                () -> listing(listed, rows, byId, order));
+    }
+
+    /** The columns of {@code list}'s Markdown view. */
+    static final List<String> COLUMNS = List.of("group", "handle", "revision", "type/kind", "status/state", "title",
+            "role", "refs", "labels");
+
+    /** The Markdown view of {@code list}: one table across Groups, in Planned Order. */
+    private Listing listing(long total, List<Entry> tasks, Map<String, Entry> byId, PlannedOrder order) {
+        var rows = new ArrayList<List<Cell>>();
+        for (var t : tasks) {
+            var refs = new ArrayList<Ref>();
+            for (var ref : Entry.maps(t.fm().get("refs"))) {
+                if (!"depends-on".equals(ref.get("rel")) || ref.get("id") == null) {
+                    continue;
+                }
+                var target = byId.get(String.valueOf(ref.get("id")));
+                refs.add(target != null ? new Ref(target.handle().toString(), Mark.of(target.status()))
+                        : new Ref(String.valueOf(ref.getOrDefault("handle", ref.get("id"))), Mark.UNRESOLVED));
+            }
+            rows.add(List.of(new Plain(t.group()), new Plain(t.handle().toString()), new Plain(t.revision()),
+                    new Halves(t.index().type(), t.string("kind").orElse(null)),
+                    new Halves(t.status(), derived(t, byId, order)), new Plain(t.title()),
+                    new Plain(t.string("role").orElse(null)), new Refs(refs), new Plain(t.labels())));
+        }
+        return new Listing(total, null, COLUMNS, rows);
     }
 
     /** The objects of a response, checked against the types {@code names}. */

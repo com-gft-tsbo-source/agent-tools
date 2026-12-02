@@ -147,6 +147,8 @@ public final class Cli {
                 var raw = renderer.raw(body, op.text());
                 services.stdout().print(op.fence() != null && format == OutputFormat.MD
                         ? "```" + op.fence() + "\n" + raw + "```\n" : raw);
+            } else if (format == OutputFormat.MD && result instanceof Result.Ok ok && ok.listing() != null) {
+                services.stdout().print(renderer.listing(ok.listing().get()));
             } else {
                 services.stdout().print(renderer.render(body, format, op.lines()));
             }

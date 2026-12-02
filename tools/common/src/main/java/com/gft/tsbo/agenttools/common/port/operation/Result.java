@@ -3,6 +3,8 @@ package com.gft.tsbo.agenttools.common.port.operation;
 import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing;
+import java.util.function.Supplier;
 
 /**
  * The outcome of an operation: a response body, a requested report with its exit code, or a stop reason
@@ -15,8 +17,14 @@ public sealed interface Result {
      * @param body    a JSON tree, record, or anything else the {@code JsonCodec} writes
      * @param objects the Tasks, Groups or Documents of the body, for {@code --format fields:} and {@code print:};
      *                {@code null} unless the operation is marked {@code x-cli-objects}
+     * @param listing the Markdown view of a list, built only when {@code --format md} draws it instead of the body;
+     *                {@code null} for the generic rendering
      */
-    record Ok(Object body, FieldObjects objects) implements Result {
+    record Ok(Object body, FieldObjects objects, Supplier<Listing> listing) implements Result {
+
+        public Ok(Object body, FieldObjects objects) {
+            this(body, objects, null);
+        }
     }
 
     /**
@@ -45,6 +53,11 @@ public sealed interface Result {
     /** A body together with the objects it shows (an operation marked {@code x-cli-objects}). */
     static Result ok(Object body, FieldObjects objects) {
         return new Ok(body, objects);
+    }
+
+    /** A list body with its objects and the Markdown view {@code --format md} draws instead of the body. */
+    static Result ok(Object body, FieldObjects objects, Supplier<Listing> listing) {
+        return new Ok(body, objects, listing);
     }
 
     /** A requested report: exit 5 when it has errors, exit 0 otherwise. */

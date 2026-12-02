@@ -298,6 +298,16 @@ public final class Claims {
         });
     }
 
+    /**
+     * The state {@code list} shows next to an open ticket's status: {@code frontier} when it is takeable,
+     * {@code blocked} otherwise; {@code null} for a Map and a ticket that is not open.
+     */
+    public static Function<Entry, String> states(List<Entry> entries) {
+        var graph = new Graph(entries);
+        return e -> RoadmapPolicy.TICKET.equals(e.type()) && open(e)
+                ? graph.takeable(e) ? "frontier" : "blocked" : null;
+    }
+
     private static boolean reached(Entry map) {
         return "reached".equals(map.frontmatter().get("status"));
     }

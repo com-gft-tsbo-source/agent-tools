@@ -49,6 +49,9 @@ public final class DocModule implements ToolModule {
     public static final String INDEX = "documents";
     /** The statuses {@code find}, {@code list} and {@code graph} leave out without {@code --all}. */
     public static final Set<String> HIDDEN = Set.of("superseded");
+    /** The Markdown rows of a list: a Review Report shows the Task it reviews. */
+    private static final Documents.Rows ROWS = new Documents.Rows(type -> type.equals("review-report")
+            ? List.of("reviews") : Documents.Rows.DEFAULT.rels().apply(type), e -> null);
     /** The doc Tool's executables: refs to the types they own resolve from its own index. */
     private static final Set<String> EXECUTABLES = Set.of(Scope.DOC.executable(), Scope.SPEC.executable(),
             Scope.REVIEW.executable());
@@ -69,8 +72,8 @@ public final class DocModule implements ToolModule {
     @Override
     public Map<String, OperationHandler> handlers() {
         var h = new LinkedHashMap<String, OperationHandler>();
-        h.put("find", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
-        h.put("list", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page())));
+        h.put("find", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page(), ROWS)));
+        h.put("list", found((docs, r) -> docs.find(Scope.DOC, filters(r), r.page(), ROWS)));
         h.put("show", found((docs, r) -> docs.show(Scope.DOC, document(r))));
         h.put("graph", (r, context) -> Result.ok(new DocumentGraph(store(context), context.clock(), HIDDEN)
                 .graph(filters(r), GraphStyles.of(context.config(), context.graphClasses()))));
@@ -84,7 +87,7 @@ public final class DocModule implements ToolModule {
         h.put("reanchor", (r, context) -> Result.ok(drafts(context).reanchor(Scope.DOC, document(r), r.revision())));
         h.put("import", (r, context) -> Result.ok(imports(context).importFrom(Scope.DOC, source(r))));
         lifecycle(h, "", Scope.DOC);
-        h.put("spec.list", found((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page())));
+        h.put("spec.list", found((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page(), ROWS)));
         h.put("spec.show", found((docs, r) -> docs.show(Scope.SPEC, document(r))));
         h.put("spec.lint", reported((checks, r) -> checks.lint(Scope.SPEC, r.strings("documents"))));
         h.put("spec.create", (r, context) -> Result.ok(drafts(context).create(Scope.SPEC, newDraft(r))));
@@ -92,7 +95,7 @@ public final class DocModule implements ToolModule {
         h.put("spec.reanchor", (r, context) -> Result.ok(drafts(context)
                 .reanchor(Scope.SPEC, document(r), r.revision())));
         h.put("spec.import", (r, context) -> Result.ok(imports(context).importFrom(Scope.SPEC, source(r))));
-        h.put("review.list", found((docs, r) -> docs.find(Scope.REVIEW, filters(r), r.page())));
+        h.put("review.list", found((docs, r) -> docs.find(Scope.REVIEW, filters(r), r.page(), ROWS)));
         h.put("review.show", found((docs, r) -> docs.show(Scope.REVIEW, document(r))));
         h.put("review.lint", reported((checks, r) -> checks.lint(Scope.REVIEW, r.strings("documents"))));
         h.put("review.create", (r, context) -> Result.ok(reviews(context).create(newReview(r))));
@@ -142,7 +145,7 @@ public final class DocModule implements ToolModule {
     private OperationHandler found(BiFunction<Documents, OperationRequest, Documents.Found> call) {
         return (request, context) -> {
             var found = call.apply(new Documents(store(context), context.clock(), HIDDEN), request);
-            return Result.ok(found.body(), found.objects());
+            return Result.ok(found.body(), found.objects(), found.listing());
         };
     }
 

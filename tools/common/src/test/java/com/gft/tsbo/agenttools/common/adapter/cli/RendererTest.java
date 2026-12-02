@@ -1,11 +1,20 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Cell;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Halves;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Mark;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Plain;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Ref;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Refs;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /** {@code --format md}: the readable output every Tool gets without formatting code. */
@@ -141,5 +150,106 @@ class RendererTest {
                 history:
                   - 09:00 created
                 """, renderer.render(body, OutputFormat.TEXT));
+    }
+
+    /** The Markdown view of a list (Prettify the md lists). */
+    @Nested
+    class Listings {
+
+        private static final List<String> COLUMNS = List.of("handle", "type/kind", "status/state", "refs", "labels");
+
+        private String md(List<List<Cell>> rows) {
+            return renderer.listing(new Listing(rows.size(), "documents", COLUMNS, rows));
+        }
+
+        private static List<Cell> row(String handle, String type, String kind, String status, String state,
+                Ref... refs) {
+            return List.of(new Plain(handle), new Halves(type, kind), new Halves(status, state),
+                    new Refs(List.of(refs)), new Plain(null));
+        }
+
+        @Test
+        void withoutSecondHalvesTheColumnsAreNamedByTheFirstAndShowNoSlash() {
+            assertEquals("""
+                    | field | value |
+                    | ----- | ----- |
+                    | total | 2     |
+
+                    ## documents
+
+                    | handle   | type | status   | refs | labels |
+                    | -------- | ---- | -------- | ---- | ------ |
+                    | ADR-0001 | adr  | approved |      |        |
+                    | ADR-0002 | adr  | draft    |      |        |
+
+                    """, md(List.of(row("ADR-0001", "adr", null, "approved", null),
+                    row("ADR-0002", "adr", null, "draft", null))));
+        }
+
+        @Test
+        void mixedRowsAllShowTheSlashLinedUp() {
+            assertEquals("""
+                    | handle      | type/kind     | status/state   |
+                    | ----------- | ------------- | -------------- |
+                    | ADR-0001    |    adr/       | approved/      |
+                    | TICKET-0001 | ticket/errand |     open/ready |
+                    | MAP-0001    |    map/       |   active/      |
+                    """, halves(List.of(halves("ADR-0001", "adr", null, "approved", null),
+                    halves("TICKET-0001", "ticket", "errand", "open", "ready"),
+                    halves("MAP-0001", "map", null, "active", null))));
+        }
+
+        @Test
+        void bothHalvesEverywhereLineUpAlsoUnderAWiderHeader() {
+            assertEquals("""
+                    | handle | type/kind | status/state          |
+                    | ------ | --------- | --------------------- |
+                    | T-0001 | task/x    |        done/done      |
+                    | T-0002 | task/x    | in-progress/in-review |
+                    """, halves(List.of(halves("T-0001", "task", "x", "done", "done"),
+                    halves("T-0002", "task", "x", "in-progress", "in-review"))));
+        }
+
+        @Test
+        void refsAreMarkedByTheirTargetsStatus() {
+            var md = md(List.of(row("SPEC-0001", "spec", null, "draft", null,
+                    new Ref("ADR-0001", Mark.of("superseded")), new Ref("T-0001", Mark.of("cancelled")),
+                    new Ref("TICKET-0001", Mark.of("open")), new Ref("T-0009", Mark.UNRESOLVED))));
+            assertTrue(md.contains("| (ADR-0001) [T-0001] TICKET-0001 /T-0009/ |"), md);
+        }
+
+        @Test
+        void theMarksFollowTheStatus() {
+            for (var done : List.of("done", "resolved", "superseded", "reached")) {
+                assertEquals(Mark.DONE, Mark.of(done), done);
+            }
+            for (var dropped : List.of("cancelled", "out-of-scope", "withdrawn")) {
+                assertEquals(Mark.DROPPED, Mark.of(dropped), dropped);
+            }
+            assertEquals(Mark.PLAIN, Mark.of("open"));
+        }
+
+        @Test
+        void anEmptyListShowsTheTotalAndNone() {
+            assertEquals("""
+                    | field | value |
+                    | ----- | ----- |
+                    | total | 0     |
+
+                    _none_
+
+                    """, renderer.listing(new Listing(0, null, COLUMNS, List.of())));
+        }
+
+        /** Only the table of a listing with the columns handle, type/kind and status/state. */
+        private String halves(List<List<Cell>> rows) {
+            var md = renderer.listing(new Listing(rows.size(), null, List.of("handle", "type/kind", "status/state"),
+                    rows));
+            return md.substring(md.indexOf("| handle")).stripTrailing() + "\n";
+        }
+
+        private static List<Cell> halves(String handle, String type, String kind, String status, String state) {
+            return List.of(new Plain(handle), new Halves(type, kind), new Halves(status, state));
+        }
     }
 }
