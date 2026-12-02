@@ -3,11 +3,11 @@ id: ADR-01M8TWYB8VP65FGSC8XR83F7G9
 handle: ADR-0010
 type: adr
 title: An open Blocker stops the line until the human triages it
-status: review
-revision: 3
+status: approved
+revision: 4
 content-revision: 2
 created: 2026-12-02T08:11:39.698638800Z
-updated: 2026-12-02T08:13:51.683161400Z
+updated: 2026-12-02T08:26:28.710972900Z
 author: human:tsbo
 refs:
   - id: ADR-01M7MR02CT4VN2ZBBEE666Z818
@@ -24,6 +24,10 @@ submitted:
   by: agent:meta
   at: 2026-12-02T08:13:51.683161400Z
   revision: 3
+approved:
+  by: human:tsbo
+  at: 2026-12-02T08:26:28.697064800Z
+  revision: 4
 ---
 
 # An open Blocker stops the line until the human triages it

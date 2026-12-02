@@ -3,11 +3,11 @@ id: ADR-01M8TWYME05G6FZ66X4Z7HG8Q9
 handle: ADR-0011
 type: adr
 title: Deciding is kept apart from implementing
-status: review
-revision: 3
+status: approved
+revision: 4
 content-revision: 2
 created: 2026-12-02T08:11:49.076860000Z
-updated: 2026-12-02T08:13:50.216505600Z
+updated: 2026-12-02T08:26:17.439873800Z
 author: human:tsbo
 refs:
   - id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
@@ -29,6 +29,10 @@ submitted:
   by: agent:meta
   at: 2026-12-02T08:13:50.216505600Z
   revision: 3
+approved:
+  by: human:tsbo
+  at: 2026-12-02T08:26:17.439873800Z
+  revision: 4
 ---
 # Deciding is kept apart from implementing
 

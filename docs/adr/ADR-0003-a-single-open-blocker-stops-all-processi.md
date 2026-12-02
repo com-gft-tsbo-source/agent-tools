@@ -3,12 +3,18 @@ id: ADR-01M7MR02CT4VN2ZBBEE666Z818
 handle: ADR-0003
 type: adr
 title: A single open Blocker stops all processing
-status: approved
-revision: 1
+status: superseded
+revision: 2
+content-revision: 1
 created: 2026-11-05T00:00:00.000000000Z
-updated: 2026-11-17T12:34:04.826089000Z
+updated: 2026-12-02T08:26:28.824199500Z
 author: human:Thomas Brunko
 refs: []
+superseded:
+  by: human:tsbo
+  at: 2026-12-02T08:26:28.824199500Z
+  revision: 2
+  successor: ADR-01M8TWYB8VP65FGSC8XR83F7G9
 ---
 
 # A single open Blocker stops all processing
