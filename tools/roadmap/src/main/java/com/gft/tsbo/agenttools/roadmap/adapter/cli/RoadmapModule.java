@@ -67,7 +67,15 @@ public final class RoadmapModule implements ToolModule {
         h.put("update", (r, context) -> Result.ok(maps(context).update(r.string("map").orElseThrow(), r.revision(),
                 r.bodyObject())));
         h.put("show", found((context, r) -> maps(context).show(documents(context), r.string("map").orElseThrow())));
-        h.put("list", found((context, r) -> documents(context).find(RoadmapScope.SCOPE, filters(r), r.page())));
+        h.put("list", found((context, r) -> {
+            var store = store(context);
+            // A ticket shows only what it waits for, not its Map or the tickets it amends.
+            var rows = new Documents.Rows(type -> RoadmapPolicy.TICKET.equals(type) ? List.of(RoadmapPolicy.DEPENDS_ON)
+                    : Documents.Rows.DEFAULT.rels().apply(type),
+                    Claims.states(List.copyOf(store.index().entries())));
+            return new Documents(store, context.clock(), RoadmapScope.HIDDEN).find(RoadmapScope.SCOPE, filters(r),
+                    r.page(), rows);
+        }));
         h.put("ticket.create", (r, context) -> Result.ok(tickets(context).create(newTicket(r))));
         h.put("import-batch", (r, context) -> Result.ok(imports(context).importBatch(
                 Boolean.TRUE.equals(r.bodyObject().get("dry-run")), documents(r))));
@@ -93,7 +101,7 @@ public final class RoadmapModule implements ToolModule {
                 return Result.stopped(frontier.stop(), frontier.data());
             }
             var found = tickets(context).show(documents(context), frontier.first());
-            return Result.ok(found.body(), found.objects());
+            return Result.ok(found.body(), found.objects(), found.listing());
         });
         h.put("claim", (r, context) -> Result.ok(claims(context).claim(r.string("ticket").orElseThrow(),
                 r.revision(), run(r))));
@@ -143,7 +151,7 @@ public final class RoadmapModule implements ToolModule {
     private static OperationHandler found(BiFunction<InvocationContext, OperationRequest, Documents.Found> call) {
         return (request, context) -> {
             var found = call.apply(context, request);
-            return Result.ok(found.body(), found.objects());
+            return Result.ok(found.body(), found.objects(), found.listing());
         };
     }
 

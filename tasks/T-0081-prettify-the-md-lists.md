@@ -3,10 +3,10 @@ id: T-01M8V0R7R65HJMF4GGWHJHY6W0
 handle: T-0081
 type: task
 title: Prettify the md lists
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-12-02T09:18:13.790457900Z
-updated: 2026-12-02T09:33:05.209246800Z
+updated: 2026-12-02T10:05:00.197390800Z
 author: agent:meta
 refs: []
 group: p3
@@ -65,3 +65,8 @@ Tests: per Executable the md columns of `list` (and `at-doc find`), with `total`
 - 2026-12-02T09:18:13.739447400Z r1 agent:meta — created
 - 2026-12-02T09:18:27.413924800Z r2 agent:meta — updated labels
 - 2026-12-02T09:33:05.209246800Z r3 agent:meta — updated description, outputs
+- 2026-12-02T09:47:30.264773400Z r4 agent:coder [open → in-progress] — started
+- 2026-12-02T10:01:46.191699100Z agent:coder — md-only Listing view in common (Result.ok with a lazy Listing, Renderer.listing with slash columns and ref marks); rows built in Documents.find (Rows: rels per type, state) and ReadModel.list; at-roadmap hands in the ticket state from Claims.Graph; tests per Executable; mvn verify green.
+- 2026-12-02T10:01:48.186716200Z r5 agent:coder [in-progress → in-review] — finished: The md lists of at-doc, at-spec, at-review, at-roadmap and at-task (and at-doc find) now show total, the agreed columns, the type/kind and status/state slash columns and marked refs through an md-only Listing view drawn by the Renderer, with the JSON unchanged.; waiting for review
+- 2026-12-02T10:01:56.527092100Z agent:coder — For the reviewer beyond the outputs: Result.Ok gained a third component (Supplier<Listing>, lazy so the in-process at-doc find of at-task resolves no refs); Cli draws it only for md; Claims.states (public) for the ticket state; DocModule.ROWS names review-report; a ref whose owner call fails falls back to per-ref resolve and prints /H/; at-task total counts all matches like Documents (not only the page); tools/CLAUDE.md item 5 documents the view.
+- 2026-12-02T10:05:00.196373000Z r6 human:tsbo [in-review → done] — approved in REVIEW-0066

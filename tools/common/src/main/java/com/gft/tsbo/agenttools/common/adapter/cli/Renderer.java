@@ -2,6 +2,12 @@ package com.gft.tsbo.agenttools.common.adapter.cli;
 
 import com.gft.tsbo.agenttools.common.domain.filter.FieldObjects;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldSelection;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Cell;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Halves;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Plain;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Ref;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Refs;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 
 import java.util.ArrayList;
@@ -84,6 +90,81 @@ public final class Renderer {
                 .toList()).toList();
         aligned(out, selection.names(), rows);
         return out.toString();
+    }
+
+    /**
+     * The Markdown view of a list: the {@code total} table, the section heading if any, then one table. A column of
+     * {@link Halves} is headed by its left name alone and shows no slash when no row has a right half; otherwise
+     * every row shows the slash, lined up: the left halves right-aligned, the right halves left-aligned. Refs are
+     * separated by a space and marked by their target: {@code (H)} done with, {@code [H]} dropped, {@code /H/}
+     * unresolved.
+     */
+    public String listing(Listing listing) {
+        var out = new StringBuilder();
+        aligned(out, List.of("field", "value"), List.of(List.of("total", String.valueOf(listing.total()))));
+        out.append('\n');
+        if (listing.section() != null) {
+            out.append("## ").append(listing.section()).append("\n\n");
+        }
+        if (listing.rows().isEmpty()) {
+            out.append("_none_\n");
+        } else {
+            var header = new ArrayList<>(listing.columns());
+            var columns = new ArrayList<List<String>>();
+            for (int i = 0; i < header.size(); i++) {
+                int column = i;
+                var cells = listing.rows().stream().map(row -> row.get(column)).toList();
+                if (cells.stream().allMatch(c -> c instanceof Halves)) {
+                    var halves = cells.stream().map(c -> (Halves) c).toList();
+                    if (halves.stream().allMatch(h -> h.right() == null)) {
+                        header.set(i, header.get(i).split("/", 2)[0]);
+                        columns.add(halves.stream().map(h -> cell(h.left())).toList());
+                    } else {
+                        columns.add(slashed(halves));
+                    }
+                } else {
+                    columns.add(cells.stream().map(this::cellText).toList());
+                }
+            }
+            var rows = new ArrayList<List<String>>();
+            for (int r = 0; r < listing.rows().size(); r++) {
+                int row = r;
+                rows.add(columns.stream().map(c -> c.get(row)).toList());
+            }
+            aligned(out, header, rows);
+        }
+        blankLine(out);
+        return out.toString();
+    }
+
+    /** Each pair as {@code left/right}, padded so that the slashes line up. */
+    private static List<String> slashed(List<Halves> halves) {
+        int left = halves.stream().mapToInt(h -> width(cell(h.left()))).max().orElse(0);
+        int right = halves.stream().mapToInt(h -> width(cell(h.right()))).max().orElse(0);
+        return halves.stream().map(h -> {
+            var l = cell(h.left());
+            var r = cell(h.right());
+            return " ".repeat(left - width(l)) + l + "/" + r + " ".repeat(right - width(r));
+        }).toList();
+    }
+
+    /** A cell outside a column of halves; plain values as the generic Markdown shows them. */
+    private String cellText(Cell cell) {
+        return switch (cell) {
+            case Plain(var value) -> cell(value instanceof String || value instanceof Number || value == null
+                    ? value : tree(value));
+            case Halves(var left, var right) -> cell(right == null ? left : left + "/" + right);
+            case Refs(var refs) -> String.join(" ", refs.stream().map(Renderer::marked).toList());
+        };
+    }
+
+    private static String marked(Ref ref) {
+        return switch (ref.mark()) {
+            case PLAIN -> ref.handle();
+            case DONE -> "(" + ref.handle() + ")";
+            case DROPPED -> "[" + ref.handle() + "]";
+            case UNRESOLVED -> "/" + ref.handle() + "/";
+        };
     }
 
     /** One rendering of {@code --format print:}: nothing when empty, else ending in a newline. */

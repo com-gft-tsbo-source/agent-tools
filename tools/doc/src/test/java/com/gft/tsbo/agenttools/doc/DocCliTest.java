@@ -250,8 +250,8 @@ class DocCliTest {
         void markdownIsATableOfTheMatches() {
             var md = ok("at-doc", "find", "--type", "spec", "--format", "md").stdout();
             assertTrue(md.startsWith("| field | value |\n| ----- | ----- |\n| total | 2     |\n\n## documents\n\n"
-                    + "| id "), md);
-            assertTrue(md.contains("| SPEC-0003 | spec | Lexer  | draft    | docs/spec/SPEC-0003.md |"), md);
+                    + "| handle    | revision | type | status   | title  | refs        | labels |\n"), md);
+            assertTrue(md.contains("| SPEC-0003 | 1        | spec | draft    | Lexer  | (SPEC-0002) |        |"), md);
         }
     }
 

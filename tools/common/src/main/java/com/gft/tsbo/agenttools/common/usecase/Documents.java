@@ -11,18 +11,29 @@ import com.gft.tsbo.agenttools.common.domain.filter.FieldPath;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterExpression;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterHelp;
 import com.gft.tsbo.agenttools.common.domain.filter.FilterType;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Cell;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Halves;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Mark;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Plain;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Ref;
+import com.gft.tsbo.agenttools.common.domain.listing.Listing.Refs;
+import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.domain.document.Coverage;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentQuery;
 import com.gft.tsbo.agenttools.common.domain.document.Scope;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
@@ -45,9 +56,32 @@ public final class Documents {
                           String refFrom, String covers, String grep, List<String> fields) {
     }
 
-    /** A response body and the Documents it shows, for {@code --format fields:} and {@code print:}. */
-    public record Found(Map<String, Object> body, FieldObjects objects) {
+    /**
+     * A response body and the Documents it shows, for {@code --format fields:} and {@code print:}; a list has its
+     * Markdown view as well, built when it is drawn.
+     */
+    public record Found(Map<String, Object> body, FieldObjects objects, Supplier<Listing> listing) {
+
+        public Found(Map<String, Object> body, FieldObjects objects) {
+            this(body, objects, null);
+        }
     }
+
+    /**
+     * What the Markdown rows of a list take from the Tool.
+     *
+     * @param rels  per type, the rels whose targets the {@code refs} column shows
+     * @param state the derived state of an entry, {@code null} for none
+     */
+    public record Rows(Function<String, List<String>> rels, Function<Entry, String> state) {
+
+        /** {@code supersedes} and {@code depends-on}, no state. */
+        public static final Rows DEFAULT = new Rows(type -> List.of("supersedes", "depends-on"), e -> null);
+    }
+
+    /** The columns of a list's Markdown rows, before the {@code --fields}. */
+    static final List<String> COLUMNS = List.of("handle", "revision", "type/kind", "status/state", "title", "refs",
+            "labels");
 
     private record Match(Entry entry, FieldData fields) {
     }
@@ -79,13 +113,47 @@ public final class Documents {
      * counts all matches. {@code find} and {@code list} share it; only {@code find} is an Agent Command.
      */
     public Found find(Scope scope, Filters filters, Page page) {
+        return find(scope, filters, page, Rows.DEFAULT);
+    }
+
+    /** {@link #find(Scope, Filters, Page)}, its Markdown rows built with {@code rows}. */
+    public Found find(Scope scope, Filters filters, Page page, Rows rows) {
         var types = filterTypes(schemas(scope, types(scope, filters.types())));
         var matches = matches(scope, filters, types);
         var shown = page.apply(matches);
+        var summaries = summaries(shown, filters.fields());
         var result = new LinkedHashMap<String, Object>();
         result.put("total", (long) matches.size());
-        result.put("documents", summaries(shown, filters.fields()));
-        return new Found(result, new FieldObjects(types, shown.stream().map(Match::fields).toList()));
+        result.put("documents", summaries);
+        return new Found(result, new FieldObjects(types, shown.stream().map(Match::fields).toList()),
+                () -> listing(matches.size(), shown, summaries, filters.fields(), rows));
+    }
+
+    /** The Markdown view of {@code find}: the {@link #COLUMNS}, then the {@code --fields} as plain values. */
+    private Listing listing(long total, List<Match> shown, List<Map<String, Object>> summaries, List<String> fields,
+            Rows rows) {
+        var extra = fields.stream().distinct().filter(f -> COLUMNS.stream()
+                .noneMatch(c -> c.split("/")[0].equals(f))).toList();
+        var columns = new ArrayList<>(COLUMNS);
+        columns.addAll(extra);
+        var targets = targets(shown, rows);
+        var cells = new ArrayList<List<Cell>>();
+        for (int i = 0; i < shown.size(); i++) {
+            var e = shown.get(i).entry();
+            var fm = e.frontmatter();
+            var row = new ArrayList<Cell>();
+            row.add(new Plain(e.handle().toString()));
+            row.add(new Plain(fm.get("revision")));
+            row.add(new Halves(e.type(), fm.get("kind") instanceof String kind ? kind : null));
+            row.add(new Halves(String.valueOf(fm.get("status")), rows.state().apply(e)));
+            row.add(new Plain(fm.get("title")));
+            row.add(new Refs(shownRefs(e, rows).stream().map(ref -> ref(ref, targets)).toList()));
+            row.add(new Plain(fm.get("labels")));
+            var summary = summaries.get(i);
+            extra.forEach(field -> row.add(new Plain(summary.get(field))));
+            cells.add(row);
+        }
+        return new Listing(total, "documents", columns, cells);
     }
 
     /** The entries {@code find} selects for {@code filters}, all of them, in Handle order ({@code graph}). */
@@ -124,6 +192,55 @@ public final class Documents {
         result.put("documents", (long) reindexed.index().entries().size());
         result.put("skipped", reindexed.skipped());
         return result;
+    }
+
+    // --- the Markdown rows
+
+    /** The entry's refs the {@code refs} column shows, in their order. */
+    private static List<Map<String, Object>> shownRefs(Entry e, Rows rows) {
+        var rels = rows.rels().apply(e.type());
+        return maps(e.frontmatter().get("refs")).stream().filter(r -> rels.contains(r.get("rel"))
+                && target(r) != null).toList();
+    }
+
+    /** What a stored ref names: its Document ID, else its Handle. */
+    private static String target(Map<String, Object> ref) {
+        return ref.get("id") instanceof String id ? id : ref.get("handle") instanceof String h ? h : null;
+    }
+
+    /**
+     * The answers for the shown refs through the store's {@code References}; a ref whose owner fails is
+     * unresolved, never failing the list.
+     */
+    private Map<String, Resolution> targets(List<Match> shown, Rows rows) {
+        var refs = new LinkedHashSet<String>();
+        shown.forEach(m -> shownRefs(m.entry(), rows).forEach(r -> refs.add(target(r))));
+        if (refs.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            return store.references().resolve(refs);
+        } catch (ToolException e) {
+            var out = new HashMap<String, Resolution>();
+            for (var ref : refs) {
+                try {
+                    out.putAll(store.references().resolve(List.of(ref)));
+                } catch (ToolException missing) {
+                    out.put(ref, Resolution.missing(ref));
+                }
+            }
+            return out;
+        }
+    }
+
+    private static Ref ref(Map<String, Object> stored, Map<String, Resolution> targets) {
+        var answer = targets.getOrDefault(target(stored), Resolution.missing(target(stored)));
+        var recorded = stored.get("handle") instanceof String h ? h : target(stored);
+        if (answer.isMissing()) {
+            return new Ref(recorded, Mark.UNRESOLVED);
+        }
+        var handle = answer.handle() != null ? answer.handle() : recorded;
+        return new Ref(handle, answer.status() == null ? Mark.PLAIN : Mark.of(answer.status()));
     }
 
     // --- querying
