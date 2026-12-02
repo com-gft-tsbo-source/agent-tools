@@ -85,7 +85,8 @@ public final class Claims {
         var inScope = new ArrayList<Entry>();
         String first = null;
         for (var m : maps) {
-            var tickets = graph.ticketsOf(m);
+            // A Detail ticket never stops the work: it is neither takeable nor waited for.
+            var tickets = graph.ticketsOf(m).stream().filter(t -> !detail(t)).toList();
             inScope.addAll(tickets);
             var takeable = tickets.stream().filter(graph::takeable).toList();
             if (takeable.isEmpty()) {
@@ -210,6 +211,9 @@ public final class Claims {
                 merged.add(ref);
             }
         }
+        var proposed = new LinkedHashMap<>(fm);
+        proposed.put("refs", merged);
+        writes.refuseDetailProblems(handle, proposed);
         var recorded = fm.get(Lease.RUN) instanceof String r ? r : run;
         var updated = writes.store().update(handle, revision, document -> {
             var next = new LinkedHashMap<>(document.frontmatter());
@@ -303,12 +307,17 @@ public final class Claims {
 
     /**
      * The state {@code list} shows next to an open ticket's status: {@code frontier} when it is takeable,
-     * {@code blocked} otherwise; {@code null} for a Map and a ticket that is not open.
+     * {@code blocked} otherwise; {@code null} for a Map, a Detail ticket and a ticket that is not open.
      */
     public static Function<Entry, String> states(List<Entry> entries) {
         var graph = new Graph(entries);
-        return e -> RoadmapPolicy.TICKET.equals(e.type()) && open(e)
+        return e -> RoadmapPolicy.TICKET.equals(e.type()) && open(e) && !detail(e)
                 ? graph.takeable(e) ? "frontier" : "blocked" : null;
+    }
+
+    /** Whether the ticket is a Detail ticket, which stays off the frontier (An uninterrupted Task List item 4). */
+    static boolean detail(Entry ticket) {
+        return TicketKind.DETAIL.equals(ticket.frontmatter().get("kind"));
     }
 
     private static boolean reached(Entry map) {

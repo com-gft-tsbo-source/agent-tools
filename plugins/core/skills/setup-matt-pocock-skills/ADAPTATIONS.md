@@ -33,3 +33,7 @@ The adaptation follows ticket 107 items 8 to 10 (Detailing the setup, wayfinder 
 - **Tracker doc, "Refer by name"**: the link is the `path` made relative to the file the text is written into; the example links from a ticket to a ticket. Why: links from the Workspace root broke when a ticket's file was opened (finding 8).
 - **Tracker doc, `--blocked-by`**: Blocking and "Update a ticket" say that it replaces the whole set, and when it is allowed. Why: rewiring a ticket after a resolution needed `--help`, which first showed that `--blocked-by` replaces the whole set (finding 9).
 - **Tracker doc, Conventions**: `--body` files go by a path relative to the Workspace, and Maps and tickets are read through `show` and `ticket show`, not by reading their files. Why: an absolute path was rewritten by Git Bash and the call failed (finding 18); sessions read ticket files by hand and bypassed the Tool (finding 19).
+
+## The kind `detail` (T-0068)
+
+- **Tracker doc, Detail ticket and `graph --details`**: a Detail ticket is created with `--kind detail --tasks …`, points at its decision ticket with `details`, never amends, stays off the frontier and is listed under "Details" by `show`. Why: `at-roadmap` gained the kind (ticket 116 items 4 and 5), and the doc must agree with `docs/agents/issue-tracker.md`.

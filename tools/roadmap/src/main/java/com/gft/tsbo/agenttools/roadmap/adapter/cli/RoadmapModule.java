@@ -118,7 +118,7 @@ public final class RoadmapModule implements ToolModule {
         h.put("reach", (r, context) -> Result.ok(scoping(context).reach(r.string("map").orElseThrow(), r.revision(),
                 context.actsAsAgent())));
         h.put("graph", (r, context) -> Result.ok(new RoadmapGraph(store(context)).graph(oneMap(r), r.flag("all"),
-                GraphStyles.of(context.config(), context.graphClasses()))));
+                r.flag("details"), GraphStyles.of(context.config(), context.graphClasses()))));
         return h;
     }
 
@@ -132,7 +132,7 @@ public final class RoadmapModule implements ToolModule {
     @Override
     public Map<String, Object> configDefaults() {
         return Map.of(name(), Map.of(LEASE_MINUTES, Map.of("grilling", 240L, "prototype", 240L, "research", 120L,
-                "errand", 120L)));
+                "errand", 120L, "detail", 240L)));
     }
 
     /** {@code roadmap-types} and {@code roadmap-filter}: the types at-roadmap reads, and their fields. */
@@ -271,7 +271,7 @@ public final class RoadmapModule implements ToolModule {
         var body = r.bodyObject();
         return new Tickets.NewTicket((String) body.get("map"), (String) body.get("kind"), (String) body.get("title"),
                 (String) body.get("question"), (String) body.get("driver"), (List<String>) body.get("blocked-by"),
-                (List<String>) body.get("ref"));
+                (List<String>) body.get("ref"), (List<String>) body.get("tasks"));
     }
 
     /** {@code --map} is {@code --ref-to <Map> --rel part-of}. */

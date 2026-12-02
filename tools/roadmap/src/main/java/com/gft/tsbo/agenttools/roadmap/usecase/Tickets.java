@@ -23,24 +23,26 @@ import java.util.Set;
 /**
  * Decision tickets (The roadmap contract items 3, 4, 7 and 8; Detailing the roadmap store items 6, 7, 9, 10 and
  * 19): {@code ticket create}, {@code ticket update} and {@code ticket show}. A ticket's refs are its Map
- * ({@code part-of}, first), what blocks it ({@code depends-on}), then the others.
+ * ({@code part-of}, first), what blocks it ({@code depends-on}), then the others. A Detail ticket names its Tasks
+ * in {@code tasks} (An uninterrupted Task List items 4 and 5).
  */
 public final class Tickets {
 
-    /** What {@code ticket create} takes; {@code blockedBy} and {@code ref} may be {@code null}. */
+    /** What {@code ticket create} takes; {@code blockedBy}, {@code ref} and {@code tasks} may be {@code null}. */
     public record NewTicket(String map, String kind, String title, String question, String driver,
-                            List<String> blockedBy, List<String> ref) {
+                            List<String> blockedBy, List<String> ref, List<String> tasks) {
 
         public NewTicket {
             blockedBy = blockedBy == null ? List.of() : List.copyOf(blockedBy);
             ref = ref == null ? List.of() : List.copyOf(ref);
+            tasks = tasks == null ? List.of() : List.copyOf(tasks);
         }
     }
 
     /** The fields {@code ticket update} changes only while the ticket is open. */
     private static final List<String> OPEN_ONLY = List.of("title", "question", "map", "kind", "driver");
     /** The fields it changes while the ticket is open or claimed. */
-    private static final List<String> UNTIL_RESOLVED = List.of("blocked-by", "ref");
+    private static final List<String> UNTIL_RESOLVED = List.of("blocked-by", "ref", RoadmapPolicy.TASKS);
 
     private final Writes writes;
     private final Path directory;
@@ -58,7 +60,7 @@ public final class Tickets {
      *
      * @throws ToolException usage (exit 2) for a malformed or reserved ref; rejected (exit 5) for a reached Map, a
      *                       driver that does not fit the kind, a blocking target that is no ticket or Map or closes
-     *                       a cycle, a ref that does not resolve
+     *                       a cycle, a ref that does not resolve, a Task that does not, a Detail rule broken
      */
     public Map<String, Object> create(NewTicket ticket) {
         var map = writes.activeMap(ticket.map());
@@ -68,6 +70,14 @@ public final class Tickets {
         });
         var blockers = writes.blockedBy(ticket.blockedBy());
         var others = writes.otherRefs(ticket.ref(), List.of());
+        var proposed = new LinkedHashMap<String, Object>();
+        proposed.put("kind", ticket.kind());
+        if (!ticket.tasks().isEmpty()) {
+            proposed.put(RoadmapPolicy.TASKS, ticket.tasks());
+        }
+        proposed.put("refs", others);
+        writes.refuseDetailProblems("The new ticket", proposed);
+        var tasks = ticket.tasks().isEmpty() ? List.<String>of() : writes.tasks(ticket.tasks());
         new Blocking(writes.store().index()).requireAcyclic(new Blocking.Node("new ticket", null,
                 RoadmapPolicy.TICKET, ids(blockers), map.id().toString()));
         var refs = new ArrayList<Map<String, Object>>();
@@ -78,6 +88,9 @@ public final class Tickets {
         fields.put("kind", ticket.kind());
         if (ticket.driver() != null) {
             fields.put("driver", ticket.driver());
+        }
+        if (!tasks.isEmpty()) {
+            fields.put(RoadmapPolicy.TASKS, tasks);
         }
         var body = skeletons.render(RoadmapPolicy.TICKET, ticket.title());
         body = Sections.replace(body, RoadmapPolicy.QUESTION, ticket.question(), List.of());
@@ -93,8 +106,8 @@ public final class Tickets {
      * @throws ToolException usage (exit 2) for a Map, status, a field at-roadmap keeps or a malformed ref; rejected
      *                       (exit 5) for a frozen ticket, an open-only field on a claimed one, a reached target Map,
      *                       a driver that does not fit the kind, a blocking target that is no ticket or Map or
-     *                       closes a cycle, a ref that does not resolve, hand edits of Tool fields; conflict (exit 4)
-     *                       on a stale revision
+     *                       closes a cycle, a ref or Task that does not resolve, a Detail rule broken, a Detail
+     *                       ticket's kind changed, hand edits of Tool fields; conflict (exit 4) on a stale revision
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> update(String idOrHandle, long revision, Map<String, Object> changes) {
@@ -119,6 +132,10 @@ public final class Tickets {
                 ? Writes.ref(writes.activeMap(target), RoadmapPolicy.PART_OF)
                 : refs.stream().filter(r -> RoadmapPolicy.PART_OF.equals(r.get("rel"))).findFirst().orElse(null);
         var kind = changes.get("kind") instanceof String k ? k : String.valueOf(fm.get("kind"));
+        if (TicketKind.DETAIL.equals(fm.get("kind")) && !TicketKind.DETAIL.equals(kind)) {
+            throw new ToolException(Problem.rejected(handle + " stays a Detail ticket; ticket update changes no "
+                    + "Detail ticket's kind. Nothing was written."));
+        }
         Object driver = changes.containsKey("driver") ? changes.get("driver")
                 : TicketKind.ERRAND.equals(kind) ? fm.get("driver") : null;
         TicketKind.driverProblem(kind, driver).ifPresent(p -> {
@@ -146,6 +163,15 @@ public final class Tickets {
         }
         newRefs.addAll(dependsOn);
         newRefs.addAll(others);
+        var givenTasks = changes.get(RoadmapPolicy.TASKS) instanceof List<?> list ? (List<String>) list : null;
+        var proposed = new LinkedHashMap<String, Object>();
+        proposed.put("kind", kind);
+        if (givenTasks != null ? !givenTasks.isEmpty() : fm.containsKey(RoadmapPolicy.TASKS)) {
+            proposed.put(RoadmapPolicy.TASKS, givenTasks != null ? givenTasks : fm.get(RoadmapPolicy.TASKS));
+        }
+        proposed.put("refs", newRefs);
+        writes.refuseDetailProblems(handle, proposed);
+        var tasks = givenTasks == null ? null : writes.tasks(givenTasks);
         var index = writes.store().index();
         new Blocking(index).requireAcyclic(new Blocking.Node(stored.entry().id().toString(), handle,
                 RoadmapPolicy.TICKET, dependsOn.stream().map(r -> targetId(index, r)).toList(),
@@ -170,6 +196,11 @@ public final class Tickets {
                 next.put("driver", driver);
             }
             next.put("refs", newRefs);
+            if (tasks != null && tasks.isEmpty()) {
+                next.remove(RoadmapPolicy.TASKS);
+            } else if (tasks != null) {
+                next.put(RoadmapPolicy.TASKS, tasks);
+            }
             body = History.append(body, writes.now(), revision + 1, writes.author(), run, null, null,
                     Operations.TICKET_UPDATE, changed, "updated");
             return new Document(next, body);
@@ -187,8 +218,9 @@ public final class Tickets {
     }
 
     /**
-     * {@code {handle, path, driver, amended-by, frontmatter, body}}: the ticket with its driver and one
-     * {@code > Amended by} line per ticket amending it that the body does not link yet.
+     * {@code {handle, path, driver, amended-by, detailed-by, frontmatter, body}}: the ticket with its driver, one
+     * {@code > Amended by} line per ticket amending it and one {@code > Detailed by} line per Detail ticket detailing
+     * it, each unless the body links it in such a line already.
      *
      * @throws ToolException not found (exit 3), usage (exit 2) for a Map
      */
@@ -198,31 +230,41 @@ public final class Tickets {
         var found = documents.show(RoadmapScope.SCOPE, entry.id().toString());
         var fm = ticket.document().frontmatter();
         var body = String.valueOf(found.body().get("body"));
-        var amending = writes.store().index().entries().stream()
-                .filter(e -> RoadmapPolicy.TICKET.equals(e.type()) && amends(e, entry))
-                .sorted(Comparator.comparing(Entry::handle)).toList();
-        var linked = body.lines().filter(l -> l.startsWith("> Amended by")).toList();
-        var lines = new ArrayList<String>();
-        for (var other : amending) {
-            var link = RoadmapScope.link(entry.path(), other.path());
-            var file = Path.of(other.path()).getFileName().toString();
-            if (linked.stream().noneMatch(l -> l.contains(file) || l.contains(other.handle().toString()))) {
-                lines.add("> Amended by [" + other.frontmatter().get("title") + "](" + link + ")");
-            }
-        }
+        var amending = pointingAt(entry, RoadmapPolicy.AMENDS);
+        var detailing = pointingAt(entry, RoadmapPolicy.DETAILS);
+        var lines = new ArrayList<>(leads(body, entry, "> Amended by", amending));
+        lines.addAll(leads(body, entry, "> Detailed by", detailing));
         var result = new LinkedHashMap<String, Object>();
         result.put("handle", entry.handle().toString());
         result.put("path", entry.path());
         result.put("driver", TicketKind.driver(String.valueOf(fm.get("kind")), fm.get("driver")).orElse(null));
         result.put("amended-by", amending.stream().map(e -> e.handle().toString()).toList());
+        result.put("detailed-by", detailing.stream().map(e -> e.handle().toString()).toList());
         result.put("frontmatter", fm);
         result.put("body", Sections.prepend(body, RoadmapPolicy.RESOLUTION, lines));
         return new Documents.Found(result, found.objects());
     }
 
-    private static boolean amends(Entry other, Entry ticket) {
+    /** The tickets with a {@code rel} ref to the ticket, in Handle order. */
+    private List<Entry> pointingAt(Entry ticket, String rel) {
         var names = Set.of(ticket.id().toString(), ticket.handle().toString());
-        return RoadmapPolicy.refs(other.frontmatter()).stream()
-                .anyMatch(r -> RoadmapPolicy.AMENDS.equals(r.get("rel")) && names.contains(r.get("id")));
+        return writes.store().index().entries().stream().filter(e -> RoadmapPolicy.TICKET.equals(e.type()))
+                .filter(e -> RoadmapPolicy.refs(e.frontmatter()).stream()
+                        .anyMatch(r -> rel.equals(r.get("rel")) && names.contains(r.get("id"))))
+                .sorted(Comparator.comparing(Entry::handle)).toList();
+    }
+
+    /** One {@code <lead> [title](link)} line per ticket that no such line of the body links yet. */
+    private static List<String> leads(String body, Entry ticket, String lead, List<Entry> others) {
+        var linked = body.lines().filter(l -> l.startsWith(lead)).toList();
+        var lines = new ArrayList<String>();
+        for (var other : others) {
+            var file = Path.of(other.path()).getFileName().toString();
+            if (linked.stream().noneMatch(l -> l.contains(file) || l.contains(other.handle().toString()))) {
+                lines.add(lead + " [" + other.frontmatter().get("title") + "]("
+                        + RoadmapScope.link(ticket.path(), other.path()) + ")");
+            }
+        }
+        return lines;
     }
 }

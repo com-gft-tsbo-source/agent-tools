@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.common.usecase.Documents;
 import com.gft.tsbo.agenttools.roadmap.domain.Operations;
 import com.gft.tsbo.agenttools.roadmap.domain.Sections;
+import com.gft.tsbo.agenttools.roadmap.domain.TicketKind;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,10 +19,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Maps (The roadmap contract item 6; Detailing the roadmap store items 8, 11 and 12): {@code create} and
- * {@code update} keep the hand-kept sections, {@code show} adds what the tickets decided, without storing it.
+ * {@code update} keep the hand-kept sections, {@code show} adds what the tickets decided, without storing it, and the
+ * Detail tickets per Task (An uninterrupted Task List item 4).
  */
 public final class Maps {
 
@@ -114,8 +117,9 @@ public final class Maps {
     }
 
     /**
-     * The Map with {@code ## Decisions so far} before Not yet specified and the out-of-scope tickets appended to Out
-     * of scope.
+     * The Map with {@code ## Decisions so far} before Not yet specified, {@code ## Details} after it when the Map has
+     * Detail tickets, and the out-of-scope tickets appended to Out of scope. A Detail ticket appears only under
+     * Details, once per Task it names, whatever its status.
      *
      * @throws ToolException not found (exit 3), usage (exit 2) for a ticket
      */
@@ -127,10 +131,18 @@ public final class Maps {
                 .sorted(Comparator.comparing(Entry::handle)).toList();
         var decisions = new ArrayList<String>();
         var ruledOut = new ArrayList<String>();
+        var details = new TreeMap<String, List<String>>();
         for (var ticket : tickets) {
             var fm = ticket.frontmatter();
-            var link = "- [" + fm.get("title") + "](" + RoadmapScope.link(map.path(), ticket.path()) + ")";
-            if ("resolved".equals(fm.get("status"))) {
+            var title = "[" + fm.get("title") + "](" + RoadmapScope.link(map.path(), ticket.path()) + ")";
+            var link = "- " + title;
+            if (TicketKind.DETAIL.equals(fm.get("kind"))) {
+                var line = "  - " + ticket.handle() + " " + title + ": " + fm.get("status");
+                if (fm.get(RoadmapPolicy.TASKS) instanceof List<?> tasks) {
+                    tasks.forEach(task -> details.computeIfAbsent(String.valueOf(task), k -> new ArrayList<>())
+                            .add(line));
+                }
+            } else if ("resolved".equals(fm.get("status"))) {
                 decisions.add(link + (fm.get("gist") instanceof String gist ? ": " + gist : ""));
             } else if ("out-of-scope".equals(fm.get("status"))) {
                 var why = fm.get("gist") instanceof String gist ? gist : fm.get("reason");
@@ -140,6 +152,13 @@ public final class Maps {
         var body = String.valueOf(found.body().get("body"));
         body = Sections.insert(body, RoadmapPolicy.DECISIONS, decisions, List.of(RoadmapPolicy.NOT_YET_SPECIFIED,
                 RoadmapPolicy.OUT_OF_SCOPE));
+        var detailLines = new ArrayList<String>();
+        details.forEach((task, lines) -> {
+            detailLines.add("- " + task);
+            detailLines.addAll(lines);
+        });
+        body = Sections.append(body, RoadmapPolicy.DETAILS_SECTION, detailLines,
+                List.of(RoadmapPolicy.NOT_YET_SPECIFIED, RoadmapPolicy.OUT_OF_SCOPE));
         body = Sections.append(body, RoadmapPolicy.OUT_OF_SCOPE, ruledOut, List.of());
         var result = new LinkedHashMap<>(found.body());
         result.put("body", body);

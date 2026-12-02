@@ -5,7 +5,8 @@
   "x-owner": "at-roadmap",
   "x-rels": {
     "part-of": {"description": "The Map the ticket belongs to: exactly one, the first ref.", "targets": ["map"]},
-    "amends": {"description": "A resolved ticket whose decision this one changes; shown as Amended by on the amended ticket.", "targets": ["ticket"]}
+    "amends": {"description": "A resolved ticket whose decision this one changes; shown as Amended by on the amended ticket. Never from a Detail ticket.", "targets": ["ticket"]},
+    "details": {"description": "From a Detail ticket to the decision ticket whose implementation it pins down; informational, shown as Detailed by on the decision ticket.", "targets": ["ticket"]}
   },
   "properties": {
     "status": {
@@ -15,14 +16,15 @@
     },
     "kind": {
       "type": "string",
-      "enum": ["research", "prototype", "grilling", "errand"],
-      "description": "What kind of work decides it; research is driven by an Agent, prototype and grilling by a human."
+      "enum": ["research", "prototype", "grilling", "errand", "detail"],
+      "description": "What kind of work decides it; research is driven by an Agent, prototype, grilling and detail by a human. A detail ticket holds the decisions of one Detailing: it names its Tasks and stays out of the frontier and Decisions so far."
     },
     "driver": {
       "type": "string",
       "enum": ["agent", "human"],
       "description": "Who drives an errand; required for errand, refused for the other kinds, whose driver is derived."
     },
+    "tasks": {"type": "array", "items": {"type": "string"}, "description": "The Tasks a Detail ticket details, by Handle; required for detail, refused for the other kinds."},
     "gist": {"type": "string", "description": "The decision in one line; required from resolved on. Written by the Tool."},
     "reason": {"type": "string", "description": "Why the ticket is out-of-scope or withdrawn. Written by the Tool."},
     "claimed": {"type": "string", "format": "date-time", "description": "ISO-8601 instant of the current claim; the Lease is counted from it."},
