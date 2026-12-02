@@ -14,6 +14,14 @@ public final class TaskHistory {
         return TaskState.IN_PROGRESS.text().equals(change.to());
     }
 
+    /**
+     * The start of an Execute Run; a start from {@code draft} is a Preflight start, which checks and produces no
+     * outputs (Detailing T-0070 item 5).
+     */
+    public static boolean isExecuteStart(Change change) {
+        return isStart(change) && !TaskState.DRAFT.text().equals(change.from());
+    }
+
     /** A successful {@code finish}: from in progress to done or into review. */
     public static boolean isFinish(Change change) {
         return TaskState.IN_PROGRESS.text().equals(change.from())
@@ -40,14 +48,14 @@ public final class TaskHistory {
         return failed;
     }
 
-    /** The instant of the Task's first start, if it ever started. */
+    /** The instant of the Task's first Execute start, if it ever started one. */
     public static Optional<String> firstStart(String body) {
-        return History.changes(body).stream().filter(TaskHistory::isStart).map(Change::instant).findFirst();
+        return History.changes(body).stream().filter(TaskHistory::isExecuteStart).map(Change::instant).findFirst();
     }
 
     /**
-     * The instant the current round started: the first start after the last successful {@code finish}, or the first
-     * start when the Task never finished; empty when no round has started since (Detailing which Findings finish
+     * The instant the current round started: the first Execute start after the last successful {@code finish}, or the
+     * first one when the Task never finished; empty when no round has started since (Detailing which Findings finish
      * counts).
      */
     public static Optional<String> roundStart(String body) {
@@ -55,7 +63,7 @@ public final class TaskHistory {
         for (var change : History.changes(body)) {
             if (isFinish(change)) {
                 start = null;
-            } else if (isStart(change) && start == null) {
+            } else if (isExecuteStart(change) && start == null) {
                 start = change.instant();
             }
         }

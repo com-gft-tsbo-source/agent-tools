@@ -95,6 +95,19 @@ public record Entry(DocumentIndex.Entry index) {
         return Boolean.TRUE.equals(fm().get("callable"));
     }
 
+    /** Whether the Task carries a Preflight block; {@code preflight: none} and no block mean none. */
+    public boolean hasPreflight() {
+        return Preflight.has(fm());
+    }
+
+    /**
+     * The statuses a Task is Ready from: {@code open}, and {@code draft} with a Preflight, which is handed out for its
+     * Preflight Run under the rules of an open Task (Drafts and Consult Levels item 2, Detailing T-0069 item 1).
+     */
+    public boolean readyStatus() {
+        return state() == TaskState.OPEN || state() == TaskState.DRAFT && hasPreflight();
+    }
+
     /** Document IDs (or hand-written Handles) of the Tasks this one depends on. */
     public List<String> dependsOn() {
         var ids = new ArrayList<String>();

@@ -68,10 +68,15 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     @Override
     public Map<String, OperationHandler> handlers() {
         var h = new LinkedHashMap<String, OperationHandler>();
-        h.put("create", ok((list, r) -> list.create(r.bodyObject(), r.flag("draft"))));
+        h.put("create", (r, c) -> Result.ok(taskList(c).create(r.bodyObject(), r.flag("draft"),
+                Boolean.FALSE.equals(r.parameter("preflight").orElse(null)), c.actsAsAgent())));
         h.put("list", (r, c) -> taskList(c).list(r.strings("filter"), r.flag("all"), r.page()));
         h.put("show", (r, c) -> taskList(c).show(task(r)));
-        h.put("update", ok((list, r) -> list.update(task(r), r.revision(), r.bodyObject())));
+        h.put("update", (r, c) -> Result.ok(taskList(c).update(task(r), r.revision(), r.bodyObject(),
+                r.string("preflight").isPresent(), c.actsAsAgent())));
+        h.put("refine", ok((list, r) -> list.refine(task(r), r.revision(), r.bodyObject())));
+        h.put("preflight", (r, c) -> Result.ok(taskList(c).preflight(task(r), r.revision(),
+                r.string("reason").orElse(null), c.actsAsAgent())));
         h.put("cancel", ok((list, r) -> list.cancel(task(r), r.revision(), r.string("reason").orElse(null))));
         h.put("reorder", ok((list, r) -> list.reorder(task(r), r.string("before").orElse(null),
                 r.string("after").orElse(null))));
@@ -85,7 +90,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.string("review").orElseThrow(), r.string("reason").orElse(null))));
         h.put("review.submit", ok((list, r) -> list.submitReview(task(r), r.string("report").orElseThrow(),
                 r.revision())));
-        h.put("approve", ok((list, r) -> list.approve(task(r), r.revision())));
+        h.put("approve", (r, c) -> Result.ok(taskList(c).approve(task(r), r.revision(), c.actsAsAgent())));
         h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null)));
         h.put("ready", (r, c) -> taskList(c).ready());
         h.put("group.create", ok((list, r) -> list.createGroup(r.bodyObject())));

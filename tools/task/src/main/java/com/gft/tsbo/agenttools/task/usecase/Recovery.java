@@ -63,6 +63,7 @@ final class Recovery {
         String run = t.string("run").orElse(null);
         return context.change(t, t.revision(), operation, Lease.releaseLine(outcome, reason), fm -> {
             var released = TaskListContext.LEASE.release(fm, outcome, limit);
+            Transitions.backToStage(fm);
             if (released.overLimit()) {
                 fm.put("blockers", context.withBlocker(Entry.maps(fm.get("blockers")), "at-task",
                         "Failed " + released.attempts() + " times" + (run == null ? "" : "; last Run " + run) + ": "

@@ -26,6 +26,7 @@ import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
@@ -63,6 +64,9 @@ final class ReadModel {
             displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
             e.string("stage").ifPresent(s -> view.put("stage", s));
+            if (e.fm().containsKey(Preflight.FIELD)) {
+                view.put(Preflight.FIELD, Preflight.shown(e.fm()));
+            }
             view.put("state", derived(e, byId, order));
             view.put("group", e.group());
             e.string("role").ifPresent(r -> view.put("role", r));
@@ -94,7 +98,7 @@ final class ReadModel {
         if (!e.openBlockers().isEmpty()) {
             return "blocked";
         }
-        if (e.state() != TaskState.OPEN) {
+        if (!e.readyStatus()) {
             return order.derivedStatus(e);
         }
         if (order.group(e.group()).map(Entry::disabled).orElse(false)) {
@@ -126,6 +130,9 @@ final class ReadModel {
             try {
                 var rendered = context.render(fm, stored.document().body(), order);
                 view.putAll(rendered.fields());
+                if (fm.containsKey(Preflight.FIELD)) {
+                    view.put(Preflight.FIELD, Preflight.shown(fm));
+                }
                 view.put("vars", rendered.vars());
                 view.put("description", rendered.description());
             } catch (RenderException ex) {
@@ -258,8 +265,20 @@ final class ReadModel {
     }
 
     /** The columns of {@code list}'s Markdown view. */
-    static final List<String> COLUMNS = List.of("group", "handle", "revision", "type/kind", "status/state", "title",
-            "role", "refs", "labels");
+    static final List<String> COLUMNS = List.of("group", "handle", "revision", "type/kind", "status/state",
+            "stages", "title", "role", "refs", "labels");
+
+    /**
+     * The state as {@code list} shows it: with the Stage appended while it is not Execute, for a draft with a
+     * Preflight and its running Preflight ({@code ready · preflight}, {@code in-progress · preflight}; Preflight and
+     * Quality check item 9).
+     */
+    private String shownState(Entry t, Map<String, Entry> byId, PlannedOrder order) {
+        String state = derived(t, byId, order);
+        boolean preflight = t.hasPreflight() && Preflight.STAGE.equals(t.fm().get("stage"))
+                && (t.state() == TaskState.DRAFT || t.state() == TaskState.IN_PROGRESS);
+        return preflight ? state + " · " + Preflight.STAGE : state;
+    }
 
     /** The Markdown view of {@code list}: one table across Groups, in Planned Order. */
     private Listing listing(long total, List<Entry> tasks, Map<String, Entry> byId, PlannedOrder order) {
@@ -276,7 +295,8 @@ final class ReadModel {
             }
             rows.add(List.of(new Plain(t.group()), new Plain(t.handle().toString()), new Plain(t.revision()),
                     new Halves(t.index().type(), t.string("kind").orElse(null)),
-                    new Halves(t.status(), derived(t, byId, order)), new Plain(t.title()),
+                    new Halves(t.status(), shownState(t, byId, order)),
+                    new Plain(t.hasPreflight() ? "P" : null), new Plain(t.title()),
                     new Plain(t.string("role").orElse(null)), new Refs(refs), new Plain(t.labels())));
         }
         return new Listing(total, null, COLUMNS, rows);

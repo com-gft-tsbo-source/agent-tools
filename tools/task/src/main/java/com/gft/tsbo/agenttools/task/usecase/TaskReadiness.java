@@ -26,13 +26,13 @@ final class TaskReadiness {
     }
 
     /**
-     * Why an open Task is not ready; empty means ready.
+     * Why an open Task, or a draft with a Preflight, is not ready; empty means ready.
      *
      * @throws RenderException when the Task does not render
      */
     List<String> notReady(Entry task, Map<String, Entry> byId, PlannedOrder order) {
         var reasons = new ArrayList<String>();
-        if (task.state() != TaskState.OPEN) {
+        if (!task.readyStatus()) {
             reasons.add(task.handle() + " is " + task.status() + ".");
             return reasons;
         }

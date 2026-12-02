@@ -63,12 +63,12 @@ class MarkdownListCliTest {
                 | ----- | ----- |
                 | total | 4     |
 
-                | group | handle | revision | type | status/state        | title   | role  | refs              | labels |
-                | ----- | ------ | -------- | ---- | ------------------- | ------- | ----- | ----------------- | ------ |
-                | a     | T-0001 | 3        | task |      done/done      | Done    |       |                   |        |
-                | a     | T-0002 | 2        | task | cancelled/cancelled | Dropped |       |                   |        |
-                | a     | T-0004 | 1        | task |      open/waiting   | Open    | coder | (T-0001) [T-0002] | x, y   |
-                | b     | T-0005 | 1        | task |      open/waiting   | Next    |       | T-0004 /T-0003/   |        |
+                | group | handle | revision | type | status/state        | stages | title   | role  | refs              | labels |
+                | ----- | ------ | -------- | ---- | ------------------- | ------ | ------- | ----- | ----------------- | ------ |
+                | a     | T-0001 | 3        | task |      done/done      |        | Done    |       |                   |        |
+                | a     | T-0002 | 2        | task | cancelled/cancelled |        | Dropped |       |                   |        |
+                | a     | T-0004 | 1        | task |      open/waiting   |        | Open    | coder | (T-0001) [T-0002] | x, y   |
+                | b     | T-0005 | 1        | task |      open/waiting   |        | Next    |       | T-0004 /T-0003/   |        |
 
                 """, ok("list", "--all", "--format", "md").stdout());
     }
@@ -80,11 +80,11 @@ class MarkdownListCliTest {
                 | ----- | ----- |
                 | total | 3     |
 
-                | group | handle | revision | type | status/state | title | role  | refs              | labels |
-                | ----- | ------ | -------- | ---- | ------------ | ----- | ----- | ----------------- | ------ |
-                | a     | T-0003 | 1        | task | open/ready   | Gone  |       |                   |        |
-                | a     | T-0004 | 1        | task | open/waiting | Open  | coder | (T-0001) [T-0002] | x, y   |
-                | b     | T-0005 | 1        | task | open/waiting | Next  |       | T-0004 T-0003     |        |
+                | group | handle | revision | type | status/state | stages | title | role  | refs              | labels |
+                | ----- | ------ | -------- | ---- | ------------ | ------ | ----- | ----- | ----------------- | ------ |
+                | a     | T-0003 | 1        | task | open/ready   |        | Gone  |       |                   |        |
+                | a     | T-0004 | 1        | task | open/waiting |        | Open  | coder | (T-0001) [T-0002] | x, y   |
+                | b     | T-0005 | 1        | task | open/waiting |        | Next  |       | T-0004 T-0003     |        |
 
                 """, ok("list", "--format", "md").stdout());
     }

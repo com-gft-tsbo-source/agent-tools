@@ -14,6 +14,10 @@
       "enum": ["preflight", "execute"],
       "description": "The Stage that runs next; absent means execute. Every move into draft sets preflight, approve sets execute."
     },
+    "preflight": {
+      "$ref": "#/$defs/preflight",
+      "description": "The Preflight block as set on create (the Task's own fields over a copy of its Group's or its Loop's block), read field by field over template preflight-task, the Task's role and approve human; none only where a human omitted it. A Task with a block is created as draft; Command, Update and callable Tasks have none."
+    },
     "group": {"type": "string", "description": "Key of exactly one Group; never rendered. Absent at create means the Default Group."},
     "order": {"type": "number", "description": "Position in Planned Order set by reorder; absent means Handle order."},
     "role": {

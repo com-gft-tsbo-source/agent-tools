@@ -18,6 +18,7 @@ import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskHistory;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.port.Documents;
@@ -193,7 +194,7 @@ final class Transitions {
                 continue;
             }
             reason = switch (t.state()) {
-                case DRAFT -> TaskReadiness.dependencies(order).open(t, byId).isEmpty()
+                case DRAFT -> !t.hasPreflight() && TaskReadiness.dependencies(order).open(t, byId).isEmpty()
                         ? "a draft without a Preflight: detail it, then release it with approve" : null;
                 case AWAITING_APPROVAL -> "its Preflight changed it: approve it";
                 case IN_REVIEW -> "waits for its review";
@@ -206,9 +207,12 @@ final class Transitions {
         return waiting;
     }
 
-    /** What next and ready hand out: open Tasks; Sets, Loops and Update Tasks are handled by advance. */
+    /**
+     * What next and ready hand out: open Tasks and drafts with a Preflight; Sets, Loops and Update Tasks are handled
+     * by advance.
+     */
     private static boolean selectable(Entry t) {
-        return t.isTask() && t.state() == TaskState.OPEN && t.string("update").isEmpty();
+        return t.isTask() && t.readyStatus() && t.string("update").isEmpty();
     }
 
     private static List<String> handles(List<Entry> entries) {
@@ -234,10 +238,11 @@ final class Transitions {
         // One instant for both, so the snapshot's key can be found again from started.
         Instant now = context.clock().instant();
         String started = Timestamps.format(now);
-        var enriched = snapshotEnriched(t, run != null ? run : t.handle() + "-" + started.replaceAll("[-:]", ""),
-                order);
+        var enriched = t.state() != TaskState.OPEN ? Map.<String, Object>of()
+                : snapshotEnriched(t, run != null ? run : t.handle() + "-" + started.replaceAll("[-:]", ""), order);
         // The revisions before the first start; a later Run only needs the targets to exist (Outputs as a contract).
-        boolean record = !t.fm().containsKey("enriched") && !enriched.isEmpty()
+        // A Preflight start from draft records none: it produces no outputs (Detailing T-0070 item 5).
+        boolean record = t.state() == TaskState.OPEN && !t.fm().containsKey("enriched") && !enriched.isEmpty()
                 && !TaskHistory.finishedOnce(context.tasks().read(t.id()).document().body());
         return change(t, revision, Operations.START, "started", fm -> {
             if (record) {
@@ -261,6 +266,9 @@ final class Transitions {
         var t = context.task(ref);
         if (t.state() != TaskState.IN_PROGRESS) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-progress."));
+        }
+        if (Preflight.STAGE.equals(t.fm().get("stage"))) {
+            return finishPreflight(t, summary);
         }
         var order = context.order();
         var stored = context.tasks().read(t.id());
@@ -293,6 +301,37 @@ final class Transitions {
             fm.put("status", (review ? TaskState.IN_REVIEW : TaskState.DONE).text());
             TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
+        });
+    }
+
+    /**
+     * The end of a Preflight Run checks no outputs: the Task goes to {@code awaiting-approval} when a {@code refine}
+     * changed it since the Run's start under {@code approve: human}, otherwise to {@code open} with
+     * {@code stage: execute}; a successful Stage resets {@code attempts} (Detailing P3 item 5, Detailing T-0070 items
+     * 4 and 5). The Pin comes with T-0071.
+     */
+    private Map<String, Object> finishPreflight(Entry t, String summary) {
+        var entries = History.parsed(context.tasks().read(t.id()).document().body());
+        int start = 0;
+        for (int i = 0; i < entries.size(); i++) {
+            if (TaskState.IN_PROGRESS.text().equals(entries.get(i).to())) {
+                start = i;
+            }
+        }
+        boolean refined = entries.subList(start, entries.size()).stream()
+                .anyMatch(e -> Operations.REFINE.name().equals(e.operation()));
+        boolean approval = refined && Preflight.humanApproves(t.fm());
+        String history = "finished the Preflight" + (summary == null ? "" : ": " + summary)
+                + (approval ? "; waiting for approval" : "");
+        return change(t, t.revision(), Operations.FINISH, history, fm -> {
+            if (approval) {
+                fm.put("status", TaskState.AWAITING_APPROVAL.text());
+            } else {
+                fm.put("status", TaskState.OPEN.text());
+                fm.put("stage", Preflight.EXECUTE);
+            }
+            fm.put("attempts", 0L);
+            TaskListContext.LEASE.end(fm);
         });
     }
 
@@ -403,6 +442,7 @@ final class Transitions {
         context.tasks().update(t.id(), t.revision(), context.edited(t, Operations.FAIL, List.of(),
                 "failed run: " + String.join(" ", violations), fm -> {
                     released[0] = TaskListContext.LEASE.release(fm, "failed", limit);
+                    backToStage(fm);
                     if (released[0].overLimit()) {
                         fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), "at-task",
                                 "Failed " + released[0].attempts() + " times; last: " + String.join(" ", violations)));
@@ -425,6 +465,7 @@ final class Transitions {
             if (TaskListContext.LEASE.claimed(fm)) {
                 fm.put("status", TaskState.OPEN.text());
                 TaskListContext.LEASE.end(fm);
+                backToStage(fm);
             }
         }, null, false));
     }
@@ -558,24 +599,42 @@ final class Transitions {
     /** Every move into {@code draft} sets {@code stage: preflight} (Detailing T-0069 item 2). */
     static void toDraft(Map<String, Object> fm) {
         fm.put("status", TaskState.DRAFT.text());
-        fm.put("stage", "preflight");
+        fm.put("stage", Preflight.STAGE);
+    }
+
+    /**
+     * A Run that ends without finishing (failed, aborted, expired, released, blocked) returns its Task to the entry
+     * status of its Stage: {@code draft} for a Preflight, {@code open} for Execute (Detailing T-0070 item 5).
+     */
+    static void backToStage(Map<String, Object> fm) {
+        if (TaskState.OPEN.text().equals(fm.get("status")) && Preflight.STAGE.equals(fm.get("stage"))) {
+            fm.put("status", TaskState.DRAFT.text());
+        }
     }
 
     /**
      * The human's {@code approve}: confirms a Task awaiting approval after its Preflight, or releases a draft without
-     * a Preflight, which before T-0070 is every draft; either goes to {@code open} with {@code stage: execute}
-     * (Drafts and Consult Levels item 2, The Preflight in P3 item 3).
+     * a Preflight; either goes to {@code open} with {@code stage: execute} (Drafts and Consult Levels item 2, The
+     * Preflight in P3 item 3). A draft with a Preflight passes it first (Enforcing Preflight and ticket waits in
+     * at-task item 3); an Agent is refused (Detailing T-0070 item 2).
      */
-    Map<String, Object> approve(String ref, long revision) {
+    Map<String, Object> approve(String ref, long revision, boolean asAgent) {
+        if (asAgent) {
+            throw new ToolException(Problem.rejected("Only a human approves a Task."));
+        }
         var t = context.task(ref);
         Revisions.require(t.handle(), t.revision(), revision);
         if (t.state() != TaskState.AWAITING_APPROVAL && t.state() != TaskState.DRAFT) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + "; approve releases a draft "
                     + "or confirms a Task awaiting approval."));
         }
+        if (t.state() == TaskState.DRAFT && t.hasPreflight()) {
+            throw new ToolException(Problem.rejected(t.handle() + " is a draft with a Preflight; approve releases "
+                    + "no such draft, its Preflight Run does."));
+        }
         return change(t, revision, Operations.APPROVE, "approved", fm -> {
             fm.put("status", TaskState.OPEN.text());
-            fm.put("stage", "execute");
+            fm.put("stage", Preflight.EXECUTE);
         });
     }
 

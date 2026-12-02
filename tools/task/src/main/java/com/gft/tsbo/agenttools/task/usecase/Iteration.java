@@ -9,6 +9,7 @@ import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.Items;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.nio.charset.StandardCharsets;
@@ -407,6 +408,14 @@ final class Iteration {
         if (Entry.TASK.equals(type)) {
             fields.put("rework", 0L);
         }
+        // An Instance Task with a prompt, and a nested Loop, take the Loop's Preflight block (Detailing T-0070).
+        boolean prompt = !fields.containsKey("command") && !fields.containsKey("update");
+        if (loop.fm().containsKey(Preflight.FIELD) && !Entry.SET.equals(type) && prompt) {
+            fields.put(Preflight.FIELD, loop.fm().get(Preflight.FIELD));
+            if (Entry.TASK.equals(type) && Preflight.has(fields)) {
+                fields.put("stage", Preflight.STAGE);
+            }
+        }
         fields.put("iteration", Entry.ordered("loop", loop.handle().toString(), "round", (long) roundIndex,
                 "vars", round));
         var refs = new ArrayList<Map<String, Object>>();
@@ -418,7 +427,8 @@ final class Iteration {
         String description = step.get("description") instanceof String d ? d : "";
         String body = History.append(description, context.now(), 1L, context.settings().author(), null,
                 Operations.CREATE, "created by expanding " + loop.handle() + ", round " + roundIndex);
-        var stored = context.tasks().create(new NewDocument(type, title, TaskState.OPEN.text(),
+        var status = fields.containsKey("stage") ? TaskState.DRAFT : TaskState.OPEN;
+        var stored = context.tasks().create(new NewDocument(type, title, status.text(),
                 context.settings().author(), null, refs, fields, body, TaskList.directory(context.workspace())));
         return stored.entry().id().toString();
     }

@@ -24,6 +24,8 @@ public final class Operations {
     public static final Operation RECOVER = Operation.lifecycle("recover");
     public static final Operation REDO = Operation.lifecycle("redo");
     public static final Operation APPROVE = Operation.lifecycle("approve");
+    public static final Operation PREFLIGHT = Operation.lifecycle("preflight");
+    public static final Operation REFINE = Operation.content("refine");
     /** A member's line when its Group's update changes its rendering. */
     public static final Operation GROUP_UPDATE = Operation.content("group update");
     /** A Lease that expired, released before {@code next} or {@code start}. */

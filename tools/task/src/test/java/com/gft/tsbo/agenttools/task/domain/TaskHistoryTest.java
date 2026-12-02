@@ -78,4 +78,17 @@ class TaskHistoryTest {
         assertEquals("t5", TaskHistory.firstStart(thenMarked).orElseThrow());
         assertFalse(TaskHistory.finishedOnce(thenMarked));
     }
+
+    @Test
+    void aPreflightStartFromDraftIsNoExecuteStart() {
+        String preflight = "## History\n\n- t1 h — created\n- t2 a [draft → in-progress] start lifecycle — started\n"
+                + "- t3 a [in-progress → open] finish lifecycle — finished the Preflight\n";
+        assertTrue(TaskHistory.firstStart(preflight).isEmpty());
+        assertTrue(TaskHistory.roundStart(preflight).isEmpty());
+        assertFalse(TaskHistory.finishedOnce(preflight));
+
+        String executed = preflight + "- t4 a [open → in-progress] start lifecycle — started\n";
+        assertEquals("t4", TaskHistory.firstStart(executed).orElseThrow());
+        assertEquals("t4", TaskHistory.roundStart(executed).orElseThrow());
+    }
 }
