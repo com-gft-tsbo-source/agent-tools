@@ -18,6 +18,25 @@
       "$ref": "#/$defs/preflight",
       "description": "The Preflight block as set on create (the Task's own fields over a copy of its Group's or its Loop's block), read field by field over template preflight-task, the Task's role and approve human; none only where a human omitted it. A Task with a block is created as draft; Command, Update and callable Tasks have none."
     },
+    "preflight-pin": {
+      "type": "object",
+      "description": "Tool field, written by the finish of a Preflight Run: what the Preflight checked. next and start send an open Task back to draft for a new Preflight when it is stale: a precondition line of the Task's History since revision, a content change of a pinned Document or ticket, a new or vanished glob match.",
+      "properties": {
+        "revision": {"type": "integer", "description": "The Task's revision the finish wrote."},
+        "refs": {
+          "type": "object",
+          "description": "The revision of each input Document (id) and of each Document and ticket an input glob matches, by Handle.",
+          "additionalProperties": {"type": "integer"}
+        },
+        "matches": {
+          "type": "array",
+          "description": "The Handles of the Documents and tickets the input globs matched; plain files are not counted.",
+          "items": {"type": "string"}
+        }
+      },
+      "required": ["revision", "refs", "matches"],
+      "additionalProperties": false
+    },
     "group": {"type": "string", "description": "Key of exactly one Group; never rendered. Absent at create means the Default Group."},
     "order": {"type": "number", "description": "Position in Planned Order set by reorder; absent means Handle order."},
     "role": {

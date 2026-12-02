@@ -1,6 +1,8 @@
 package com.gft.tsbo.agenttools.task.domain;
 
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -17,8 +19,42 @@ public final class Preflight {
     public static final String HUMAN = "human";
     public static final String STAGE = "preflight";
     public static final String EXECUTE = "execute";
+    /** The Preflight Pin {@code {revision, refs, matches}}, written by the end of a Preflight Run. */
+    public static final String PIN = "preflight-pin";
+    /**
+     * The Task's own fields that are preconditions (Enforcing Preflight and ticket waits in at-task item 4); its
+     * Group's {@code vars} and {@code defaults} count through {@code group update}.
+     */
+    public static final List<String> PRECONDITIONS = List.of("description", "inputs", "outputs", "depends-on",
+            "vars");
 
     private Preflight() {
+    }
+
+    /**
+     * Whether a History line of the Task written since its Pin changes a precondition: a {@code content} line that
+     * names one of {@link #PRECONDITIONS} or no field at all (an unmarked line among them), and every {@code refine}
+     * and {@code group update} line (Detailing T-0071).
+     */
+    public static boolean changesPrecondition(History.Entry entry) {
+        if (!entry.isContent()) {
+            return false;
+        }
+        if (Operations.REFINE.name().equals(entry.operation())
+                || Operations.GROUP_UPDATE.name().equals(entry.operation())) {
+            return true;
+        }
+        return entry.fields().isEmpty() || entry.fields().stream().anyMatch(PRECONDITIONS::contains);
+    }
+
+    /**
+     * Whether a change of its preconditions sends the Task back to {@code draft}: it has a Preflight and is
+     * {@code open} or {@code awaiting-approval} (Enforcing Preflight and ticket waits in at-task item 7, Detailing
+     * T-0071).
+     */
+    public static boolean reopens(Map<String, Object> fm) {
+        String status = String.valueOf(fm.get("status"));
+        return has(fm) && (TaskState.OPEN.text().equals(status) || TaskState.AWAITING_APPROVAL.text().equals(status));
     }
 
     /** Whether {@code fm} carries a block. */

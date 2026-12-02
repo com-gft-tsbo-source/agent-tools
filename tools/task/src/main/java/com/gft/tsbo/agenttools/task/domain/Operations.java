@@ -26,6 +26,8 @@ public final class Operations {
     public static final Operation APPROVE = Operation.lifecycle("approve");
     public static final Operation PREFLIGHT = Operation.lifecycle("preflight");
     public static final Operation REFINE = Operation.content("refine");
+    /** An open Task whose Preflight Pin went stale, back in draft (Detailing T-0071). */
+    public static final Operation STALE = Operation.lifecycle("stale");
     /** A member's line when its Group's update changes its rendering. */
     public static final Operation GROUP_UPDATE = Operation.content("group update");
     /** A Lease that expired, released before {@code next} or {@code start}. */

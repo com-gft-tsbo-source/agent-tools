@@ -256,7 +256,12 @@ final class Planning {
         }
         var changed = new ArrayList<>(body.keySet());
         var changes = body;
+        boolean precondition = changed.stream().anyMatch(Preflight.PRECONDITIONS::contains);
         return change(e, revision, Operations.UPDATE, changed, "updated", fm -> {
+            // A changed precondition needs a new Preflight (Enforcing Preflight and ticket waits in at-task item 7).
+            if (precondition && Preflight.reopens(fm)) {
+                Transitions.toDraft(fm);
+            }
             changes.forEach((key, value) -> {
                 if (key.equals(Preflight.FIELD)) {
                     setPreflight(fm, value);
@@ -489,7 +494,11 @@ final class Planning {
         return List.copyOf(fields);
     }
 
-    /** Raises a member's revision with a History line; a member written in between is read once more. */
+    /**
+     * Raises a member's revision with a History line; a member written in between is read once more. A member with a
+     * Preflight that is open or awaiting approval goes to {@code draft} in the same write, since its Group's
+     * {@code vars} or {@code defaults} are its preconditions (Detailing T-0071).
+     */
     private long raise(String id, List<String> fields, String history) {
         try {
             return raiseOnce(id, fields, history);
@@ -505,8 +514,16 @@ final class Planning {
         var current = context.entry(id);
         var stored = context.tasks().update(id, current.revision(), doc -> {
             long next = ((Number) doc.frontmatter().get("revision")).longValue() + 1; // what the store writes
-            return new Document(doc.frontmatter(), History.append(doc.body(), context.now(), next,
-                    context.settings().author(), null, null, null, Operations.GROUP_UPDATE, fields, history));
+            var fm = new LinkedHashMap<>(doc.frontmatter());
+            String from = null;
+            String to = null;
+            if (Preflight.reopens(fm)) {
+                from = String.valueOf(fm.get("status"));
+                Transitions.toDraft(fm);
+                to = String.valueOf(fm.get("status"));
+            }
+            return new Document(fm, History.append(doc.body(), context.now(), next,
+                    context.settings().author(), null, from, to, Operations.GROUP_UPDATE, fields, history));
         });
         return new Entry(stored.entry()).revision();
     }

@@ -21,14 +21,17 @@ import com.gft.tsbo.agenttools.common.usecase.StorePolicy;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.adapter.doc.AtDocDocuments;
+import com.gft.tsbo.agenttools.task.adapter.roadmap.AtRoadmapTickets;
 import com.gft.tsbo.agenttools.task.adapter.system.ProcessShell;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.usecase.TaskList;
 import java.security.SecureRandom;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
+import java.util.stream.Stream;
 
 /**
  * Composition root of {@code at-task}: wires the Task List to the Workspace's files, one handler per operation.
@@ -40,10 +43,12 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     private static final String EXECUTABLE = "at-task";
 
     /**
-     * The Task List's {@link StorePolicy} (Detailing the neutral store): only the fields the store writes, and
-     * every Task frozen in {@code lint}, since a Task never is a draft; it keeps the types {@code at-task} owns.
+     * The Task List's {@link StorePolicy} (Detailing the neutral store): the fields the store writes and the
+     * Preflight Pin, and every Task frozen in {@code lint}, since a Task never is a draft; it keeps the types
+     * {@code at-task} owns.
      */
-    private static final StorePolicy POLICY = new StorePolicy(StorePolicy.STORE_FIELDS, fm -> true,
+    private static final StorePolicy POLICY = new StorePolicy(
+            Stream.concat(StorePolicy.STORE_FIELDS.stream(), Stream.of(Preflight.PIN)).toList(), fm -> true,
             (stored, frozen) -> List.of(), Set.of(EXECUTABLE));
 
     private final GsonJsonCodec json = new GsonJsonCodec();
@@ -156,7 +161,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         var documents = new AtDocDocuments(context);
         var searchPath = new TemplateSearchPath(files, workspace.root(), context.environment().installation(),
                 TemplateSearchPath.configured(context.config()), List.of());
-        return new TaskList(workspace, taskStore, documents, files, context.clock(), settings(context),
+        return new TaskList(workspace, taskStore, documents, new AtRoadmapTickets(context), files, context.clock(),
+                settings(context),
                 searchPath, codec, json, new ProcessShell());
     }
 

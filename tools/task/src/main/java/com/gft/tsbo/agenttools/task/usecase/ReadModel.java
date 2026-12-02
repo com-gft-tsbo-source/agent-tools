@@ -146,6 +146,9 @@ final class ReadModel {
             }
             e.string("run").ifPresent(r -> view.put("run", r));
             e.string("started").ifPresent(s -> view.put("started", s));
+            if (fm.get(Preflight.PIN) != null) {
+                view.put(Preflight.PIN, fm.get(Preflight.PIN));
+            }
             view.put("history", History.entries(stored.document().body()));
         }
         view.put("path", stored.entry().path());
@@ -162,7 +165,16 @@ final class ReadModel {
 
     /** The detail of one Task or Group, with its fields for {@code --format fields:} and {@code print:}. */
     Result shown(String id) {
-        return Result.ok(detail(id), objectOf(id));
+        return shown(id, List.of());
+    }
+
+    /** {@link #shown(String)} with what made its Preflight Pin stale, if anything (Detailing T-0071). */
+    Result shown(String id, List<String> stale) {
+        var view = detail(id);
+        if (!stale.isEmpty()) {
+            view.put("stale", stale);
+        }
+        return Result.ok(view, objectOf(id));
     }
 
     /** The fields of one Task or Group, its {@code state} derived as in {@link #summary}. */
