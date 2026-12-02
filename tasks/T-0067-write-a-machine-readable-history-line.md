@@ -4,11 +4,17 @@ handle: T-0067
 type: task
 title: Write a machine-readable History line
 status: open
-revision: 1
+revision: 2
 created: 2026-12-01T15:42:32.861359400Z
-updated: 2026-12-01T15:42:32.861359400Z
+updated: 2026-12-02T09:18:29.670345200Z
 author: agent:meta
-refs: []
+refs:
+  - id: T-01M8V0R576VZK82GH3YVT5QYDH
+    rel: depends-on
+    handle: T-0080
+  - id: T-01M8V0R7R65HJMF4GGWHJHY6W0
+    rel: depends-on
+    handle: T-0081
 group: p3
 role: coder
 template: work-on-task
@@ -42,3 +48,4 @@ Tests: unit tests of `History` for writing and parsing, old unmarked lines inclu
 ## History
 
 - 2026-12-01T15:42:32.813787900Z r1 agent:meta — created
+- 2026-12-02T09:18:29.669359000Z r2 agent:meta — updated depends-on
