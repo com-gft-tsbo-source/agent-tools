@@ -3,10 +3,10 @@ id: T-01M8S45B1A8384794M4FD67QFV
 handle: T-0065
 type: task
 title: 'Detail P3: settle the P3 Tasks'
-status: in-review
-revision: 3
+status: done
+revision: 4
 created: 2026-12-01T15:39:19.995358900Z
-updated: 2026-12-01T15:46:50.604169800Z
+updated: 2026-12-02T08:18:32.718543400Z
 author: agent:meta
 refs: []
 group: p3
@@ -37,3 +37,4 @@ Written in the session: the Detailing ticket of P3 and the decision ticket on th
 - 2026-12-01T15:39:19.953625000Z r1 agent:meta — created
 - 2026-12-01T15:39:25.087740800Z r2 agent:meta [open → in-progress] — started
 - 2026-12-01T15:46:50.602630900Z r3 agent:meta [in-progress → in-review] — finished: Detailed P3 with the human on 2026-12-01: TICKET-0121 (decision, amends 0120 and 0080) and TICKET-0122 (Detailing P3), Group p3 (G-0003), T-0066 to T-0079, phase file with Deliverables and Done when. Reviewer: check the Tasks against 0116, 0120, 0121 and 0122 and the dependency order; T-0066 asks the human by Blocker to run at-doc supersede for ADR-0003 and ADR-0009.; waiting for review
+- 2026-12-02T08:18:32.718543400Z r4 human:tsbo [in-review → done] — approved in REVIEW-0063
