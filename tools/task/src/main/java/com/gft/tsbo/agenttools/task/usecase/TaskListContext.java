@@ -18,6 +18,7 @@ import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.port.Shell;
+import com.gft.tsbo.agenttools.task.port.Tickets;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
 import java.nio.file.Path;
@@ -34,9 +35,9 @@ import java.util.function.UnaryOperator;
  * What the parts of the {@link TaskList} share: the stores, the settings, entry lookup, rendering and the
  * edit-with-History step.
  */
-record TaskListContext(Workspace workspace, DocumentStore tasks, Documents documents, TextFiles files,
-                       Clock clock, TaskList.Settings settings, TemplateSearchPath searchPath, DocumentCodec codec,
-                       JsonCodec json, Shell shell) {
+record TaskListContext(Workspace workspace, DocumentStore tasks, Documents documents, Tickets tickets,
+                       TextFiles files, Clock clock, TaskList.Settings settings, TemplateSearchPath searchPath,
+                       DocumentCodec codec, JsonCodec json, Shell shell) {
 
     /** A Task is claimed as in-progress, with its start in {@code started}. */
     static final Lease LEASE = new Lease(new Lease.Fields(TaskState.IN_PROGRESS.text(), TaskState.OPEN.text(),

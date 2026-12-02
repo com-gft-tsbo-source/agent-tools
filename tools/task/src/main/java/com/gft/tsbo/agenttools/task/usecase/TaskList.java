@@ -17,6 +17,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.port.Shell;
+import com.gft.tsbo.agenttools.task.port.Tickets;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
@@ -49,10 +50,11 @@ public final class TaskList {
     private final Redo redo;
     private final TaskGraph graph;
 
-    public TaskList(Workspace workspace, DocumentStore tasks, Documents documents, TextFiles files, Clock clock,
-            Settings settings, TemplateSearchPath searchPath, DocumentCodec codec, JsonCodec json, Shell shell) {
-        var context = new TaskListContext(workspace, tasks, documents, files, clock, settings, searchPath, codec,
-                json, shell);
+    public TaskList(Workspace workspace, DocumentStore tasks, Documents documents, Tickets tickets, TextFiles files,
+            Clock clock, Settings settings, TemplateSearchPath searchPath, DocumentCodec codec, JsonCodec json,
+            Shell shell) {
+        var context = new TaskListContext(workspace, tasks, documents, tickets, files, clock, settings, searchPath,
+                codec, json, shell);
         var readiness = new TaskReadiness(context);
         this.read = new ReadModel(context, readiness);
         this.planning = new Planning(context, read);

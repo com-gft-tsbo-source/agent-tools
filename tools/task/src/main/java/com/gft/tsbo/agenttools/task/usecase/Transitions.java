@@ -41,6 +41,7 @@ final class Transitions {
     private final ReadModel read;
     private final Recovery recovery;
     private final Iteration iteration;
+    private final PreflightPins pins;
 
     Transitions(TaskListContext context, TaskReadiness readiness, ReadModel read, Recovery recovery,
             Iteration iteration) {
@@ -49,6 +50,7 @@ final class Transitions {
         this.read = read;
         this.recovery = recovery;
         this.iteration = iteration;
+        this.pins = new PreflightPins(context);
     }
 
     /** Lease cleanup, render check, stop the line, then Sets and Loops; empty when Tasks may be handed out. */
@@ -73,13 +75,28 @@ final class Transitions {
         var byId = context.byIdOrHandle(entries);
         for (var t : order.tasks()) {
             if (selectable(t) && readiness.ready(t, byId, order)) {
+                // Only the Task handed out is checked; a stale one goes out for its Preflight (Detailing T-0071).
+                var stale = pins.stale(t);
+                if (!stale.isEmpty()) {
+                    t = backToPreflight(t, stale);
+                }
                 if (claim) {
                     start(t.id(), t.revision(), run);
                 }
-                return read.shown(t.id());
+                return read.shown(t.id(), stale);
             }
         }
         return stopped(false).orElseGet(() -> nothingReady(order));
+    }
+
+    /**
+     * An open Task whose Preflight Pin is stale goes to {@code draft} with {@code stage: preflight}, the changes in
+     * its History line (Enforcing Preflight and ticket waits in at-task item 7).
+     */
+    private Entry backToPreflight(Entry t, List<String> stale) {
+        context.change(t, t.revision(), Operations.STALE, "preconditions changed since the Preflight: "
+                + String.join("; ", stale), Transitions::toDraft, null, false);
+        return context.entry(t.id());
     }
 
     Result ready() {
@@ -235,6 +252,15 @@ final class Transitions {
         if (!reasons.isEmpty()) {
             throw new ToolException(Problem.rejected(t.handle() + " is not ready.").with("reasons", reasons));
         }
+        // The Prompt the Agent rendered is the Execute one; it must render the Preflight's (Detailing T-0071).
+        var stale = pins.stale(t);
+        if (!stale.isEmpty()) {
+            var moved = backToPreflight(t, stale);
+            throw new ToolException(Problem.conflict(t.handle() + "'s preconditions changed since its Preflight: "
+                    + String.join("; ", stale) + ". It is back in draft at revision " + moved.revision()
+                    + " for a new Preflight; render its Prompt again: at-template render --task " + t.handle())
+                    .with("stale", stale).with("revision", moved.revision()));
+        }
         // One instant for both, so the snapshot's key can be found again from started.
         Instant now = context.clock().instant();
         String started = Timestamps.format(now);
@@ -308,9 +334,11 @@ final class Transitions {
      * The end of a Preflight Run checks no outputs: the Task goes to {@code awaiting-approval} when a {@code refine}
      * changed it since the Run's start under {@code approve: human}, otherwise to {@code open} with
      * {@code stage: execute}; a successful Stage resets {@code attempts} (Detailing P3 item 5, Detailing T-0070 items
-     * 4 and 5). The Pin comes with T-0071.
+     * 4 and 5). Either way it writes the Preflight Pin at the revision of this write, so the Run's own
+     * {@code refine} lies within it (Detailing T-0071).
      */
     private Map<String, Object> finishPreflight(Entry t, String summary) {
+        var pin = pins.pin(t, t.revision() + 1);
         var entries = History.parsed(context.tasks().read(t.id()).document().body());
         int start = 0;
         for (int i = 0; i < entries.size(); i++) {
@@ -331,6 +359,7 @@ final class Transitions {
                 fm.put("stage", Preflight.EXECUTE);
             }
             fm.put("attempts", 0L);
+            fm.put(Preflight.PIN, pin);
             TaskListContext.LEASE.end(fm);
         });
     }

@@ -1,0 +1,367 @@
+package com.gft.tsbo.agenttools.task;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.gft.tsbo.agenttools.common.testing.CliHarness;
+import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
+import com.gft.tsbo.agenttools.roadmap.adapter.cli.RoadmapModule;
+import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4,
+ * Detailing T-0071): written by the end of a Preflight Run, checked by {@code next} and {@code start}, and the moves
+ * to {@code draft} by {@code update} and {@code group update}; with a real doc store and roadmap store.
+ */
+class PreflightPinCliTest {
+
+    /** A Task with a Preflight reading the analyses, the tickets, the Tasks and plain files by glob. */
+    private static final String TASK = "{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, "
+            + "\"inputs\": [{\"name\": \"tickets\", \"glob\": \"roadmap/ticket/*.md\"}, "
+            + "{\"name\": \"analyses\", \"glob\": \"docs/analysis/*.md\"}, "
+            + "{\"name\": \"tasks\", \"glob\": \"tasks/*.md\"}, {\"name\": \"sources\", \"glob\": \"src/*\"}]}";
+
+    @TempDir
+    Path dir;
+
+    private Path ws;
+    private CliHarness cli;
+    private CliHarness doc;
+    private CliHarness roadmap;
+    private String analysis;
+    private String ticket;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        ws = Files.createDirectories(dir.resolve("ws"));
+        Files.createDirectories(ws.resolve(".agent-tools"));
+        Files.createDirectories(ws.resolve("src"));
+        Files.writeString(ws.resolve("src/main.c"), "int main;\n");
+        Files.writeString(ws.resolve("src/notes.md"), "# Notes\n");
+        cli = new CliHarness(new TaskModule(), ws, dir.resolve("home"));
+        doc = new CliHarness(new DocModule(), ws, dir.resolve("home"));
+        roadmap = new CliHarness(new RoadmapModule(), ws, dir.resolve("home"));
+        for (var h : List.of(cli, doc, roadmap)) {
+            h.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
+        }
+        analysis = (String) ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Parser").get("handle");
+        ok(roadmap, "at-roadmap", "create", "--title", "Roadmap", "--destination", "Done");
+        ticket = newTicket("Which parser");
+    }
+
+    private Map<String, Object> ok(CliHarness harness, String executable, String... args) {
+        var run = harness.run(executable, args);
+        assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
+        return run.jsonObject();
+    }
+
+    private Map<String, Object> task(String... args) {
+        return ok(cli, "at-task", args);
+    }
+
+    private CliHarness.Run refused(int exit, String... args) {
+        var run = cli.run("at-task", args);
+        assertEquals(exit, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
+        return run;
+    }
+
+    private String newTicket(String title) {
+        return (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind", "grilling",
+                "--title", title, "--question", "Which one?").get("handle");
+    }
+
+    private String revision(Map<String, Object> view) {
+        return String.valueOf(view.get("revision"));
+    }
+
+    private String ticketRevision(String handle) {
+        return String.valueOf(((Map<?, ?>) ok(roadmap, "at-roadmap", "ticket", "show", handle).get("frontmatter"))
+                .get("revision"));
+    }
+
+    private String docRevision(String handle) {
+        return String.valueOf(((Map<?, ?>) ok(doc, "at-doc", "show", handle).get("frontmatter")).get("revision"));
+    }
+
+    private Path fileOf(Map<String, Object> shown) {
+        return ws.resolve(String.valueOf(shown.get("path")));
+    }
+
+    /** T-0001 created with {@code body}, through its Preflight Run without a change: open with its Pin. */
+    private Map<String, Object> preflighted(String body) {
+        task("create", "--body", body);
+        task("start", "T-0001", "--revision", "1");
+        return task("finish", "T-0001");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> pin(Map<String, Object> view) {
+        return (Map<String, Object>) view.get("preflight-pin");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> stale(Map<String, Object> view) {
+        return (List<String>) view.getOrDefault("stale", List.of());
+    }
+
+    @Nested
+    class Writing {
+
+        @Test
+        void finishWritesThePinWithTheDocumentsAndTicketsTheGlobsMatchButNoPlainFileOrTask() throws IOException {
+            var done = preflighted(TASK);
+
+            assertEquals("open", done.get("status"));
+            assertEquals(Map.of("revision", 3L, "refs", Map.of(ticket, 1L, analysis, 1L),
+                    "matches", List.of(ticket, analysis)), pin(done));
+            assertEquals(3L, done.get("revision"));
+            assertEquals(pin(done), pin(task("show", "T-0001")));
+            assertTrue(Files.readString(fileOf(done)).contains("preflight-pin:"), Files.readString(fileOf(done)));
+        }
+
+        @Test
+        void anIdInputIsPinnedByItsHandle() {
+            var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, \"inputs\": "
+                    + "[{\"id\": \"" + analysis + "\", \"min-status\": \"draft\"}]}");
+
+            assertEquals(Map.of("revision", 3L, "refs", Map.of(analysis, 1L), "matches", List.of()), pin(done));
+        }
+
+        @Test
+        void aRefinedTaskAwaitingApprovalHasItsPinAtTheRevisionOfFinish() {
+            task("create", "--body", TASK);
+            task("start", "T-0001", "--revision", "1");
+            task("refine", "T-0001", "--revision", "2", "--description", "Build it well.");
+            var done = task("finish", "T-0001");
+
+            assertEquals("awaiting-approval", done.get("status"));
+            assertEquals(done.get("revision"), pin(done).get("revision"));
+            task("approve", "T-0001", "--revision", revision(done));
+            var next = task("next");
+            assertEquals("open", next.get("status"));
+            assertEquals(List.of(), stale(next));
+        }
+
+        @Test
+        void updateAndRefineRefuseThePin() {
+            task("create", "--body", TASK);
+            refused(2, "update", "T-0001", "--revision", "1", "--body", "{\"preflight-pin\": {\"revision\": 1}}");
+            task("start", "T-0001", "--revision", "1");
+            refused(2, "refine", "T-0001", "--revision", "2", "--body", "{\"preflight-pin\": {\"revision\": 1}}");
+        }
+    }
+
+    @Nested
+    class Stale {
+
+        @Test
+        void aPreconditionChangeOfTheTaskWhileItRanMakesItStaleOnNext() {
+            var done = preflighted(TASK);
+            task("start", "T-0001", "--revision", revision(done));
+            task("update", "T-0001", "--revision", "4", "--description", "Build it again.");
+            task("release", "T-0001", "--outcome", "aborted");
+
+            var next = task("next");
+
+            assertEquals("draft", next.get("status"));
+            assertEquals("preflight", next.get("stage"));
+            assertEquals(List.of("T-0001 r3→r6 {description}"), stale(next));
+            var history = (List<?>) next.get("history");
+            assertTrue(String.valueOf(history.get(history.size() - 1)).contains(
+                    "[open → draft] stale lifecycle — preconditions changed since the Preflight: T-0001 r3→r6 "
+                            + "{description}"), String.valueOf(history));
+        }
+
+        @Test
+        void aTitleOrLabelChangeAndALogDoNotMakeItStale() {
+            var done = preflighted(TASK);
+            task("start", "T-0001", "--revision", revision(done));
+            task("update", "T-0001", "--revision", "4", "--title", "Build well", "--labels", "core");
+            task("log", "T-0001", "--message", "working");
+            task("release", "T-0001", "--outcome", "aborted");
+
+            var next = task("next");
+
+            assertEquals("open", next.get("status"));
+            assertFalse(next.containsKey("stale"), String.valueOf(next));
+        }
+
+        @Test
+        void submittingAndApprovingAnInputDocumentDoNotMakeItStaleANewMatchDoes() {
+            preflighted(TASK);
+            ok(doc, "at-doc", "submit", analysis, "--revision", "1");
+            ok(doc, "at-doc", "approve", analysis, "--revision", docRevision(analysis));
+            assertEquals("open", task("next").get("status"));
+
+            var other = (String) ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Lexer")
+                    .get("handle");
+            var next = task("next");
+            assertEquals(List.of("new match " + other), stale(next));
+        }
+
+        @Test
+        void aRevisedInputDocumentMakesItStale() throws IOException {
+            preflighted(TASK);
+            var shown = ok(doc, "at-doc", "show", analysis);
+            Files.writeString(fileOf(shown), Files.readString(fileOf(shown)) + "\nMore findings.\n");
+            ok(doc, "at-doc", "revise", analysis, "--revision", "1");
+
+            assertEquals(List.of(analysis + " r1→r2"), stale(task("next")));
+        }
+
+        @Test
+        void aTicketUpdateOrResolutionMakesItStaleAClaimAndALogDoNot() {
+            preflighted(TASK);
+            ok(roadmap, "at-roadmap", "claim", ticket, "--revision", "1");
+            ok(roadmap, "at-roadmap", "log", ticket, "--message", "Round 1");
+            assertEquals("open", task("next").get("status"));
+
+            ok(roadmap, "at-roadmap", "ticket", "resolve", ticket, "--revision", ticketRevision(ticket),
+                    "--resolution", "This one.", "--gist", "This one.");
+            assertEquals(List.of(ticket + " r1→r3"), stale(task("next")));
+        }
+
+        @Test
+        void aTicketUpdateMakesItStale() {
+            preflighted(TASK);
+            ok(roadmap, "at-roadmap", "ticket", "update", ticket, "--revision", "1", "--title", "Which lexer");
+
+            assertEquals(List.of(ticket + " r1→r2"), stale(task("next")));
+        }
+
+        @Test
+        void anUnmarkedHistoryLineOfATicketSinceThePinCountsAsContent() throws IOException {
+            preflighted(TASK);
+            ok(roadmap, "at-roadmap", "claim", ticket, "--revision", "1");
+            var shown = ok(roadmap, "at-roadmap", "ticket", "show", ticket);
+            Files.writeString(fileOf(shown), Files.readString(fileOf(shown)).stripTrailing()
+                    + "\n- 2026-11-10T09:00:00Z human:tester — rewrote the Question\n");
+
+            assertEquals(List.of(ticket + " r1→r2"), stale(task("next")));
+        }
+
+        @Test
+        void aNewAndAVanishedGlobMatchMakeItStale() throws IOException {
+            // A second analysis keeps the glob matching once the first is gone.
+            ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Lexer");
+            preflighted(TASK);
+            var second = newTicket("Which lexer");
+            Files.delete(fileOf(ok(doc, "at-doc", "show", analysis)));
+
+            assertEquals(List.of("new match " + second, "vanished match " + analysis), stale(task("next")));
+        }
+
+        @Test
+        void anOpenTaskWithAPreflightAndNoPinGoesToDraftOnNext() throws IOException {
+            var created = task("create", "--title", "Build", "--role", "coder");
+            var file = fileOf(created);
+            Files.writeString(file, Files.readString(file).replace("status: open\n", "status: open\npreflight: {}\n"));
+
+            var next = task("next");
+
+            assertEquals("draft", next.get("status"));
+            assertEquals(List.of("no Pin"), stale(next));
+        }
+
+        @Test
+        void startOnAStaleTaskSendsItToDraftAndIsRefusedWithExit4() {
+            var done = preflighted(TASK);
+            ok(roadmap, "at-roadmap", "ticket", "update", ticket, "--revision", "1", "--title", "Which lexer");
+
+            var run = refused(4, "start", "T-0001", "--revision", revision(done));
+
+            var problem = run.problem();
+            assertEquals(List.of(ticket + " r1→r2"), problem.get("stale"));
+            assertEquals(4L, ((Number) problem.get("revision")).longValue());
+            assertTrue(String.valueOf(problem.get("detail")).contains("at-template render --task T-0001"),
+                    String.valueOf(problem));
+            var shown = task("show", "T-0001");
+            assertEquals("draft", shown.get("status"));
+            assertEquals("preflight", shown.get("stage"));
+            task("start", "T-0001", "--revision", "4");
+        }
+
+        @Test
+        void nextInMarkdownListsTheChanges() {
+            preflighted(TASK);
+            ok(roadmap, "at-roadmap", "ticket", "update", ticket, "--revision", "1", "--title", "Which lexer");
+
+            var md = cli.run("at-task", "next", "--format", "md").stdout();
+
+            assertTrue(md.contains(ticket + " r1→r2"), md);
+            assertTrue(md.contains("preflight-pin"), md);
+        }
+    }
+
+    @Nested
+    class Updates {
+
+        @Test
+        void anUpdateOfAPreconditionSendsAnOpenTaskToDraftAtOnce() {
+            var done = preflighted(TASK);
+
+            var updated = task("update", "T-0001", "--revision", revision(done), "--body",
+                    "{\"inputs\": [{\"glob\": \"src/*\"}]}");
+
+            assertEquals("draft", updated.get("status"));
+            assertEquals("preflight", updated.get("stage"));
+            var history = (List<?>) updated.get("history");
+            assertTrue(String.valueOf(history.get(history.size() - 1)).contains(
+                    "[open → draft] update content {inputs}"), String.valueOf(history));
+        }
+
+        @Test
+        void anUpdateOfAPreconditionSendsATaskAwaitingApprovalToDraft() {
+            task("create", "--body", TASK);
+            task("start", "T-0001", "--revision", "1");
+            task("refine", "T-0001", "--revision", "2", "--description", "Build it well.");
+            var done = task("finish", "T-0001");
+
+            var updated = task("update", "T-0001", "--revision", revision(done), "--var", "x=1");
+
+            assertEquals("draft", updated.get("status"));
+        }
+
+        @Test
+        void anUpdateLeavesADraftARunningTaskAndATaskWithoutAPreflightAsTheyAre() {
+            task("create", "--body", TASK);
+            assertEquals("draft", task("update", "T-0001", "--revision", "1", "--description", "A.").get("status"));
+            task("start", "T-0001", "--revision", "2");
+            assertEquals("in-progress", task("update", "T-0001", "--revision", "3", "--description", "B.")
+                    .get("status"));
+            task("create", "--title", "Plain", "--no-preflight");
+            assertEquals("open", task("update", "T-0002", "--revision", "1", "--description", "C.").get("status"));
+        }
+
+        @Test
+        void aGroupUpdateSendsItsReRenderedOpenMembersWithAPreflightToDraft() {
+            task("group", "create", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"lang\": \"c\"}}");
+            task("create", "--body", "{\"title\": \"Build {{.vars.lang}}\", \"group\": \"g\", \"role\": \"coder\", "
+                    + "\"preflight\": {}}");
+            task("start", "T-0001", "--revision", "1");
+            task("finish", "T-0001");
+            task("create", "--body", "{\"title\": \"Ship {{.vars.lang}}\", \"group\": \"g\", \"role\": \"coder\", "
+                    + "\"preflight\": {}}");
+            var group = task("group", "show", "g");
+
+            task("group", "update", "g", "--revision", revision(group), "--var", "lang=go");
+
+            var first = task("show", "T-0001");
+            assertEquals("draft", first.get("status"));
+            var history = (List<?>) first.get("history");
+            assertTrue(String.valueOf(history.get(history.size() - 1)).contains(
+                    "[open → draft] group update content {vars}"), String.valueOf(history));
+            assertEquals("draft", task("show", "T-0002").get("status"));
+        }
+    }
+}

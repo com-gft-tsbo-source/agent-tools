@@ -3,10 +3,10 @@ id: T-01M8S4E6ASXJM6W9870AEQJ2TX
 handle: T-0071
 type: task
 title: Pin the preconditions at the end of a Preflight
-status: open
-revision: 4
+status: done
+revision: 7
 created: 2026-12-01T15:44:10.101509000Z
-updated: 2026-12-02T14:58:18.039988300Z
+updated: 2026-12-02T15:24:23.509337600Z
 author: agent:meta
 refs:
   - id: T-01M8S4B7C7562EG9WSFV48GY6Z
@@ -68,3 +68,8 @@ Tests: CLI tests through CliHarness in a scratch Workspace with a doc and a road
 - 2026-12-02T12:06:09.054639600Z r2 agent:meta — updated inputs
 - 2026-12-02T14:19:40.468256300Z r3 agent:meta update content {inputs} — updated
 - 2026-12-02T14:58:18.038984300Z r4 agent:meta update content {description, inputs, outputs} — updated
+- 2026-12-02T15:10:23.298116300Z r5 agent:coder [open → in-progress] start lifecycle — started
+- 2026-12-02T15:10:30.163262000Z agent:coder log lifecycle — Read the inputs and code; wrote PreflightPins, the Tickets port (at-roadmap ticket show), the Pin in finishPreflight, the stale check in next and start, and the moves to draft in update and group update
+- 2026-12-02T15:14:08.637211700Z agent:coder log lifecycle — Added preflight-pin to types/task.schema.json and the contract; PreflightPinCliTest (19 cases) green
+- 2026-12-02T15:21:59.762026900Z r6 agent:coder [in-progress → in-review] finish lifecycle — finished: Built the Preflight Pin: finish of a Preflight writes preflight-pin, next and start send a stale open Task to draft (operation stale), update and group update move open and awaiting-approval Tasks with a Preflight to draft; reviewers: PreflightPins, the new Tickets port, start writing before its exit 4, and preflight-pin added to the task store policy's Tool fields; waiting for review
+- 2026-12-02T15:24:23.509337600Z r7 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0071

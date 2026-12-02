@@ -97,6 +97,8 @@ paths:
         merged field by field over the Task's and turns its Preflight on: an open Task becomes a draft with
         stage preflight. --preflight none, a human's only (exit 5 for an Agent), omits it; a draft stays one
         until a human releases it with approve. Both only while the Task is open or a draft (exit 5).
+        A change of description, inputs, outputs, depends-on or vars sends an open or awaiting-approval Task
+        with a Preflight to draft with stage preflight in the same write. preflight-pin is at-task's (exit 2).
       parameters:
         - $ref: '#/components/parameters/Revision'
         - name: preflight
@@ -157,6 +159,9 @@ paths:
       description: |
         Stop the line and busy apply to next and ready, which pick the Task; start claims the Task it is
         given (Parallel Mode starts the Tasks that ready returns).
+        An open Task with a Preflight whose preflight-pin is stale (or that has none) is sent to draft with
+        stage preflight instead, and start is refused (exit 4) with stale: [<change>…] and the new revision;
+        render its Prompt again, which is now the Preflight's.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -268,8 +273,10 @@ paths:
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
-        changed it under approve human, otherwise to open with stage execute; attempts is reset. A Preflight
-        Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
+        changed it under approve human, otherwise to open with stage execute; attempts is reset. Either way it
+        writes preflight-pin {revision, refs, matches}: the revision it writes, the revisions of the input
+        Documents and of the Documents and tickets the input globs match, by Handle, and those matches. A
+        Preflight Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: summary
@@ -437,6 +444,10 @@ paths:
         Task is in progress. When only human work remains, waiting-for-human lists one {task, kind, reason}
         per Task a human can act on, kind draft (one without a Preflight, whose predecessors are done),
         awaiting-approval, in-review or blocked; disabled-groups names the disabled Groups.
+        The Task to hand out, when open with a Preflight, has its preflight-pin checked: stale (or missing), it
+        goes to draft with stage preflight and is handed out for its Preflight, with stale: [<change>…]. A
+        change is a precondition line of the Task's History since the Pin, a content change of a pinned Document
+        or ticket, a new or vanished glob match, or no Pin; a status change is none.
       parameters:
         - name: claim
           in: query
@@ -519,7 +530,8 @@ paths:
         vars and defaults are merged entry by entry; --unset var.<key> or default.<field> removes one.
         Every member Task whose rendered definition (vars, rendered fields, body) changes, whatever its status,
         gets its revision raised and the History entry "re-rendered by group update G-…"; a change of the Group's
-        description alone raises none. The members are raised before the Group is written. Refused (exit 2,
+        description alone raises none. A raised member with a Preflight that is open or awaiting approval goes
+        to draft with stage preflight. The members are raised before the Group is written. Refused (exit 2,
         unrenderable: [{handle, error}]) if a member that renders now would no longer render; nothing is written.
       parameters:
         - $ref: '#/components/parameters/Revision'
