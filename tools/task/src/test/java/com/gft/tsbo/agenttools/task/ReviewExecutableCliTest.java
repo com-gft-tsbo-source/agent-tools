@@ -76,9 +76,43 @@ class ReviewExecutableCliTest {
                 .get("handle");
         var result = ok(doc, "at-review", "submit", report, "--revision", "1");
 
-        assertEquals("review", status(report));
+        assertEquals("approved", status(report));
         assertEquals("done", ((Map<?, ?>) result.get("task")).get("status"));
         assertEquals("done", ok(task, "at-task", "show", "T-0001").get("status"));
+    }
+
+    @Test
+    void aHumanApprovesAndLinksAnApprovingDraftInOneSubmit() {
+        inReview("human");
+        reviewer("human:boss");
+        var report = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved")
+                .get("handle");
+
+        var result = ok(doc, "at-review", "submit", report, "--revision", "1");
+
+        var fm = (Map<?, ?>) ok(doc, "at-doc", "show", report).get("frontmatter");
+        assertEquals("approved", fm.get("status"));
+        assertEquals(Map.of("by", "human:boss", "at", "2026-11-10T09:00:00.000000000Z", "revision", 2L), fm.get("approved"));
+        assertEquals("approved", ((Map<?, ?>) result.get("report")).get("status"));
+        assertEquals("done", ok(task, "at-task", "show", "T-0001").get("status"));
+    }
+
+    @Test
+    void aVerdictChangedInTheDraftDecidesAtSubmit() throws IOException {
+        inReview("agent");
+        reviewer("agent:reviewer");
+        var report = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved")
+                .get("handle");
+        var path = ws.resolve((String) ok(doc, "at-doc", "show", report).get("path"));
+        Files.writeString(path, Files.readString(path).replace("verdict: approved", "verdict: changes-requested"));
+        ok(doc, "at-review", "revise", report, "--revision", "1");
+
+        ok(doc, "at-review", "submit", report, "--revision", "2");
+
+        assertEquals("review", status(report));
+        var shown = ok(task, "at-task", "show", "T-0001");
+        assertEquals("open", shown.get("status"));
+        assertEquals(1L, shown.get("rework"));
     }
 
     @Test
@@ -90,6 +124,7 @@ class ReviewExecutableCliTest {
 
         ok(doc, "at-review", "submit", report, "--revision", "1");
 
+        assertEquals("review", status(report));
         var shown = ok(task, "at-task", "show", "T-0001");
         assertEquals("open", shown.get("status"));
         assertEquals(1L, shown.get("rework"));
@@ -106,7 +141,7 @@ class ReviewExecutableCliTest {
                 .get("handle");
 
         fails(5, "needs a human's review", doc, "at-review", "submit", report, "--revision", "1");
-        assertEquals("review", status(report));
+        assertEquals("approved", status(report));
         assertEquals("in-review", ok(task, "at-task", "show", "T-0001").get("status"));
 
         reviewer("human:boss");

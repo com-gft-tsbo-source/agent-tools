@@ -185,7 +185,7 @@ class ReviewCliTest {
 
         @Test
         void refusesASecondOpenReportForTheTaskNamingIt() {
-            var first = report("approved");
+            var first = report("changes-requested");
 
             fails(4, first, "at-review", "create", "--task", T13, "--verdict", "approved");
             fails(4, first, "at-review", "create", "--task", T13_ID, "--verdict", "approved");
@@ -234,8 +234,8 @@ class ReviewCliTest {
     class Submit {
 
         @Test
-        void aDraftIsSubmittedThenLinked() {
-            var report = report("approved");
+        void aDraftRequestingChangesIsSubmittedThenLinked() {
+            var report = report("changes-requested");
 
             var result = ok("at-review", "submit", report, "--revision", "1");
 
@@ -250,6 +250,45 @@ class ReviewCliTest {
             @SuppressWarnings("unchecked")
             var task = (Map<String, Object>) result.get("task");
             assertEquals("done", task.get("state"));
+        }
+
+        @Test
+        void anApprovingDraftIsApprovedThenLinked() {
+            var report = report("approved");
+
+            var result = ok("at-review", "submit", report, "--revision", "1");
+
+            var fm = fm(report);
+            assertEquals("approved", fm.get("status"));
+            assertEquals(Map.of("by", "agent:reviewer", "at", "2026-11-10T09:00:00.000000000Z", "revision", 2L),
+                    fm.get("approved"));
+            assertFalse(fm.containsKey("submitted"), fm.toString());
+            assertEquals(List.of("show " + T13, "show " + T13, "review.submit " + T13 + " " + report + " 2"),
+                    FakeTaskModule.calls());
+            @SuppressWarnings("unchecked")
+            var approved = (Map<String, Object>) result.get("report");
+            assertEquals("approved", approved.get("status"));
+            assertEquals(2L, approved.get("revision"));
+        }
+
+        @Test
+        void theVerdictInTheDraftWhenSubmitRunsDecides() throws IOException {
+            var approving = report("changes-requested");
+            edit(approving, "verdict: changes-requested", "verdict: approved");
+            ok("at-review", "revise", approving, "--revision", "1");
+
+            ok("at-review", "submit", approving, "--revision", "2");
+
+            assertEquals("approved", fm(approving).get("status"));
+            FakeTaskModule.task("T-0014", "T-01M7MWR2BA5AAF4ZFV9R4MQZ5M", "in-review");
+            var requesting = (String) ok("at-review", "create", "--task", "T-0014", "--verdict", "approved")
+                    .get("handle");
+            edit(requesting, "verdict: approved", "verdict: changes-requested");
+            ok("at-review", "revise", requesting, "--revision", "1");
+
+            ok("at-review", "submit", requesting, "--revision", "2");
+
+            assertEquals("review", fm(requesting).get("status"));
         }
 
         @Test
@@ -324,7 +363,7 @@ class ReviewCliTest {
 
         @Test
         void aStalePinOfAReviewedReportNamesRework() {
-            var report = report("approved");
+            var report = report("changes-requested");
             FakeTaskModule.refuseNextReview(new ToolException(Problem.rejected("T-0013 needs a human's review.")));
             fails(5, "needs a human's review", "at-review", "submit", report, "--revision", "1");
             FakeTaskModule.revision(T13, 2);
@@ -341,7 +380,7 @@ class ReviewCliTest {
             FakeTaskModule.refuseNextReview(new ToolException(Problem.rejected("T-0013 needs a human's review.")));
 
             fails(5, "needs a human's review", "at-review", "submit", report, "--revision", "1");
-            assertEquals("review", fm(report).get("status"));
+            assertEquals("approved", fm(report).get("status"));
 
             ok("at-review", "submit", report, "--revision", "2");
             assertEquals(2, FakeTaskModule.calls().stream().filter(c -> c.startsWith("review.submit")).count());
@@ -435,7 +474,8 @@ class ReviewCliTest {
             var report = report("approved");
 
             ok("at-doc", "reanchor", report, "--revision", "1");
-            ok("at-doc", "submit", report, "--revision", "2");
+            assertEquals("review", ok("at-doc", "submit", report, "--revision", "2").get("status"),
+                    "at-doc submit moves an approving draft only to review");
             ok("at-doc", "rework", report, "--revision", "3");
             ok("at-doc", "approve", report, "--revision", "4");
             assertEquals("REVIEW-0002", ok("at-doc", "supersede", report, "--revision", "5").get("handle"));
@@ -524,7 +564,7 @@ class ReviewCliTest {
             assertFalse(all.contains("ANALYSIS"), all);
             assertEquals(0L, ok("at-review", "list", "--filter", "status = draft").get("total"));
             assertEquals(1L, ok("at-review", "list", "--filter", "verdict = approved").get("total"));
-            assertEquals("REVIEW-0001 review",
+            assertEquals("REVIEW-0001 approved",
                     run("at-review", "show", "REVIEW-0001", "--format", "print:{{.handle}} {{.status}}").stdout()
                             .strip());
             var help = run("at-review", "list", "--help").stdout();
@@ -537,7 +577,7 @@ class ReviewCliTest {
 
         @Test
         void aReportNeedsExactlyOneReviewsRefToATask() throws IOException {
-            var report = report("approved");
+            var report = report("changes-requested");
             ok("at-review", "submit", report, "--revision", "1");
             ok("at-review", "rework", report, "--revision", "2");
 
@@ -559,7 +599,7 @@ class ReviewCliTest {
 
         @Test
         void ofTwoOpenReportsForATaskTheNewerIsAnError() {
-            var first = report("approved");
+            var first = report("changes-requested");
             var second = genericReport(T13);
 
             assertEquals(List.of(), lint("at-review", first));

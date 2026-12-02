@@ -565,7 +565,9 @@ paths:
       description: |
         Writes a reviews ref to the Task, pinned at the revision it read, and the verdict; the title defaults to
         "Review of <Handle>".
-        The body is the review-report skeleton with {{.title}} filled in; edit the draft in the file, then revise it.
+        The body is the review-report skeleton with {{.title}} filled in; with the verdict approved it is the
+        review-report.approved skeleton, pre-filled as an approval (the Summary says all is accepted, no Findings).
+        The report is a draft either way: edit it in the file, the verdict too, then revise it.
         Asks at-task for the Task first: refused (exit 5) unless it is in-review, and (exit 4) when it already has
         a Review Report in draft or review, which the message names. A ref to a Document missing from the store or
         a break of the type's schema is rejected (exit 5). Nothing is written then.
@@ -642,11 +644,13 @@ paths:
         Asks at-task first whether the Task of the report's one reviews ref is in-review (exit 5 otherwise, nothing
         written), and whether that ref's Pin is the Task's revision: without a Pin it is refused (exit 5), with
         another one it is a conflict (exit 4, with pinned and current; at-task show lists the History since), nothing
-        written either way; the message says how to renew the Pin in the report's status. A draft is then submitted
-        (draft to review, refused on lint errors), a report in review or approved only linked, through at-task review
-        submit, called in-process with the report's revision after the submit. A superseded one is refused
-        (exit 5), naming its successor. Not atomic: when at-task refuses, its exit code is kept and the report
-        stays in review; submit it again to link it. Fails with exit 4 on a stale revision; a type outside its
+        written either way; the message says how to renew the Pin in the report's status. A draft whose verdict is
+        approved at this point is then approved (draft to approved, recorded in approved as by approve), any other
+        draft submitted (draft to review), both refused on lint errors; a report in review or approved is only
+        linked. The link is at-task review submit, called in-process with the report's revision after that write, so
+        an approving draft makes the Task done in this one command. A superseded one is refused (exit 5), naming its
+        successor. Not atomic: when at-task refuses, its exit code is kept and the report stays in review or
+        approved; submit it again to link it. Fails with exit 4 on a stale revision; a type outside its
         subset is refused (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Document'
