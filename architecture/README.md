@@ -70,7 +70,7 @@ agent-tools/
 
 | Tool | Executable | Job | Phase |
 |---|---|---|---|
-| task | `at-task` | Tasks and Groups (create, disable/enable, delete), dependencies, input/output document checks, Blockers, Reviews, progress, `resolve` (refs from other Tools) | P1 |
+| task | `at-task` | Tasks and Groups (create, disable/enable, delete), dependencies, input/output document checks, Blockers, Reviews, progress, `resolve` (refs from other Tools); drafts (`create --draft`, `redo --to`, `reopen-to`), `approve` and the `waiting-for-human` list of `next` (P3) | P1 |
 | template | `at-template` | Prompt Templates: `render` into Prompts, `which` explains the template lookup, `lint` checks them | P1 |
 | doc | `at-doc` | Writing every Document of the store (`create`, `revise`, lifecycle, `reanchor`, `import`), plus store-wide reading and checking: `find`/`show`/`list` by any frontmatter field, link and evidence, `lint`/`validate`/`schema`, `reindex`, `graph`, `resolve` (refs from other Tools); the Agents' Executable | P2 |
 | | `at-spec` | Frontend for humans: writing specs and ADRs: `create`, `revise`, lifecycle (`submit`, `approve`, `rework`, `supersede`), `reanchor`, `import`; `show`/`list`/`lint` of its own types | P2 |

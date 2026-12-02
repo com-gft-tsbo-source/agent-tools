@@ -154,21 +154,56 @@ final class Transitions {
         return Optional.empty();
     }
 
-    private static Result nothingReady(PlannedOrder order) {
-        var inReview = order.tasks().stream().filter(t -> t.state() == TaskState.IN_REVIEW).toList();
-        var waiting = order.tasks().stream().filter(t -> t.state() == TaskState.OPEN && !t.callable()).toList();
+    /**
+     * Nothing is Ready: exit 11 once no draft, Task awaiting approval, in review or open is left, else exit 10 with
+     * what waits for a human (Drafts and Consult Levels item 14, Detailing T-0069 item 4).
+     */
+    private Result nothingReady(PlannedOrder order) {
         // A Loop in progress waits for its instances, which are listed themselves.
-        if (inReview.isEmpty() && waiting.isEmpty()) {
+        boolean left = order.tasks().stream().anyMatch(t -> switch (t.state()) {
+            case DRAFT, AWAITING_APPROVAL, IN_REVIEW -> true;
+            case OPEN -> !t.callable();
+            default -> false;
+        });
+        if (!left) {
             return Result.stopped(StopReason.DONE, Map.of());
         }
         var data = new LinkedHashMap<String, Object>();
-        data.put("in-review", handles(inReview));
-        data.put("waiting", handles(waiting));
+        data.put("waiting-for-human", waitingForHuman(order));
         var disabled = order.groups().stream().filter(Entry::disabled).toList();
         if (!disabled.isEmpty()) {
             data.put("disabled-groups", handles(disabled));
         }
         return Result.stopped(StopReason.WAITING_FOR_HUMAN, data);
+    }
+
+    /**
+     * One entry per Task a human can act on, in Planned Order: {@code {task, kind, reason}}. A draft whose
+     * predecessors are not done is left out, since no human can act on it yet. The kind {@code blocked} does not
+     * occur until the two-phase stop (T-0073): an open Blocker stops the line before.
+     */
+    private List<Map<String, Object>> waitingForHuman(PlannedOrder order) {
+        var byId = context.byIdOrHandle(context.entries());
+        var waiting = new ArrayList<Map<String, Object>>();
+        for (var t : order.tasks()) {
+            String reason;
+            if (!t.openBlockers().isEmpty()) {
+                reason = String.valueOf(t.openBlockers().get(0).get("question"));
+                waiting.add(Entry.ordered("task", t.handle().toString(), "kind", "blocked", "reason", reason));
+                continue;
+            }
+            reason = switch (t.state()) {
+                case DRAFT -> TaskReadiness.dependencies(order).open(t, byId).isEmpty()
+                        ? "a draft without a Preflight: detail it, then release it with approve" : null;
+                case AWAITING_APPROVAL -> "its Preflight changed it: approve it";
+                case IN_REVIEW -> "waits for its review";
+                default -> null;
+            };
+            if (reason != null) {
+                waiting.add(Entry.ordered("task", t.handle().toString(), "kind", t.status(), "reason", reason));
+            }
+        }
+        return waiting;
     }
 
     /** What next and ready hand out: open Tasks; Sets, Loops and Update Tasks are handled by advance. */
@@ -498,8 +533,15 @@ final class Transitions {
                     + "', not approved or changes-requested."));
         }
         long rework = t.counter("rework") + 1;
-        return change(t, t.revision(), Operations.REVIEW_SUBMIT, "changes requested in " + report.handle(), f -> {
-            f.put("status", TaskState.OPEN.text());
+        // reopen-to: draft sends the Task back to be detailed again (Drafts and Consult Levels item 6).
+        boolean toDraft = "draft".equals(report.reopenTo());
+        String history = "changes requested in " + report.handle() + (toDraft ? "; back to draft" : "");
+        return change(t, t.revision(), Operations.REVIEW_SUBMIT, history, f -> {
+            if (toDraft) {
+                toDraft(f);
+            } else {
+                f.put("status", TaskState.OPEN.text());
+            }
             f.put("rework", rework);
             f.remove("agent-approval");
             var inputs = new ArrayList<Object>(Entry.maps(f.get("inputs")).stream()
@@ -510,6 +552,30 @@ final class Transitions {
                 f.put("blockers", withBlocker(Entry.maps(f.get("blockers")), "at-task",
                         "Changes were requested " + rework + " times; decide how to go on."));
             }
+        });
+    }
+
+    /** Every move into {@code draft} sets {@code stage: preflight} (Detailing T-0069 item 2). */
+    static void toDraft(Map<String, Object> fm) {
+        fm.put("status", TaskState.DRAFT.text());
+        fm.put("stage", "preflight");
+    }
+
+    /**
+     * The human's {@code approve}: confirms a Task awaiting approval after its Preflight, or releases a draft without
+     * a Preflight, which before T-0070 is every draft; either goes to {@code open} with {@code stage: execute}
+     * (Drafts and Consult Levels item 2, The Preflight in P3 item 3).
+     */
+    Map<String, Object> approve(String ref, long revision) {
+        var t = context.task(ref);
+        Revisions.require(t.handle(), t.revision(), revision);
+        if (t.state() != TaskState.AWAITING_APPROVAL && t.state() != TaskState.DRAFT) {
+            throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + "; approve releases a draft "
+                    + "or confirms a Task awaiting approval."));
+        }
+        return change(t, revision, Operations.APPROVE, "approved", fm -> {
+            fm.put("status", TaskState.OPEN.text());
+            fm.put("stage", "execute");
         });
     }
 

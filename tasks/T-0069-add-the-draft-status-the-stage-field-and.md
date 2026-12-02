@@ -3,10 +3,10 @@ id: T-01M8S4BCAE4BWZCGY1B28AGWSG
 handle: T-0069
 type: task
 title: Add the draft status, the stage field and approve to at-task
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-12-01T15:42:37.933120200Z
-updated: 2026-12-02T13:36:40.627806600Z
+updated: 2026-12-02T13:59:54.920347300Z
 author: agent:meta
 refs:
   - id: T-01M8S4B7C7562EG9WSFV48GY6Z
@@ -59,3 +59,7 @@ Tests: CLI tests in a scratch Workspace of `create --draft` and its refusals, of
 
 - 2026-12-01T15:42:37.884080300Z r1 agent:meta — created
 - 2026-12-02T13:36:40.626785100Z r2 agent:meta update content {description, inputs, outputs} — updated
+- 2026-12-02T13:40:24.336961700Z r3 agent:coder [open → in-progress] start lifecycle — started
+- 2026-12-02T13:51:06.124855500Z agent:coder log lifecycle — Built status draft and awaiting-approval, field stage, approve, create --draft, update on drafts, redo --to, reopen-to (if/then in common's schema validation) and the waiting-for-human list; a type with statuses of its own no longer gets a content revision for status draft. DraftsCliTest and the new ReviewSubmit cases pass.
+- 2026-12-02T13:57:11.007083700Z r4 agent:coder [in-progress → in-review] finish lifecycle — finished: Built the draft model in at-task (draft, stage, awaiting-approval, approve, create --draft, redo --to, reopen-to, waiting-for-human, state order); reviewer, beyond the outputs: two changes in common (if/then in SchemaValidation and type schemas; DocumentType.hasLifecycle so a Task in draft gets no content revision or Pin), redo --to draft leaving an open entry untouched and accepting a Command Task, and the changed exit-10 data in TaskCliTest and GroupsCliTest.; waiting for review
+- 2026-12-02T13:59:54.920347300Z r5 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0069

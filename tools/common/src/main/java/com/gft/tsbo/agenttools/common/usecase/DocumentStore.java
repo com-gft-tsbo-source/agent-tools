@@ -183,12 +183,21 @@ public final class DocumentStore {
      * The revision of the Document's last content write; its {@code revision} when it has none yet (written before
      * content revisions), {@code null} for a Document without a lifecycle.
      */
-    private static Long contentRevision(Map<String, Object> fm) {
-        if (!Pins.hasContentRevision(fm)) {
+    private Long contentRevision(Map<String, Object> fm) {
+        if (!hasContentRevision(fm)) {
             return null;
         }
         var written = number(fm.get(Pins.CONTENT_REVISION));
         return written != null ? written : number(fm.get("revision"));
+    }
+
+    /** In a lifecycle status of a type that has the lifecycle ({@link DocumentType#hasLifecycle}). */
+    private boolean hasContentRevision(Map<String, Object> fm) {
+        return Pins.hasContentRevision(fm) && lifecycleType(String.valueOf(fm.get("type")));
+    }
+
+    private boolean lifecycleType(String type) {
+        return types.type(type).map(DocumentType::hasLifecycle).orElse(true);
     }
 
     private static Long number(Object value) {
@@ -615,7 +624,7 @@ public final class DocumentStore {
         putPresent(fm, "title", spec.title());
         putPresent(fm, "status", spec.status());
         fm.put("revision", 1L);
-        if (Pins.LIFECYCLE.contains(spec.status())) {
+        if (Pins.LIFECYCLE.contains(spec.status()) && lifecycleType(spec.type())) {
             fm.put(Pins.CONTENT_REVISION, 1L);
         }
         fm.put("created", spec.created() == null ? now : spec.created());
@@ -651,7 +660,7 @@ public final class DocumentStore {
         fm.put("handle", stored.entry().handle().toString());
         fm.put("revision", stored.revision() + 1);
         fm.put("updated", Timestamps.format(clock.instant()));
-        if (Pins.hasContentRevision(fm)) {
+        if (hasContentRevision(fm)) {
             boolean content = handEdit(stored).map(HandEdit::edited).orElse(true)
                     || changesContent(stored.document(), changed);
             fm = withContentRevision(fm, content ? stored.revision() + 1

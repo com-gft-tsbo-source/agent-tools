@@ -9,7 +9,14 @@
       "type": "string",
       "enum": ["approved", "changes-requested"],
       "description": "approved moves the Task to done; changes-requested reopens it with rework+1."
+    },
+    "reopen-to": {
+      "type": "string",
+      "enum": ["draft", "open"],
+      "description": "With verdict changes-requested only: where review submit sends the Task, open by default; draft sends it back to be detailed again."
     }
   },
-  "required": ["verdict"]
+  "required": ["verdict"],
+  "if": {"required": ["reopen-to"]},
+  "then": {"properties": {"verdict": {"enum": ["changes-requested"]}}}
 }

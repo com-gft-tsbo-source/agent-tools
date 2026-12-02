@@ -744,6 +744,21 @@ class DocumentStoreTest {
         }
 
         @Test
+        void aTypeWithStatusesOfItsOwnHasNoContentRevisionEvenInADraftAndIsNotStamped() throws IOException {
+            Files.writeString(installation.resolve("types/chore.schema.json"), """
+                    {"x-prefix": "CHORE", "x-owner": "at-notes",
+                     "properties": {"status": {"type": "string", "enum": ["draft", "open", "done"]}}}
+                    """);
+            var store = store();
+            var chore = store.create(new NewDocument("chore", "Sweep", "draft", "human:tester", null, List.of(),
+                    Map.of(), "Body.\n", workspace.root().resolve("notes")));
+            assertFalse(chore.document().frontmatter().containsKey("content-revision"));
+            assertEquals(null, store.resolve(List.of("CHORE-0001")).get(0).contentRevision());
+            var refs = refsOf(noteWithRefs(store, "Plan", List.of(ref("CHORE-0001", "depends-on"))));
+            assertFalse(refs.get(0).containsKey("revision"), refs.toString());
+        }
+
+        @Test
         void theContentRevisionRisesWithContentWritesAndNotWithTransitions() {
             var store = store();
             var created = createNote(store, "Note");

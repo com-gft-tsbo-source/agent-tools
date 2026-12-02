@@ -29,9 +29,12 @@ public final class SchemaTrees {
         var enumValues = list(s.get("enum"));
         var minItems = s.get("minItems") instanceof Number n ? Integer.valueOf(n.intValue()) : null;
         var anyOf = list(s.get("anyOf")).stream().map(SchemaTrees::toSchema).toList();
+        var ifSchema = s.get("if") instanceof Map<?, ?> ? toSchema(s.get("if")) : null;
+        var thenSchema = s.get("then") instanceof Map<?, ?> ? toSchema(s.get("then")) : null;
         return new Schema(type(s.get("type")), string(s.get("description")), properties, required, items,
                 enumValues, s.get("default"), string(s.get("x-cli-name")), Boolean.TRUE.equals(s.get("x-cli-map")),
-                string(s.get("format")), Boolean.FALSE.equals(s.get("additionalProperties")), minItems, anyOf);
+                string(s.get("format")), Boolean.FALSE.equals(s.get("additionalProperties")), minItems, anyOf,
+                ifSchema, thenSchema);
     }
 
     /** OpenAPI 3.1 and JSON Schema allow {@code type: [string, 'null']}; the first non-null type counts. */

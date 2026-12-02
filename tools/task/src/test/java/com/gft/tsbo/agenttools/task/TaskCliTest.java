@@ -196,6 +196,40 @@ class TaskCliTest {
         }
 
         @Test
+        void reopenToDraftSendsTheTaskBackToDraftWithRework() {
+            String report = report("T-0001", "review", "changes-requested\nreopen-to: draft", "");
+            assertEquals(0, submit(report).exit());
+            var task = json("show", "T-0001");
+            assertEquals("draft", task.get("status"));
+            assertEquals("preflight", task.get("stage"));
+            assertEquals(1L, task.get("rework"));
+            assertTrue(((List<?>) task.get("inputs")).contains(Map.of("name", "review", "id",
+                    "REVIEW-01JDXK3R5Q8MZ7T2V9W4C6B0R1", "min-status", "draft")), task.toString());
+            var history = (List<?>) task.get("history");
+            assertTrue(String.valueOf(history.get(history.size() - 1)).contains(
+                    "[in-review → draft] review submit lifecycle — changes requested in " + report
+                            + "; back to draft"), history.toString());
+        }
+
+        @Test
+        void reopenToOpenIsTheDefault() {
+            String report = report("T-0001", "review", "changes-requested\nreopen-to: open", "");
+            assertEquals(0, submit(report).exit());
+            var task = json("show", "T-0001");
+            assertEquals("open", task.get("status"));
+            assertFalse(task.containsKey("stage"));
+        }
+
+        @Test
+        void atDocRefusesReopenToBesideVerdictApproved() {
+            String report = report("T-0001", "review", "approved\nreopen-to: draft", "");
+            var run = doc.run("at-doc", "lint", report);
+            assertEquals(5, run.exit(), run.stdout());
+            assertTrue(run.stdout().contains("frontmatter.verdict must be one of [changes-requested], not approved."),
+                    run.stdout());
+        }
+
+        @Test
         void aStaleRevisionOfTheReportIsAConflict() {
             String report = report("T-0001", "review", "approved", "");
             var run = cli.run("at-task", "review", "submit", "T-0001", "--report", report, "--revision", "2");
@@ -509,7 +543,8 @@ class TaskCliTest {
             assertEquals("in-progress", first.get("status"));
             assertEquals("in-review", json("finish", "T-0001").get("status"));
             var waiting = stop(10, "next").get("data");
-            assertEquals(Map.of("in-review", List.of("T-0001"), "waiting", List.of("T-0002")), waiting);
+            assertEquals(Map.of("waiting-for-human", List.of(Map.of("task", "T-0001", "kind", "in-review",
+                    "reason", "waits for its review"))), waiting);
 
             review("REVIEW-0001", "N1", "T-0001", "changes-requested", "agent:reviewer");
             var reworked = json("review", "submit", "T-0001", "--report", "REVIEW-0001", "--revision", "1");

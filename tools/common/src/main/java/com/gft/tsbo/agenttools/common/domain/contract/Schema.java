@@ -21,10 +21,13 @@ import java.util.Map;
  * @param closed      {@code additionalProperties: false}: an object takes only the properties it declares
  * @param minItems    the {@code minItems} of an array, or {@code null}
  * @param anyOf       the {@code anyOf} schemas, of which a value must match at least one; empty when not given
+ * @param ifSchema    the {@code if} schema: a value matching it must also match {@code thenSchema}; or {@code null}
+ * @param thenSchema  the {@code then} schema, or {@code null}
  */
 public record Schema(String type, String description, Map<String, Schema> properties, List<String> required,
                      Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap,
-                     String format, boolean closed, Integer minItems, List<Schema> anyOf) {
+                     String format, boolean closed, Integer minItems, List<Schema> anyOf, Schema ifSchema,
+                     Schema thenSchema) {
 
     public Schema {
         properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
@@ -37,7 +40,7 @@ public record Schema(String type, String description, Map<String, Schema> proper
                   Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap,
                   String format, boolean closed) {
         this(type, description, properties, required, items, enumValues, defaultValue, cliName, cliMap, format,
-                closed, null, List.of());
+                closed, null, List.of(), null, null);
     }
 
     public Schema(String type, String description, Map<String, Schema> properties, List<String> required,

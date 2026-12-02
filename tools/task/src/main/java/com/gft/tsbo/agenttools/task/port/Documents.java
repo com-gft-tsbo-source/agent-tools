@@ -10,10 +10,14 @@ import java.util.Optional;
  */
 public interface Documents {
 
-    /** One Document as {@code at-doc find} lists it; absent fields are {@code null}, an absent revision 0. */
+    /**
+     * One Document as {@code at-doc find} lists it; absent fields are {@code null}, an absent revision 0.
+     *
+     * @param reopenTo a Review Report's {@code reopen-to}: where changes requested send the Task
+     */
     record Item(String id, String handle, String type, String title, String status, String path,
                 List<Map<String, Object>> refs, long revision, String author, String created, String verdict,
-                String kind) {
+                String kind, String reopenTo) {
 
         public Item {
             refs = refs == null ? List.of() : refs;

@@ -34,18 +34,34 @@ final class Redo {
     private record Plan(Set<Entry> reopen, Set<Entry> release, Set<Entry> cancel, Set<Entry> reset) {
     }
 
-    Map<String, Object> redo(String ref, String groupKey, List<String> statuses, boolean dryRun) {
+    /**
+     * @param to {@code draft} or {@code open} (the default): where the given entry goes (Drafts and Consult Levels
+     *           item 5); its dependants always go to {@code open}
+     */
+    Map<String, Object> redo(String ref, String groupKey, List<String> statuses, String to, boolean dryRun) {
         if ((ref == null) == (groupKey == null)) {
             throw ToolException.usage("Give a Task, Set or Loop, or --group, but not both.");
+        }
+        boolean toDraft = "draft".equals(to);
+        if (toDraft && groupKey != null) {
+            throw ToolException.usage("--to draft takes one Task with --entry, not --group.");
         }
         var wanted = statuses.isEmpty() ? DEFAULT_STATUSES : statuses;
         var order = context.order();
         var starts = new ArrayList<Entry>();
         String reason;
+        Entry drafted = null;
         if (ref != null) {
             var entry = context.entry(ref);
             if (!entry.isWork()) {
                 throw ToolException.usage(ref + " is a Group; redo it with --group " + entry.group() + ".");
+            }
+            if (toDraft && !entry.isTask()) {
+                throw ToolException.usage("--to draft takes a Task; " + entry.handle() + " is a "
+                        + (entry.isSet() ? Entry.SET : Entry.LOOP) + ".");
+            }
+            if (toDraft) {
+                drafted = entry;
             }
             starts.add(entry);
             reason = "redo " + entry.handle();
@@ -58,7 +74,7 @@ final class Redo {
         }
         var plan = plan(starts, order);
         if (!dryRun) {
-            apply(plan, reason);
+            apply(plan, reason, drafted);
         }
         var result = new LinkedHashMap<String, Object>();
         result.put("dry-run", dryRun);
@@ -155,7 +171,8 @@ final class Redo {
         }
     }
 
-    private void apply(Plan plan, String reason) {
+    /** @param drafted the entry {@code --to draft} sends to {@code draft}, or {@code null} */
+    private void apply(Plan plan, String reason, Entry drafted) {
         for (var e : plan.release()) {
             recovery.release(Operations.REDO, e.id(), null, "aborted", reason);
         }
@@ -173,8 +190,13 @@ final class Redo {
         }
         for (var e : plan.reopen()) {
             var current = context.entry(e.id());
+            boolean toDraft = drafted != null && drafted.id().equals(e.id());
             context.change(current, current.revision(), Operations.REDO, "reopened: " + reason, fm -> {
-                fm.put("status", TaskState.OPEN.text());
+                if (toDraft) {
+                    Transitions.toDraft(fm);
+                } else {
+                    fm.put("status", TaskState.OPEN.text());
+                }
                 fm.put("attempts", 0L);
                 fm.put("rework", 0L);
                 fm.remove("agent-approval");

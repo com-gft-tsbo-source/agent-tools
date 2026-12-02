@@ -20,6 +20,14 @@ paths:
         group defaults to the Default Group; fields the Task leaves out are taken from its Group's defaults.
         Templated fields are test-rendered; a missing variable is a usage error (exit 2). A dependency on a
         later Group, an unknown Task or a cycle is rejected (exit 5).
+        --draft creates the Task as a draft with stage preflight: not detailed enough to be executed yet, so
+        next never hands it out and its dependants wait; a human details it and releases it with approve. Only
+        a Task with a prompt is a draft; a Set, Loop, Command, callable or Update Task refuses it (exit 5).
+      parameters:
+        - name: draft
+          in: query
+          description: Create the Task as a draft.
+          schema: {type: boolean}
       requestBody:
         required: true
         content:
@@ -70,7 +78,7 @@ paths:
     patch:
       operationId: update
       tags: [at-task]
-      summary: Change descriptive fields (inputs and outputs only while open).
+      summary: Change descriptive fields (inputs and outputs only while open or a draft).
       description: State changes happen only through transitions; a status field is a usage error.
       parameters:
         - $ref: '#/components/parameters/Revision'
@@ -179,6 +187,9 @@ paths:
         Running Tasks are released (aborted) first. Redoing a Set or Loop cancels the Loops' instances and
         opens them again for a new production and expansion. Approved outputs stay frozen; the next finish
         produces superseding Documents. --dry-run lists the whole chain without changing anything.
+        --to draft sends the Task given with --entry back to draft with stage preflight, to be detailed again;
+        its dependants are reopened to open. It takes one Task: with --group, or on a Set or Loop, it is a
+        usage error (exit 2).
       parameters:
         - name: entry
           in: query
@@ -194,6 +205,10 @@ paths:
           schema:
             type: array
             items: {type: string, enum: [done, in-review]}
+        - name: to
+          in: query
+          description: Where the --entry Task goes; open by default.
+          schema: {type: string, enum: [draft, open]}
         - name: dry-run
           in: query
           description: Only list what would change.
@@ -330,6 +345,20 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/approval:
+    post:
+      operationId: approve
+      tags: [at-task]
+      summary: Release a draft, or confirm a Task awaiting approval; it becomes open with stage execute.
+      description: |
+        A human command. It confirms a Task whose Preflight changed it (awaiting-approval), or releases a draft
+        without a Preflight once a human has detailed it. Any other status is rejected (exit 5).
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
   /next:
     get:
       operationId: next
@@ -339,7 +368,10 @@ paths:
       summary: The first Ready Task in Planned Order.
       description: |
         Stops instead (one 'stopped' line): exit 10 when a Blocker is open or only human work remains,
-        exit 11 when nothing is left, exit 14 while a Task is in progress.
+        exit 11 when nothing is left (no draft, no Task awaiting approval, in review or open), exit 14 while a
+        Task is in progress. When only human work remains, waiting-for-human lists one {task, kind, reason}
+        per Task a human can act on, kind draft (one without a Preflight, whose predecessors are done),
+        awaiting-approval, in-review or blocked; disabled-groups names the disabled Groups.
       parameters:
         - name: claim
           in: query

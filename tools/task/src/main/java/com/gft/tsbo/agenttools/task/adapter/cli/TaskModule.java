@@ -68,7 +68,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     @Override
     public Map<String, OperationHandler> handlers() {
         var h = new LinkedHashMap<String, OperationHandler>();
-        h.put("create", ok((list, r) -> list.create(r.bodyObject())));
+        h.put("create", ok((list, r) -> list.create(r.bodyObject(), r.flag("draft"))));
         h.put("list", (r, c) -> taskList(c).list(r.strings("filter"), r.flag("all"), r.page()));
         h.put("show", (r, c) -> taskList(c).show(task(r)));
         h.put("update", ok((list, r) -> list.update(task(r), r.revision(), r.bodyObject())));
@@ -85,6 +85,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.string("review").orElseThrow(), r.string("reason").orElse(null))));
         h.put("review.submit", ok((list, r) -> list.submitReview(task(r), r.string("report").orElseThrow(),
                 r.revision())));
+        h.put("approve", ok((list, r) -> list.approve(task(r), r.revision())));
         h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null)));
         h.put("ready", (r, c) -> taskList(c).ready());
         h.put("group.create", ok((list, r) -> list.createGroup(r.bodyObject())));
@@ -110,7 +111,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
         h.put("recover", ok((list, r) -> list.recover()));
         h.put("redo", ok((list, r) -> list.redo(r.string("entry").orElse(null), r.string("group").orElse(null),
-                r.strings("status"), r.flag("dry-run"))));
+                r.strings("status"), r.string("to").orElse(null), r.flag("dry-run"))));
         return h;
     }
 

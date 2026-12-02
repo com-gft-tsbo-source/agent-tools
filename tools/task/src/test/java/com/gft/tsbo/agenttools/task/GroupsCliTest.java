@@ -293,10 +293,11 @@ class GroupsCliTest {
             var help = ok("list", "--help").stdout();
             assertTrue(help.contains("--filter <filter> ..."), help);
             assertTrue(help.contains("Virtual Fields: path (text), mtime (timestamp, = updated), ctime (timestamp,"
-                    + " = created), ftime (timestamp, file), description (text), state (waiting|ready|blocked|open|"
-                    + "in-progress|in-review|done|cancelled)."), help);
-            assertTrue(help.contains("task: "), help);
-            assertTrue(help.contains("status (open|in-progress|in-review|done|cancelled)"), help);
+                    + " = created), ftime (timestamp, file), description (text), state (draft|waiting|ready|blocked|"
+                    + "open|in-progress|awaiting-approval|in-review|done|cancelled)."), help);
+            assertTrue(help.contains("task: status (draft|open|in-progress|awaiting-approval|in-review|done|cancelled), "
+                    + "stage (preflight|execute)"), help);
+            assertTrue(help.contains("set: status (open|in-progress|in-review|done|cancelled)"), help);
             assertTrue(help.contains("loop: "), help);
             var groups = ok("group", "list", "--help").stdout();
             assertTrue(groups.contains("status (enabled|disabled)"), groups);

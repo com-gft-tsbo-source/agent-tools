@@ -211,6 +211,8 @@ public final class TypeRegistry {
         final String description;
         final Map<String, Object> properties = new LinkedHashMap<>();
         final Set<String> required = new LinkedHashSet<>();
+        /** The type file's {@code if} and {@code then}: a rule across its fields. */
+        final Map<String, Object> condition = new LinkedHashMap<>();
         final Map<String, RelDefinition> rels = new LinkedHashMap<>();
         final List<String> sources = new ArrayList<>();
         final Set<String> ownFields;
@@ -227,6 +229,10 @@ public final class TypeRegistry {
             list(common.get("required")).forEach(r -> required.add(String.valueOf(r)));
             properties.putAll(map(tree.get("properties")));
             list(tree.get("required")).forEach(r -> required.add(String.valueOf(r)));
+            if (tree.get("if") instanceof Map<?, ?> && tree.get("then") instanceof Map<?, ?>) {
+                condition.put("if", tree.get("if"));
+                condition.put("then", tree.get("then"));
+            }
             ownFields = Set.copyOf(properties.keySet());
             Object rawPrefix = tree.get("x-prefix");
             if (rawPrefix instanceof String p && Handle.isPrefix(p)) {
@@ -308,6 +314,7 @@ public final class TypeRegistry {
             }
             tree.put("properties", properties);
             tree.put("required", List.copyOf(required));
+            tree.putAll(condition);
             tree.put("additionalProperties", false);
             if (!rels.isEmpty()) {
                 var relTree = new LinkedHashMap<String, Object>();

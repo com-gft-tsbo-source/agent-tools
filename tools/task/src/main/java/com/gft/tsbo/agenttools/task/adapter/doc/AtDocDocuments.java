@@ -20,7 +20,7 @@ public final class AtDocDocuments implements Documents {
 
     static final String AT_DOC = "at-doc";
     static final Map<String, Object> FIND = Map.of("all", true,
-            "fields", "refs,revision,author,created,vars,verdict,kind");
+            "fields", "refs,revision,author,created,vars,verdict,kind,reopen-to");
 
     private final InvocationContext context;
     private List<Item> items;
@@ -80,7 +80,7 @@ public final class AtDocDocuments implements Documents {
             var item = new Item(string(d, "id"), string(d, "handle"), string(d, "type"), string(d, "title"),
                     string(d, "status"), string(d, "path"), Entry.maps(d.get("refs")),
                     d.get("revision") instanceof Number n ? n.longValue() : 0, string(d, "author"),
-                    string(d, "created"), string(d, "verdict"), string(d, "kind"));
+                    string(d, "created"), string(d, "verdict"), string(d, "kind"), string(d, "reopen-to"));
             items.add(item);
             byRef.put(item.id(), item);
             byRef.put(item.handle(), item);
