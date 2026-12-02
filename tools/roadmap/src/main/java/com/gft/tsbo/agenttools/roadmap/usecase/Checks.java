@@ -14,7 +14,8 @@ import java.util.Map;
 
 /**
  * {@code lint} of the roadmap store (Detailing the roadmap store item 18): the store's rules with the
- * {@link RoadmapPolicy}, refs across stores through their owners, and hand edits the Tool did not record.
+ * {@link RoadmapPolicy}, refs and a Detail ticket's Tasks across stores through their owners, and hand edits the Tool
+ * did not record.
  */
 public final class Checks {
 
@@ -60,6 +61,17 @@ public final class Checks {
     private List<DocumentIssue> issues(DocumentStore.Stored stored) {
         var handle = stored.entry().handle().toString();
         var issues = new ArrayList<>(store.lint(stored));
+        if (stored.document().frontmatter().get(RoadmapPolicy.TASKS) instanceof List<?> tasks && !tasks.isEmpty()) {
+            var refs = tasks.stream().map(String::valueOf).toList();
+            var answers = store.references().resolve(refs);
+            for (var ref : refs) {
+                var answer = answers.get(ref);
+                if (answer == null || answer.isMissing() || !"task".equals(answer.type())) {
+                    issues.add(DocumentIssue.error(handle, "tasks names " + ref + ", which is no Task in at-task's "
+                            + "store."));
+                }
+            }
+        }
         var edit = store.handEdit(stored).filter(HandEdit::edited);
         if (edit.isPresent() && !edit.get().toolFields().isEmpty()) {
             var fields = new ArrayList<String>();

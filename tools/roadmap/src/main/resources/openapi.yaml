@@ -41,12 +41,16 @@ paths:
       tags: [at-roadmap]
       x-agent: true
       x-cli-objects: true
-      summary: Show a Map with its Decisions so far and the tickets ruled out.
+      summary: Show a Map with its Decisions so far, its Details and the tickets ruled out.
       description: |
         The body as stored, with a generated "## Decisions so far" between Notes and Not yet specified (one line
         per resolved ticket of the Map: title, link, gist) and one line per out-of-scope ticket appended to Out of
-        scope (title, link, its gist or reason). Neither is stored. No list of tickets: use list --map. A ticket
-        is a usage error (exit 2) naming ticket show.
+        scope (title, link, its gist or reason). Detail tickets are in neither: a generated "## Details" after
+        Decisions so far lists them grouped by Task, one "- T-NNNN" line per Task in Handle order and under it one
+        "  - TICKET-NNNN [title](link): status" line per Detail ticket naming the Task, whatever its status; a
+        Detail ticket naming several Tasks appears under each. Without Detail tickets there is no Details section.
+        Nothing generated is stored. No list of tickets: use list --map. A ticket is a usage error (exit 2) naming
+        ticket show.
       parameters:
         - $ref: '#/components/parameters/Map'
       responses:
@@ -94,7 +98,7 @@ paths:
           schema: {type: string}
         - name: filter
           in: query
-          description: A Filter Expression over frontmatter and Virtual Fields (repeatable, combined with and), e.g. "kind = grilling and status = open".
+          description: A Filter Expression over frontmatter and Virtual Fields (repeatable, combined with and), e.g. "kind = grilling and status = open", or "tasks ~ T-0001" for the Detail tickets of a Task.
           x-cli-values: roadmap-filter
           schema:
             type: array
@@ -136,6 +140,12 @@ paths:
         by its tickets, so a ticket blocked by its own Map is one) is refused (exit 5). --ref refuses part-of and
         depends-on (exit 2). A ref to a draft Document gets a Pin as at-doc create gives it; a Pin whose target
         moved since is reported in stale-pins and does not stop the write.
+        A ticket of kind detail holds the decisions of one Detailing: it names the Tasks it details with --tasks
+        (required for detail, refused for the other kinds, exit 5), each resolved through at-task and recorded as
+        the Task's Handle (no Task or a missing one is exit 5, nothing written). Its driver is human. It never
+        amends (exit 5); --ref details=TICKET-NNNN points at the decision ticket whose implementation it pins
+        down, and only a Detail ticket details a ticket, never another Detail ticket (exit 5). A Detail ticket is
+        claimed and resolved like any other but stays off the frontier, next and Decisions so far.
       requestBody:
         required: true
         content:
@@ -160,7 +170,8 @@ paths:
         kept if free, else the next free one is taken and renumbered names the wished one. Relative links in a body
         are rebased from its source file to its new file; links between the batch's sources follow their files.
         Everything is checked before anything is written: the type's schema, the lint rules of at-roadmap as errors
-        (gist, reason, driver, the part-of ref, depends-on targets, the Map's sections, the Question), a part-of
+        (gist, reason, driver, the part-of ref, depends-on targets, the Detail rules, the Map's sections, the
+        Question), a part-of
         Map that is reached, and blocking edges that close a cycle over the batch and the store. Any violation is
         exit 5 with documents [{key, violations}], and nothing is written; dry-run checks and assigns Handles, and
         writes nothing.
@@ -182,17 +193,18 @@ paths:
       tags: [at-roadmap]
       x-agent: true
       x-cli-objects: true
-      summary: Show a ticket with its driver and the tickets amending it.
+      summary: Show a ticket with its driver and the tickets amending and detailing it.
       description: |
-        driver is the stored one of an errand, else derived from the kind (research agent, prototype and grilling
-        human). Each ticket with an amends ref to this one adds a "> Amended by [title](link)" line at the top of
-        the Resolution (else above the History), unless the body already links it in such a line; amended-by lists
-        their Handles. A Map is a usage error (exit 2) naming show.
+        driver is the stored one of an errand, else derived from the kind (research agent, prototype, grilling and
+        detail human). Each ticket with an amends ref to this one adds a "> Amended by [title](link)" line at the
+        top of the Resolution (else above the History), then each Detail ticket with a details ref to it a
+        "> Detailed by [title](link)" line, unless the body already links it in such a line; amended-by and
+        detailed-by list their Handles. A Map is a usage error (exit 2) naming show.
       parameters:
         - $ref: '#/components/parameters/Ticket'
       responses:
         '200':
-          description: '{handle, path, driver, amended-by, frontmatter, body}.'
+          description: '{handle, path, driver, amended-by, detailed-by, frontmatter, body}.'
           content:
             application/json:
               schema: {type: object}
@@ -200,15 +212,18 @@ paths:
     patch:
       operationId: ticket.update
       tags: [at-roadmap]
-      summary: Change a ticket's title, Question, Map, kind, driver, blocking edges or refs.
+      summary: Change a ticket's title, Question, Map, kind, driver, blocking edges, refs or Tasks.
       description: |
-        --title, --question, --map, --kind and --driver only while the ticket is open, --blocked-by and --ref while
-        it is open or claimed (else exit 5); a resolved, out-of-scope or withdrawn ticket is frozen (exit 5).
+        --title, --question, --map, --kind and --driver only while the ticket is open, --blocked-by, --ref and
+        --tasks while it is open or claimed (else exit 5); a resolved, out-of-scope or withdrawn ticket is frozen
+        (exit 5). --tasks replaces a Detail ticket's Tasks, checked as ticket create checks them; the kind detail
+        is not given here (exit 2), and a Detail ticket keeps its kind (exit 5).
         --blocked-by replaces the set of depends-on refs, --blocked-by "" clears it ("" beside a Handle is exit 2);
         --ref replaces the set of the other refs, keeping the Pin of a ref given again without one. A reached
         target Map is refused (exit 5); moving out of one is allowed. Changing the kind away from errand drops the
         driver. status and the fields at-roadmap keeps (run, lease-until, attempts, claimed, resolved, gist,
-        reason) are a usage error (exit 2). Cycles and targets as for ticket create; a stale revision is exit 4.
+        reason) are a usage error (exit 2). Cycles, targets and the Detail rules as for ticket create; a stale
+        revision is exit 4.
       parameters:
         - $ref: '#/components/parameters/Ticket'
         - $ref: '#/components/parameters/Revision'
@@ -274,7 +289,9 @@ paths:
         and an active Map whose pinned target moved since), body link names, and hand edits of Tool fields or of a
         frozen Map or ticket (errors). Errors: no gist from resolved on, no reason for out-of-scope and withdrawn,
         driver missing on an errand or given on another kind, a first ref that is not the only part-of ref, a
-        depends-on target that is no ticket or Map. Warnings: a Map body without Destination, Notes, Not yet
+        depends-on target that is no ticket or Map; a Detail ticket without tasks or with amends, tasks on another
+        kind, a details ref from a ticket that is no Detail ticket or to a Detail ticket, a Task in tasks that does
+        not resolve through at-task. Warnings: a Map body without Destination, Notes, Not yet
         specified or Out of scope, or storing Decisions so far; a ticket body without Question; an open ticket in a
         reached Map. With errors the report is still the response, in the requested format, with exit 5.
       parameters:
@@ -300,6 +317,7 @@ paths:
       x-cli-lines: tickets
       summary: The takeable tickets of a Map, or of every active Map, grouped per Map in creation order.
       description: |
+        A Detail ticket is never on the frontier and never stops it, whatever its status; it can still be claimed.
         A ticket is takeable when it is open, its Map is active and every depends-on target is closed: a ticket
         once resolved, out-of-scope or withdrawn, a Map once reached; a target not found stays open. Without a Map,
         every active Map in creation order, so a Map waiting for another is skipped only as far as its blocked
@@ -335,7 +353,7 @@ paths:
         - $ref: '#/components/parameters/Run'
       responses:
         '200':
-          description: '{handle, path, driver, amended-by, frontmatter, body}.'
+          description: '{handle, path, driver, amended-by, detailed-by, frontmatter, body}.'
           content:
             application/json:
               schema: {type: object}
@@ -349,7 +367,8 @@ paths:
         Expired Leases are released first. A ticket that is not takeable is refused (exit 5) with its reasons (not
         open, blocked and by which tickets, its Map reached). Given a Run, the Run holds one claimed ticket at a
         time, research tickets excepted: a second claim is a conflict (exit 4) naming the held ticket. The Lease
-        runs until now plus roadmap.lease-minutes.<kind> (grilling and prototype 240, research and errand 120).
+        runs until now plus roadmap.lease-minutes.<kind> (grilling, prototype and detail 240, research and errand
+        120). A Detail ticket is claimed like any other, though never on the frontier.
       parameters:
         - $ref: '#/components/parameters/Ticket'
         - $ref: '#/components/parameters/Revision'
@@ -366,6 +385,7 @@ paths:
         The Resolution becomes the ## Resolution section in front of the History, the gist the ticket's line in
         the Map's Decisions so far; each --ref is added to the refs (not part-of or depends-on, exit 2). The Lease
         ends. A ticket that is not claimed is refused (exit 5), one claimed by another Run is a conflict (exit 4).
+        The refs keep the Detail rules of ticket create (exit 5): no amends from a Detail ticket, details only from one.
         A human resolves by claiming first. resolve is the batch leaf operation, not this one.
       parameters:
         - $ref: '#/components/parameters/Ticket'
@@ -505,6 +525,8 @@ paths:
         The human's view; an Agent reads frontier. Each Map is a subgraph holding the Map as a hexagon and its
         tickets, styled by status (open, claimed, resolved, out-of-scope, withdrawn), frontier on the takeable ones
         and reached on a reached Map. depends-on edges are solid; amends and supersedes are dotted and labelled.
+        Detail tickets are left out unless --details: then each is a flag-shaped node, never frontier, with its
+        details edges dotted and labelled.
         A target not drawn is a stub, missing as well when it is not in the store. Styles are overridden per class
         by common.graph.styles.<class> in the config.
       parameters:
@@ -512,6 +534,10 @@ paths:
         - name: all
           in: query
           description: Also the reached Maps and the withdrawn tickets.
+          schema: {type: boolean}
+        - name: details
+          in: query
+          description: Also the Detail tickets and their details edges.
           schema: {type: boolean}
       responses:
         '200':
@@ -586,10 +612,14 @@ components:
       required: [map, kind, title, question]
       properties:
         map: {type: string, description: 'The active Map the ticket is part of, by Handle.'}
-        kind: {type: string, enum: [research, prototype, grilling, errand]}
+        kind: {type: string, enum: [research, prototype, grilling, errand, detail]}
         title: {type: string}
         question: {type: string, description: 'The text of ## Question.'}
         driver: {type: string, enum: [agent, human], description: 'Who drives an errand; only for errand.'}
+        tasks:
+          type: array
+          items: {type: string}
+          description: 'A Task the Detail ticket details, by Handle or Document ID; required for detail, refused for the other kinds.'
         blocked-by:
           type: array
           items: {type: string}
@@ -614,6 +644,10 @@ components:
           type: array
           items: {type: string}
           description: 'Replaces the other refs, as <rel>=<Handle>[@<revision>][:<name>]; not part-of or depends-on.'
+        tasks:
+          type: array
+          items: {type: string}
+          description: 'Replaces the Tasks of a Detail ticket, by Handle or Document ID.'
     Resolution:
       type: object
       additionalProperties: false

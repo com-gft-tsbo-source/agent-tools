@@ -3,10 +3,10 @@ id: T-01M8S4B9QFQ1GC0YPSYYN1EGG0
 handle: T-0068
 type: task
 title: Add the ticket kind detail to at-roadmap
-status: open
-revision: 2
+status: done
+revision: 5
 created: 2026-12-01T15:42:35.266817900Z
-updated: 2026-12-02T12:59:13.888529700Z
+updated: 2026-12-02T13:21:00.932543800Z
 author: agent:meta
 refs:
   - id: T-01M8S4B7C7562EG9WSFV48GY6Z
@@ -79,3 +79,9 @@ Build the kind `detail` of [An uninterrupted Task List](roadmap/ticket/TICKET-01
 
 - 2026-12-01T15:42:35.223578900Z r1 agent:meta — created
 - 2026-12-02T12:59:13.888529700Z r2 agent:meta update content {inputs, outputs, description} — updated
+- 2026-12-02T13:05:23.415854900Z r3 agent:coder [open → in-progress] start lifecycle — started
+- 2026-12-02T13:07:22.912555500Z agent:coder log lifecycle — Wrote DetailCliTest (create, update, filter, show, frontier, graph, lint) test-first
+- 2026-12-02T13:12:05.451462100Z agent:coder log lifecycle — Implemented kind detail: schema, contract, TicketKind, lease, Detail rules in RoadmapPolicy, tasks via Writes.tasks, frontier/state/graph exclusion, Details section, Detailed by, lint; roadmap tests green
+- 2026-12-02T13:15:41.562881700Z agent:coder log lifecycle — Docs updated (issue-tracker.md and copy, tools/CLAUDE.md); mvn verify green; md output of create, show, ticket show, frontier, list, graph --details, lint checked in a scratch Workspace with real at-task
+- 2026-12-02T13:15:43.895561000Z r4 agent:coder [in-progress → in-review] finish lifecycle — finished: Kind detail in at-roadmap: tasks resolved through at-task, Detail rules on create/update/resolve/lint/import, off frontier/next/list state, Details section per Task, Detailed by, graph --details; review RoadmapPolicy.detailProblems, Tickets.update, Maps.show, the flag shape for Detail nodes and that import-batch does not resolve tasks (only lint does).; waiting for review
+- 2026-12-02T13:21:00.931544000Z r5 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0068

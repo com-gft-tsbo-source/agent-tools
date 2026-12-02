@@ -216,6 +216,47 @@ public final class Writes {
         return out;
     }
 
+    /**
+     * The Tasks of {@code --tasks} by their Handles, resolved through their owner as refs are (An uninterrupted Task
+     * List item 4); a Document ID becomes the Task's Handle.
+     *
+     * @throws ToolException rejected (exit 5) for one that is no Task or does not resolve
+     */
+    List<String> tasks(List<String> given) {
+        var answers = store.references().resolve(given);
+        var problems = new ArrayList<String>();
+        var out = new ArrayList<String>();
+        for (var ref : given) {
+            var answer = answers.get(ref);
+            if (answer == null || answer.isMissing()) {
+                problems.add(ref + " is no Task in at-task's store");
+            } else if (!"task".equals(answer.type())) {
+                problems.add(ref + " is no Task but " + (answer.type().matches("[aeiou].*") ? "an " : "a ")
+                        + answer.type());
+            } else if (!out.contains(answer.handle())) {
+                out.add(answer.handle());
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new ToolException(Problem.rejected("The tasks do not resolve: " + String.join("; ", problems)
+                    + ". Nothing was written.").with("violations", problems));
+        }
+        return out;
+    }
+
+    /**
+     * @param what the ticket, named in the refusal
+     * @throws ToolException rejected (exit 5) naming the Detail rules the ticket's frontmatter would break
+     */
+    void refuseDetailProblems(String what, Map<String, Object> fm) {
+        var index = store.index();
+        var problems = RoadmapPolicy.detailProblems(fm, ref -> index.find(ref).map(Entry::frontmatter));
+        if (!problems.isEmpty()) {
+            throw new ToolException(Problem.rejected(what + " would break the rules of its type: "
+                    + String.join("; ", problems) + ". Nothing was written.").with("violations", problems));
+        }
+    }
+
     /** A ref as a write gives it to the store, {@code {id, rel}}. */
     static Map<String, Object> ref(Entry target, String rel) {
         var ref = new LinkedHashMap<String, Object>();

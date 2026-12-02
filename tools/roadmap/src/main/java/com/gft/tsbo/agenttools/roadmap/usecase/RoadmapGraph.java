@@ -21,7 +21,8 @@ import java.util.Set;
  * The roadmap graph ({@code at-roadmap graph}, The roadmap contract item 12; Detailing the roadmap scope commands
  * items 7 and 8), the human's view: one subgraph per Map holding the Map as a hexagon and its tickets by status,
  * {@code frontier} on the takeable ones; {@code depends-on} edges, and dotted {@code amends} and {@code supersedes}
- * edges labelled with the rel. A target not drawn is a stub labelled with its Handle, {@code missing} as well when
+ * edges labelled with the rel. Detail tickets only on request, as flags, with their dotted {@code details} edges
+ * (Detailing T-0068). A target not drawn is a stub labelled with its Handle, {@code missing} as well when
  * the store does not have it. Node keys are Document IDs for Documents in the store, else the ref's id.
  */
 public final class RoadmapGraph {
@@ -32,7 +33,7 @@ public final class RoadmapGraph {
      */
     public static final Map<String, String> CLASSES = Collections.unmodifiableMap(classes());
 
-    private static final Set<String> DOTTED = Set.of(RoadmapPolicy.AMENDS, "supersedes");
+    private static final Set<String> DOTTED = Set.of(RoadmapPolicy.AMENDS, "supersedes", RoadmapPolicy.DETAILS);
 
     private final DocumentStore store;
 
@@ -57,9 +58,10 @@ public final class RoadmapGraph {
      * {@code {mermaid}}: the Map, or every active Map without one, styled by {@code styles}.
      *
      * @param map a Map's Handle or Document ID, or {@code null}
-     * @param all also the reached Maps and the withdrawn tickets
+     * @param all     also the reached Maps and the withdrawn tickets
+     * @param details also the Detail tickets
      */
-    public Map<String, Object> graph(String map, boolean all, Map<String, String> styles) {
+    public Map<String, Object> graph(String map, boolean all, boolean details, Map<String, String> styles) {
         var index = store.index();
         var entries = List.copyOf(index.entries());
         var blocking = new Claims.Graph(entries);
@@ -85,12 +87,13 @@ public final class RoadmapGraph {
                     "reached".equals(m.frontmatter().get("status")) ? "reached" : null, key);
             for (var t : blocking.ticketsOf(m)) {
                 var status = String.valueOf(t.frontmatter().get("status"));
-                if (!all && RoadmapScope.HIDDEN.contains(status)) {
+                var detail = Claims.detail(t);
+                if (!all && RoadmapScope.HIDDEN.contains(status) || detail && !details) {
                     continue;
                 }
-                graph.node(t.id().toString(), t.handle() + ": " + t.frontmatter().get("title"), Shape.BOX,
-                        CLASSES.containsKey(status) ? status : null, key);
-                if (blocking.takeable(t)) {
+                graph.node(t.id().toString(), t.handle() + ": " + t.frontmatter().get("title"),
+                        detail ? Shape.ASYMMETRIC : Shape.BOX, CLASSES.containsKey(status) ? status : null, key);
+                if (!detail && blocking.takeable(t)) {
                     graph.addClass(t.id().toString(), "frontier");
                 }
                 drawn.add(t);

@@ -27,6 +27,8 @@ public final class RoadmapPolicy {
     public static final String PART_OF = "part-of";
     public static final String DEPENDS_ON = "depends-on";
     public static final String AMENDS = "amends";
+    public static final String DETAILS = "details";
+    public static final String TASKS = "tasks";
 
     /** The fields only at-roadmap changes: those the store writes, the Lease's and the Resolution's. */
     public static final List<String> TOOL_FIELDS = Stream.concat(StorePolicy.STORE_FIELDS.stream(),
@@ -43,6 +45,7 @@ public final class RoadmapPolicy {
     public static final String NOT_YET_SPECIFIED = "## Not yet specified";
     public static final String OUT_OF_SCOPE = "## Out of scope";
     public static final String DECISIONS = "## Decisions so far";
+    public static final String DETAILS_SECTION = "## Details";
     public static final String QUESTION = "## Question";
     public static final String RESOLUTION = "## Resolution";
 
@@ -98,6 +101,7 @@ public final class RoadmapPolicy {
         }
         TicketKind.driverProblem(fm.get("kind"), fm.get("driver"))
                 .ifPresent(p -> issues.add(DocumentIssue.error(handle, "driver: " + p + ".")));
+        detailProblems(fm, frontmatter).forEach(p -> issues.add(DocumentIssue.error(handle, p + ".")));
         var refs = refs(fm);
         long partOf = refs.stream().filter(r -> PART_OF.equals(r.get("rel"))).count();
         if (refs.isEmpty() || !PART_OF.equals(refs.get(0).get("rel")) || partOf != 1) {
@@ -125,6 +129,41 @@ public final class RoadmapPolicy {
                     + "; move it to an active Map or withdraw it."));
         }
         return issues;
+    }
+
+    /**
+     * What breaks the rules of Detail tickets (An uninterrupted Task List items 4 and 5): a Detail ticket names its
+     * Tasks and never amends; only a Detail ticket names Tasks or details a ticket, and never another Detail ticket.
+     *
+     * @param frontmatter the frontmatter of a ticket of the store by Handle or Document ID, for a details target
+     */
+    static List<String> detailProblems(Map<String, Object> fm,
+            Function<String, Optional<Map<String, Object>>> frontmatter) {
+        var problems = new ArrayList<String>();
+        boolean detail = TicketKind.DETAIL.equals(fm.get("kind"));
+        boolean tasks = fm.get(TASKS) instanceof List<?> list && !list.isEmpty();
+        if (detail && !tasks) {
+            problems.add("a Detail ticket names the Tasks it details (tasks)");
+        }
+        if (!detail && fm.containsKey(TASKS)) {
+            problems.add("only a Detail ticket names Tasks; a " + fm.get("kind") + " ticket has no tasks");
+        }
+        for (var ref : refs(fm)) {
+            if (detail && AMENDS.equals(ref.get("rel"))) {
+                problems.add("a Detail ticket never amends a decision (amends " + ref.get("id") + "); point at it "
+                        + "with details");
+            }
+            if (DETAILS.equals(ref.get("rel"))) {
+                if (!detail) {
+                    problems.add("only a Detail ticket details a ticket (details " + ref.get("id") + ")");
+                } else if (ref.get("id") instanceof String id && frontmatter.apply(id)
+                        .map(t -> TicketKind.DETAIL.equals(t.get("kind"))).orElse(false)) {
+                    problems.add("details " + (ref.get("handle") instanceof String h ? h : id)
+                            + ", a Detail ticket; details points at a decision ticket");
+                }
+            }
+        }
+        return problems;
     }
 
     private static boolean blank(Object value) {
