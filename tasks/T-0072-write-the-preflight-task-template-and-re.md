@@ -4,9 +4,9 @@ handle: T-0072
 type: task
 title: Write the preflight-task template and render it by state
 status: open
-revision: 1
+revision: 2
 created: 2026-12-01T15:44:12.991664300Z
-updated: 2026-12-01T15:44:12.991664300Z
+updated: 2026-12-02T14:19:47.069735500Z
 author: agent:meta
 refs:
   - id: T-01M8S4E6ASXJM6W9870AEQJ2TX
@@ -29,6 +29,8 @@ inputs:
     glob: roadmap/ticket/TICKET-0033-*.md
   - name: execute-template
     glob: prompts/work-on-task.md
+  - name: detailing-preflight
+    glob: roadmap/ticket/TICKET-0128-*.md
 outputs:
   - path: prompts/preflight-task.md
 rework: 0
@@ -46,3 +48,4 @@ Tests: rendering tests of `preflight-task` (Preflight Prompt with the Task's Pro
 ## History
 
 - 2026-12-01T15:44:12.946470900Z r1 agent:meta — created
+- 2026-12-02T14:19:47.068230400Z r2 agent:meta update content {inputs} — updated

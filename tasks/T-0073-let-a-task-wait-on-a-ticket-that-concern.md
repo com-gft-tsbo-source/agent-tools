@@ -4,9 +4,9 @@ handle: T-0073
 type: task
 title: Let a Task wait on a ticket that concerns it
 status: open
-revision: 2
+revision: 3
 created: 2026-12-01T15:44:16.088632400Z
-updated: 2026-12-02T13:36:48.211934100Z
+updated: 2026-12-02T14:19:54.272479400Z
 author: agent:meta
 refs:
   - id: T-01M8S4E95854PZPNZSMTSR8ARG
@@ -29,6 +29,8 @@ inputs:
     glob: roadmap/ticket/TICKET-0117-*.md
   - name: detailing-draft
     glob: roadmap/ticket/TICKET-0127-*.md
+  - name: detailing-preflight
+    glob: roadmap/ticket/TICKET-0128-*.md
 outputs:
   - path: prompts/preflight-task.md
 rework: 0
@@ -50,3 +52,4 @@ Tests: CLI tests in a scratch Workspace with a roadmap store: each of the three 
 
 - 2026-12-01T15:44:16.030610100Z r1 agent:meta — created
 - 2026-12-02T13:36:48.211934100Z r2 agent:meta update content {description, inputs} — updated
+- 2026-12-02T14:19:54.271302200Z r3 agent:meta update content {inputs} — updated
