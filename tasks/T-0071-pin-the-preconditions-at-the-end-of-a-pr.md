@@ -4,9 +4,9 @@ handle: T-0071
 type: task
 title: Pin the preconditions at the end of a Preflight
 status: open
-revision: 3
+revision: 4
 created: 2026-12-01T15:44:10.101509000Z
-updated: 2026-12-02T14:19:40.468256300Z
+updated: 2026-12-02T14:58:18.039988300Z
 author: agent:meta
 refs:
   - id: T-01M8S4B7C7562EG9WSFV48GY6Z
@@ -36,22 +36,35 @@ inputs:
     glob: roadmap/ticket/TICKET-0124-*.md
   - name: detailing-preflight
     glob: roadmap/ticket/TICKET-0128-*.md
+  - name: detailing-pin
+    glob: roadmap/ticket/TICKET-0129-*.md
 outputs:
   - path: types/task.schema.json
 rework: 0
 attempts: 0
 blockers: []
 ---
-Build the Preflight Pin of [Enforcing Preflight and ticket waits in at-task](roadmap/ticket/TICKET-0120-enforcing-preflight-and-ticket-waits-in.md) items 4, 5 and 7, in the form the Detailing ticket of P3 (input `detailing`) settles. It reads the marked History of T-0067.
+Build the Preflight Pin of [Enforcing Preflight and ticket waits in at-task](roadmap/ticket/TICKET-0120-enforcing-preflight-and-ticket-waits-in.md) items 4, 5 and 7, in the form the Detailing ticket of P3 (input `detailing`) item 4 settles, for the Tasks that [The Preflight in P3](roadmap/ticket/TICKET-0121-the-preflight-in-p3-existing-tasks-and-t.md) item 1 and [Detailing T-0070](roadmap/ticket/TICKET-0128-detailing-t-0070-the-preflight-block-and.md) give a Preflight (`Entry.hasPreflight()`). It builds on the structured History of T-0067 (`History.parsed`, `Entry.isContent()`, `History.since`; an unmarked entry counts as `content`), the `finishPreflight` of T-0070 (`Transitions.java`, whose javadoc already names T-0071) and the shared `References` of `common`. It pins the inputs only: the `awaits` tickets come with T-0073 ([Detailing T-0071](roadmap/ticket/TICKET-0129-detailing-t-0071-the-preflight-pin.md)).
 
-- **The field** `preflight-pin: {revision, refs: {<Handle>: <rev>}, matches: [<Handle>…]}`, written by the Tool at the end of a Preflight Run (the `finish` of T-0070) and printed by `show`. `revision` is the Task's own revision, `refs` the revisions of the input Documents and tickets the Task names by Handle or matches by glob, `matches` the Documents and tickets the input globs matched. Globs that match plain files are ignored. Changes the Preflight made through `refine` lie within its own Pin.
-- **Stale**: a newer revision of the Task or of a pinned Document or ticket counts only if a History entry written since the pinned revision is of class `content` (an unmarked entry counts as `content`); a new or vanished glob match counts always. A status change (`submit`, `approve`, `claim`, a `log` entry) never does. Read tickets through the shared ref resolution (`at-roadmap resolve`) and their History as `common` offers it.
-- **Where it is checked**: `next` and `start` check the Pin of an `open` Task that has a Preflight and move it to `draft` with `stage: preflight` when it is stale; such a Task without a Pin counts as stale (decision ticket on the Preflight in P3). An `update` of a precondition field (`description`, `inputs`, `outputs`, `depends-on`, `vars`, also through its Group's `vars` and `defaults` on `group update`) moves an `open` Task to `draft` at once. `in-progress`, `in-review` and `done` stay untouched.
+- **The field** `preflight-pin: {revision, refs: {<Handle>: <rev>}, matches: [<Handle>…]}`, a Tool field: written only by `finish` of a Preflight Run, in both of its endings (`open` with `stage: execute` and `awaiting-approval`); in the schema and in `STORE_FIELDS`; refused in the body of `update` and `refine` (exit 2, as `status` is); printed by `show` and JSON as stored, without a computed staleness. `revision` is the revision `finish` itself writes, so the `refine` entries of the Preflight lie within the Pin and a later `approve` (lifecycle) does not count. `redo`, `preflight` and a failed Execute Run leave the Pin as it is.
+- **What it pins**: in `refs`, the `revision` of each `id` input (Documents only, as today) and of each Document and ticket an input glob matches; in `matches`, the Handles of those glob matches. A matched file counts when it is an `.md` file whose frontmatter carries `id`, `handle` and `type` and its Handle resolves through `References` to a type owned by `at-doc` or `at-roadmap`; a plain file, a file without that frontmatter, an unknown type, a `missing` resolution and a matched Task are ignored. An `id` input stays a Document; a ticket enters the Pin only through a glob.
+- **Stale**, each change named in the form `T-0071 r5→r7 {inputs}`, `TICKET-0122 r3→r5`, `DOC-0004 r2→r4`, `new match TICKET-0130`, `vanished match TICKET-0128`, `no Pin`:
+  - the Task: a History entry after the pinned revision that is `content` and names a precondition field (`description`, `inputs`, `outputs`, `depends-on`, `vars`) or has no field list; a `refine` or `group update` entry always counts. An `update` of `title`, `labels`, `display`, `role`, `template`, `review` or `group` alone does not;
+  - a Document: its `content-revision` (from `resolve`, falling back to `revision`) is above the pinned revision. Documents write no History;
+  - a ticket: its `revision` (from `at-roadmap resolve` through `References`) moved, and its body (`at-roadmap show`, in-process) holds a `content` entry in `History.since(body, pinned)`; a moved ticket with only `lifecycle` entries (`claim`, `log`) is no change;
+  - the matches: a new or vanished match, and a pinned ref that no longer resolves;
+  - an `open` Task with a Preflight and no Pin (`no Pin`).
+- **`next`** checks the Pin of the one Task it would hand out, nothing else. When stale it moves the Task to `draft` with `stage: preflight` and hands it out in the same call as a Preflight; the response carries `stale: [<change>…]`.
+- **`start`** on an `open` Task with a Preflight checks the Pin; when stale it moves the Task to `draft` with `stage: preflight` (which raises its revision) and refuses with exit 4, naming the changes (`stale: [...]`) and telling the Agent to render the Prompt again.
+- **History of that move**: a new task operation `stale`, class `lifecycle`, transition `[open → draft]`, the changes as its message.
+- **`update`** of a precondition field moves an `open` or `awaiting-approval` Task that has a Preflight to `draft` with `stage: preflight` in the same write, its `update` line carrying the transition; a `draft` Task stays as it is; `in-progress`, `in-review` and `done` stay untouched, and so does a Task with `preflight: none`. **`group update`** does the same for each member it re-renders, in the write of its raise (`raise`/`raiseOnce` in `Planning.java`).
+- **`--format md`** of `next`, `start` and `show` lists the changes and the Pin.
 
-Tests: CLI tests in a scratch Workspace: a content change of the Task, of an input Document and of an input ticket makes the Pin stale, a lifecycle change does not; a new glob match does; an old unmarked History entry counts as content; `update` and `group update` move an open Task to draft; an open Task with a Preflight and no Pin goes to draft on `next`.
+Tests: CLI tests through CliHarness in a scratch Workspace with a doc and a roadmap store, next to `PreflightCliTest`: `finish` of a Preflight writes the Pin in both endings, with the Documents and tickets a glob matches and without plain files and Tasks; `update`/`refine` refuse the field; the Task's own content change makes the Pin stale, a relabel and an `approve` do not; a content change of an input Document (`revise`) does, a `submit`/`approve` of it does not; a `ticket update` or `ticket resolve` of a matched ticket does, a `claim` and a `log` do not; a ticket with an old unmarked History entry since the Pin counts as changed; a new and a vanished glob match do; `next` moves a stale Task to `draft`, hands it out as a Preflight and reports `stale`; `start` on a stale Task moves it and refuses with exit 4; an open Task with a Preflight and no Pin goes to `draft` on `next`; `update` and `group update` move an `open` and an `awaiting-approval` Task to `draft`, not a `draft`, `in-progress` or `preflight: none` Task; the `stale` History line.
 
 ## History
 
 - 2026-12-01T15:44:10.059580600Z r1 agent:meta — created
 - 2026-12-02T12:06:09.054639600Z r2 agent:meta — updated inputs
 - 2026-12-02T14:19:40.468256300Z r3 agent:meta update content {inputs} — updated
+- 2026-12-02T14:58:18.038984300Z r4 agent:meta update content {description, inputs, outputs} — updated
