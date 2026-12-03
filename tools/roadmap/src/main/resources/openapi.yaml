@@ -362,6 +362,7 @@ paths:
     post:
       operationId: claim
       tags: [at-roadmap]
+      x-agent: true
       summary: Claim a takeable ticket for a Run; it becomes claimed under a Lease of its kind's length.
       description: |
         Expired Leases are released first. A ticket that is not takeable is refused (exit 5) with its reasons (not
@@ -380,6 +381,7 @@ paths:
     post:
       operationId: ticket.resolve
       tags: [at-roadmap]
+      x-agent: true
       summary: Resolve a claimed ticket with its Resolution and gist; it is frozen afterwards.
       description: |
         The Resolution becomes the ## Resolution section in front of the History, the gist the ticket's line in
