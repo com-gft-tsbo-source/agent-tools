@@ -11,6 +11,7 @@ import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -331,7 +332,8 @@ final class Iteration {
             for (var id : created) {
                 var instance = context.entry(id);
                 context.change(instance, instance.revision(), Operations.FAIL, "cancelled: the expansion of "
-                        + loop.handle() + " failed", f -> f.put("status", TaskState.CANCELLED.text()), null, false);
+                        + loop.handle() + " failed", f -> TaskListContext.put(instance, f, TaskStatus.cancel()),
+                        null, false);
             }
             throw new Failure("expanding " + loop.handle() + " failed after " + created.size() + " instances: "
                     + e.getMessage());
@@ -414,9 +416,6 @@ final class Iteration {
         if (loop.fm().containsKey(Preflight.FIELD) && !Entry.SET.equals(type) && prompt) {
             fields.put(Preflight.FIELD, loop.fm().get(Preflight.FIELD));
         }
-        if (Entry.TASK.equals(type) && Preflight.has(type, fields)) {
-            fields.put("stage", Preflight.STAGE);
-        }
         fields.put("iteration", Entry.ordered("loop", loop.handle().toString(), "round", (long) roundIndex,
                 "vars", round));
         var refs = new ArrayList<Map<String, Object>>();
@@ -428,8 +427,8 @@ final class Iteration {
         String description = step.get("description") instanceof String d ? d : "";
         String body = History.append(description, context.now(), 1L, context.settings().author(), null,
                 Operations.CREATE, "created by expanding " + loop.handle() + ", round " + roundIndex);
-        var status = fields.containsKey("stage") ? TaskState.DRAFT : TaskState.OPEN;
-        var stored = context.tasks().create(new NewDocument(type, title, status.text(),
+        var status = TaskStatus.created(false, Entry.TASK.equals(type) && Preflight.has(type, fields));
+        var stored = context.tasks().create(new NewDocument(type, title, status.status().text(),
                 context.settings().author(), null, refs, fields, body, TaskList.directory(context.workspace())));
         return stored.entry().id().toString();
     }
@@ -449,8 +448,8 @@ final class Iteration {
         appendHistory(set, snapshot.summary() + " (Update Task " + task.handle() + ")");
         var current = context.entry(task.id());
         context.change(current, current.revision(), Operations.SNAPSHOT,
-                "updated " + set.handle() + ": snapshot " + snapshot.number(),
-                fm -> fm.put("status", TaskState.DONE.text()), null, false);
+                "updated " + set.handle() + ": snapshot " + snapshot.number(), fm -> TaskStatus.done().write(fm),
+                null, false);
     }
 
     private void appendHistory(Entry entry, String line) {

@@ -68,6 +68,16 @@ public record Entry(DocumentIndex.Entry index) {
         return TaskState.of(status());
     }
 
+    /** A Task's status and Stage as one value (see {@link TaskStatus}). */
+    public TaskStatus taskStatus() {
+        return TaskStatus.of(fm());
+    }
+
+    /** A Task's Stage as {@link TaskStatus} derives it; none where its status has none, and for any other entry. */
+    public Optional<String> stage() {
+        return isTask() ? Optional.ofNullable(taskStatus().stage()) : Optional.empty();
+    }
+
     public String title() {
         return String.valueOf(fm().get("title"));
     }

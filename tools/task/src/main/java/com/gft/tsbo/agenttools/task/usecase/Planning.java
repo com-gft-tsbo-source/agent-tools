@@ -21,6 +21,7 @@ import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
 import java.util.ArrayList;
@@ -113,9 +114,9 @@ final class Planning {
         }
         checkIteration(type, fields);
         preflightOnCreate(type, body, defaults, fields, omit);
-        if (draft || Entry.TASK.equals(type) && Preflight.has(type, fields)) {
+        var status = TaskStatus.created(draft, Entry.TASK.equals(type) && Preflight.has(type, fields));
+        if (status.status() == TaskState.DRAFT) {
             refuseDraft(type, fields);
-            fields.put("stage", Preflight.STAGE);
         }
         if (Entry.TASK.equals(type)) {
             fields.put("rework", 0L);
@@ -133,9 +134,8 @@ final class Planning {
         }
         String author = context.settings().author();
         String text = History.append(description, context.now(), 1L, author, null, Operations.CREATE, "created");
-        var status = fields.containsKey("stage") ? TaskState.DRAFT : TaskState.OPEN;
-        var stored = context.tasks().create(new NewDocument(type, String.valueOf(body.get("title")), status.text(),
-                author, null, refs, fields, text, TaskList.directory(context.workspace())));
+        var stored = context.tasks().create(new NewDocument(type, String.valueOf(body.get("title")),
+                status.status().text(), author, null, refs, fields, text, TaskList.directory(context.workspace())));
         return read.detail(stored.entry().id().toString());
     }
 
@@ -263,7 +263,7 @@ final class Planning {
         return change(e, revision, Operations.UPDATE, changed, "updated", fm -> {
             // A changed precondition needs a new Preflight (Enforcing Preflight and ticket waits in at-task item 7).
             if (precondition && Preflight.reopens(fm)) {
-                Transitions.toDraft(fm);
+                TaskStatus.writeDraft(fm);
             }
             changes.forEach((key, value) -> {
                 if (key.equals(Preflight.FIELD)) {
@@ -301,7 +301,7 @@ final class Planning {
         }
         fm.put(Preflight.FIELD, Preflight.merged(fm.get(Preflight.FIELD), value));
         if (TaskState.OPEN.text().equals(fm.get("status"))) {
-            Transitions.toDraft(fm);
+            TaskStatus.writeDraft(fm);
         }
     }
 
@@ -319,9 +319,9 @@ final class Planning {
             throw ToolException.usage("refine changes only " + REFINABLE + ", not " + foreign + ".");
         }
         var e = context.task(ref);
-        if (e.state() != TaskState.IN_PROGRESS || !Preflight.STAGE.equals(e.fm().get("stage"))) {
+        if (e.state() != TaskState.IN_PROGRESS || !Preflight.STAGE.equals(e.taskStatus().stage())) {
             throw new ToolException(Problem.rejected(e.handle() + " is " + e.status()
-                    + e.string("stage").map(s -> " (stage " + s + ")").orElse("")
+                    + e.stage().map(s -> " (stage " + s + ")").orElse("")
                     + "; refine changes a Task only during its Preflight Run."));
         }
         Revisions.require(e.handle(), e.revision(), revision);
@@ -357,7 +357,7 @@ final class Planning {
             throw new ToolException(Problem.rejected(e.handle() + " is done; it cannot be cancelled."));
         }
         return change(e, revision, Operations.CANCEL, List.of(), "cancelled" + (reason == null ? "" : ": " + reason),
-                fm -> fm.put("status", TaskState.CANCELLED.text()), null, false);
+                fm -> TaskListContext.put(e, fm, TaskStatus.cancel()), null, false);
     }
 
     Map<String, Object> createGroup(Map<String, Object> body) {
@@ -539,8 +539,11 @@ final class Planning {
             String to = null;
             if (Preflight.reopens(fm)) {
                 from = String.valueOf(fm.get("status"));
-                Transitions.toDraft(fm);
+                TaskStatus.writeDraft(fm);
                 to = String.valueOf(fm.get("status"));
+            }
+            if (current.isTask()) {
+                TaskStatus.settle(doc.frontmatter(), fm); // the final pass of edited, which this write does not use
             }
             return new Document(fm, History.append(doc.body(), context.now(), next,
                     context.settings().author(), null, from, to, Operations.GROUP_UPDATE, fields, history));

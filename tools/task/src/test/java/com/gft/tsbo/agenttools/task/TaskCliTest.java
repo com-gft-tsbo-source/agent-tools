@@ -201,7 +201,7 @@ class TaskCliTest {
             assertEquals(0, submit(report).exit());
             var task = json("show", "T-0001");
             assertEquals("draft", task.get("status"));
-            assertEquals("preflight", task.get("stage"));
+            assertFalse(task.containsKey("stage"), "a draft without a Preflight has no Stage");
             assertEquals(1L, task.get("rework"));
             assertTrue(((List<?>) task.get("inputs")).contains(Map.of("name", "review", "id",
                     "REVIEW-01JDXK3R5Q8MZ7T2V9W4C6B0R1", "min-status", "draft")), task.toString());
@@ -217,7 +217,7 @@ class TaskCliTest {
             assertEquals(0, submit(report).exit());
             var task = json("show", "T-0001");
             assertEquals("open", task.get("status"));
-            assertFalse(task.containsKey("stage"));
+            assertEquals("execute", task.get("stage"));
         }
 
         @Test

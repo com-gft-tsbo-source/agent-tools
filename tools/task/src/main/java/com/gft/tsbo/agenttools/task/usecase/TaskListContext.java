@@ -17,6 +17,7 @@ import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.port.Shell;
 import com.gft.tsbo.agenttools.task.port.Tickets;
@@ -227,11 +228,31 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
         return list;
     }
 
+    /**
+     * Writes a status that has no Stage: through {@link TaskStatus} for a Task, the status alone for a Set or Loop,
+     * which never gets a {@code stage}.
+     */
+    static void put(Entry e, Map<String, Object> fm, TaskStatus status) {
+        if (e.isTask()) {
+            status.write(fm);
+        } else {
+            fm.put("status", status.status().text());
+        }
+    }
+
+    /**
+     * The edit of a Task or Group with its History line. A Task's frontmatter passes {@link TaskStatus#settle} last,
+     * in the same write: it gives a claim or release of the Lease its Stage and repairs a file off the rule (Task
+     * status and Stage as one value items 1 and 3).
+     */
     UnaryOperator<Document> edited(Entry e, Operation operation, List<String> fields, String history,
             Consumer<Map<String, Object>> edit, String description, boolean testRender) {
         return doc -> {
             var fm = new LinkedHashMap<>(doc.frontmatter());
             edit.accept(fm);
+            if (e.isTask()) {
+                TaskStatus.settle(doc.frontmatter(), fm);
+            }
             String body = doc.body();
             if (description != null) {
                 body = History.withDescription(body, description);

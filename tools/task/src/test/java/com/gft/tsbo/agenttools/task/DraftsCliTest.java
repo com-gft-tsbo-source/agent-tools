@@ -83,6 +83,13 @@ class DraftsCliTest {
         }
     }
 
+    private String file(String handle) throws IOException {
+        try (var files = Files.list(ws.resolve("tasks"))) {
+            return Files.readString(files.filter(p -> p.getFileName().toString().startsWith(handle + "-"))
+                    .findFirst().orElseThrow());
+        }
+    }
+
     private List<String> lastHistory(String handle) {
         var history = (List<?>) json("show", handle).get("history");
         return List.of(String.valueOf(history.get(history.size() - 1)));
@@ -92,20 +99,22 @@ class DraftsCliTest {
     class CreateDraft {
 
         @Test
-        void aDraftIsCreatedWithStagePreflightAndDerivesStateDraft() {
+        void aDraftWithoutAPreflightHasNoStageAndDerivesStateDraft() throws IOException {
             var task = json("create", "--title", "Build", "--draft");
             assertEquals("draft", task.get("status"));
-            assertEquals("preflight", task.get("stage"));
+            assertFalse(task.containsKey("stage"));
+            assertFalse(file("T-0001").contains("stage:"), file("T-0001"));
             assertEquals("draft", task.get("state"));
             assertTrue(lastHistory("T-0001").get(0).contains("create content — created"), lastHistory("T-0001")
                     .toString());
         }
 
         @Test
-        void aTaskWithoutDraftHasNoStage() {
+        void anOpenTaskIsExecuteWithoutStoringIt() throws IOException {
             var task = json("create", "--title", "Build");
             assertEquals("open", task.get("status"));
-            assertFalse(task.containsKey("stage"));
+            assertEquals("execute", task.get("stage"));
+            assertFalse(file("T-0001").contains("stage:"), file("T-0001"));
         }
 
         @Test
@@ -229,7 +238,7 @@ class DraftsCliTest {
             assertEquals(List.of("T-0001", "T-0002"), result.get("reopened"));
             var first = json("show", "T-0001");
             assertEquals("draft", first.get("status"));
-            assertEquals("preflight", first.get("stage"));
+            assertFalse(first.containsKey("stage"), "a draft without a Preflight has no Stage");
             assertEquals("open", json("show", "T-0002").get("status"));
             assertTrue(lastHistory("T-0001").get(0).contains("[done → draft] redo lifecycle"),
                     lastHistory("T-0001").toString());

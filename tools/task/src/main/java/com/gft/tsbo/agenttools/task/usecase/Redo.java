@@ -9,6 +9,7 @@ import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -111,7 +112,7 @@ final class Redo {
         }
         String line = "preflight" + (reason == null ? "" : ": " + reason);
         if (t.state() == TaskState.OPEN) {
-            context.change(t, revision, Operations.PREFLIGHT, line, Transitions::toDraft, null, false);
+            context.change(t, revision, Operations.PREFLIGHT, line, TaskStatus::writeDraft, null, false);
         } else {
             apply(plan(List.of(t), context.order()), "preflight " + t.handle(), t, Operations.PREFLIGHT, line);
         }
@@ -216,12 +217,12 @@ final class Redo {
         for (var e : plan.cancel()) {
             var current = context.entry(e.id());
             context.change(current, current.revision(), Operations.REDO, "cancelled: " + reason,
-                    fm -> fm.put("status", TaskState.CANCELLED.text()), null, false);
+                    fm -> TaskListContext.put(current, fm, TaskStatus.cancel()), null, false);
         }
         for (var e : plan.reset()) {
             var current = context.entry(e.id());
             context.change(current, current.revision(), Operations.REDO, "reopened: " + reason, fm -> {
-                fm.put("status", TaskState.OPEN.text());
+                TaskListContext.put(current, fm, TaskStatus.reopen());
                 fm.put("attempts", 0L);
             }, null, false);
         }
@@ -231,12 +232,9 @@ final class Redo {
             context.change(current, current.revision(), toDraft ? draftedOp : Operations.REDO,
                     toDraft ? draftedLine : "reopened: " + reason, fm -> {
                 if (toDraft) {
-                    Transitions.toDraft(fm);
+                    TaskStatus.writeDraft(fm);
                 } else {
-                    fm.put("status", TaskState.OPEN.text());
-                    if (fm.containsKey("stage")) {
-                        fm.put("stage", Preflight.EXECUTE);
-                    }
+                    TaskListContext.put(current, fm, TaskStatus.reopen());
                 }
                 fm.put("attempts", 0L);
                 fm.put("rework", 0L);

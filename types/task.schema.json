@@ -15,7 +15,7 @@
     "stage": {
       "type": "string",
       "enum": ["preflight", "execute"],
-      "description": "The Stage that runs next; absent means execute. Every move into draft sets preflight, approve sets execute."
+      "description": "The Stage of a running Task, stored only while in-progress (execute without one). Every other status implies its Stage and stores none: a draft is the Preflight when the Task has one, otherwise none; open is Execute; awaiting-approval, in-review, done and cancelled have none. show, JSON, Filter Expressions and Print Templates give the Stage so derived; the next write removes a stored one the status implies or adds a missing one."
     },
     "preflight": {
       "$ref": "#/$defs/preflight",

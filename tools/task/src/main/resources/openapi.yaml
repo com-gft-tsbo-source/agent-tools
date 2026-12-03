@@ -20,14 +20,16 @@ paths:
         group defaults to the Default Group; fields the Task leaves out are taken from its Group's defaults.
         Templated fields are test-rendered; a missing variable is a usage error (exit 2). A dependency on a
         later Group, an unknown Task or a cycle is rejected (exit 5).
-        --draft creates the Task as a draft with stage preflight: not detailed enough to be executed yet, so
+        --draft creates the Task as a draft: not detailed enough to be executed yet, so
         next never hands it out and its dependants wait; a human details it and releases it with approve. Only
         a Task with a prompt is a draft; a Set, Loop, Command, callable or Update Task refuses it (exit 5).
         A Task with a preflight block, its own fields over a copy of its Group's defaults.preflight, is created
-        as a draft with stage preflight that next hands out for its Preflight Run; a Loop's block goes to its
+        as a draft that next hands out for its Preflight Run; a Loop's block goes to its
         Instance Tasks. A Set, Command, callable or Update Task refuses a block (exit 5), and a Command or Update
         Task takes none from its Group. --no-preflight, a human's only (exit 5 for an Agent), records
         preflight none over any block.
+        No status stores a stage but in-progress: a draft is the Preflight when the Task has one (otherwise it
+        has no Stage), open is Execute, awaiting-approval, in-review, done and cancelled have none.
       parameters:
         - name: draft
           in: query
@@ -54,8 +56,11 @@ paths:
       description: |
         Without --all, entries that are done or cancelled are left out; a --filter never brings them back.
         In --format md the column stages shows P for a Task with a Preflight, and status/state appends the
-        Stage while it is not Execute: draft/ready · preflight for a draft waiting for its Preflight Run,
-        in-progress · preflight while it runs.
+        Stage of the Task's current or next Run while it is not Execute: draft/ready · preflight for a draft
+        waiting for its Preflight Run, in-progress · preflight while it runs, open/ready · preflight for an open
+        Task whose preflight-pin is stale or missing, which next and start send to its Preflight.
+        stage, in JSON, --filter, --format fields and print, is the Stage the status implies and absent where it
+        has none; only in-progress stores it.
       parameters:
         - name: all
           in: query
@@ -94,11 +99,11 @@ paths:
       summary: Change descriptive fields (inputs and outputs only while open or a draft).
       description: |
         State changes happen only through transitions; a status field is a usage error. A preflight block is
-        merged field by field over the Task's and turns its Preflight on: an open Task becomes a draft with
-        stage preflight. --preflight none, a human's only (exit 5 for an Agent), omits it; a draft stays one
+        merged field by field over the Task's and turns its Preflight on: an open Task becomes a draft for
+        its Preflight. --preflight none, a human's only (exit 5 for an Agent), omits it; a draft stays one
         until a human releases it with approve. Both only while the Task is open or a draft (exit 5).
         A change of description, inputs, outputs, depends-on, awaits or vars sends an open or awaiting-approval
-        Task with a Preflight to draft with stage preflight in the same write. preflight-pin is at-task's
+        Task with a Preflight to draft in the same write. preflight-pin is at-task's
         (exit 2). awaits replaces the tickets the Task waits on; each must exist (exit 5).
       parameters:
         - $ref: '#/components/parameters/Revision'
@@ -160,8 +165,8 @@ paths:
       description: |
         Stop the line and busy apply to next and ready, which pick the Task; start claims the Task it is
         given (Parallel Mode starts the Tasks that ready returns).
-        An open Task with a Preflight whose preflight-pin is stale (or that has none) is sent to draft with
-        stage preflight instead, and start is refused (exit 4) with stale: [<change>…] and the new revision;
+        An open Task with a Preflight whose preflight-pin is stale (or that has none) is sent to draft for its
+        Preflight instead, and start is refused (exit 4) with stale: [<change>…] and the new revision;
         render its Prompt again, which is now the Preflight's. A Task that is not ready is refused (exit 5)
         with reasons, among them each unresolved ticket that concerns it: one it awaits, one an input glob
         matches, one an open Blocker names.
@@ -216,7 +221,8 @@ paths:
         Running Tasks are released (aborted) first. Redoing a Set or Loop cancels the Loops' instances and
         opens them again for a new production and expansion. Approved outputs stay frozen; the next finish
         produces superseding Documents. --dry-run lists the whole chain without changing anything.
-        --to draft sends the Task given with --entry back to draft with stage preflight, to be detailed again;
+        --to draft sends the Task given with --entry back to draft, to be detailed again (by its Preflight if it
+        has one);
         its dependants are reopened to open. It takes one Task: with --group, or on a Set or Loop, it is a
         usage error (exit 2).
       parameters:
@@ -276,7 +282,7 @@ paths:
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
-        changed it under approve human, otherwise to open with stage execute; attempts is reset. Either way it
+        changed it under approve human, otherwise to open for Execute; attempts is reset. Either way it
         writes preflight-pin {revision, refs, matches}: the revision it writes, the revisions of the input
         Documents and of the Documents and tickets the input globs match, by Handle, and those matches. A
         Preflight Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
@@ -383,7 +389,7 @@ paths:
     post:
       operationId: approve
       tags: [at-task]
-      summary: Release a draft, or confirm a Task awaiting approval; it becomes open with stage execute.
+      summary: Release a draft, or confirm a Task awaiting approval; it becomes open, for Execute.
       description: |
         A human command (exit 5 for an Agent). It confirms a Task whose Preflight changed it (awaiting-approval),
         or releases a draft without a Preflight once a human has detailed it. A draft with a Preflight passes
@@ -398,7 +404,7 @@ paths:
     post:
       operationId: preflight
       tags: [at-task]
-      summary: Run a Task's Preflight again; it becomes a draft with stage preflight.
+      summary: Run a Task's Preflight again; it becomes a draft for its Preflight.
       description: |
         A human command (exit 5 for an Agent), for an open or done Task with a Preflight, e.g. after its
         preconditions changed. A done Task's dependants are reopened as by redo, so they wait again. Without a
@@ -423,7 +429,7 @@ paths:
         Only while the Task is in-progress with stage preflight (exit 5 otherwise). awaits replaces the
         tickets the Task waits on; each must exist (exit 5). A refine that changes
         nothing writes nothing. A Task it changed under approve human waits for the human's approve after
-        finish; otherwise finish moves it to open with stage execute.
+        finish; otherwise finish moves it to open for Execute.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -455,7 +461,7 @@ paths:
         A Task is skipped while a ticket that concerns it is unresolved: one it awaits, one an input glob
         matches, one an open Blocker names; its dependants wait through depends-on.
         The Task to hand out, when open with a Preflight, has its preflight-pin checked: stale (or missing), it
-        goes to draft with stage preflight and is handed out for its Preflight, with stale: [<change>…]. A
+        goes to draft and is handed out for its Preflight, with stale: [<change>…]. A
         change is a precondition line of the Task's History since the Pin, a content change of a pinned Document
         or ticket, a new or vanished glob match, or no Pin; a status change is none.
       parameters:
@@ -541,7 +547,7 @@ paths:
         Every member Task whose rendered definition (vars, rendered fields, body) changes, whatever its status,
         gets its revision raised and the History entry "re-rendered by group update G-…"; a change of the Group's
         description alone raises none. A raised member with a Preflight that is open or awaiting approval goes
-        to draft with stage preflight. The members are raised before the Group is written. Refused (exit 2,
+        to draft. The members are raised before the Group is written. Refused (exit 2,
         unrenderable: [{handle, error}]) if a member that renders now would no longer render; nothing is written.
       parameters:
         - $ref: '#/components/parameters/Revision'

@@ -1,0 +1,240 @@
+package com.gft.tsbo.agenttools.task.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class TaskStatusTest {
+
+    private static final String PREFLIGHT = Preflight.STAGE;
+    private static final String EXECUTE = Preflight.EXECUTE;
+
+    /** A Task with a prompt, so with the default Preflight unless {@code preflight} is {@code false}. */
+    private static Map<String, Object> task(String status, String stage, boolean preflight) {
+        var fm = new LinkedHashMap<String, Object>();
+        fm.put("type", "task");
+        fm.put("status", status);
+        if (stage != null) {
+            fm.put(TaskStatus.FIELD, stage);
+        }
+        if (!preflight) {
+            fm.put(Preflight.FIELD, Preflight.NONE);
+        }
+        return fm;
+    }
+
+    private static Map<String, Object> task(String status, String stage) {
+        return task(status, stage, true);
+    }
+
+    private static TaskStatus value(TaskState status, String stage) {
+        return new TaskStatus(status, stage);
+    }
+
+    @Nested
+    class Reading {
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "preflight", "execute"})
+        void aDraftIsThePreflightWithOneAndNoStageWithout(String stored) {
+            String stage = stored.isEmpty() ? null : stored;
+            assertEquals(value(TaskState.DRAFT, PREFLIGHT), TaskStatus.of(task("draft", stage)));
+            assertEquals(value(TaskState.DRAFT, null), TaskStatus.of(task("draft", stage, false)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "preflight", "execute"})
+        void openIsExecuteWhateverIsStored(String stored) {
+            assertEquals(value(TaskState.OPEN, EXECUTE), TaskStatus.of(task("open", stored.isEmpty() ? null : stored)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"awaiting-approval", "in-review", "done", "cancelled"})
+        void theStatusesAfterHaveNoStageWhateverIsStored(String status) {
+            for (String stored : new String[] {null, PREFLIGHT, EXECUTE}) {
+                assertEquals(value(TaskState.of(status), null), TaskStatus.of(task(status, stored)));
+            }
+        }
+
+        @Test
+        void inProgressTakesTheStoredStageAndExecuteWithoutOne() {
+            assertEquals(value(TaskState.IN_PROGRESS, PREFLIGHT), TaskStatus.of(task("in-progress", PREFLIGHT)));
+            assertEquals(value(TaskState.IN_PROGRESS, EXECUTE), TaskStatus.of(task("in-progress", EXECUTE)));
+            assertEquals(value(TaskState.IN_PROGRESS, EXECUTE), TaskStatus.of(task("in-progress", null)));
+        }
+    }
+
+    @Nested
+    class Moves {
+
+        @Test
+        void aNewTaskIsADraftWhenAskedForOrWithAPreflight() {
+            assertEquals(value(TaskState.DRAFT, PREFLIGHT), TaskStatus.created(false, true));
+            assertEquals(value(TaskState.DRAFT, PREFLIGHT), TaskStatus.created(true, true));
+            assertEquals(value(TaskState.DRAFT, null), TaskStatus.created(true, false));
+            assertEquals(value(TaskState.OPEN, EXECUTE), TaskStatus.created(false, false));
+        }
+
+        @Test
+        void aStartClaimsTheStageItsStatusIsTheEntryOf() {
+            assertEquals(value(TaskState.IN_PROGRESS, PREFLIGHT), TaskStatus.toDraft(true).start());
+            assertEquals(value(TaskState.IN_PROGRESS, EXECUTE), TaskStatus.reopen().start());
+            assertThrows(IllegalStateException.class, () -> TaskStatus.toDraft(false).start());
+            assertThrows(IllegalStateException.class, () -> value(TaskState.DONE, null).start());
+        }
+
+        @Test
+        void backReturnsToTheEntryStatusOfTheStage() {
+            assertEquals(value(TaskState.DRAFT, PREFLIGHT), value(TaskState.IN_PROGRESS, PREFLIGHT).back());
+            assertEquals(value(TaskState.OPEN, EXECUTE), value(TaskState.IN_PROGRESS, EXECUTE).back());
+            assertThrows(IllegalStateException.class, () -> TaskStatus.reopen().back());
+        }
+
+        @Test
+        void approveOpensADraftOrATaskAwaitingApproval() {
+            assertEquals(TaskStatus.reopen(), TaskStatus.toDraft(false).approve());
+            assertEquals(TaskStatus.reopen(), value(TaskState.AWAITING_APPROVAL, null).approve());
+            assertThrows(IllegalStateException.class, () -> TaskStatus.reopen().approve());
+        }
+
+        @Test
+        void theEndOfAPreflightAwaitsApprovalOrOpens() {
+            var running = value(TaskState.IN_PROGRESS, PREFLIGHT);
+            assertEquals(value(TaskState.AWAITING_APPROVAL, null), running.endPreflight(true));
+            assertEquals(value(TaskState.OPEN, EXECUTE), running.endPreflight(false));
+            assertThrows(IllegalStateException.class, () -> value(TaskState.IN_PROGRESS, EXECUTE).endPreflight(false));
+        }
+
+        @Test
+        void finishEndsAnExecuteRunInReviewOrDone() {
+            var running = value(TaskState.IN_PROGRESS, EXECUTE);
+            assertEquals(value(TaskState.IN_REVIEW, null), running.finish(true));
+            assertEquals(value(TaskState.DONE, null), running.finish(false));
+            assertThrows(IllegalStateException.class, () -> value(TaskState.IN_PROGRESS, PREFLIGHT).finish(false));
+        }
+
+        @Test
+        void aReviewTakesADoneOrOpenTaskAndAcceptsItAsDone() {
+            assertEquals(value(TaskState.IN_REVIEW, null), value(TaskState.DONE, null).review());
+            assertEquals(value(TaskState.IN_REVIEW, null), TaskStatus.reopen().review());
+            assertEquals(value(TaskState.DONE, null), value(TaskState.IN_REVIEW, null).accept());
+            assertThrows(IllegalStateException.class, () -> value(TaskState.DONE, null).accept());
+        }
+
+        @Test
+        void reopenDoneAndCancelTakeAnyTask() {
+            assertEquals(value(TaskState.OPEN, EXECUTE), TaskStatus.reopen());
+            assertEquals(value(TaskState.DONE, null), TaskStatus.done());
+            assertEquals(value(TaskState.CANCELLED, null), TaskStatus.cancel());
+        }
+    }
+
+    @Nested
+    class Writing {
+
+        @Test
+        void onlyInProgressStoresTheStage() {
+            var fm = task("done", EXECUTE);
+            value(TaskState.IN_PROGRESS, PREFLIGHT).write(fm);
+            assertEquals("in-progress", fm.get("status"));
+            assertEquals(PREFLIGHT, fm.get(TaskStatus.FIELD));
+            for (var status : TaskState.values()) {
+                if (status == TaskState.IN_PROGRESS) {
+                    continue;
+                }
+                var written = task("in-progress", PREFLIGHT);
+                TaskStatus.of(task(status.text(), null)).write(written);
+                assertEquals(status.text(), written.get("status"));
+                assertFalse(written.containsKey(TaskStatus.FIELD), status.text());
+            }
+        }
+
+        @Test
+        void aMoveWritesTheValueItGivesAndWriteDraftLeavesNoStage() {
+            var fm = task("in-progress", PREFLIGHT);
+            TaskStatus.move(fm, s -> s.endPreflight(false));
+            assertEquals("open", fm.get("status"));
+            assertFalse(fm.containsKey(TaskStatus.FIELD));
+            TaskStatus.writeDraft(fm);
+            assertEquals("draft", fm.get("status"));
+            assertFalse(fm.containsKey(TaskStatus.FIELD));
+        }
+    }
+
+    @Nested
+    class TheFinalPass {
+
+        @Test
+        void aClaimStartsTheStageOfTheStatusItCameFrom() {
+            var fm = task("draft", null);
+            fm.put("status", "in-progress"); // what the Lease writes
+            TaskStatus.settle(task("draft", null), fm);
+            assertEquals(PREFLIGHT, fm.get(TaskStatus.FIELD));
+            fm = task("open", EXECUTE);
+            fm.put("status", "in-progress");
+            TaskStatus.settle(task("open", EXECUTE), fm);
+            assertEquals(EXECUTE, fm.get(TaskStatus.FIELD));
+        }
+
+        @Test
+        void aReleasedPreflightRunGoesBackToDraftAndAnExecuteRunStaysOpen() {
+            var fm = task("open", PREFLIGHT); // the Lease released it, the stored Stage left in place
+            TaskStatus.settle(task("in-progress", PREFLIGHT), fm);
+            assertEquals("draft", fm.get("status"));
+            assertFalse(fm.containsKey(TaskStatus.FIELD));
+            fm = task("open", EXECUTE);
+            TaskStatus.settle(task("in-progress", EXECUTE), fm);
+            assertEquals("open", fm.get("status"));
+            assertFalse(fm.containsKey(TaskStatus.FIELD));
+        }
+
+        @Test
+        void theEndOfAPreflightIsNoRelease() {
+            var fm = task("in-progress", PREFLIGHT);
+            TaskStatus.move(fm, s -> s.endPreflight(false));
+            TaskStatus.settle(task("in-progress", PREFLIGHT), fm);
+            assertEquals("open", fm.get("status"));
+        }
+
+        @Test
+        void anyOtherWriteRepairsAFileOffTheRule() {
+            var done = task("done", EXECUTE);
+            TaskStatus.settle(task("done", EXECUTE), done);
+            assertFalse(done.containsKey(TaskStatus.FIELD));
+            var draft = task("draft", PREFLIGHT, false);
+            TaskStatus.settle(task("draft", PREFLIGHT, false), draft);
+            assertFalse(draft.containsKey(TaskStatus.FIELD));
+            var legacyOpen = task("open", PREFLIGHT);
+            TaskStatus.settle(task("open", PREFLIGHT), legacyOpen);
+            assertEquals("open", legacyOpen.get("status"));
+            assertFalse(legacyOpen.containsKey(TaskStatus.FIELD));
+            var running = task("in-progress", null);
+            TaskStatus.settle(task("in-progress", null), running);
+            assertEquals(EXECUTE, running.get(TaskStatus.FIELD));
+        }
+    }
+
+    @Nested
+    class OffRule {
+
+        @Test
+        void aStoredStageTheStatusImpliesAndAMissingOneOnInProgressAreReported() {
+            assertTrue(TaskStatus.offRule(task("done", EXECUTE)).orElseThrow().contains("stage execute"));
+            assertTrue(TaskStatus.offRule(task("draft", PREFLIGHT)).isPresent());
+            assertTrue(TaskStatus.offRule(task("open", EXECUTE)).isPresent());
+            assertTrue(TaskStatus.offRule(task("in-progress", null)).orElseThrow().contains("without a stage"));
+            assertTrue(TaskStatus.offRule(task("in-progress", PREFLIGHT)).isEmpty());
+            assertTrue(TaskStatus.offRule(task("draft", null)).isEmpty());
+            assertNull(TaskStatus.of(task("cancelled", null)).stage());
+        }
+    }
+}
