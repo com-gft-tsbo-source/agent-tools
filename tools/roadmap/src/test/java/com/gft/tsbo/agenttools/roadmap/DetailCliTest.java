@@ -259,6 +259,13 @@ class DetailCliTest extends RoadmapFixture {
         }
 
         @Test
+        void refusesAnOpenGrillingTicket() throws IOException {
+            var handle = ticket(map, "grilling", "Open");
+
+            assertEquals(5, refused(handle + " is an open grilling ticket", handle, "--tasks", TASK));
+        }
+
+        @Test
         void refusesAnotherTargetThanDetail() throws IOException {
             var handle = resolvedGrilling("Detailing");
             var before = Files.readString(file(handle));
@@ -279,7 +286,7 @@ class DetailCliTest extends RoadmapFixture {
         void refusesALeftOverAmends() throws IOException {
             var handle = resolvedGrilling("Detailing", "--ref", "amends=" + old);
 
-            assertEquals(5, refused("never amends", handle, "--tasks", TASK));
+            assertEquals(5, refused("never amends a decision (amends " + old + ")", handle, "--tasks", TASK));
         }
 
         @Test

@@ -108,10 +108,26 @@ class TaskStatusCliTest {
             var lint = ok("lint");
 
             assertEquals(before, List.of(file("T-0001"), file("T-0002"), file("T-0003")));
-            assertTrue(lint.stdout().contains("stores stage execute, which its status done implies"), lint.stdout());
-            assertTrue(lint.stdout().contains("stores stage preflight, which its status draft implies"),
+            assertTrue(lint.stdout().contains("stores stage execute, which its status done does not carry; the next "
+                    + "write removes it."), lint.stdout());
+            assertTrue(lint.stdout().contains("stores stage preflight, which its status draft does not carry"),
                     lint.stdout());
             assertTrue(lint.stdout().contains("is in-progress without a stage"), lint.stdout());
+        }
+
+        @Test
+        void lintTellsAStageTheStatusImpliesFromOneItImpliesOtherwise() throws IOException {
+            ok("create", "--title", "Open", "--no-preflight");
+            handEdit("T-0004", "(?m)^status: open$", "status: open\nstage: execute");
+            ok("create", "--title", "Contradicted", "--no-preflight");
+            handEdit("T-0005", "(?m)^status: open$", "status: open\nstage: preflight");
+
+            var lint = ok("lint");
+
+            assertTrue(lint.stdout().contains("stores stage execute, which its status open implies; the next write "
+                    + "removes it."), lint.stdout());
+            assertTrue(lint.stdout().contains("stores stage preflight, but its status open implies execute; the next "
+                    + "write removes it."), lint.stdout());
         }
 
         @Test

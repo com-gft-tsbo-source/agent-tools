@@ -150,20 +150,24 @@ public final class RoadmapPolicy {
         }
         for (var ref : refs(fm)) {
             if (detail && AMENDS.equals(ref.get("rel"))) {
-                problems.add("a Detail ticket never amends a decision (amends " + ref.get("id") + "); point at it "
+                problems.add("a Detail ticket never amends a decision (amends " + name(ref) + "); point at it "
                         + "with details");
             }
             if (DETAILS.equals(ref.get("rel"))) {
                 if (!detail) {
-                    problems.add("only a Detail ticket details a ticket (details " + ref.get("id") + ")");
+                    problems.add("only a Detail ticket details a ticket (details " + name(ref) + ")");
                 } else if (ref.get("id") instanceof String id && frontmatter.apply(id)
                         .map(t -> TicketKind.DETAIL.equals(t.get("kind"))).orElse(false)) {
-                    problems.add("details " + (ref.get("handle") instanceof String h ? h : id)
-                            + ", a Detail ticket; details points at a decision ticket");
+                    problems.add("details " + name(ref) + ", a Detail ticket; details points at a decision ticket");
                 }
             }
         }
         return problems;
+    }
+
+    /** A ref's target as a violation names it: its Handle when the ref has one, else its {@code id}. */
+    private static Object name(Map<String, Object> ref) {
+        return ref.get("handle") instanceof String h ? h : ref.get("id");
     }
 
     private static boolean blank(Object value) {

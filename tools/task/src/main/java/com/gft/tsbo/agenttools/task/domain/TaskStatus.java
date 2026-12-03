@@ -160,7 +160,10 @@ public record TaskStatus(TaskState status, String stage) {
         now.write(fm);
     }
 
-    /** What {@code lint} warns about: a stored {@code stage} the status implies, or none on {@code in-progress}. */
+    /**
+     * What {@code lint} warns about: a stored {@code stage} outside {@code in-progress}, worded by whether the status
+     * implies it, carries none or implies another; or none on {@code in-progress}.
+     */
     public static Optional<String> offRule(Map<String, Object> fm) {
         var value = of(fm);
         Object stored = fm.get(FIELD);
@@ -168,8 +171,19 @@ public record TaskStatus(TaskState status, String stage) {
             return stored == null ? Optional.of("is in-progress without a stage; it is read as execute, and the next "
                     + "write adds it.") : Optional.empty();
         }
-        return stored == null ? Optional.empty() : Optional.of("stores stage " + stored + ", which its status "
-                + value.status().text() + " implies; the next write removes it.");
+        if (stored == null) {
+            return Optional.empty();
+        }
+        var status = value.status().text();
+        String why;
+        if (value.stage() == null) {
+            why = "which its status " + status + " does not carry";
+        } else if (value.stage().equals(stored)) {
+            why = "which its status " + status + " implies";
+        } else {
+            why = "but its status " + status + " implies " + value.stage();
+        }
+        return Optional.of("stores stage " + stored + ", " + why + "; the next write removes it.");
     }
 
     private IllegalStateException illegal(String move) {
