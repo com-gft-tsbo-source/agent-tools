@@ -37,9 +37,9 @@ Decide none of them yourself.
 If you found nothing, record in one line what you checked, `at-task log {{ $task }} --message "Preflight: nothing
 found; checked <what>"`, and go on with step 4 without asking the human.
 
-Otherwise grill the human on your findings and on nothing else: follow the grilling skill
-(`agent-tools-core:grilling`) with {{ $task }} as its subject, purpose "preflight", and the Task's inputs and the
-code it touches as its frame. Ask nothing the inputs already decide. Record each settled point:
+Otherwise grill the human on your findings and on nothing else: call the Skill tool with
+`agent-tools-core:grilling` (not another plugin's grilling) and hand it {{ $task }} as its subject, purpose
+"preflight", and the Task's inputs and the code it touches as its frame. Ask nothing the inputs already decide. Record each settled point:
 
 - change the Task with `at-task refine {{ $task }} --revision <n> --body @<file>`, the body holding the changed
   `description`, `inputs`, `outputs`, `awaits` or `vars`; a description must not contain `{{ "{{" }}`;
