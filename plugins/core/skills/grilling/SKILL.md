@@ -45,12 +45,22 @@ Before the first round, read the subject (`at-roadmap ticket show` or `at-roadma
 
 Without a Handle, grill anywhere. With a Handle, the session needs an agent-tools Workspace (a directory with `.agent-tools/`) and the Tool that owns the subject, called from the `PATH` or the Workspace's `dist/bin`; if either is missing, say so and stop.
 
+## Levels
+
+A session with a subject proposes a level for each question; a session without a Handle proposes none. The level says where the decision belongs:
+
+- **Task**: it concerns one Task only and goes into that Task;
+- **detail**: it concerns several Tasks of the current Task List and goes into a Detail ticket those Tasks name as an input;
+- **decision**: it changes a decision, fills a gap in one or reaches beyond the current Task List (later phases, architecture) and goes into a decision ticket.
+
+Add the level in brackets after your recommended answer, `➡️ <your recommended answer> [detail]`, likewise `[Task]` or `[decision]`. The user confirms the level with the answer or corrects it; a corrected level counts like a corrected answer.
+
 ## Recording
 
 A ticket or a Map keeps the session in its History, so a broken-off session can resume from it. Tasks, Groups and Sets are grilled without recording; say so at the start.
 
 - **Resume**: before the first round, read the History. Take the decisions recorded there as settled and continue from the frontier they leave. A round that was asked but not answered is asked again.
-- **One entry per round**, as soon as the user has answered: `at-roadmap log <Handle> --message "Round N: Q1 <title> — <answer>; Q2 <title> — deferred; Parked: <point>"`. Each entry is a single line; `log` joins the lines of a message.
+- **One entry per round**, as soon as the user has answered: `at-roadmap log <Handle> --message "Round N: Q1 <title> [<level>] — <answer>; Q2 <title> — deferred; Parked: <point>"`, with the confirmed level after each answered question's title. Each entry is a single line; `log` joins the lines of a message.
 - **A closing entry** when the user confirms the shared understanding, repeating the parked points.
 - Pass `--run <Run>` only when the caller named a Run.
 - Set `AGENT_TOOLS_COMMON_AUTHOR` for every call to the author the caller handed over; without one, keep the session's; if none is set, use `agent:griller`.
@@ -65,3 +75,14 @@ When the user raises something beyond the subject or outside its frame, name it 
 - **drop it**.
 
 A remark that contradicts an approved decision (a closed ticket, an approved ADR) is named together with that decision and parked: changing it goes through a new ticket. Create no ticket or Task yourself.
+
+## Handing over
+
+Once the user confirms the shared understanding, end with a summary for the caller, the decisions grouped by their confirmed level:
+
+- **Task**: each decision with the Task it goes into;
+- **detail**: each decision with the Handles of the Tasks it affects;
+- **decision**: each decision with the tickets it amends or fills a gap in;
+- then the **parked points**.
+
+Create no ticket yourself: the caller (the Detail step, the Preflight, wayfinder) records them. It creates at most one Detail ticket per session, naming all affected Tasks in its `tasks`, and at most one decision ticket (kind `grilling`), split only when the user asks for it.
