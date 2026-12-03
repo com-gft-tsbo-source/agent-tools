@@ -266,6 +266,7 @@ public final class Imports {
         if ("resolved".equals(item.text("status")) && !fields.containsKey("resolved")) {
             fields.put("resolved", writes.now());
         }
+        tasks(item, fields);
         var body = RelativeLinks.relocate(item.text("body"), item.source.getParent(), item.target.getParent(),
                 moved);
         for (var entry : item.list("history")) {
@@ -290,6 +291,26 @@ public final class Imports {
         }
         return new NewDocument(item.type, item.text("title"), item.text("status"), writes.author(), null, item.refs,
                 fields, body, item.target.getParent());
+    }
+
+    /**
+     * The ticket's {@code tasks} by their Handles, resolved as {@code ticket create} resolves them (Detailing T-0068
+     * item 3); each one that does not resolve is a violation of the Document.
+     */
+    @SuppressWarnings("unchecked")
+    private void tasks(Item item, Map<String, Object> fields) {
+        if (!(fields.get(RoadmapPolicy.TASKS) instanceof List<?> given) || given.isEmpty()) {
+            return;
+        }
+        try {
+            fields.put(RoadmapPolicy.TASKS, writes.tasks(given.stream().map(String::valueOf).toList()));
+        } catch (ToolException e) {
+            if (e.problem().extensions().get("violations") instanceof List<?> violations) {
+                item.violations.addAll((List<String>) violations);
+            } else {
+                item.violations.add(e.problem().detail());
+            }
+        }
     }
 
     /** A date alone is the start of that day in UTC; {@code null} when the text is neither date nor instant. */

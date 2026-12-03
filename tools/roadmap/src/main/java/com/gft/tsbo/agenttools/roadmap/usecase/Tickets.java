@@ -222,7 +222,9 @@ public final class Tickets {
      */
     private static void requireMigration(String handle, Map<String, Object> fm, Map<String, Object> changes) {
         if (!"resolved".equals(fm.get("status")) || !"grilling".equals(fm.get("kind"))) {
-            throw new ToolException(Problem.rejected(handle + " is a " + fm.get("status") + " " + fm.get("kind")
+            var status = String.valueOf(fm.get("status"));
+            throw new ToolException(Problem.rejected(handle + " is " + (status.matches("[aeiou].*") ? "an " : "a ")
+                    + status + " " + fm.get("kind")
                     + " ticket; only a resolved grilling ticket becomes a Detail ticket through ticket update, a new "
                     + "one is created with ticket create. Nothing was written."));
         }

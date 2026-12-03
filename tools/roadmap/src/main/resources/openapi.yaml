@@ -691,7 +691,7 @@ components:
         status: {type: string, enum: [active, open, resolved, out-of-scope, withdrawn]}
         fields:
           type: object
-          description: 'Further frontmatter: kind and driver of a ticket, and gist, reason, resolved.'
+          description: 'Further frontmatter: kind and driver of a ticket, the tasks of a Detail ticket (Handles or Document IDs, resolved through at-task and stored by Handle; one that does not resolve refuses the batch), and gist, reason, resolved.'
         refs:
           type: array
           items:

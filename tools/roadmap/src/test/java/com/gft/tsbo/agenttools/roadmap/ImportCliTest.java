@@ -224,6 +224,14 @@ class ImportCliTest extends RoadmapFixture {
         }
 
         @Test
+        void storesATaskGivenByDocumentIdByItsHandle() throws IOException {
+            OtherOwnersModule.document(DetailCliTest.TASK, DetailCliTest.TASK_ID, "task", "open", 1);
+            imported(List.of(map(), ticket("t1", 1, "First", "open", Map.of("kind", "detail", "tasks",
+                    List.of(DetailCliTest.TASK_ID)), List.of(ref("part-of", "map")), null)));
+            assertEquals(List.of(DetailCliTest.TASK), frontmatter("TICKET-0001").get("tasks"));
+        }
+
+        @Test
         void writesNothingOnADryRun() throws IOException {
             var run = importing(example(), "--dry-run");
             assertEquals(0, run.exit(), run.stderr());
@@ -335,6 +343,17 @@ class ImportCliTest extends RoadmapFixture {
             var v = violations("t1", List.of(map(), grilling("t1", 1, "open", Map.of("run", "RUN-0001"),
                     List.of(ref("part-of", "map")))));
             assertTrue(names(v, "run"), v.toString());
+        }
+
+        @Test
+        void aDetailTicketNamingAnUnknownTask() throws IOException {
+            OtherOwnersModule.document(DetailCliTest.TASK, DetailCliTest.TASK_ID, "task", "open", 1);
+            var batch = List.of(map(), ticket("t1", 1, "First", "open", Map.of("kind", "detail", "tasks",
+                    List.of(DetailCliTest.TASK, "T-0099")), List.of(ref("part-of", "map")), null));
+            assertEquals(List.of("T-0099 is no Task in at-task's store"), violations("t1", batch));
+            var dry = importing(batch, "--dry-run");
+            assertEquals(5, dry.exit(), dry.stdout() + dry.stderr());
+            assertTrue(nothingWritten());
         }
 
         @Test
