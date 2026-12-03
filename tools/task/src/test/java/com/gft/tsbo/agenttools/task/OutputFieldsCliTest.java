@@ -31,13 +31,13 @@ class OutputFieldsCliTest {
     }
 
     private CliHarness.Run ok(String... args) {
-        var run = cli.run("at-task", args);
+        var run = cli.run("at-task", WithoutPreflight.args(args));
         assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         return run;
     }
 
     private String fails(int exit, String... args) {
-        var run = cli.run("at-task", args);
+        var run = cli.run("at-task", WithoutPreflight.args(args));
         assertEquals(exit, run.exit(), () -> run.stderr() + run.stdout());
         return run.stderr();
     }

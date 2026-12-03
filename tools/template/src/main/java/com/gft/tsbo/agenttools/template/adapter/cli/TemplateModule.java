@@ -50,8 +50,15 @@ public final class TemplateModule implements ToolModule {
                 "lint", this::lint);
     }
 
-    /** The template name, the placeholder values and, with {@code --task}, the Task's data. */
-    private record Call(String name, Map<String, String> fields, Input input) {
+    /**
+     * The template name, the placeholder values and, with {@code --task}, the Task's data; for a Preflight Prompt
+     * also the Execute Prompt it includes as {@code execute} (Detailing T-0072 item 1).
+     */
+    private record Call(String name, Map<String, String> fields, Input input, Included execute) {
+    }
+
+    /** The Execute template a Preflight Prompt includes, with its own placeholder values. */
+    private record Included(String name, Map<String, String> fields) {
     }
 
     private Call call(OperationRequest request, InvocationContext context) {
@@ -60,8 +67,13 @@ public final class TemplateModule implements ToolModule {
         Map<String, Object> data = new LinkedHashMap<>();
         Map<String, String> sources = new LinkedHashMap<>();
         var tasks = ServiceLoader.load(TaskPrompts.class).findFirst();
+        Included execute = null;
+        if (request.string("stage").isPresent() && request.string("task").isEmpty()) {
+            throw ToolException.usage("--stage chooses the Stage of a Task; give the Task with --task.");
+        }
         if (request.string("task").isPresent()) {
-            var prompt = taskPrompts().promptData(context, request.string("task").get());
+            var prompt = taskPrompts().promptData(context, request.string("task").get(),
+                    request.string("stage").orElse(null));
             data.putAll(prompt.data());
             sources.putAll(prompt.sources());
             fields.put("group", prompt.group());
@@ -70,6 +82,18 @@ public final class TemplateModule implements ToolModule {
             }
             if (name == null) {
                 name = prompt.template();
+            }
+            if (prompt.execute() != null) {
+                var executeFields = new HashMap<String, String>(fields);
+                executeFields.remove("role");
+                if (prompt.execute().role() != null) {
+                    executeFields.put("role", prompt.execute().role());
+                }
+                if (prompt.execute().template() == null) {
+                    throw ToolException.usage("The Task has no template for its Execute Prompt, which its "
+                            + "Preflight Prompt includes.");
+                }
+                execute = new Included(prompt.execute().template(), executeFields);
             }
         } else if (context.workspace().isPresent() && tasks.isPresent()) {
             var vars = tasks.get().workspaceVars(context);
@@ -110,7 +134,7 @@ public final class TemplateModule implements ToolModule {
         for (var assignment : request.parameter("set").map(v -> (List<?>) v).orElse(List.of())) {
             overridden.add(Overrides.set(data, String.valueOf(assignment)));
         }
-        return new Call(name, fields, new Input(data, sources, overridden));
+        return new Call(name, fields, new Input(data, sources, overridden), execute);
     }
 
     private static boolean fromStdin(OperationRequest request) {
@@ -120,9 +144,30 @@ public final class TemplateModule implements ToolModule {
     private Result render(OperationRequest request, InvocationContext context) {
         var call = call(request, context);
         var templates = templates(request, context);
+        var input = call.input();
+        if (call.execute() != null) {
+            input = withExecute(input, templates.render(call.execute().name(), call.execute().fields(),
+                    asExecute(input)).get("prompt"));
+        }
         return Result.ok(fromStdin(request)
-                ? templates.renderText(context.stdin(), call.fields(), call.input())
-                : templates.render(call.name(), call.fields(), call.input()));
+                ? templates.renderText(context.stdin(), call.fields(), input)
+                : templates.render(call.name(), call.fields(), input));
+    }
+
+    /** The data as the Execute Prompt sees it: {@code task.stage} is {@code execute}. */
+    private static Input asExecute(Input input) {
+        var data = new LinkedHashMap<String, Object>(input.data());
+        var task = new LinkedHashMap<String, Object>(map(data.get("task")));
+        task.put("stage", TaskPrompts.EXECUTE);
+        data.put("task", task);
+        return new Input(data, input.sources(), input.overridden());
+    }
+
+    /** The data of a Preflight Prompt: the Execute Prompt's text as {@code execute}. */
+    private static Input withExecute(Input input, Object prompt) {
+        var data = new LinkedHashMap<String, Object>(input.data());
+        data.put("execute", prompt);
+        return new Input(data, input.sources(), input.overridden());
     }
 
     private Result which(OperationRequest request, InvocationContext context) {

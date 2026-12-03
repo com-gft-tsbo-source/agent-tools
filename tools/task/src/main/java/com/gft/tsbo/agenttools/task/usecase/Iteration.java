@@ -409,12 +409,13 @@ final class Iteration {
             fields.put("rework", 0L);
         }
         // An Instance Task with a prompt, and a nested Loop, take the Loop's Preflight block (Detailing T-0070).
+        // Without one, an Instance Task with a prompt has the default (Detailing T-0072 item 4).
         boolean prompt = !fields.containsKey("command") && !fields.containsKey("update");
         if (loop.fm().containsKey(Preflight.FIELD) && !Entry.SET.equals(type) && prompt) {
             fields.put(Preflight.FIELD, loop.fm().get(Preflight.FIELD));
-            if (Entry.TASK.equals(type) && Preflight.has(fields)) {
-                fields.put("stage", Preflight.STAGE);
-            }
+        }
+        if (Entry.TASK.equals(type) && Preflight.has(type, fields)) {
+            fields.put("stage", Preflight.STAGE);
         }
         fields.put("iteration", Entry.ordered("loop", loop.handle().toString(), "round", (long) roundIndex,
                 "vars", round));

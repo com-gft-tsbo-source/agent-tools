@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
 public final class PromptTemplates {
 
     private static final Pattern COMMAND = Pattern.compile("\\b(at-[a-z][a-z0-9-]*)((?:[ \\t]+[a-z][a-z0-9.-]*)+)");
+    /** What starts a hand-off to the human: a code span holding the session's command prefix (Human hand-offs). */
+    private static final String HAND_OFF = "`! ";
     private static final Pattern PARTIAL = Pattern.compile("\\{\\{-?\\s*(?:template|block)\\s+\"([^\"]+)\"");
 
     /**
@@ -154,7 +156,8 @@ public final class PromptTemplates {
         if (parts.length > 1 && parts[0].equals("vars")) {
             return input.sources().getOrDefault(parts[1], "unknown");
         }
-        return parts[0].equals("task") || parts[0].equals("inputs") || parts[0].equals("group") ? "task" : "unknown";
+        return parts[0].equals("task") || parts[0].equals("inputs") || parts[0].equals("group")
+                || parts[0].equals("execute") ? "task" : "unknown";
     }
 
     private static Optional<Object> resolve(Map<String, Object> data, String path) {
@@ -249,7 +252,10 @@ public final class PromptTemplates {
         var used = new LinkedHashSet<String>();
         var commandMatcher = COMMAND.matcher(template.text());
         while (commandMatcher.find()) {
-            command(commandMatcher.group(1), commandMatcher.group(2)).ifPresent(used::add);
+            // A human command the Agent asks the human to run, `! at-task approve …`, is no use of it.
+            if (!template.text().startsWith(HAND_OFF, commandMatcher.start() - HAND_OFF.length())) {
+                command(commandMatcher.group(1), commandMatcher.group(2)).ifPresent(used::add);
+            }
         }
         for (var command : used) {
             if (!isAgentCommand(command)) {

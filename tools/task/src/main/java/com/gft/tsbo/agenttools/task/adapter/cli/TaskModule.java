@@ -130,8 +130,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     }
 
     @Override
-    public PromptData promptData(InvocationContext context, String task) {
-        return taskList(context).promptData(task);
+    public PromptData promptData(InvocationContext context, String task, String stage) {
+        return taskList(context).promptData(task, stage);
     }
 
     @Override

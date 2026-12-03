@@ -43,9 +43,23 @@ class TemplateCliTest {
     }
 
     private CliHarness.Run ok(CliHarness cli, String executable, String... args) {
-        var run = cli.run(executable, args);
+        var run = cli.run(executable, withoutPreflight(executable, args));
         assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         return run;
+    }
+
+    /**
+     * These tests render the Execute Prompt, so their Tasks have no Preflight (Detailing T-0072 item 4); a
+     * {@code create} of a Command Task stays as it is. {@link PreflightPromptCliTest} renders the Preflight Prompt.
+     */
+    private static String[] withoutPreflight(String executable, String... args) {
+        if (!"at-task".equals(executable) || args.length == 0 || !args[0].equals("create")
+                || List.of(args).stream().anyMatch(a -> a.contains("\"command\"") || a.equals("--command"))) {
+            return args;
+        }
+        var out = new java.util.ArrayList<>(List.of(args));
+        out.add("--no-preflight");
+        return out.toArray(String[]::new);
     }
 
     @Test
@@ -361,6 +375,30 @@ class TemplateCliTest {
         var issues = (List<?>) run.json();
         // role, kind, missing partial, human command; plus a warning for the unlisted Agent Command
         assertEquals(5, issues.size(), run.stdout());
+    }
+
+    /** A human command the Agent asks the human to run (Human hand-offs in Prompt Templates). */
+    @Test
+    void lintAcceptsAHumanCommandOnlyAsAHandOff() throws IOException {
+        Files.createDirectories(ws.resolve("prompts"));
+        Files.writeString(ws.resolve("prompts/hand-off.md"), """
+                ---
+                agent-commands: [at-task finish]
+                ---
+                Run `at-task finish T-0001`, then ask the human to run `! at-task approve T-0001 --revision 3`.""");
+        assertEquals(List.of(), ok(template, "at-template", "lint", "--dir", "prompts").json());
+
+        Files.writeString(ws.resolve("prompts/hand-off.md"), """
+                ---
+                agent-commands: [at-task finish]
+                ---
+                Run `at-task finish T-0001`, then `at-task approve T-0001 --revision 3` and ! at-task approve T-0001.""");
+        var run = template.run("at-template", "lint", "--dir", "prompts");
+        assertEquals(5, run.exit(), run.stdout());
+        var issues = (List<?>) run.json();
+        assertEquals(1, issues.size(), run.stdout());
+        assertTrue(issues.get(0).toString().contains("'at-task approve', which is a command for humans"),
+                run.stdout());
     }
 
     /** Templates named on the command line (Listing and linting by name). */

@@ -189,9 +189,13 @@ public final class TaskList {
 
     // --- views
 
-    /** What {@code at-template render --task} needs (see {@link PromptData}). */
-    public PromptData promptData(String ref) {
-        return read.promptData(ref);
+    /**
+     * What {@code at-template render --task} needs (see {@link PromptData}).
+     *
+     * @param stage {@code preflight}, {@code execute}, or {@code null} for the one the Task's state calls for
+     */
+    public PromptData promptData(String ref, String stage) {
+        return read.promptData(ref, stage);
     }
 
     /** What {@code at-template render} without a Task needs (see {@link Vars}). */

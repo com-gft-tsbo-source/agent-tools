@@ -102,8 +102,17 @@ class PreflightCliTest {
         }
 
         @Test
-        void aTaskWithoutABlockHasNoPreflightYet() {
+        void aTaskWithoutABlockHasTheDefaultPreflight() throws IOException {
             var task = json("create", "--title", "Build");
+            assertEquals("draft", task.get("status"));
+            assertEquals("preflight", task.get("stage"));
+            assertEquals(Map.of("template", "preflight-task", "approve", "human"), task.get("preflight"));
+            assertFalse(file("T-0001").contains("preflight:"), file("T-0001"));
+        }
+
+        @Test
+        void aCommandTaskHasNoDefaultPreflight() {
+            var task = json("create", "--body", "{\"title\": \"Lint\", \"command\": \"true\"}");
             assertEquals("open", task.get("status"));
             assertFalse(task.containsKey("preflight"));
             assertFalse(task.containsKey("stage"));
@@ -203,7 +212,8 @@ class PreflightCliTest {
             ok("create", "--title", "Build");
             asAgent();
             refused(5, "update", "T-0001", "--revision", "1", "--preflight", "none");
-            assertFalse(json("show", "T-0001").containsKey("preflight"));
+            assertEquals(Map.of("template", "preflight-task", "approve", "human"),
+                    json("show", "T-0001").get("preflight"));
         }
 
         @Test
@@ -308,7 +318,7 @@ class PreflightCliTest {
         void refineIsRefusedOutsideAPreflightRun() {
             ok("create", "--body", BLOCK);
             refused(5, "refine", "T-0001", "--revision", "1", "--description", "x");
-            ok("create", "--title", "Ship");
+            ok("create", "--no-preflight", "--title", "Ship");
             ok("start", "T-0002", "--revision", "1");
             refused(5, "refine", "T-0002", "--revision", revision("T-0002"), "--description", "x");
         }
@@ -398,7 +408,7 @@ class PreflightCliTest {
         @BeforeEach
         void twoDoneTasks() {
             ok("create", "--body", "{\"title\": \"Build\", \"preflight\": {}}");
-            ok("create", "--title", "Ship", "--depends-on", "T-0001");
+            ok("create", "--no-preflight", "--title", "Ship", "--depends-on", "T-0001");
             ok("next", "--claim");
             ok("finish", "T-0001");
             ok("next", "--claim");
@@ -447,7 +457,7 @@ class PreflightCliTest {
         @Test
         void listShowsTheStageAfterTheStateAndTheColumnStages() {
             ok("create", "--body", BLOCK);
-            ok("create", "--title", "Ship");
+            ok("create", "--no-preflight", "--title", "Ship");
             ok("create", "--body", "{\"title\": \"Check\", \"preflight\": {}}");
             ok("start", "T-0003", "--revision", "1");
             var md = ok("list", "--format", "md").stdout();

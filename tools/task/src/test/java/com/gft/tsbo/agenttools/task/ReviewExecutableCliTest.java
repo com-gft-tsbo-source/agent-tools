@@ -39,13 +39,13 @@ class ReviewExecutableCliTest {
     }
 
     private Map<String, Object> ok(CliHarness cli, String executable, String... args) {
-        var run = cli.run(executable, args);
+        var run = cli.run(executable, "at-task".equals(executable) ? WithoutPreflight.args(args) : args);
         assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         return run.jsonObject();
     }
 
     private void fails(int exit, String expected, CliHarness cli, String executable, String... args) {
-        var run = cli.run(executable, args);
+        var run = cli.run(executable, "at-task".equals(executable) ? WithoutPreflight.args(args) : args);
         assertEquals(exit, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         var detail = String.valueOf(run.problem().get("detail"));
         assertTrue(detail.contains(expected), detail);
@@ -53,7 +53,10 @@ class ReviewExecutableCliTest {
 
     /** T-0001, worked on and finished, so it waits for a review of this kind. */
     private void inReview(String review) {
+        // A human creates the Task without a Preflight, which only a human omits.
+        task.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:planner");
         ok(task, "at-task", "create", "--title", "Build", "--review", review);
+        task.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "agent:coder");
         ok(task, "at-task", "next", "--claim");
         assertEquals("in-review", ok(task, "at-task", "finish", "T-0001").get("status"));
     }
