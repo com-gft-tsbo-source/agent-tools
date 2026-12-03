@@ -115,7 +115,7 @@ class PreflightCliTest {
             var task = json("create", "--body", "{\"title\": \"Lint\", \"command\": \"true\"}");
             assertEquals("open", task.get("status"));
             assertFalse(task.containsKey("preflight"));
-            assertFalse(task.containsKey("stage"));
+            assertEquals("execute", task.get("stage"));
         }
 
         @Test

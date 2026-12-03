@@ -21,6 +21,7 @@ import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskHistory;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.nio.file.Path;
@@ -90,12 +91,12 @@ final class Transitions {
     }
 
     /**
-     * An open Task whose Preflight Pin is stale goes to {@code draft} with {@code stage: preflight}, the changes in
+     * An open Task whose Preflight Pin is stale goes to {@code draft}, its Preflight's entry status, the changes in
      * its History line (Enforcing Preflight and ticket waits in at-task item 7).
      */
     private Entry backToPreflight(Entry t, List<String> stale) {
         context.change(t, t.revision(), Operations.STALE, "preconditions changed since the Preflight: "
-                + String.join("; ", stale), Transitions::toDraft, null, false);
+                + String.join("; ", stale), TaskStatus::writeDraft, null, false);
         return context.entry(t.id());
     }
 
@@ -293,6 +294,7 @@ final class Transitions {
             if (record) {
                 fm.put("enriched", enriched);
             }
+            // The claim writes in-progress; edited settles it into the Stage the Task's status is the entry of.
             TaskListContext.LEASE.claim(fm, run, now, Duration.ofMinutes(context.settings().leaseMinutes()));
         });
     }
@@ -312,7 +314,7 @@ final class Transitions {
         if (t.state() != TaskState.IN_PROGRESS) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-progress."));
         }
-        if (Preflight.STAGE.equals(t.fm().get("stage"))) {
+        if (Preflight.STAGE.equals(t.taskStatus().stage())) {
             return finishPreflight(t, summary);
         }
         var order = context.order();
@@ -343,7 +345,7 @@ final class Transitions {
         boolean review = !"none".equals(rendered.review());
         String history = "finished" + (summary == null ? "" : ": " + summary) + (review ? "; waiting for review" : "");
         return change(t, t.revision(), Operations.FINISH, history, fm -> {
-            fm.put("status", (review ? TaskState.IN_REVIEW : TaskState.DONE).text());
+            TaskStatus.move(fm, s -> s.finish(review));
             TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
         });
@@ -351,8 +353,8 @@ final class Transitions {
 
     /**
      * The end of a Preflight Run checks no outputs: the Task goes to {@code awaiting-approval} when a {@code refine}
-     * changed it since the Run's start under {@code approve: human}, otherwise to {@code open} with
-     * {@code stage: execute}; a successful Stage resets {@code attempts} (Detailing P3 item 5, Detailing T-0070 items
+     * changed it since the Run's start under {@code approve: human}, otherwise to {@code open} for Execute; a
+     * successful Stage resets {@code attempts} (Detailing P3 item 5, Detailing T-0070 items
      * 4 and 5). Either way it writes the Preflight Pin at the revision of this write, so the Run's own
      * {@code refine} lies within it (Detailing T-0071).
      */
@@ -371,12 +373,7 @@ final class Transitions {
         String history = "finished the Preflight" + (summary == null ? "" : ": " + summary)
                 + (approval ? "; waiting for approval" : "");
         return change(t, t.revision(), Operations.FINISH, history, fm -> {
-            if (approval) {
-                fm.put("status", TaskState.AWAITING_APPROVAL.text());
-            } else {
-                fm.put("status", TaskState.OPEN.text());
-                fm.put("stage", Preflight.EXECUTE);
-            }
+            TaskStatus.move(fm, s -> s.endPreflight(approval));
             fm.put("attempts", 0L);
             fm.put(Preflight.PIN, pin);
             TaskListContext.LEASE.end(fm);
@@ -483,14 +480,16 @@ final class Transitions {
         }
     }
 
-    /** A Failed Run: attempts raised, back to open, the violations in the History; a Blocker above the limit. */
+    /**
+     * A Failed Run: attempts raised, back to open (the release of the Lease, which {@code edited} settles), the
+     * violations in the History; a Blocker above the limit.
+     */
     private void failedRun(Entry t, List<String> violations) {
         long limit = context.settings().attemptsLimit();
         var released = new Lease.Released[1];
         context.tasks().update(t.id(), t.revision(), context.edited(t, Operations.FAIL, List.of(),
                 "failed run: " + String.join(" ", violations), fm -> {
                     released[0] = TaskListContext.LEASE.release(fm, "failed", limit);
-                    backToStage(fm);
                     if (released[0].overLimit()) {
                         fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), "at-task",
                                 "Failed " + released[0].attempts() + " times; last: " + String.join(" ", violations)));
@@ -511,9 +510,8 @@ final class Transitions {
                 "blocker raised: " + question, fm -> {
             fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), raisedBy, question));
             if (TaskListContext.LEASE.claimed(fm)) {
-                fm.put("status", TaskState.OPEN.text());
+                TaskStatus.move(fm, TaskStatus::back);
                 TaskListContext.LEASE.end(fm);
-                backToStage(fm);
             }
         }, null, false));
     }
@@ -570,7 +568,7 @@ final class Transitions {
         }
         String history = "review requested (" + review + ")" + (reason == null ? "" : ": " + reason);
         return change(t, revision, Operations.REVIEW_REQUEST, history, fm -> {
-            fm.put("status", TaskState.IN_REVIEW.text());
+            TaskStatus.move(fm, TaskStatus::review);
             fm.put("review", review);
             fm.remove("agent-approval");
         });
@@ -615,7 +613,7 @@ final class Transitions {
                         + "no Agent has approved it yet."));
             }
             return change(t, t.revision(), Operations.REVIEW_SUBMIT, "approved in " + report.handle(),
-                    f -> f.put("status", TaskState.DONE.text()));
+                    f -> TaskStatus.move(f, TaskStatus::accept));
         }
         if (!"changes-requested".equals(verdict)) {
             throw new ToolException(Problem.rejected(report.handle() + " has the verdict '" + verdict
@@ -627,9 +625,9 @@ final class Transitions {
         String history = "changes requested in " + report.handle() + (toDraft ? "; back to draft" : "");
         return change(t, t.revision(), Operations.REVIEW_SUBMIT, history, f -> {
             if (toDraft) {
-                toDraft(f);
+                TaskStatus.writeDraft(f);
             } else {
-                f.put("status", TaskState.OPEN.text());
+                TaskStatus.reopen().write(f);
             }
             f.put("rework", rework);
             f.remove("agent-approval");
@@ -644,25 +642,9 @@ final class Transitions {
         });
     }
 
-    /** Every move into {@code draft} sets {@code stage: preflight} (Detailing T-0069 item 2). */
-    static void toDraft(Map<String, Object> fm) {
-        fm.put("status", TaskState.DRAFT.text());
-        fm.put("stage", Preflight.STAGE);
-    }
-
-    /**
-     * A Run that ends without finishing (failed, aborted, expired, released, blocked) returns its Task to the entry
-     * status of its Stage: {@code draft} for a Preflight, {@code open} for Execute (Detailing T-0070 item 5).
-     */
-    static void backToStage(Map<String, Object> fm) {
-        if (TaskState.OPEN.text().equals(fm.get("status")) && Preflight.STAGE.equals(fm.get("stage"))) {
-            fm.put("status", TaskState.DRAFT.text());
-        }
-    }
-
     /**
      * The human's {@code approve}: confirms a Task awaiting approval after its Preflight, or releases a draft without
-     * a Preflight; either goes to {@code open} with {@code stage: execute} (Drafts and Consult Levels item 2, The
+     * a Preflight; either goes to {@code open} for Execute (Drafts and Consult Levels item 2, The
      * Preflight in P3 item 3). A draft with a Preflight passes it first (Enforcing Preflight and ticket waits in
      * at-task item 3); an Agent is refused (Detailing T-0070 item 2).
      */
@@ -680,10 +662,7 @@ final class Transitions {
             throw new ToolException(Problem.rejected(t.handle() + " is a draft with a Preflight; approve releases "
                     + "no such draft, its Preflight Run does."));
         }
-        return change(t, revision, Operations.APPROVE, "approved", fm -> {
-            fm.put("status", TaskState.OPEN.text());
-            fm.put("stage", Preflight.EXECUTE);
-        });
+        return change(t, revision, Operations.APPROVE, "approved", fm -> TaskStatus.move(fm, TaskStatus::approve));
     }
 
     /**

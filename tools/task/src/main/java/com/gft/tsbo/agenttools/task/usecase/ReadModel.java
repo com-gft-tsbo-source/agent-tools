@@ -31,6 +31,7 @@ import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -66,7 +67,7 @@ final class ReadModel {
         } else {
             displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
-            e.string("stage").ifPresent(s -> view.put("stage", s));
+            e.stage().ifPresent(s -> view.put(TaskStatus.FIELD, s));
             Object preflight = Preflight.shown(e.index().type(), e.fm());
             if (preflight != null) {
                 view.put(Preflight.FIELD, preflight);
@@ -237,13 +238,28 @@ final class ReadModel {
     /** The fields of an entry; {@code state} and {@code description} are computed only when tested. */
     FieldData fields(Entry e, Supplier<Object> state) {
         var index = e.index();
-        var virtuals = FieldData.common(e.fm(), index.path(), index.modified());
+        var fm = withStage(e);
+        var virtuals = FieldData.common(fm, index.path(), index.modified());
         virtuals.put(FieldData.DESCRIPTION, () -> History.description(context.tasks().read(e.id()).document()
                 .body()));
         if (state != null) {
             virtuals.put(FieldData.STATE, state);
         }
-        return new FieldData(index.type(), e.fm(), virtuals);
+        return new FieldData(index.type(), fm, virtuals);
+    }
+
+    /**
+     * The frontmatter as filters, field selection and Print Templates read it: a Task's {@code stage} is the derived
+     * one, absent where its status has none (Task status and Stage as one value item 4).
+     */
+    private static Map<String, Object> withStage(Entry e) {
+        if (!e.isTask()) {
+            return e.fm();
+        }
+        var fm = new LinkedHashMap<>(e.fm());
+        fm.remove(TaskStatus.FIELD);
+        e.stage().ifPresent(s -> fm.put(TaskStatus.FIELD, s));
+        return fm;
     }
 
     /**
@@ -297,19 +313,24 @@ final class ReadModel {
             "stages", "title", "role", "refs", "labels");
 
     /**
-     * The state as {@code list} shows it: with the Stage appended while it is not Execute, for a draft with a
-     * Preflight and its running Preflight ({@code ready · preflight}, {@code in-progress · preflight}; Preflight and
-     * Quality check item 9).
+     * The state as the Markdown views of Tasks show it in the column {@code status/state}: with the Stage of the
+     * Task's current or next Run appended while it is not Execute (Task status and Stage as one value item 6). That
+     * is the derived Stage ({@code ready · preflight}, {@code in-progress · preflight}), and the Preflight for an
+     * {@code open} Task whose Preflight Pin is stale or missing, as {@code next}, {@code start} and
+     * {@code render --task} find it; one Pin check per such Task. {@code list} is its only caller while no
+     * {@code find} lists Tasks.
      */
-    private String shownState(Entry t, Map<String, Entry> byId, PlannedOrder order) {
-        String state = derived(t, byId, order);
-        boolean preflight = t.hasPreflight() && Preflight.STAGE.equals(t.fm().get("stage"))
-                && (t.state() == TaskState.DRAFT || t.state() == TaskState.IN_PROGRESS);
-        return preflight ? state + " · " + Preflight.STAGE : state;
+    private static String shownState(Entry t, String state, PreflightPins pins) {
+        String stage = t.stage().orElse(null);
+        if (t.state() == TaskState.OPEN && t.hasPreflight() && !pins.stale(t).isEmpty()) {
+            stage = Preflight.STAGE;
+        }
+        return stage == null || Preflight.EXECUTE.equals(stage) ? state : state + " · " + stage;
     }
 
     /** The Markdown view of {@code list}: one table across Groups, in Planned Order. */
     private Listing listing(long total, List<Entry> tasks, Map<String, Entry> byId, PlannedOrder order) {
+        var pins = new PreflightPins(context);
         var rows = new ArrayList<List<Cell>>();
         for (var t : tasks) {
             var refs = new ArrayList<Ref>();
@@ -323,7 +344,7 @@ final class ReadModel {
             }
             rows.add(List.of(new Plain(t.group()), new Plain(t.handle().toString()), new Plain(t.revision()),
                     new Halves(t.index().type(), t.string("kind").orElse(null)),
-                    new Halves(t.status(), shownState(t, byId, order)),
+                    new Halves(t.status(), shownState(t, derived(t, byId, order), pins)),
                     new Plain(t.hasPreflight() ? "P" : null), new Plain(t.title()),
                     new Plain(t.string("role").orElse(null)), new Refs(refs), new Plain(t.labels())));
         }
@@ -472,6 +493,10 @@ final class ReadModel {
                     issues.add(DocumentIssue.warning(h, "has neither outputs nor a review; nothing checks it."));
                 }
             }
+            if (e.isTask()) {
+                TaskStatus.offRule(stored.document().frontmatter())
+                        .ifPresent(m -> issues.add(DocumentIssue.warning(h, m)));
+            }
             if (e.state() == TaskState.OPEN) {
                 try {
                     context.render(stored.document().frontmatter(), stored.document().body(), order);
@@ -561,7 +586,7 @@ final class ReadModel {
         if (!t.hasPreflight()) {
             return TaskPrompts.EXECUTE;
         }
-        boolean preflightStage = Preflight.STAGE.equals(t.fm().get("stage"));
+        boolean preflightStage = Preflight.STAGE.equals(t.taskStatus().stage());
         boolean due = switch (t.state()) {
             case DRAFT, IN_PROGRESS -> preflightStage;
             case OPEN -> !new PreflightPins(context).stale(t).isEmpty();
