@@ -3,6 +3,17 @@
 - A task that details the group it is in needs to block every task until it is approved/done
 - at-task needs a find command
 
+## Labels & Annotations
+
+- All objects shall receive labels.
+- The find command needs to work with labels.
+- All objects shall receive annotations.
+- The find command needs to work with annotations.
+- annotations can have values. the value starts after the first `=` symbol:
+   xxx -> Annotation `xxx` without value
+   xxx= -> Annotation `xxx` without value
+   xxx=yyy -> Annotation `xxx` with value `yyy`
+
 ## Agents
 
 I'd like a more detailed agent configuration for the 'role'. Agents can be specified as '<type 1>/<type 2>/<type 3>/...'.
