@@ -216,8 +216,15 @@ paths:
       description: |
         --title, --question, --map, --kind and --driver only while the ticket is open, --blocked-by, --ref and
         --tasks while it is open or claimed (else exit 5); a resolved, out-of-scope or withdrawn ticket is frozen
-        (exit 5). --tasks replaces a Detail ticket's Tasks, checked as ticket create checks them; the kind detail
-        is not given here (exit 2), and a Detail ticket keeps its kind (exit 5).
+        (exit 5). --tasks replaces a Detail ticket's Tasks, checked as ticket create checks them, and a Detail
+        ticket keeps its kind (exit 5).
+        The one change of a decided ticket (Detailing T-0076): --kind detail turns a resolved grilling ticket into a
+        Detail ticket, only together with --tasks (required, checked as ticket create checks them) and optionally
+        --ref (replacing the other refs; without it they stay), no other flag beside them (exit 5). The Resolution,
+        the gist, resolved and the status stay as they are; the Detail rules hold (no amends left, exit 5), and one
+        History line of class content records it. --kind detail on any other ticket, open or claimed included, is
+        exit 5: a new Detail ticket is created with ticket create. Every other change of a resolved, out-of-scope
+        or withdrawn ticket stays refused (exit 5).
         --blocked-by replaces the set of depends-on refs, --blocked-by "" clears it ("" beside a Handle is exit 2);
         --ref replaces the set of the other refs, keeping the Pin of a ref given again without one. A reached
         target Map is refused (exit 5); moving out of one is allowed. Changing the kind away from errand drops the
@@ -636,7 +643,7 @@ components:
         title: {type: string}
         question: {type: string, description: 'Replaces the text of ## Question.'}
         map: {type: string, description: 'Moves the ticket into this active Map.'}
-        kind: {type: string, enum: [research, prototype, grilling, errand]}
+        kind: {type: string, enum: [research, prototype, grilling, errand, detail], description: 'detail only for a resolved grilling ticket, with --tasks.'}
         driver: {type: string, enum: [agent, human]}
         blocked-by:
           type: array

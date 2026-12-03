@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Decision tickets (The roadmap contract items 3, 4, 7 and 8; Detailing the roadmap store items 6, 7, 9, 10 and
@@ -107,7 +108,9 @@ public final class Tickets {
      *                       (exit 5) for a frozen ticket, an open-only field on a claimed one, a reached target Map,
      *                       a driver that does not fit the kind, a blocking target that is no ticket or Map or
      *                       closes a cycle, a ref or Task that does not resolve, a Detail rule broken, a Detail
-     *                       ticket's kind changed, hand edits of Tool fields; conflict (exit 4) on a stale revision
+     *                       ticket's kind changed, a migration to detail of another than a resolved grilling ticket
+     *                       or with another change beside it, hand edits of Tool fields; conflict (exit 4) on a stale
+     *                       revision
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> update(String idOrHandle, long revision, Map<String, Object> changes) {
@@ -119,11 +122,14 @@ public final class Tickets {
         writes.refuseToolFieldEdits(stored);
         var fm = stored.document().frontmatter();
         var status = String.valueOf(fm.get("status"));
-        if (RoadmapPolicy.frozen(fm)) {
+        var migrating = TicketKind.DETAIL.equals(changes.get("kind"));
+        if (migrating) {
+            requireMigration(handle, fm, changes);
+        } else if (RoadmapPolicy.frozen(fm)) {
             throw new ToolException(Problem.rejected(handle + " is " + status + " and stays as it is."));
         }
         var openOnly = OPEN_ONLY.stream().filter(changes::containsKey).toList();
-        if (!openOnly.isEmpty() && !"open".equals(status)) {
+        if (!migrating && !openOnly.isEmpty() && !"open".equals(status)) {
             throw new ToolException(Problem.rejected(handle + " is " + status + "; " + openOnly
                     + " change only while it is open."));
         }
@@ -206,6 +212,26 @@ public final class Tickets {
             return new Document(next, body);
         });
         return writes.written(updated);
+    }
+
+    /**
+     * The one change of a decided ticket (An uninterrupted Task List item 11, Detailing T-0076 item 1): a resolved
+     * {@code grilling} ticket becomes a Detail ticket, with its Tasks and refs only.
+     *
+     * @throws ToolException rejected (exit 5) for another ticket or another change beside it
+     */
+    private static void requireMigration(String handle, Map<String, Object> fm, Map<String, Object> changes) {
+        if (!"resolved".equals(fm.get("status")) || !"grilling".equals(fm.get("kind"))) {
+            throw new ToolException(Problem.rejected(handle + " is a " + fm.get("status") + " " + fm.get("kind")
+                    + " ticket; only a resolved grilling ticket becomes a Detail ticket through ticket update, a new "
+                    + "one is created with ticket create. Nothing was written."));
+        }
+        var others = new TreeSet<>(changes.keySet());
+        others.removeAll(Set.of("kind", RoadmapPolicy.TASKS, "ref"));
+        if (!others.isEmpty()) {
+            throw new ToolException(Problem.rejected(handle + " becomes a Detail ticket with only --tasks and --ref, "
+                    + "not " + others + ". Nothing was written."));
+        }
     }
 
     private static String targetId(DocumentIndex index, Map<String, Object> ref) {
