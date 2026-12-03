@@ -4,9 +4,9 @@ handle: TICKET-0100
 type: ticket
 title: Detailing at-wayfinder import
 status: resolved
-revision: 1
+revision: 2
 created: 2026-11-27T12:48:31.696523900Z
-updated: 2026-11-27T12:48:31.696523900Z
+updated: 2026-12-03T13:20:53.751978900Z
 author: agent:author
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -16,9 +16,9 @@ refs:
     rel: depends-on
     handle: TICKET-0099
   - id: TICKET-01M8EGSPYG0QDQJVQ94A5X21FE
-    rel: amends
+    rel: details
     handle: TICKET-0099
-kind: grilling
+kind: detail
 gist: 'T-0058: an invented fixture in test resources; History `imported from <source>,
   assignee: …`; an open ticket with a Resolution is a violation; `gist` links rebased
   after a `dry-run` call of `import-batch`; ADR links found with `at-doc show`; tickets
@@ -26,6 +26,10 @@ gist: 'T-0058: an invented fixture in test resources; History `imported from <so
   `blocked_by` to itself or twice is a violation; outputs the contract, README''s
   Tools table and `tools/CLAUDE.md`.'
 resolved: 2026-11-27T12:48:31.627411800Z
+tasks:
+  - T-0058
+  - T-0059
+  - T-0063
 ---
 # Detailing at-wayfinder import
 
@@ -52,3 +56,4 @@ Grilled with the human on 2026-11-26. Amends [Detailing the roadmap import](TICK
 
 - 2026-11-27T12:48:30.468215400Z agent:author — imported from architecture/roadmap/tickets/100-detailing-at-wayfinder-import.md, assignee: Thomas Brunko
 - 2026-11-27T12:48:31.627411800Z r1 agent:author — imported
+- 2026-12-03T13:20:53.743869400Z r2 agent:meta ticket update content {kind, ref, tasks} — updated

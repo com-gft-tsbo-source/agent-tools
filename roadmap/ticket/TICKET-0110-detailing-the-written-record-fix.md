@@ -4,9 +4,9 @@ handle: TICKET-0110
 type: ticket
 title: Detailing the written-record fix
 status: resolved
-revision: 1
+revision: 2
 created: 2026-11-27T12:48:31.701850900Z
-updated: 2026-11-27T12:48:31.701850900Z
+updated: 2026-12-03T13:20:55.365237400Z
 author: agent:author
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -16,15 +16,17 @@ refs:
     rel: depends-on
     handle: TICKET-0109
   - id: TICKET-01M8EGSPYNGVQQPBSPRJ2N3S2T
-    rel: amends
+    rel: details
     handle: TICKET-0109
-kind: grilling
+kind: detail
 gist: 'T-0060: `common` locks each store''s index across its read-modify-write and
   retries a failed move on `FileSystemException`, hand-edit detection stays strict;
   reproduced in `common` with a failing move and a stale second store; `at-roadmap
   reindex` repairs an affected Workspace; `log` and `release` refuse hand edits; `release`
   and its `outcome` speak of stopped work, not a Run.'
 resolved: 2026-11-27T12:48:31.631499800Z
+tasks:
+  - T-0060
 ---
 # Detailing the written-record fix
 
@@ -50,3 +52,4 @@ Grilled with the human on 2026-11-27. This ticket details 109 items 2 and 11 for
 
 - 2026-11-27T12:48:30.468215400Z agent:author — imported from architecture/roadmap/tickets/110-detailing-the-written-record-fix.md, assignee: Thomas Brunko
 - 2026-11-27T12:48:31.631499800Z r1 agent:author — imported
+- 2026-12-03T13:20:55.354629500Z r2 agent:meta ticket update content {kind, ref, tasks} — updated

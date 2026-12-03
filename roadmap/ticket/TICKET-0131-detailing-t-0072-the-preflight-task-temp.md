@@ -4,21 +4,24 @@ handle: TICKET-0131
 type: ticket
 title: 'Detailing T-0072: the preflight-task template and the Stage''s Prompt'
 status: resolved
-revision: 3
+revision: 4
 created: 2026-12-02T15:41:00.978211700Z
-updated: 2026-12-02T15:41:42.226263800Z
+updated: 2026-12-03T13:21:04.635072400Z
 author: agent:meta
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
     rel: part-of
     handle: MAP-0001
-kind: grilling
+kind: detail
 gist: 'Detailing T-0072: render renders the Execute Prompt first and hands it to preflight-task
   as .execute; the Preflight Prompt for a draft or in-progress Preflight and an open
   Task with a missing or stale Pin, read-only; .task gains revision, stage and the
   resolved preflight block; one helper for a Task with a prompt switches the default
   on, tests outside the Preflight use --no-preflight.'
 resolved: 2026-12-02T15:41:42.213273900Z
+tasks:
+  - T-0072
+  - T-0073
 ---
 # Detailing T-0072: the preflight-task template and the Stage's Prompt
 
@@ -40,3 +43,4 @@ Grilled with the human on 2026-12-02 (Task T-0072, purpose detail; not recorded,
 - 2026-12-02T15:41:00.908501400Z r1 agent:meta ticket create content — created
 - 2026-12-02T15:41:06.193274700Z r2 agent:meta [open → claimed] claim lifecycle — claimed
 - 2026-12-02T15:41:42.217807500Z r3 agent:meta [claimed → resolved] ticket resolve content — resolved
+- 2026-12-03T13:21:04.628561200Z r4 agent:meta ticket update content {kind, tasks} — updated

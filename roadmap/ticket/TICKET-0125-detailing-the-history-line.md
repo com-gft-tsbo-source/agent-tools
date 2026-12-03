@@ -4,19 +4,22 @@ handle: TICKET-0125
 type: ticket
 title: Detailing the History line
 status: resolved
-revision: 3
+revision: 4
 created: 2026-12-02T12:05:16.213936100Z
-updated: 2026-12-02T12:05:18.442666100Z
+updated: 2026-12-03T13:20:58.469498800Z
 author: agent:meta
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
     rel: part-of
     handle: MAP-0001
-kind: grilling
+kind: detail
 gist: 'Detailing the History line (T-0067, T-0071): the class word anchors a structured
   line, ''known'' means marked; common holds no registry, each Tool declares its operations
   as constants.'
 resolved: 2026-12-02T12:05:18.434666900Z
+tasks:
+  - T-0067
+  - T-0071
 ---
 # Detailing the History line
 
@@ -37,3 +40,4 @@ Grilled with the human on 2026-12-02 while detailing T-0067 (a Task, so the sess
 - 2026-12-02T12:05:16.150893100Z r1 agent:meta — created
 - 2026-12-02T12:05:17.331490400Z r2 agent:meta [open → claimed] — claimed
 - 2026-12-02T12:05:18.438666400Z r3 agent:meta [claimed → resolved] — resolved
+- 2026-12-03T13:20:58.460063900Z r4 agent:meta ticket update content {kind, tasks} — updated

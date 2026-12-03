@@ -4,9 +4,9 @@ handle: TICKET-0112
 type: ticket
 title: Detailing the skills' wording fixes
 status: resolved
-revision: 1
+revision: 2
 created: 2026-11-27T12:48:31.701850900Z
-updated: 2026-11-27T12:48:31.701850900Z
+updated: 2026-12-03T13:20:56.857250100Z
 author: agent:author
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -19,9 +19,9 @@ refs:
     rel: depends-on
     handle: TICKET-0111
   - id: TICKET-01M8EGSPYNGVQQPBSPRJ2N3S2T
-    rel: amends
+    rel: details
     handle: TICKET-0109
-kind: grilling
+kind: detail
 gist: 'T-0062: research subagents act as `agent:researcher` for every call, do not
   log and research directly; wayfinder links assets relative to the ticket''s file
   and keeps a task''s files in the Workspace or a scratch directory; the closing message
@@ -30,6 +30,8 @@ gist: 'T-0062: research subagents act as `agent:researcher` for every call, do n
   install after the tree; new `ADAPTATIONS.md` entries replace the old ones; T-0062
   commits only on the human''s word.'
 resolved: 2026-11-27T12:48:31.631499800Z
+tasks:
+  - T-0062
 ---
 # Detailing the skills' wording fixes
 
@@ -58,3 +60,4 @@ Grilled with the human on 2026-11-27. This ticket details and amends 109 items 3
 
 - 2026-11-27T12:48:30.468215400Z agent:author — imported from architecture/roadmap/tickets/112-detailing-the-skills-wording-fixes.md, assignee: Thomas Brunko
 - 2026-11-27T12:48:31.631499800Z r1 agent:author — imported
+- 2026-12-03T13:20:56.845898400Z r2 agent:meta ticket update content {kind, ref, tasks} — updated

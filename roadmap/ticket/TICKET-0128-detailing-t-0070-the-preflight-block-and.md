@@ -4,20 +4,26 @@ handle: TICKET-0128
 type: ticket
 title: 'Detailing T-0070: the Preflight block and refine'
 status: resolved
-revision: 3
+revision: 4
 created: 2026-12-02T14:19:01.427487300Z
-updated: 2026-12-02T14:19:03.227868000Z
+updated: 2026-12-03T13:21:01.697175800Z
 author: agent:meta
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
     rel: part-of
     handle: MAP-0001
-kind: grilling
+kind: detail
 gist: 'Detailing T-0070: the block resolved field by field (Task, Group defaults,
   built-in; role falls back to the Task''s), the human-only options and commands refused
   to an Agent, refine as a limited update during the Preflight Run, a refine entry
   means changed, a Preflight start is draft to in-progress.'
 resolved: 2026-12-02T14:19:03.215710400Z
+tasks:
+  - T-0070
+  - T-0071
+  - T-0072
+  - T-0073
+  - T-0082
 ---
 # Detailing T-0070: the Preflight block and refine
 
@@ -40,3 +46,4 @@ Grilled with the human on 2026-12-02 (Task T-0070, purpose detail; not recorded,
 - 2026-12-02T14:19:01.371520300Z r1 agent:meta ticket create content — created
 - 2026-12-02T14:19:02.322481800Z r2 agent:meta [open → claimed] claim lifecycle — claimed
 - 2026-12-02T14:19:03.219796900Z r3 agent:meta [claimed → resolved] ticket resolve content — resolved
+- 2026-12-03T13:21:01.690165500Z r4 agent:meta ticket update content {kind, tasks} — updated

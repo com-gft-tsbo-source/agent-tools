@@ -4,9 +4,9 @@ handle: TICKET-0092
 type: ticket
 title: Detailing reports in the requested format
 status: resolved
-revision: 1
+revision: 2
 created: 2026-11-27T12:48:31.696523900Z
-updated: 2026-11-27T12:48:31.696523900Z
+updated: 2026-12-03T13:20:52.259905300Z
 author: agent:author
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -16,17 +16,19 @@ refs:
     rel: depends-on
     handle: TICKET-0087
   - id: TICKET-01M8EGSPY92CXVXM25RH1WJZ7X
-    rel: amends
+    rel: details
     handle: TICKET-0039
   - id: TICKET-01M8EGSPY9QF98G6EVNN0PNS07
-    rel: amends
+    rel: details
     handle: TICKET-0040
-kind: grilling
+kind: detail
 gist: 'T-0055: `Result.Report(body, exit)` in `common`, chosen by the adapter from
   the errors; the shapes stay, the task and template issue rows in a fixed order;
   `LocalCalls` hands the body on; refusals stay problems; the contracts change in
   their descriptions only.'
 resolved: 2026-11-27T12:48:31.622344600Z
+tasks:
+  - T-0055
 ---
 # Detailing reports in the requested format
 
@@ -56,3 +58,4 @@ Grilled with the human on 2026-11-25. Details 087 item 3; amends [at-doc handove
 
 - 2026-11-27T12:48:30.468215400Z agent:author — imported from architecture/roadmap/tickets/092-detailing-reports-in-the-requested-format.md, assignee: Thomas Brunko
 - 2026-11-27T12:48:31.622344600Z r1 agent:author — imported
+- 2026-12-03T13:20:52.259905300Z r2 agent:meta ticket update content {kind, ref, tasks} — updated
