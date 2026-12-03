@@ -1,12 +1,13 @@
 ---
 kinds: [migration, creation, documentation]
 requires: [task.handle, task.title, task.revision]
-agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-roadmap list, at-roadmap ticket create, at-template render]
+agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-roadmap list, at-roadmap ticket create, at-roadmap claim, at-roadmap ticket resolve, at-template render]
 ---
 {{- $task := .task.handle -}}
 # Preflight of {{ $task }}: {{ with index .task "display" }}{{ . }}{{ else }}{{ .task.title }}{{ end }}
 
-Before {{ $task }} is worked on, its Preflight checks that it can be worked on as it is described. This session
+Before {{ $task }} is worked on, its Preflight checks that it can be worked on as it is described, and details it
+where it cannot: afterwards the Task's own Prompt needs nothing from the human's request. This session
 holds two Runs: first the Preflight Run, which checks the Task and settles with the human what it finds, then the
 Execute Run, which does the Task's work as the Task's own Prompt at the end says.
 
@@ -19,10 +20,11 @@ exit 4 because the Task needs a Preflight, it has moved the Task to `draft`: ren
 
 ## 2. Check the Task
 
-Read the Task's Prompt below, its inputs, the tickets and Documents they name, and the code and files the Task
-touches. Look for:
+Read the Task's Prompt below, its inputs, the planning file of its Group, the tickets and Documents they name, and
+the code and files the Task touches. Look for:
 
-- points the description leaves open, which you would have to decide while working;
+- points the description leaves open, which you would have to decide while working: its scope, what it builds on,
+  the tests;
 - contradictions between the description and the inputs, the tickets or the code as it is now;
 - inputs that are missing (a ticket, Document or file the work depends on that the Task does not name) and outputs
   that are missing (what a person or a later Task relies on that the Task does not promise);
@@ -30,7 +32,9 @@ touches. Look for:
   `at-roadmap list --type ticket --filter "status = open or status = claimed"`, for any whose decision the work
   depends on.
 
-Decide none of them yourself.
+Decide none of them yourself. Only a Detail ticket that already details {{ $task }} needs no question:
+`at-roadmap list --type ticket --filter "tasks ~ {{ $task }}"` lists them; add each one the Task does not name
+as an input yet through `refine` (step 3), since the human settled it when that ticket was resolved.
 
 ## 3. Settle what you found
 
@@ -39,11 +43,28 @@ found; checked <what>"`, and go on with step 4 without asking the human.
 
 Otherwise grill the human on your findings and on nothing else: call the Skill tool with
 `agent-tools-core:grilling` (not another plugin's grilling) and hand it {{ $task }} as its subject, purpose
-"preflight", and the Task's inputs and the code it touches as its frame. Ask nothing the inputs already decide. Record each settled point:
+"preflight", and the Task's inputs and the code it touches as its frame. Ask nothing the inputs already decide.
+The skill hands back the settled points grouped by level; record each level so:
 
-- change the Task with `at-task refine {{ $task }} --revision <n> --body @<file>`, the body holding the changed
-  `description`, `inputs`, `outputs`, `awaits` or `vars`; a description must not contain `{{ "{{" }}`;
-- record the decision with `at-task log {{ $task }} --message "<decision>"`.
+- **Task** (concerns {{ $task }} only): change the Task with `at-task refine {{ $task }} --revision <n> --body @<file>`,
+  the body holding the changed `description`, `inputs`, `outputs`, `awaits` or `vars`, and record each decision
+  with `at-task log {{ $task }} --message "<decision>"`. Leave the Task complete: a description with its scope,
+  what it builds on and the tests; named `inputs`, tickets and files by glob, Documents by Handle; `outputs`
+  naming what a person or a later Task relies on (files by `path`, Documents, `enrich` targets). A description is
+  rendered as a template, so it must not contain `{{ "{{" }}`.
+- **detail** (concerns several Tasks of the Task List): one Detail ticket for all of them,
+  `at-roadmap ticket create --map <Map> --kind detail --title "Detailing <subject>" --question "<what it settles>"`
+  with `--tasks <Task>` for every affected Task and `--ref details=<ticket>` for each decision ticket whose
+  implementation it pins down; then `at-roadmap claim` and `at-roadmap ticket resolve` with the decisions as its
+  Resolution and a one-line `gist`, in one go. Add it to {{ $task }}'s inputs through `refine` (the whole `inputs`
+  list). For each other Task in its `tasks` that is already `open`, ask the human to run
+  `! at-task preflight <task> --revision <n>`, so that its Preflight picks the ticket up; a Task in `draft` picks it
+  up in its own Preflight.
+- **decision** (changes a decision, fills a gap in one or reaches beyond the Task List): one decision ticket for
+  all of them, `at-roadmap ticket create --map <Map> --kind grilling` with `--ref amends=<ticket>` for each ticket
+  it amends, claimed and resolved the same way. Settled in this session, it stops nothing.
+
+Leave the planning file of the Task's Group untouched.
 
 A ticket that would provide input becomes a wait only when the human confirms it: add it to the Task's `awaits`
 (`refine` with the whole list, `{"awaits": ["TICKET-NNNN", …]}`). The Task then waits on its own until the ticket

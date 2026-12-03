@@ -28,7 +28,8 @@ contradict, ask the human with `at-task blocker add` instead.
 {{- end }}
 
 When your work raises a question no input decides, open a ticket for it: `at-roadmap ticket create` on the
-Workspace's Map, open and undecided. If it concerns a Task of the Task List (a decision missing or
+Workspace's Map, open and undecided, as a decision ticket, never of kind `detail`: a Detail ticket only records
+a Detailing settled with the human. If it concerns a Task of the Task List (a decision missing or
 contradicted), it blocks: run `at-task blocker add` naming the ticket, which ends your Run; when in doubt, it
 blocks. If it is a future feature or an independent idea, it does not block: name it in your finish summary
 and go on.
