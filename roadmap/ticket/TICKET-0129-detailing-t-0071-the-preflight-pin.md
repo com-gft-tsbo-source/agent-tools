@@ -4,18 +4,21 @@ handle: TICKET-0129
 type: ticket
 title: 'Detailing T-0071: the Preflight Pin'
 status: resolved
-revision: 3
+revision: 4
 created: 2026-12-02T14:57:33.427783400Z
-updated: 2026-12-02T14:57:43.502430500Z
+updated: 2026-12-03T13:21:03.090223600Z
 author: agent:meta
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
     rel: part-of
     handle: MAP-0001
-kind: grilling
+kind: detail
 gist: 'Detailing T-0071: T-0071 pins the inputs only; T-0073 adds the awaits tickets
   to the Pin''s refs, checked as input tickets are.'
 resolved: 2026-12-02T14:57:43.489245200Z
+tasks:
+  - T-0071
+  - T-0073
 ---
 # Detailing T-0071: the Preflight Pin
 
@@ -34,3 +37,4 @@ Grilled with the human on 2026-12-02 (Task T-0071, purpose detail; not recorded,
 - 2026-12-02T14:57:33.374888100Z r1 agent:meta ticket create content — created
 - 2026-12-02T14:57:42.474258700Z r2 agent:meta [open → claimed] claim lifecycle — claimed
 - 2026-12-02T14:57:43.493805800Z r3 agent:meta [claimed → resolved] ticket resolve content — resolved
+- 2026-12-03T13:21:03.082214300Z r4 agent:meta ticket update content {kind, tasks} — updated

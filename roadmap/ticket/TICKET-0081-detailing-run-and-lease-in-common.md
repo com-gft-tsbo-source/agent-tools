@@ -4,9 +4,9 @@ handle: TICKET-0081
 type: ticket
 title: Detailing Run and Lease in common
 status: resolved
-revision: 1
+revision: 2
 created: 2026-11-27T12:48:31.696523900Z
-updated: 2026-11-27T12:48:31.696523900Z
+updated: 2026-12-03T13:20:50.670849000Z
 author: agent:author
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -16,9 +16,9 @@ refs:
     rel: depends-on
     handle: TICKET-0058
   - id: TICKET-01M8EGSPYFR3X8QWPVYHRCQ479
-    rel: amends
+    rel: details
     handle: TICKET-0058
-kind: grilling
+kind: detail
 gist: 'T-0036 builds `common.usecase.Lease`, a pure class over the frontmatter with
   `Fields(claimedStatus, releasedStatus, startField)` per type: `claim`, `expired`,
   `release` (aborted or failed, attempts against a passed limit), `end`, `renew` (the
@@ -26,6 +26,8 @@ gist: 'T-0036 builds `common.usecase.Lease`, a pure class over the frontmatter w
   loop, writes, History and consequences (`task`''s Blocker); `failedRun`, `finish`
   and `raiseBlocker` go through it too, `Iteration.attempt` does not.'
 resolved: 2026-11-27T12:48:31.622344600Z
+tasks:
+  - T-0036
 ---
 # Detailing Run and Lease in common
 
@@ -52,3 +54,4 @@ Grilled with the human on 2026-11-24. Amends [Moving shared machinery into commo
 
 - 2026-11-27T12:48:30.468215400Z agent:author — imported from architecture/roadmap/tickets/081-detailing-run-and-lease-in-common.md, assignee: Thomas Brunko
 - 2026-11-27T12:48:31.622344600Z r1 agent:author — imported
+- 2026-12-03T13:20:50.662714200Z r2 agent:meta ticket update content {kind, ref, tasks} — updated
