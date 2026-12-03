@@ -142,6 +142,15 @@ class DraftsCliTest {
         }
 
         @Test
+        void theHelpSaysOnlyADraftWithoutAPreflightWaitsForApprove() {
+            var help = ok("create", "--help").stdout();
+            assertTrue(help.contains("Every Task with a prompt has a Preflight by default"), help);
+            assertTrue(help.contains("--draft alone gives the"), help);
+            assertTrue(help.contains("(--draft --no-preflight) waits for a human"), help);
+            assertFalse(help.contains("next never hands it out and its dependants wait; a human"), help);
+        }
+
+        @Test
         void aDraftCanBeCancelled() {
             ok("create", "--title", "Build", "--draft");
             assertEquals("cancelled", json("cancel", "T-0001", "--revision", "1").get("status"));

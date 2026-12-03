@@ -3,10 +3,10 @@ id: T-01M8Y59R6J0EKZKD8QTBCW1X4X
 handle: T-0085
 type: task
 title: Fix the approve hint and the help on drafts and reopen-to
-status: draft
-revision: 1
+status: done
+revision: 6
 created: 2026-12-03T14:35:25.302835000Z
-updated: 2026-12-03T14:35:25.302835000Z
+updated: 2026-12-03T15:07:15.076473900Z
 author: agent:meta
 refs:
   - id: T-01M8S4EP5B25EPNHTNS1NMJ1H9
@@ -37,6 +37,20 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
+preflight-pin:
+  revision: 3
+  refs:
+    REVIEW-0079: 3
+    TICKET-0120: 3
+    TICKET-0121: 3
+    TICKET-0080: 1
+    TICKET-0131: 4
+  matches:
+    - REVIEW-0079
+    - TICKET-0120
+    - TICKET-0121
+    - TICKET-0080
+    - TICKET-0131
 ---
 Fix findings 4, 5 and 6 of the P3 review (input `review`), decided as proposed in REVIEW-0079 (input `decisions`). Read `tools/CLAUDE.md` before you start.
 
@@ -55,3 +69,10 @@ Fix findings 4, 5 and 6 of the P3 review (input `review`), decided as proposed i
 ## History
 
 - 2026-12-03T14:35:25.230080100Z r1 agent:meta create content — created
+- 2026-12-03T14:54:05.163172400Z r2 agent:coder [draft → in-progress] start lifecycle — started
+- 2026-12-03T14:55:29.571262100Z agent:coder log lifecycle — Preflight: nothing found; checked findings 4-6 and REVIEW-0079 against TICKET-0120 items 1/3, 0121 item 3, 0131 item 4, 0080 item 6, 0130, the review-report schema (reopen-to is core, so at-review create --field reopen-to=draft is valid), prompts/preflight-task.md steps 4-5, both openapi.yaml texts and PreflightPromptCliTest; no open ticket bears on the Task
+- 2026-12-03T14:55:35.561676300Z r3 agent:coder [in-progress → open] finish lifecycle — finished the Preflight: Preflight found nothing to settle; the Task is complete as described.
+- 2026-12-03T14:55:49.384048100Z r4 agent:coder [open → in-progress] start lifecycle — started
+- 2026-12-03T15:02:52.461826500Z agent:coder log lifecycle — preflight-task steps 4 and 5 name the revision finish wrote; create's help states the default Preflight and that only --draft --no-preflight waits for approve; review submit and at-review create name reopen-to (and at-review's --field text); tests in PreflightPromptCliTest, DraftsCliTest, TaskCliTest, ReviewCliTest; mvn verify green, at-template lint clean
+- 2026-12-03T15:02:57.071653900Z r5 agent:coder [in-progress → in-review] finish lifecycle — finished: Fixed P3 review findings 4-6: the approve hint names the revision finish wrote, create's help states the default Preflight and when a draft waits for approve, and review submit and at-review create name reopen-to; beyond the outputs, look at the --field text of at-review create and the help tests in DraftsCliTest, TaskCliTest and ReviewCliTest.; waiting for review
+- 2026-12-03T15:07:15.075470300Z r6 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0081
