@@ -152,18 +152,25 @@ final class Transitions {
         }
     }
 
-    /** Stop the line: an open Blocker anywhere (exit 10); with {@code busy}, a running Task (exit 14). */
+    /**
+     * Stop the line: an open Blocker anywhere (exit 10), each listed as kind {@code blocked} of
+     * {@code waiting-for-human} with the first ticket its question names (phase 1 of the two-phase stop, ADR 0010);
+     * with {@code busy}, a running Task (exit 14).
+     */
     private Optional<Result> stopped(boolean busy) {
         var all = context.order().tasks();
-        var blockers = new ArrayList<Object>();
+        var blocked = new ArrayList<Map<String, Object>>();
         for (var t : all) {
             for (var b : t.openBlockers()) {
-                blockers.add(Map.of("task", t.handle().toString(), "blocker", String.valueOf(b.get("id")),
-                        "question", String.valueOf(b.get("question"))));
+                String question = String.valueOf(b.get("question"));
+                var entry = Entry.ordered("task", t.handle().toString(), "kind", "blocked", "blocker",
+                        String.valueOf(b.get("id")), "reason", question);
+                TicketWaits.named(question).ifPresent(ticket -> entry.put("ticket", ticket));
+                blocked.add(entry);
             }
         }
-        if (!blockers.isEmpty()) {
-            return Optional.of(Result.stopped(StopReason.WAITING_FOR_HUMAN, Map.of("blockers", blockers)));
+        if (!blocked.isEmpty()) {
+            return Optional.of(Result.stopped(StopReason.WAITING_FOR_HUMAN, Map.of("waiting-for-human", blocked)));
         }
         var running = all.stream().filter(t -> t.isTask() && t.state() == TaskState.IN_PROGRESS).toList();
         if (busy && !running.isEmpty()) {
@@ -196,21 +203,22 @@ final class Transitions {
     }
 
     /**
-     * One entry per Task a human can act on, in Planned Order: {@code {task, kind, reason}}. A draft whose
-     * predecessors are not done is left out, since no human can act on it yet. The kind {@code blocked} does not
-     * occur until the two-phase stop (T-0073): an open Blocker stops the line before.
+     * One entry per Task a human can act on, in Planned Order: {@code {task, kind, reason}}, and one of kind
+     * {@code awaits} per Task and unresolved ticket it awaits or an input glob matches (Detailing P3 item 8). A
+     * draft or waiting Task whose predecessors are not done is left out, since no human can act on it yet. An open
+     * Blocker has stopped the line before ({@link #stopped}).
      */
     private List<Map<String, Object>> waitingForHuman(PlannedOrder order) {
         var byId = context.byIdOrHandle(context.entries());
         var waiting = new ArrayList<Map<String, Object>>();
         for (var t : order.tasks()) {
-            String reason;
-            if (!t.openBlockers().isEmpty()) {
-                reason = String.valueOf(t.openBlockers().get(0).get("question"));
-                waiting.add(Entry.ordered("task", t.handle().toString(), "kind", "blocked", "reason", reason));
-                continue;
+            if (t.isTask() && t.readyStatus() && TaskReadiness.dependencies(order).open(t, byId).isEmpty()) {
+                for (var w : ticketWaits(t, order)) {
+                    waiting.add(Entry.ordered("task", t.handle().toString(), "kind", "awaits", "ticket", w.ticket(),
+                            "reason", "awaits " + w.ticket() + " (" + w.status() + ")"));
+                }
             }
-            reason = switch (t.state()) {
+            String reason = switch (t.state()) {
                 case DRAFT -> !t.hasPreflight() && TaskReadiness.dependencies(order).open(t, byId).isEmpty()
                         ? "a draft without a Preflight: detail it, then release it with approve" : null;
                 case AWAITING_APPROVAL -> "its Preflight changed it: approve it";
@@ -222,6 +230,17 @@ final class Transitions {
             }
         }
         return waiting;
+    }
+
+    /** The unresolved tickets a Task awaits or an input glob of it matches; none when it does not render. */
+    private List<TicketWaits.Wait> ticketWaits(Entry t, PlannedOrder order) {
+        try {
+            var inputs = context.render(t.fm(), "", order).maps("inputs");
+            return readiness.waits().of(t, inputs).stream()
+                    .filter(w -> w.via() != TicketWaits.Via.BLOCKER).toList();
+        } catch (RenderException e) {
+            return List.of();
+        }
     }
 
     /**

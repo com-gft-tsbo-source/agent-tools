@@ -23,10 +23,11 @@ public final class Preflight {
     public static final String PIN = "preflight-pin";
     /**
      * The Task's own fields that are preconditions (Enforcing Preflight and ticket waits in at-task item 4); its
-     * Group's {@code vars} and {@code defaults} count through {@code group update}.
+     * Group's {@code vars} and {@code defaults} count through {@code group update}. {@code awaits} counts, so the
+     * Preflight runs once its ticket is decided, whoever set it.
      */
     public static final List<String> PRECONDITIONS = List.of("description", "inputs", "outputs", "depends-on",
-            "vars");
+            "awaits", "vars");
 
     private Preflight() {
     }

@@ -1,7 +1,7 @@
 ---
 kinds: [migration, creation, documentation]
 requires: [task.handle, task.title, task.revision]
-agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-roadmap ticket create, at-template render]
+agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-roadmap list, at-roadmap ticket create, at-template render]
 ---
 {{- $task := .task.handle -}}
 # Preflight of {{ $task }}: {{ with index .task "display" }}{{ . }}{{ else }}{{ .task.title }}{{ end }}
@@ -25,7 +25,10 @@ touches. Look for:
 - points the description leaves open, which you would have to decide while working;
 - contradictions between the description and the inputs, the tickets or the code as it is now;
 - inputs that are missing (a ticket, Document or file the work depends on that the Task does not name) and outputs
-  that are missing (what a person or a later Task relies on that the Task does not promise).
+  that are missing (what a person or a later Task relies on that the Task does not promise);
+- open tickets that would provide input to the Task: look through the Map's undecided tickets,
+  `at-roadmap list --type ticket --filter "status = open or status = claimed"`, for any whose decision the work
+  depends on.
 
 Decide none of them yourself.
 
@@ -39,8 +42,12 @@ Otherwise grill the human on your findings and on nothing else: follow the grill
 code it touches as its frame. Ask nothing the inputs already decide. Record each settled point:
 
 - change the Task with `at-task refine {{ $task }} --revision <n> --body @<file>`, the body holding the changed
-  `description`, `inputs`, `outputs` or `vars`; a description must not contain `{{ "{{" }}`;
+  `description`, `inputs`, `outputs`, `awaits` or `vars`; a description must not contain `{{ "{{" }}`;
 - record the decision with `at-task log {{ $task }} --message "<decision>"`.
+
+A ticket that would provide input becomes a wait only when the human confirms it: add it to the Task's `awaits`
+(`refine` with the whole list, `{"awaits": ["TICKET-NNNN", …]}`). The Task then waits on its own until the ticket
+is decided; its resolution sends the Task to a new Preflight.
 
 A point the human cannot settle in this session, since it needs a decision beyond the Task, becomes a ticket:
 `at-roadmap ticket create` on the Workspace's Map, open and undecided. Then run `at-task blocker add {{ $task }}
@@ -60,7 +67,9 @@ answer.
 
 ## 5. Go on with the Execute Run
 
-Now work on the Task as its Prompt below says; its `at-task start` starts the Execute Run. If that `start` is
+If you set `awaits`, stop here: the Task is no longer ready, and the session ends without the Execute Run.
+
+Otherwise work on the Task as its Prompt below says; its `at-task start` starts the Execute Run. If that `start` is
 refused because the Task still awaits approval, stop: the human approves it with
 `! at-task approve {{ $task }} --revision <n>`, or changes it with `! at-task update {{ $task }}`, which sends it to a
 new Preflight.

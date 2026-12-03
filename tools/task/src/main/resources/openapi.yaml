@@ -97,8 +97,9 @@ paths:
         merged field by field over the Task's and turns its Preflight on: an open Task becomes a draft with
         stage preflight. --preflight none, a human's only (exit 5 for an Agent), omits it; a draft stays one
         until a human releases it with approve. Both only while the Task is open or a draft (exit 5).
-        A change of description, inputs, outputs, depends-on or vars sends an open or awaiting-approval Task
-        with a Preflight to draft with stage preflight in the same write. preflight-pin is at-task's (exit 2).
+        A change of description, inputs, outputs, depends-on, awaits or vars sends an open or awaiting-approval
+        Task with a Preflight to draft with stage preflight in the same write. preflight-pin is at-task's
+        (exit 2). awaits replaces the tickets the Task waits on; each must exist (exit 5).
       parameters:
         - $ref: '#/components/parameters/Revision'
         - name: preflight
@@ -161,7 +162,9 @@ paths:
         given (Parallel Mode starts the Tasks that ready returns).
         An open Task with a Preflight whose preflight-pin is stale (or that has none) is sent to draft with
         stage preflight instead, and start is refused (exit 4) with stale: [<change>…] and the new revision;
-        render its Prompt again, which is now the Preflight's.
+        render its Prompt again, which is now the Preflight's. A Task that is not ready is refused (exit 5)
+        with reasons, among them each unresolved ticket that concerns it: one it awaits, one an input glob
+        matches, one an open Blocker names.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -415,9 +418,10 @@ paths:
       operationId: refine
       tags: [at-task]
       x-agent: true
-      summary: Change the description, inputs, outputs or vars of your Task during its Preflight Run.
+      summary: Change the description, inputs, outputs, awaits or vars of your Task during its Preflight Run.
       description: |
-        Only while the Task is in-progress with stage preflight (exit 5 otherwise). A refine that changes
+        Only while the Task is in-progress with stage preflight (exit 5 otherwise). awaits replaces the
+        tickets the Task waits on; each must exist (exit 5). A refine that changes
         nothing writes nothing. A Task it changed under approve human waits for the human's approve after
         finish; otherwise finish moves it to open with stage execute.
       parameters:
@@ -441,9 +445,15 @@ paths:
       description: |
         Stops instead (one 'stopped' line): exit 10 when a Blocker is open or only human work remains,
         exit 11 when nothing is left (no draft, no Task awaiting approval, in review or open), exit 14 while a
-        Task is in progress. When only human work remains, waiting-for-human lists one {task, kind, reason}
-        per Task a human can act on, kind draft (one without a Preflight, whose predecessors are done),
-        awaiting-approval, in-review or blocked; disabled-groups names the disabled Groups.
+        Task is in progress. An open Blocker stops the line with waiting-for-human: one {task, kind blocked,
+        blocker, reason, ticket?} per open Blocker, reason its question, ticket the first one it names. When
+        only human work remains, waiting-for-human lists one {task, kind, reason} per Task a human can act on,
+        kind draft (one without a Preflight), awaiting-approval or in-review, and one {task, kind awaits,
+        ticket, reason} per Task and unresolved ticket it awaits or an input glob matches, reason
+        'awaits TICKET-NNNN (<status>)'; a draft or waiting Task whose predecessors are not done is not
+        listed. disabled-groups names the disabled Groups.
+        A Task is skipped while a ticket that concerns it is unresolved: one it awaits, one an input glob
+        matches, one an open Blocker names; its dependants wait through depends-on.
         The Task to hand out, when open with a Preflight, has its preflight-pin checked: stale (or missing), it
         goes to draft with stage preflight and is handed out for its Preflight, with stale: [<change>…]. A
         change is a precondition line of the Task's History since the Pin, a content change of a pinned Document
@@ -783,6 +793,7 @@ components:
         display: {type: string}
         labels: {type: array, items: {type: string}}
         depends-on: {type: array, items: {type: string}}
+        awaits: {type: array, items: {type: string}, description: The tickets the Task waits on; replaces them.}
         inputs: {type: array, items: {type: object}}
         outputs: {type: array, items: {type: object}}
         vars: {type: object, x-cli-map: true, x-cli-name: var, description: Replaces the Task's vars.}
@@ -798,6 +809,7 @@ components:
         description: {type: string}
         inputs: {type: array, items: {type: object}}
         outputs: {type: array, items: {type: object}}
+        awaits: {type: array, items: {type: string}, description: The tickets the Task waits on; replaces them.}
         vars: {type: object, x-cli-map: true, x-cli-name: var, description: Replaces the Task's vars.}
     PreflightBlock:
       type: object

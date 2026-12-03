@@ -131,8 +131,10 @@ final class ReadModel {
             view.put("tasks", order.tasks().stream().filter(t -> t.group().equals(e.group()))
                     .map(t -> t.handle().toString()).toList());
         } else {
+            var inputs = Entry.maps(fm.get("inputs"));
             try {
                 var rendered = context.render(fm, stored.document().body(), order);
+                inputs = rendered.maps("inputs");
                 view.putAll(rendered.fields());
                 Object preflight = Preflight.shown(e.index().type(), fm);
                 if (preflight != null) {
@@ -145,6 +147,15 @@ final class ReadModel {
             }
             view.put("depends-on", e.dependsOn().stream()
                     .map(d -> byId.containsKey(d) ? byId.get(d).handle().toString() : d).toList());
+            if (!e.awaits().isEmpty()) {
+                view.put(Entry.AWAITS, readiness.waits().awaits(e));
+            }
+            if (e.state() != TaskState.DONE && e.state() != TaskState.CANCELLED) {
+                var waits = readiness.waits().of(e, inputs);
+                if (!waits.isEmpty()) {
+                    view.put("waits", waits.stream().map(TicketWaits.Wait::reason).toList());
+                }
+            }
             view.put("blockers", e.blockers());
             for (var field : List.of("rework", "attempts")) {
                 view.put(field, e.counter(field));

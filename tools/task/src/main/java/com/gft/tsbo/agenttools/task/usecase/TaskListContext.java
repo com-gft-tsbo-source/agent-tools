@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Document;
+import com.gft.tsbo.agenttools.common.domain.DocumentFormatException;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
@@ -189,6 +190,29 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
             }
         }
         return out;
+    }
+
+    /**
+     * The Handles of the Markdown files a glob matches whose frontmatter carries {@code id}, {@code handle} and
+     * {@code type}; which of them are Documents or tickets the resolution tells.
+     */
+    List<String> handlesMatching(String glob) {
+        var handles = new ArrayList<String>();
+        for (var path : files.glob(workspace.root(), glob)) {
+            if (!path.getFileName().toString().endsWith(".md")) {
+                continue;
+            }
+            Map<String, Object> fm;
+            try {
+                fm = codec.parse(files.read(path).orElse("")).frontmatter();
+            } catch (DocumentFormatException e) {
+                continue;
+            }
+            if (fm.get("id") != null && fm.get("type") != null && fm.get("handle") instanceof String handle) {
+                handles.add(handle);
+            }
+        }
+        return handles;
     }
 
     /** {@code blockers} plus a new one with the next local id ({@code B1}, {@code B2}, …). */

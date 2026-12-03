@@ -42,9 +42,11 @@ final class Planning {
 
     /** The fields {@code update} may change; everything else is kept by transitions. */
     private static final List<String> UPDATABLE = List.of("title", "description", "display", "labels", "vars",
-            "depends-on", "inputs", "outputs", "group", "role", "template", "review", "preflight");
-    private static final List<String> OPEN_ONLY = List.of("depends-on", "inputs", "outputs", "group", "role",
-            "template", "review", "preflight");
+            "depends-on", "awaits", "inputs", "outputs", "group", "role", "template", "review", "preflight");
+    private static final List<String> OPEN_ONLY = List.of("depends-on", "awaits", "inputs", "outputs", "group",
+            "role", "template", "review", "preflight");
+    /** The fields an edit keeps apart from the frontmatter: the body's description and the refs. */
+    private static final List<String> NOT_IN_FRONTMATTER = List.of("description", "depends-on", "awaits");
     static final String ENABLED = "enabled";
     static final String DISABLED = "disabled";
 
@@ -236,6 +238,8 @@ final class Planning {
         }
         List<Map<String, Object>> refs = body.containsKey("depends-on")
                 ? dependencyRefs(body.get("depends-on"), groupKey, order, e) : null;
+        List<Map<String, Object>> awaits = body.containsKey(Entry.AWAITS)
+                ? new TicketWaits(context).refs(body.get(Entry.AWAITS)) : null;
         if (body.containsKey("group")) {
             checkDependants(e, groupKey, order);
         }
@@ -247,7 +251,7 @@ final class Planning {
             var stored = context.tasks().read(e.id()).document();
             var probe = new LinkedHashMap<>(stored.frontmatter());
             body.forEach((key, value) -> {
-                if (!key.equals("description") && !key.equals("depends-on")) {
+                if (!NOT_IN_FRONTMATTER.contains(key)) {
                     probe.put(key, value);
                 }
             });
@@ -264,17 +268,25 @@ final class Planning {
             changes.forEach((key, value) -> {
                 if (key.equals(Preflight.FIELD)) {
                     setPreflight(fm, value);
-                } else if (!key.equals("description") && !key.equals("depends-on")) {
+                } else if (!NOT_IN_FRONTMATTER.contains(key)) {
                     fm.put(key, value);
                 }
             });
             if (refs != null) {
-                var kept = new ArrayList<Object>(Entry.maps(fm.get("refs")).stream()
-                        .filter(r -> !"depends-on".equals(r.get("rel"))).toList());
-                kept.addAll(refs);
-                fm.put("refs", kept);
+                replaceRefs(fm, "depends-on", refs);
+            }
+            if (awaits != null) {
+                replaceRefs(fm, Entry.AWAITS, awaits);
             }
         }, body.get("description") instanceof String s ? s : null, true);
+    }
+
+    /** Replaces the Task's refs of one rel, keeping the others. */
+    private static void replaceRefs(Map<String, Object> fm, String rel, List<Map<String, Object>> refs) {
+        var kept = new ArrayList<Object>(Entry.maps(fm.get("refs")).stream()
+                .filter(r -> !rel.equals(r.get("rel"))).toList());
+        kept.addAll(refs);
+        fm.put("refs", kept);
     }
 
     /**
@@ -294,12 +306,12 @@ final class Planning {
     }
 
     /** The fields {@code refine} changes (Preflight and Quality check item 4). */
-    private static final List<String> REFINABLE = List.of("description", "inputs", "outputs", "vars");
+    private static final List<String> REFINABLE = List.of("description", "inputs", "outputs", "awaits", "vars");
 
     /**
-     * The Agent Command {@code refine}: changes the Task's own {@code description}, {@code inputs}, {@code outputs}
-     * and {@code vars}, only during its Preflight Run; a refine that changes nothing writes nothing (Detailing
-     * T-0070 item 3).
+     * The Agent Command {@code refine}: changes the Task's own {@code description}, {@code inputs}, {@code outputs},
+     * {@code awaits} and {@code vars}, only during its Preflight Run; a refine that changes nothing writes nothing
+     * (Detailing T-0070 item 3).
      */
     Map<String, Object> refine(String ref, long revision, Map<String, Object> body) {
         var foreign = body.keySet().stream().filter(k -> !REFINABLE.contains(k)).toList();
@@ -314,9 +326,14 @@ final class Planning {
         }
         Revisions.require(e.handle(), e.revision(), revision);
         var stored = context.tasks().read(e.id()).document();
-        var changed = body.keySet().stream().filter(key -> key.equals("description")
-                ? !String.valueOf(body.get(key)).strip().equals(History.description(stored.body()).strip())
-                : !body.get(key).equals(stored.frontmatter().get(key))).toList();
+        List<Map<String, Object>> awaits = body.containsKey(Entry.AWAITS)
+                ? new TicketWaits(context).refs(body.get(Entry.AWAITS)) : null;
+        var changed = body.keySet().stream().filter(key -> switch (key) {
+            case "description" -> !String.valueOf(body.get(key)).strip()
+                    .equals(History.description(stored.body()).strip());
+            case Entry.AWAITS -> !awaits.stream().map(r -> r.get("handle")).toList().equals(e.awaits());
+            default -> !body.get(key).equals(stored.frontmatter().get(key));
+        }).toList();
         if (changed.isEmpty()) {
             return read.detail(e.id());
         }
@@ -325,9 +342,13 @@ final class Planning {
             probe.put("outputs", body.get("outputs"));
             checkOutputs(context.testRender(probe, stored.body(), context.order()).maps("outputs"));
         }
-        return change(e, revision, Operations.REFINE, changed, "refined", fm -> changed.stream()
-                .filter(key -> !key.equals("description")).forEach(key -> fm.put(key, body.get(key))),
-                changed.contains("description") ? (String) body.get("description") : null, true);
+        return change(e, revision, Operations.REFINE, changed, "refined", fm -> changed.forEach(key -> {
+            if (key.equals(Entry.AWAITS)) {
+                replaceRefs(fm, Entry.AWAITS, awaits);
+            } else if (!key.equals("description")) {
+                fm.put(key, body.get(key));
+            }
+        }), changed.contains("description") ? (String) body.get("description") : null, true);
     }
 
     Map<String, Object> cancel(String ref, long revision, String reason) {

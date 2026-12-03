@@ -559,8 +559,8 @@ class TaskCliTest {
             assertEquals("T-0002", json("next", "--claim").get("handle"));
             assertEquals("open", json("blocker", "add", "T-0002", "--question", "Which database?").get("status"));
             var blockers = stop(10, "next").get("data");
-            assertEquals(List.of(Map.of("task", "T-0002", "blocker", "B1", "question", "Which database?")),
-                    ((Map<?, ?>) blockers).get("blockers"));
+            assertEquals(List.of(Map.of("task", "T-0002", "kind", "blocked", "blocker", "B1", "reason",
+                    "Which database?")), ((Map<?, ?>) blockers).get("waiting-for-human"));
             stop(10, "ready");
             ok("blocker", "resolve", "T-0002", "B1", "--answer", "PostgreSQL");
 
@@ -650,7 +650,7 @@ class TaskCliTest {
             var task = ws.resolve("tasks/T-0001-uses-var.md");
             Files.writeString(task, Files.readString(task).replace("{{ .vars.table }}", "{{ .vars.gone }}"));
             var data = (Map<?, ?>) stop(10, "next").get("data");
-            assertTrue(data.get("blockers").toString().contains("no longer renders"), data.toString());
+            assertTrue(data.get("waiting-for-human").toString().contains("no longer renders"), data.toString());
         }
     }
 

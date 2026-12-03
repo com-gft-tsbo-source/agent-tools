@@ -19,6 +19,8 @@ public record Entry(DocumentIndex.Entry index) {
     public static final String SET = "set";
     public static final String LOOP = "loop";
     public static final String DEFAULT_GROUP = "default";
+    /** The rel of a Task's ref to a ticket it waits on (Enforcing Preflight and ticket waits in at-task item 8). */
+    public static final String AWAITS = "awaits";
 
     public Map<String, Object> fm() {
         return index.frontmatter();
@@ -130,6 +132,17 @@ public record Entry(DocumentIndex.Entry index) {
             }
         }
         return ids;
+    }
+
+    /** The Handles (or IDs, where no Handle was written) of the tickets this Task {@code awaits}. */
+    public List<String> awaits() {
+        var tickets = new ArrayList<String>();
+        for (var ref : maps(fm().get("refs"))) {
+            if (AWAITS.equals(ref.get("rel")) && ref.get("id") != null) {
+                tickets.add(String.valueOf(ref.get("handle") != null ? ref.get("handle") : ref.get("id")));
+            }
+        }
+        return tickets;
     }
 
     /** Whether this entry has a {@code derives-from} reference to {@code other} (an Instance of a Loop). */

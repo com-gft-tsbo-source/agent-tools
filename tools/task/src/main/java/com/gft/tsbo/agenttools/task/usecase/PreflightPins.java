@@ -3,7 +3,6 @@ package com.gft.tsbo.agenttools.task.usecase;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
-import com.gft.tsbo.agenttools.common.domain.DocumentFormatException;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
@@ -19,8 +18,9 @@ import java.util.Set;
 /**
  * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4,
  * Detailing T-0071): {@code {revision, refs, matches}}, written by the end of a Preflight Run, and what changed since.
- * It pins the Task's revision, the {@code id} inputs (Documents) and the Documents and tickets the input globs match,
- * all read through the shared ref resolution; plain files and other types a glob matches are ignored.
+ * It pins the Task's revision, the {@code id} inputs (Documents), the Documents and tickets the input globs match and
+ * the tickets the Task {@code awaits}, all read through the shared ref resolution; plain files and other types a glob
+ * matches are ignored.
  */
 final class PreflightPins {
 
@@ -39,6 +39,14 @@ final class PreflightPins {
         var read = inputs(t);
         var refs = new LinkedHashMap<String, Object>();
         read.refs().forEach((handle, r) -> refs.put(handle, r.revision()));
+        // The awaited tickets too, so their resolution makes the Pin stale (Detailing T-0071).
+        var awaited = context.tasks().references().resolve(t.awaits());
+        for (var ticket : t.awaits()) {
+            var r = awaited.get(ticket);
+            if (r != null && r.isFound()) {
+                refs.putIfAbsent(r.handle(), r.revision());
+            }
+        }
         return Entry.ordered("revision", revision, "refs", refs, "matches", read.matches());
     }
 
@@ -134,7 +142,7 @@ final class PreflightPins {
             if (input.get("id") instanceof String id) {
                 named.add(id);
             } else if (input.get("glob") instanceof String glob) {
-                candidates.addAll(handlesMatching(glob));
+                candidates.addAll(context.handlesMatching(glob));
             }
         }
         var asked = new ArrayList<String>(named);
@@ -156,30 +164,6 @@ final class PreflightPins {
             }
         }
         return new Read(refs, matches);
-    }
-
-    /**
-     * The Handles of the Markdown files a glob matches whose frontmatter carries {@code id}, {@code handle} and
-     * {@code type}; which of them are Documents or tickets the resolution tells.
-     */
-    private List<String> handlesMatching(String glob) {
-        var root = context.workspace().root();
-        var handles = new ArrayList<String>();
-        for (var path : context.files().glob(root, glob)) {
-            if (!path.getFileName().toString().endsWith(".md")) {
-                continue;
-            }
-            Map<String, Object> fm;
-            try {
-                fm = context.codec().parse(context.files().read(path).orElse("")).frontmatter();
-            } catch (DocumentFormatException e) {
-                continue;
-            }
-            if (fm.get("id") != null && fm.get("type") != null && fm.get("handle") instanceof String handle) {
-                handles.add(handle);
-            }
-        }
-        return handles;
     }
 
     private String owner(String ref) {

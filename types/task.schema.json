@@ -3,6 +3,9 @@
   "description": "Task: a unit of work for one Agent (or a shell command), with inputs, outputs and depends-on references; fields marked rendered are templates rendered on read.",
   "x-prefix": "T",
   "x-owner": "at-task",
+  "x-rels": {
+    "awaits": {"description": "A ticket the Task waits on while it is unresolved (not resolved, out of scope or withdrawn): next skips the Task, start refuses it. Set by the human with update or by the Preflight through refine; kept as a record once the ticket is decided.", "targets": ["ticket"]}
+  },
   "properties": {
     "status": {
       "type": "string",
@@ -25,7 +28,7 @@
         "revision": {"type": "integer", "description": "The Task's revision the finish wrote."},
         "refs": {
           "type": "object",
-          "description": "The revision of each input Document (id) and of each Document and ticket an input glob matches, by Handle.",
+          "description": "The revision of each input Document (id), of each Document and ticket an input glob matches and of each ticket the Task awaits, by Handle.",
           "additionalProperties": {"type": "integer"}
         },
         "matches": {
