@@ -3,6 +3,7 @@ package com.gft.tsbo.agenttools.task.usecase;
 import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.domain.Page;
+import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
@@ -21,6 +22,8 @@ import com.gft.tsbo.agenttools.common.domain.listing.Listing.Refs;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts;
+import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Execute;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
@@ -64,8 +67,9 @@ final class ReadModel {
             displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
             e.string("stage").ifPresent(s -> view.put("stage", s));
-            if (e.fm().containsKey(Preflight.FIELD)) {
-                view.put(Preflight.FIELD, Preflight.shown(e.fm()));
+            Object preflight = Preflight.shown(e.index().type(), e.fm());
+            if (preflight != null) {
+                view.put(Preflight.FIELD, preflight);
             }
             view.put("state", derived(e, byId, order));
             view.put("group", e.group());
@@ -130,8 +134,9 @@ final class ReadModel {
             try {
                 var rendered = context.render(fm, stored.document().body(), order);
                 view.putAll(rendered.fields());
-                if (fm.containsKey(Preflight.FIELD)) {
-                    view.put(Preflight.FIELD, Preflight.shown(fm));
+                Object preflight = Preflight.shown(e.index().type(), fm);
+                if (preflight != null) {
+                    view.put(Preflight.FIELD, preflight);
                 }
                 view.put("vars", rendered.vars());
                 view.put("description", rendered.description());
@@ -476,8 +481,9 @@ final class ReadModel {
     }
 
     /** What {@code at-template render --task} needs (see {@link PromptData}). */
-    PromptData promptData(String ref) {
+    PromptData promptData(String ref, String requested) {
         var t = context.task(ref);
+        String stage = stage(t, requested);
         var stored = context.tasks().read(t.id());
         var order = context.order();
         var rendered = context.testRender(stored.document().frontmatter(), stored.document().body(), order);
@@ -494,6 +500,11 @@ final class ReadModel {
         task.put("blockers", t.blockers());
         task.put("rework", t.counter("rework"));
         task.put("attempts", t.counter("attempts"));
+        task.put("revision", t.revision());
+        task.put("stage", stage);
+        if (t.hasPreflight()) {
+            task.put(Preflight.FIELD, Preflight.resolved(fm));
+        }
         var group = order.group(t.group());
         var data = new LinkedHashMap<String, Object>();
         data.put("task", task);
@@ -506,7 +517,46 @@ final class ReadModel {
         withDescription.put("description", groupDescription(t.group(), description, data));
         data.put("group", withDescription);
         String template = rendered.fields().get("template") instanceof String s ? s : null;
-        return new PromptData(data, rendered.sources(), template, t.group(), t.string("role").orElse(null));
+        String role = t.string("role").orElse(null);
+        if (!TaskPrompts.PREFLIGHT.equals(stage)) {
+            return new PromptData(data, rendered.sources(), template, t.group(), role, stage, null);
+        }
+        var block = Preflight.resolved(fm);
+        return new PromptData(data, rendered.sources(), String.valueOf(block.get("template")), t.group(),
+                block.get("role") instanceof String r ? r : null, stage, new Execute(template, role));
+    }
+
+    /**
+     * The Stage whose Prompt a Task gets (Detailing T-0072 item 2): the Preflight while one is due, i.e. for a Task
+     * with a Preflight that is a draft or running its Preflight Run, or open with a Pin that {@code next} and
+     * {@code start} would find missing or stale (checked here without writing); Execute otherwise,
+     * {@code awaiting-approval} included. {@code requested} overrides it; a Task without a Preflight has no
+     * Preflight Prompt (exit 5).
+     */
+    private String stage(Entry t, String requested) {
+        if (TaskPrompts.EXECUTE.equals(requested)) {
+            return TaskPrompts.EXECUTE;
+        }
+        if (TaskPrompts.PREFLIGHT.equals(requested)) {
+            if (!t.hasPreflight()) {
+                throw new ToolException(Problem.rejected(t.handle() + " has no Preflight; render its Prompt with "
+                        + "--stage execute."));
+            }
+            return TaskPrompts.PREFLIGHT;
+        }
+        if (requested != null) {
+            throw ToolException.usage("--stage is preflight or execute, not '" + requested + "'.");
+        }
+        if (!t.hasPreflight()) {
+            return TaskPrompts.EXECUTE;
+        }
+        boolean preflightStage = Preflight.STAGE.equals(t.fm().get("stage"));
+        boolean due = switch (t.state()) {
+            case DRAFT, IN_PROGRESS -> preflightStage;
+            case OPEN -> !new PreflightPins(context).stale(t).isEmpty();
+            default -> false;
+        };
+        return due ? TaskPrompts.PREFLIGHT : TaskPrompts.EXECUTE;
     }
 
     /**

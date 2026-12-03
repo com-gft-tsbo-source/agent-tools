@@ -38,7 +38,7 @@ class TaskCliTest {
     }
 
     private CliHarness.Run ok(String... args) {
-        var run = cli.run("at-task", args);
+        var run = cli.run("at-task", WithoutPreflight.args(args));
         assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         return run;
     }
@@ -53,7 +53,7 @@ class TaskCliTest {
 
     /** The single {@code stopped} line of a stop, after asserting the exit code. */
     private Map<String, Object> stop(int exit, String... args) {
-        var run = cli.run("at-task", args);
+        var run = cli.run("at-task", WithoutPreflight.args(args));
         assertEquals(exit, run.exit(), () -> run.stderr() + run.stdout());
         var events = run.events();
         assertEquals(1, events.size());

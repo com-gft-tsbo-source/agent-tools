@@ -262,14 +262,23 @@ class PreflightPinCliTest {
         }
 
         @Test
-        void anOpenTaskWithAPreflightAndNoPinGoesToDraftOnNext() throws IOException {
-            var created = task("create", "--title", "Build", "--role", "coder");
+        void anOpenTaskWithoutABlockOrAPinGoesToDraftOnNext() throws IOException {
+            // A Task from before the Preflight (The Preflight in P3 item 1): open, no block, no Pin, behind a done one.
+            task("create", "--no-preflight", "--title", "Plan");
+            task("next", "--claim");
+            assertEquals("done", task("finish", "T-0001").get("status"));
+            var created = task("create", "--no-preflight", "--title", "Build", "--role", "coder", "--depends-on",
+                    "T-0001");
             var file = fileOf(created);
-            Files.writeString(file, Files.readString(file).replace("status: open\n", "status: open\npreflight: {}\n"));
+            Files.writeString(file, Files.readString(file).replace("preflight: none\n", ""));
 
             var next = task("next");
 
+            assertEquals("T-0002", next.get("handle"));
             assertEquals("draft", next.get("status"));
+            assertEquals("preflight", next.get("stage"));
+            assertEquals(Map.of("template", "preflight-task", "role", "coder", "approve", "human"),
+                    next.get("preflight"));
             assertEquals(List.of("no Pin"), stale(next));
         }
 

@@ -3,10 +3,10 @@ id: T-01M8S4E95854PZPNZSMTSR8ARG
 handle: T-0072
 type: task
 title: Write the preflight-task template and render it by state
-status: open
-revision: 3
+status: done
+revision: 6
 created: 2026-12-01T15:44:12.991664300Z
-updated: 2026-12-02T15:42:13.785042500Z
+updated: 2026-12-03T07:56:19.870713100Z
 author: agent:meta
 refs:
   - id: T-01M8S4E6ASXJM6W9870AEQJ2TX
@@ -58,3 +58,7 @@ Tests: rendering tests of `preflight-task` (the Task's Prompt included, the appr
 - 2026-12-01T15:44:12.946470900Z r1 agent:meta — created
 - 2026-12-02T14:19:47.068230400Z r2 agent:meta update content {inputs} — updated
 - 2026-12-02T15:42:13.784017700Z r3 agent:meta update content {inputs, outputs, description} — updated
+- 2026-12-02T15:46:32.819007800Z r4 agent:coder [open → in-progress] start lifecycle — started
+- 2026-12-03T07:36:48.739125200Z agent:coder log lifecycle — Built render by Stage (--stage, .execute, task.revision/stage/preflight), the lint hand-off form, prompts/preflight-task.md and the Preflight default; task and template tests green
+- 2026-12-03T07:41:15.879108000Z r5 agent:coder [in-progress → in-review] finish lifecycle — finished: Built render by Stage with --stage and the included Execute Prompt, the lint hand-off form, prompts/preflight-task.md and the Preflight default for every Task with a prompt; reviewer: the refused-start hint names approve or update (preflight and redo --to draft do not apply to awaiting-approval), the WithoutPreflight test helper, and after approving run at-task next, which should hand out T-0073 for a Preflight.; waiting for review
+- 2026-12-03T07:56:19.870713100Z r6 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0072

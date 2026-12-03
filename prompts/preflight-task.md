@@ -1,0 +1,74 @@
+---
+kinds: [migration, creation, documentation]
+requires: [task.handle, task.title, task.revision]
+agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-roadmap ticket create, at-template render]
+---
+{{- $task := .task.handle -}}
+# Preflight of {{ $task }}: {{ with index .task "display" }}{{ . }}{{ else }}{{ .task.title }}{{ end }}
+
+Before {{ $task }} is worked on, its Preflight checks that it can be worked on as it is described. This session
+holds two Runs: first the Preflight Run, which checks the Task and settles with the human what it finds, then the
+Execute Run, which does the Task's work as the Task's own Prompt at the end says.
+
+## 1. Start the Preflight Run
+
+`at-task start {{ $task }} --revision <n>` starts it, unless a runner started it for you; `n` is the `revision` in
+the frontmatter of the Task's file ({{ .task.revision }} when this Prompt was rendered). If `start` refuses with
+exit 4 because the Task needs a Preflight, it has moved the Task to `draft`: render this Prompt again with
+`at-template render --task {{ $task }} --format text` and follow it.
+
+## 2. Check the Task
+
+Read the Task's Prompt below, its inputs, the tickets and Documents they name, and the code and files the Task
+touches. Look for:
+
+- points the description leaves open, which you would have to decide while working;
+- contradictions between the description and the inputs, the tickets or the code as it is now;
+- inputs that are missing (a ticket, Document or file the work depends on that the Task does not name) and outputs
+  that are missing (what a person or a later Task relies on that the Task does not promise).
+
+Decide none of them yourself.
+
+## 3. Settle what you found
+
+If you found nothing, record in one line what you checked, `at-task log {{ $task }} --message "Preflight: nothing
+found; checked <what>"`, and go on with step 4 without asking the human.
+
+Otherwise grill the human on your findings and on nothing else: follow the grilling skill
+(`agent-tools-core:grilling`) with {{ $task }} as its subject, purpose "preflight", and the Task's inputs and the
+code it touches as its frame. Ask nothing the inputs already decide. Record each settled point:
+
+- change the Task with `at-task refine {{ $task }} --revision <n> --body @<file>`, the body holding the changed
+  `description`, `inputs`, `outputs` or `vars`; a description must not contain `{{ "{{" }}`;
+- record the decision with `at-task log {{ $task }} --message "<decision>"`.
+
+A point the human cannot settle in this session, since it needs a decision beyond the Task, becomes a ticket:
+`at-roadmap ticket create` on the Workspace's Map, open and undecided. Then run `at-task blocker add {{ $task }}
+--question "<question, naming the ticket>"`, which ends your Run; the Task goes back to `draft` for a new
+Preflight once the Blocker is resolved. Stop there.
+
+## 4. Finish the Preflight Run
+
+`at-task finish {{ $task }} --summary "<one sentence: what the Preflight found and changed>"` ends it; it checks no
+outputs.
+{{- with index .task "preflight" }}{{ if eq (index . "approve") "human" }}
+
+If you changed the Task with `refine`, `finish` leaves it awaiting the human's approval. Ask the human to run
+`! at-task approve {{ $task }} --revision <n>`, with `n` the revision after your last `refine`, and wait for the
+answer.
+{{- end }}{{ end }}
+
+## 5. Go on with the Execute Run
+
+Now work on the Task as its Prompt below says; its `at-task start` starts the Execute Run. If that `start` is
+refused because the Task still awaits approval, stop: the human approves it with
+`! at-task approve {{ $task }} --revision <n>`, or changes it with `! at-task update {{ $task }}`, which sends it to a
+new Preflight.
+
+If you changed the Task with `refine`, the Prompt below is the one from before your changes: render it again with
+`at-template render --task {{ $task }} --format text` once the Preflight Run is finished, and follow that one
+instead.
+
+## The Task's Prompt
+
+{{ .execute }}

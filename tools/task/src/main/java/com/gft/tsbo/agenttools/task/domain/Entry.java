@@ -95,9 +95,22 @@ public record Entry(DocumentIndex.Entry index) {
         return Boolean.TRUE.equals(fm().get("callable"));
     }
 
-    /** Whether the Task carries a Preflight block; {@code preflight: none} and no block mean none. */
+    /** Whether the entry has a Preflight (see {@link Preflight#has(String, Map)}). */
     public boolean hasPreflight() {
-        return Preflight.has(fm());
+        return Preflight.has(index.type(), fm());
+    }
+
+    /** Whether the entry is a Task with a prompt: no Command, callable or Update Task (see {@link #hasPrompt}). */
+    public boolean hasPrompt() {
+        return hasPrompt(index.type(), fm());
+    }
+
+    /**
+     * Whether an entry of {@code type} with the fields {@code fm} is a Task with a prompt: a Task that runs no
+     * {@code command} (a callable Task is a Command Task) and is no Update Task.
+     */
+    public static boolean hasPrompt(String type, Map<String, Object> fm) {
+        return TASK.equals(type) && !fm.containsKey("command") && !fm.containsKey("update");
     }
 
     /**

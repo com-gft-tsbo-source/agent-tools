@@ -57,9 +57,18 @@ public final class Preflight {
         return has(fm) && (TaskState.OPEN.text().equals(status) || TaskState.AWAITING_APPROVAL.text().equals(status));
     }
 
-    /** Whether {@code fm} carries a block. */
+    /**
+     * Whether an entry of {@code type} with {@code fm} has a Preflight: a Task with a prompt unless a human omitted it
+     * ({@code preflight: none}), by default with the built-in block (Enforcing Preflight and ticket waits in at-task
+     * item 1, The Preflight in P3 item 1, Detailing T-0072 item 4); any other entry, a Loop, only with a block.
+     */
+    public static boolean has(String type, Map<String, Object> fm) {
+        return fm.get(FIELD) instanceof Map<?, ?> || Entry.hasPrompt(type, fm) && !NONE.equals(fm.get(FIELD));
+    }
+
+    /** {@link #has(String, Map)} for a stored entry, whose frontmatter names its {@code type}. */
     public static boolean has(Map<String, Object> fm) {
-        return fm.get(FIELD) instanceof Map<?, ?>;
+        return has(String.valueOf(fm.get("type")), fm);
     }
 
     /** The block's fields over the built-in values: {@code template} preflight-task, {@code role} the Task's own. */
@@ -75,9 +84,9 @@ public final class Preflight {
         return out;
     }
 
-    /** What {@code show} and JSON print: the resolved block, {@code none}, or nothing. */
-    public static Object shown(Map<String, Object> fm) {
-        return has(fm) ? resolved(fm) : fm.get(FIELD);
+    /** What {@code show} and JSON print: the resolved block, the default one included, {@code none}, or nothing. */
+    public static Object shown(String type, Map<String, Object> fm) {
+        return has(type, fm) ? resolved(fm) : fm.get(FIELD);
     }
 
     /** {@code over}'s fields win over {@code under}'s; either may be absent. */

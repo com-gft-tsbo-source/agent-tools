@@ -37,7 +37,7 @@ class ReferencesCliTest {
     }
 
     private Map<String, Object> ok(CliHarness harness, String executable, String... args) {
-        var run = harness.run(executable, args);
+        var run = harness.run(executable, "at-task".equals(executable) ? WithoutPreflight.args(args) : args);
         assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
         return run.jsonObject();
     }

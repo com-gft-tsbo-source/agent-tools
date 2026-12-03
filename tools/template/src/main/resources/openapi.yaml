@@ -24,6 +24,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Template'
         - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Stage'
         - name: var
           in: query
           description: A variable as key=value, put into vars.*; repeatable.
@@ -65,6 +66,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Template'
         - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Stage'
         - $ref: '#/components/parameters/TemplatePath'
         - $ref: '#/components/parameters/Group'
         - $ref: '#/components/parameters/Role'
@@ -116,8 +118,19 @@ components:
     Task:
       name: task
       in: query
-      description: Task Handle; supplies task.*, group.*, inputs.*, vars.* and the search path placeholders.
+      description: >-
+        Task Handle; supplies task.*, group.*, inputs.*, vars.* and the search path placeholders, and picks the
+        template of the Task's current Stage: its Preflight block's template while a Preflight is due (a draft or
+        a running Preflight, or an open Task whose Preflight Pin is missing or stale), with the Task's own
+        Prompt included as execute; else the Task's template.
       schema: {type: string}
+    Stage:
+      name: stage
+      in: query
+      description: >-
+        The Stage of the Task to render instead of its current one; preflight on a Task without a Preflight
+        exits 5. Needs --task.
+      schema: {type: string, enum: [preflight, execute]}
     TemplatePath:
       name: template-path
       in: query

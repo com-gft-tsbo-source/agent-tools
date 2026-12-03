@@ -111,7 +111,7 @@ final class Planning {
         }
         checkIteration(type, fields);
         preflightOnCreate(type, body, defaults, fields, omit);
-        if (draft || Entry.TASK.equals(type) && Preflight.has(fields)) {
+        if (draft || Entry.TASK.equals(type) && Preflight.has(type, fields)) {
             refuseDraft(type, fields);
             fields.put("stage", Preflight.STAGE);
         }
@@ -151,7 +151,7 @@ final class Planning {
         if (own != null && !(own instanceof Map<?, ?>)) {
             throw new ToolException(Problem.rejected("Only a human omits a Task's Preflight, with --no-preflight."));
         }
-        boolean noPrompt = fields.containsKey("command") || fields.containsKey("update");
+        boolean noPrompt = Entry.TASK.equals(type) && !Entry.hasPrompt(type, fields);
         if (noPrompt && own != null) {
             refuseDraft(type, fields);
         }
@@ -239,8 +239,7 @@ final class Planning {
         if (body.containsKey("group")) {
             checkDependants(e, groupKey, order);
         }
-        if (body.get(Preflight.FIELD) instanceof Map<?, ?> && (!e.isTask() || e.fm().containsKey("command")
-                || e.fm().containsKey("update"))) {
+        if (body.get(Preflight.FIELD) instanceof Map<?, ?> && !e.hasPrompt()) {
             throw new ToolException(Problem.rejected("Only a Task with a prompt has a Preflight; " + e.handle()
                     + " has none."));
         }

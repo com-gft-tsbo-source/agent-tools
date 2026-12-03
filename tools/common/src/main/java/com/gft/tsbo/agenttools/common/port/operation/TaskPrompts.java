@@ -10,16 +10,28 @@ import java.util.Map;
  */
 public interface TaskPrompts {
 
+    /** The Stage {@code preflight}, whose Prompt includes the Execute Prompt (Detailing T-0072 item 1). */
+    String PREFLIGHT = "preflight";
+    /** The Stage {@code execute}: the Task's own Prompt. */
+    String EXECUTE = "execute";
+
     /**
      * The rendered Task as {@code task.*}, {@code group.*}, {@code vars.*}, {@code inputs.*}, with the source of
-     * each variable.
+     * each variable, for the Stage rendered (Detailing T-0072 items 2 and 3).
      *
-     * @param template the rendered {@code template} field, or {@code null}
+     * @param template the Stage's template: the Preflight block's, or the rendered {@code template} field; or
+     *                 {@code null}
      * @param group    the Task's Group key
-     * @param role     the Task's role, or {@code null}
+     * @param role     the Stage's role, or {@code null}
+     * @param stage    {@link #PREFLIGHT} or {@link #EXECUTE}
+     * @param execute  for the Preflight Stage, the Execute Stage its Prompt includes; else {@code null}
      */
     record PromptData(Map<String, Object> data, Map<String, String> sources, String template, String group,
-                      String role) {
+                      String role, String stage, Execute execute) {
+    }
+
+    /** The template and role of the Execute Stage, rendered into a Preflight Prompt as {@code execute}. */
+    record Execute(String template, String role) {
     }
 
     /** The {@code vars} and the source of each, by key. */
@@ -27,10 +39,12 @@ public interface TaskPrompts {
     }
 
     /**
-     * @param task the Task's ID or Handle
-     * @throws ToolException when there is no Workspace or no such Task, or the Task does not render
+     * @param task  the Task's ID or Handle
+     * @param stage {@link #PREFLIGHT} or {@link #EXECUTE}, or {@code null} for the Stage the Task's state calls for
+     * @throws ToolException when there is no Workspace or no such Task, the Task does not render, or it has no
+     *                       Preflight to render (exit 5)
      */
-    PromptData promptData(InvocationContext context, String task);
+    PromptData promptData(InvocationContext context, String task, String stage);
 
     /**
      * The {@code vars} of a render without a Task: the Workspace config and the approved Brief above it.
