@@ -27,6 +27,7 @@ Group `p3`, detailed in [Detailing P3](../../roadmap/ticket/TICKET-0122-detailin
 7. **The template `preflight-task`** (0120 item 10, 0033 item 8): `render --task` and `start` following the state, the Preflight Prompt chaining into the Task's Prompt, two Runs in one session.
 8. **Ticket waits** (0120 items 8, 9, 0116 item 8): the ref `awaits`, `next` skipping and `start` refusing a Task while a ticket that concerns it is unresolved, the two-phase stop, the Preflight setting `awaits`.
 9. **Grilling and Detailing on `detail`** (0116 items 9–11): the grilling skill proposing a level per question; the Detail step in `CLAUDE.md`, `work-on-task` and `preflight-task` on the kind `detail`; the migration of the Detailing tickets that hold implementation detail only.
+10. **Status and Stage as one value** (0132, amending 0033 items 3 and 9, 0120 item 7 and 0127 item 2): one value of the Task domain as the only writer of `status` and `stage`; the Stage implied by the status and stored only for `in-progress`; files off the rule read the derived Stage, `lint` reports them, the next write repairs them; `list` showing the Stage of the current or next Run, a due Preflight on an `open` Task included. Built before the Detailing of P3b.
 
 ## Done when
 
@@ -38,6 +39,7 @@ Group `p3`, detailed in [Detailing P3](../../roadmap/ticket/TICKET-0122-detailin
 6. `render --task` gives a Task in `draft` the `preflight-task` Prompt with the Task's own Prompt included; T-0073 to T-0079 of this repository went through the Preflight.
 7. A Task waited on a ticket by itself while `next` handed out the rest, and was released after the ticket was resolved; `next` lists such Tasks in `waiting-for-human` (exit 10).
 8. The grilling skill passes `scripts/skills/check.sh`; `CLAUDE.md`'s Detail step and the templates name the kind `detail`; `at-roadmap show MAP-0001` lists the migrated Detailing tickets under "Details" and `at-roadmap lint` is clean.
-9. `mvn verify` is green; README's Tools table lists the new commands; `CONTEXT.md` matches the terms used.
+9. Only the Task-domain value writes `status` and `stage`; a Task stores `stage` only while `in-progress`; `lint` reports a leftover `stage` such as T-0073's, and the next write of such a Task removes it; `list` shows `· preflight` for an `open` Task whose Pin is stale or missing.
+10. `mvn verify` is green; README's Tools table lists the new commands; `CONTEXT.md` matches the terms used.
 
 Reviewed as [Reviewing a phase](../../roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides: a reviewer Task checks these items into `reviews/phase-3-review.md`, the human decides each finding, and a closing Task records the outcome here.
