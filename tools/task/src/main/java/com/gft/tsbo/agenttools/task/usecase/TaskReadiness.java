@@ -12,17 +12,25 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Whether an open Task is ready: not callable, unblocked, its dependencies done and its inputs satisfied. The
- * dependencies are checked by {@code common}'s {@link Readiness}; the other rules are the Task List's own.
+ * Whether an open Task is ready: not callable, unblocked, its dependencies done, its inputs satisfied and no ticket
+ * that concerns it unresolved ({@link TicketWaits}). The dependencies are checked by {@code common}'s
+ * {@link Readiness}; the other rules are the Task List's own.
  */
 final class TaskReadiness {
 
     private static final List<String> STATUS_RANK = List.of("draft", "review", "approved");
 
     private final TaskListContext context;
+    private final TicketWaits waits;
 
     TaskReadiness(TaskListContext context) {
         this.context = context;
+        this.waits = new TicketWaits(context);
+    }
+
+    /** The tickets that concern a Task, kept for the invocation. */
+    TicketWaits waits() {
+        return waits;
     }
 
     /**
@@ -66,9 +74,12 @@ final class TaskReadiness {
             }
         }
         var rendered = context.render(task.fm(), "", order);
-        for (var input : rendered.maps("inputs")) {
+        var inputs = rendered.maps("inputs");
+        for (var input : inputs) {
             unsatisfied(input, byId, order).ifPresent(reasons::add);
         }
+        // An unresolved ticket that concerns it makes it wait on its own (Enforcing Preflight and ticket waits item 8).
+        waits.of(task, inputs).forEach(w -> reasons.add(w.reason()));
         var outputs = rendered.maps("outputs");
         for (var running : order.tasks()) {
             if (running.isTask() && running.state() == TaskState.IN_PROGRESS

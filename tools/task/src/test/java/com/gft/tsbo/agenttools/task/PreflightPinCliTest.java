@@ -56,7 +56,7 @@ class PreflightPinCliTest {
         }
         analysis = (String) ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Parser").get("handle");
         ok(roadmap, "at-roadmap", "create", "--title", "Roadmap", "--destination", "Done");
-        ticket = newTicket("Which parser");
+        ticket = decided("Which parser");
     }
 
     private Map<String, Object> ok(CliHarness harness, String executable, String... args) {
@@ -75,18 +75,35 @@ class PreflightPinCliTest {
         return run;
     }
 
-    private String newTicket(String title) {
-        return (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind", "grilling",
-                "--title", title, "--question", "Which one?").get("handle");
+    /**
+     * A resolved ticket at r3: an open one a glob matches would hold the Task back (Enforcing Preflight and ticket
+     * waits in at-task item 8).
+     */
+    private String decided(String title) {
+        var handle = (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind",
+                "grilling", "--title", title, "--question", "Which one?").get("handle");
+        ok(roadmap, "at-roadmap", "claim", handle, "--revision", "1");
+        ok(roadmap, "at-roadmap", "ticket", "resolve", handle, "--revision", "2", "--resolution", "This one.",
+                "--gist", "This one.");
+        return handle;
+    }
+
+    /** A hand edit of the decided ticket: its revision raised to {@code revision}, {@code line} appended. */
+    private void handEdit(long revision, String line) throws IOException {
+        var file = fileOf(ok(roadmap, "at-roadmap", "ticket", "show", ticket));
+        Files.writeString(file, Files.readString(file).replaceFirst("revision: \\d+", "revision: " + revision)
+                .stripTrailing() + "\n" + line + "\n");
+    }
+
+    /** Revises the analysis the glob matches: r1 → r2. */
+    private void reviseAnalysis() throws IOException {
+        var shown = ok(doc, "at-doc", "show", analysis);
+        Files.writeString(fileOf(shown), Files.readString(fileOf(shown)) + "\nMore findings.\n");
+        ok(doc, "at-doc", "revise", analysis, "--revision", "1");
     }
 
     private String revision(Map<String, Object> view) {
         return String.valueOf(view.get("revision"));
-    }
-
-    private String ticketRevision(String handle) {
-        return String.valueOf(((Map<?, ?>) ok(roadmap, "at-roadmap", "ticket", "show", handle).get("frontmatter"))
-                .get("revision"));
     }
 
     private String docRevision(String handle) {
@@ -122,7 +139,7 @@ class PreflightPinCliTest {
             var done = preflighted(TASK);
 
             assertEquals("open", done.get("status"));
-            assertEquals(Map.of("revision", 3L, "refs", Map.of(ticket, 1L, analysis, 1L),
+            assertEquals(Map.of("revision", 3L, "refs", Map.of(ticket, 3L, analysis, 1L),
                     "matches", List.of(ticket, analysis)), pin(done));
             assertEquals(3L, done.get("revision"));
             assertEquals(pin(done), pin(task("show", "T-0001")));
@@ -212,42 +229,28 @@ class PreflightPinCliTest {
         @Test
         void aRevisedInputDocumentMakesItStale() throws IOException {
             preflighted(TASK);
-            var shown = ok(doc, "at-doc", "show", analysis);
-            Files.writeString(fileOf(shown), Files.readString(fileOf(shown)) + "\nMore findings.\n");
-            ok(doc, "at-doc", "revise", analysis, "--revision", "1");
+            reviseAnalysis();
 
             assertEquals(List.of(analysis + " r1→r2"), stale(task("next")));
         }
 
         @Test
-        void aTicketUpdateOrResolutionMakesItStaleAClaimAndALogDoNot() {
+        void aLifecycleLineOfAPinnedTicketIsNoChangeAContentLineIs() throws IOException {
+            // An open ticket holds the Task back, a decided one is frozen: hand edits stand in for later changes.
             preflighted(TASK);
-            ok(roadmap, "at-roadmap", "claim", ticket, "--revision", "1");
-            ok(roadmap, "at-roadmap", "log", ticket, "--message", "Round 1");
+            handEdit(4, "- 2026-11-10T09:00:00Z r4 human:tester log lifecycle — Round 2");
             assertEquals("open", task("next").get("status"));
 
-            ok(roadmap, "at-roadmap", "ticket", "resolve", ticket, "--revision", ticketRevision(ticket),
-                    "--resolution", "This one.", "--gist", "This one.");
-            assertEquals(List.of(ticket + " r1→r3"), stale(task("next")));
-        }
-
-        @Test
-        void aTicketUpdateMakesItStale() {
-            preflighted(TASK);
-            ok(roadmap, "at-roadmap", "ticket", "update", ticket, "--revision", "1", "--title", "Which lexer");
-
-            assertEquals(List.of(ticket + " r1→r2"), stale(task("next")));
+            handEdit(5, "- 2026-11-10T09:01:00Z r5 human:tester ticket update content {title} — updated");
+            assertEquals(List.of(ticket + " r3→r5"), stale(task("next")));
         }
 
         @Test
         void anUnmarkedHistoryLineOfATicketSinceThePinCountsAsContent() throws IOException {
             preflighted(TASK);
-            ok(roadmap, "at-roadmap", "claim", ticket, "--revision", "1");
-            var shown = ok(roadmap, "at-roadmap", "ticket", "show", ticket);
-            Files.writeString(fileOf(shown), Files.readString(fileOf(shown)).stripTrailing()
-                    + "\n- 2026-11-10T09:00:00Z human:tester — rewrote the Question\n");
+            handEdit(4, "- 2026-11-10T09:00:00Z human:tester — rewrote the Question");
 
-            assertEquals(List.of(ticket + " r1→r2"), stale(task("next")));
+            assertEquals(List.of(ticket + " r3→r4"), stale(task("next")));
         }
 
         @Test
@@ -255,7 +258,7 @@ class PreflightPinCliTest {
             // A second analysis keeps the glob matching once the first is gone.
             ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Lexer");
             preflighted(TASK);
-            var second = newTicket("Which lexer");
+            var second = decided("Which lexer");
             Files.delete(fileOf(ok(doc, "at-doc", "show", analysis)));
 
             assertEquals(List.of("new match " + second, "vanished match " + analysis), stale(task("next")));
@@ -283,14 +286,14 @@ class PreflightPinCliTest {
         }
 
         @Test
-        void startOnAStaleTaskSendsItToDraftAndIsRefusedWithExit4() {
+        void startOnAStaleTaskSendsItToDraftAndIsRefusedWithExit4() throws IOException {
             var done = preflighted(TASK);
-            ok(roadmap, "at-roadmap", "ticket", "update", ticket, "--revision", "1", "--title", "Which lexer");
+            reviseAnalysis();
 
             var run = refused(4, "start", "T-0001", "--revision", revision(done));
 
             var problem = run.problem();
-            assertEquals(List.of(ticket + " r1→r2"), problem.get("stale"));
+            assertEquals(List.of(analysis + " r1→r2"), problem.get("stale"));
             assertEquals(4L, ((Number) problem.get("revision")).longValue());
             assertTrue(String.valueOf(problem.get("detail")).contains("at-template render --task T-0001"),
                     String.valueOf(problem));
@@ -301,13 +304,13 @@ class PreflightPinCliTest {
         }
 
         @Test
-        void nextInMarkdownListsTheChanges() {
+        void nextInMarkdownListsTheChanges() throws IOException {
             preflighted(TASK);
-            ok(roadmap, "at-roadmap", "ticket", "update", ticket, "--revision", "1", "--title", "Which lexer");
+            reviseAnalysis();
 
             var md = cli.run("at-task", "next", "--format", "md").stdout();
 
-            assertTrue(md.contains(ticket + " r1→r2"), md);
+            assertTrue(md.contains(analysis + " r1→r2"), md);
             assertTrue(md.contains("preflight-pin"), md);
         }
     }
