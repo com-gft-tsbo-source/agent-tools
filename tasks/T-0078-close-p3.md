@@ -3,15 +3,24 @@ id: T-01M8S4ERR8QJQJK7T6JJ1E59R6
 handle: T-0078
 type: task
 title: Close P3
-status: open
-revision: 1
+status: draft
+revision: 2
 created: 2026-12-01T15:44:28.951486300Z
-updated: 2026-12-01T15:44:28.951486300Z
+updated: 2026-12-03T14:35:47.939188400Z
 author: agent:meta
 refs:
   - id: T-01M8S4EP5B25EPNHTNS1NMJ1H9
     rel: depends-on
     handle: T-0077
+  - id: T-01M8Y59K5YNW5TAMMX60NZZVH8
+    rel: depends-on
+    handle: T-0084
+  - id: T-01M8Y59R6J0EKZKD8QTBCW1X4X
+    rel: depends-on
+    handle: T-0085
+  - id: T-01M8Y59YJ9TMWPWXSS6RM8RN39
+    rel: depends-on
+    handle: T-0086
 group: p3
 role: meta
 template: work-on-task
@@ -43,3 +52,4 @@ MAP-0001 is not among the outputs: a Task's outputs reach no Document of the roa
 ## History
 
 - 2026-12-01T15:44:28.904113600Z r1 agent:meta — created
+- 2026-12-03T14:35:47.939188400Z r2 agent:meta [open → draft] update content {depends-on} — updated
