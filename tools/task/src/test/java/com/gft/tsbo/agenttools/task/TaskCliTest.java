@@ -221,6 +221,13 @@ class TaskCliTest {
         }
 
         @Test
+        void theHelpNamesReopenTo() {
+            String help = ok("review", "submit", "--help").stdout();
+            assertTrue(help.contains("A changes-requested Report sends the Task back to open by default"), help);
+            assertTrue(help.contains("(at-review create --field reopen-to=draft)"), help);
+        }
+
+        @Test
         void atDocRefusesReopenToBesideVerdictApproved() {
             String report = report("T-0001", "review", "approved\nreopen-to: draft", "");
             var run = doc.run("at-doc", "lint", report);

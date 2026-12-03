@@ -568,6 +568,8 @@ paths:
         The body is the review-report skeleton with {{.title}} filled in; with the verdict approved it is the
         review-report.approved skeleton, pre-filled as an approval (the Summary says all is accepted, no Findings).
         The report is a draft either way: edit it in the file, the verdict too, then revise it.
+        A changes-requested report sends the Task back to open by default, or to draft for a new Preflight with
+        --field reopen-to=draft.
         Asks at-task for the Task first: refused (exit 5) unless it is in-review, and (exit 4) when it already has
         a Review Report in draft or review, which the message names. A ref to a Document missing from the store or
         a break of the type's schema is rejected (exit 5). Nothing is written then.
@@ -844,7 +846,7 @@ components:
           type: object
           x-cli-map: true
           x-cli-name: field
-          description: 'Fields a Workspace Type Extension adds to review-report; not the verdict.'
+          description: 'Further fields of the review-report, such as reopen-to or those a Workspace Type Extension adds; not the verdict.'
     Problem:
       type: object
       description: RFC 9457 problem details, plus the exit code.

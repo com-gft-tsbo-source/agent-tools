@@ -214,6 +214,7 @@ class ReviewCliTest {
             var help = run("at-review", "create", "--help").stdout();
             assertTrue(help.contains("--task") && help.contains("--verdict"), help);
             assertFalse(help.contains("--type"), help);
+            assertTrue(help.contains("--field reopen-to=draft."), help);
 
             assertEquals(2, run("at-review", "create", "--task", T13, "--verdict", "fine").exit());
             assertEquals(2, run("at-review", "create", "--verdict", "approved").exit());

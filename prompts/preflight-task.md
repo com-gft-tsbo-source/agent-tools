@@ -82,8 +82,8 @@ outputs.
 {{- with index .task "preflight" }}{{ if eq (index . "approve") "human" }}
 
 If you changed the Task with `refine`, `finish` leaves it awaiting the human's approval. Ask the human to run
-`! at-task approve {{ $task }} --revision <n>`, with `n` the revision after your last `refine`, and wait for the
-answer.
+`! at-task approve {{ $task }} --revision <n>`, with `n` the revision `finish` wrote (in its output and in the
+Task's frontmatter), and wait for the answer.
 {{- end }}{{ end }}
 
 ## 5. Go on with the Execute Run
@@ -92,8 +92,8 @@ If you set `awaits`, stop here: the Task is no longer ready, and the session end
 
 Otherwise work on the Task as its Prompt below says; its `at-task start` starts the Execute Run. If that `start` is
 refused because the Task still awaits approval, stop: the human approves it with
-`! at-task approve {{ $task }} --revision <n>`, or changes it with `! at-task update {{ $task }}`, which sends it to a
-new Preflight.
+`! at-task approve {{ $task }} --revision <n>`, with `n` the revision `finish` wrote, or changes it with
+`! at-task update {{ $task }}`, which sends it to a new Preflight.
 
 If you changed the Task with `refine`, the Prompt below is the one from before your changes: render it again with
 `at-template render --task {{ $task }} --format text` once the Preflight Run is finished, and follow that one

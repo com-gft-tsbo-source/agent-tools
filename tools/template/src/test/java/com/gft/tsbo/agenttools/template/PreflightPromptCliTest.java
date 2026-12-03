@@ -97,6 +97,21 @@ class PreflightPromptCliTest {
             assertFalse(agent.contains("Ask the human to run"), agent);
             assertTrue(agent.contains("## 5. Go on with the Execute Run"), agent);
         }
+
+        @Test
+        void theApproveHintNamesTheRevisionFinishWrote() {
+            at("create", "--title", "Human", "--template", "work-on-task");
+            at("create", "--title", "Agent", "--template", "work-on-task", "--preflight.approve", "agent");
+
+            var human = prompt("--task", "T-0001");
+            var agent = prompt("--task", "T-0002");
+
+            // finish writes a revision of its own after the last refine (P3 review, finding 4).
+            var hint = "--revision <n>`, with `n` the revision `finish` wrote";
+            assertEquals(2, human.split(hint, -1).length - 1, human);
+            assertEquals(1, agent.split(hint, -1).length - 1, agent);
+            assertFalse(human.contains("after your last `refine`"), human);
+        }
     }
 
     @Nested
