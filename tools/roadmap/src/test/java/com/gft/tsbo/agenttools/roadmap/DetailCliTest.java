@@ -140,10 +140,15 @@ class DetailCliTest extends RoadmapFixture {
         }
 
         @Test
-        void refusesDetailAsTheNewKind() {
-            var handle = ticket(map, "grilling", "Grammar");
+        void refusesDetailAsTheNewKindOfATicketNotResolved() {
+            var open = ticket(map, "grilling", "Grammar");
+            var withdrawn = ticket(map, "grilling", "Lexer");
+            ok("ticket", "withdraw", withdrawn, "--revision", "1", "--reason", "Obsolete.");
 
-            assertEquals(2, fails(null, "ticket", "update", handle, "--revision", "1", "--kind", "detail"));
+            assertEquals(5, fails("only a resolved grilling ticket", "ticket", "update", open, "--revision", "1",
+                    "--kind", "detail", "--tasks", TASK));
+            assertEquals(5, fails("only a resolved grilling ticket", "ticket", "update", withdrawn, "--revision",
+                    "2", "--kind", "detail", "--tasks", TASK));
         }
 
         @Test
@@ -163,6 +168,138 @@ class DetailCliTest extends RoadmapFixture {
 
             assertEquals(5, fails("never amends", "ticket", "resolve", handle, "--revision", "2", "--resolution",
                     "R.", "--gist", "G.", "--ref", "amends=" + old));
+        }
+    }
+
+    /** The migration of a resolved Detailing ticket (Detailing T-0076 item 1). */
+    @Nested
+    class Migration {
+
+        String old;
+
+        @BeforeEach
+        void setUp() {
+            old = ticket(map, "grilling", "Grammar");
+        }
+
+        String resolvedGrilling(String title, String... more) {
+            var handle = ticket(map, "grilling", title, more);
+            resolve(handle, "Detailed.");
+            return handle;
+        }
+
+        String migrate(String handle, String... more) {
+            var args = new java.util.ArrayList<>(List.of("ticket", "update", handle, "--revision",
+                    String.valueOf(revision(handle)), "--kind", "detail"));
+            args.addAll(List.of(more));
+            ok(args.toArray(String[]::new));
+            return handle;
+        }
+
+        int refused(String message, String handle, String... more) throws IOException {
+            var before = Files.readString(file(handle));
+            var args = new java.util.ArrayList<>(List.of("ticket", "update", handle, "--revision",
+                    String.valueOf(revision(handle)), "--kind", "detail"));
+            args.addAll(List.of(more));
+            var exit = fails(message, args.toArray(String[]::new));
+            assertEquals(before, Files.readString(file(handle)));
+            return exit;
+        }
+
+        static String resolution(String text) {
+            return text.substring(text.indexOf("## Resolution"), text.indexOf("## History"));
+        }
+
+        @Test
+        void turnsAResolvedGrillingTicketWithAmendsIntoADetailTicket() throws IOException {
+            var handle = resolvedGrilling("Detailing T-0001", "--ref", "amends=" + old);
+            var before = frontmatter(handle);
+            var text = Files.readString(file(handle));
+
+            migrate(handle, "--tasks", TASK_ID, "--ref", "details=" + old);
+
+            var after = frontmatter(handle);
+            assertEquals("detail", after.get("kind"));
+            assertEquals(List.of(TASK), after.get("tasks"));
+            assertEquals(List.of("part-of", "details"), refs(handle).stream().map(r -> r.get("rel")).toList());
+            assertEquals(old, refs(handle).get(1).get("handle"));
+            for (var field : List.of("status", "gist", "resolved")) {
+                assertEquals(before.get(field), after.get(field), field);
+            }
+            var migrated = Files.readString(file(handle));
+            assertEquals(resolution(text), resolution(migrated));
+            assertTrue(migrated.contains(" ticket update content {kind, ref, tasks} — updated\n"), migrated);
+            assertEquals(List.of(handle), ok("ticket", "show", old).get("detailed-by"));
+        }
+
+        @Test
+        void keepsTheRefsWithoutRef() {
+            var handle = resolvedGrilling("Detailing T-0002", "--ref", "derives-from=" + old);
+            var before = refs(handle);
+
+            migrate(handle, "--tasks", OTHER_TASK);
+
+            assertEquals("detail", frontmatter(handle).get("kind"));
+            assertEquals(before, refs(handle));
+        }
+
+        @Test
+        void refusesAnotherFlagBesideIt() throws IOException {
+            var handle = resolvedGrilling("Detailing");
+
+            assertEquals(5, refused("only --tasks and --ref", handle, "--tasks", TASK, "--title", "Other"));
+        }
+
+        @Test
+        void refusesAnotherKindThanGrilling() throws IOException {
+            var handle = ticket(map, "prototype", "Sketch");
+            resolve(handle, "Sketched.");
+
+            assertEquals(5, refused("only a resolved grilling ticket", handle, "--tasks", TASK));
+        }
+
+        @Test
+        void refusesAnotherTargetThanDetail() throws IOException {
+            var handle = resolvedGrilling("Detailing");
+            var before = Files.readString(file(handle));
+
+            assertEquals(5, fails("stays as it is", "ticket", "update", handle, "--revision",
+                    String.valueOf(revision(handle)), "--kind", "research"));
+            assertEquals(before, Files.readString(file(handle)));
+        }
+
+        @Test
+        void refusesItWithoutTasks() throws IOException {
+            var handle = resolvedGrilling("Detailing");
+
+            assertEquals(5, refused("names the Tasks it details", handle, "--ref", "details=" + old));
+        }
+
+        @Test
+        void refusesALeftOverAmends() throws IOException {
+            var handle = resolvedGrilling("Detailing", "--ref", "amends=" + old);
+
+            assertEquals(5, refused("never amends", handle, "--tasks", TASK));
+        }
+
+        @Test
+        void refusesDetailsToADetailTicket() throws IOException {
+            var target = detail("Detailing T-0001", "--tasks", TASK);
+            var handle = resolvedGrilling("Detailing");
+
+            assertEquals(5, refused("a Detail ticket", handle, "--tasks", TASK, "--ref", "details=" + target));
+        }
+
+        @Test
+        void leavesTheDetailTicketFrozen() throws IOException {
+            var handle = migrate(resolvedGrilling("Detailing"), "--tasks", TASK);
+            var before = Files.readString(file(handle));
+
+            assertEquals(5, fails("stays as it is", "ticket", "update", handle, "--revision",
+                    String.valueOf(revision(handle)), "--tasks", OTHER_TASK));
+            assertEquals(5, fails("only a resolved grilling ticket", "ticket", "update", handle, "--revision",
+                    String.valueOf(revision(handle)), "--kind", "detail", "--tasks", OTHER_TASK));
+            assertEquals(before, Files.readString(file(handle)));
         }
     }
 
