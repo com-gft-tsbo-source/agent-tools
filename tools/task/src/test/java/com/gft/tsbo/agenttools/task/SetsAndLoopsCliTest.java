@@ -87,7 +87,7 @@ class SetsAndLoopsCliTest {
             Files.writeString(ws.resolve("src").resolve(name), name);
         }
         assertEquals("S-0001", create("{\"type\": \"set\", \"title\": \"Sources\", \"generator\": "
-                + "{\"command\": \"find src -type f -print0\"}, \"separator\": \"null\"}").get("handle"));
+                + "{\"command\": \"find src -type f -print0 | sort -z\"}, \"separator\": \"null\"}").get("handle"));
         assertEquals("S-0002", create("{\"type\": \"set\", \"title\": \"Per file\", \"mode\": \"dynamic\", "
                 + "\"generator\": {\"template\": \"{{ range .files }}{{ .value }}\\n{{ end }}\"}}").get("handle"));
         create("{\"type\": \"loop\", \"title\": \"Analyse\", "

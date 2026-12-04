@@ -569,7 +569,8 @@ paths:
         review-report.approved skeleton, pre-filled as an approval (the Summary says all is accepted, no Findings).
         The report is a draft either way: edit it in the file, the verdict too, then revise it.
         A changes-requested report sends the Task back to open by default, or to draft for a new Preflight with
-        --field reopen-to=draft.
+        --reopen-to draft, which writes the field reopen-to; it is refused (exit 5) with the verdict approved, for
+        either value, and beside --field reopen-to=.
         Asks at-task for the Task first: refused (exit 5) unless it is in-review, and (exit 4) when it already has
         a Review Report in draft or review, which the message names. A ref to a Document missing from the store or
         a break of the type's schema is rejected (exit 5). Nothing is written then.
@@ -830,6 +831,7 @@ components:
         task: {type: string, description: 'The Task under review, by Handle or Document ID; the reviews ref names it as given.'}
         verdict: {type: string, enum: [approved, changes-requested]}
         title: {type: string, description: 'Defaults to "Review of <Handle>".'}
+        reopen-to: {type: string, enum: [draft, open], description: 'Where changes requested send the Task, written as the field reopen-to; only with the verdict changes-requested.'}
         ref:
           type: array
           items: {type: string}
@@ -846,7 +848,7 @@ components:
           type: object
           x-cli-map: true
           x-cli-name: field
-          description: 'Further fields of the review-report, such as reopen-to or those a Workspace Type Extension adds; not the verdict.'
+          description: 'Further fields of the review-report, such as those a Workspace Type Extension adds; not the verdict.'
     Problem:
       type: object
       description: RFC 9457 problem details, plus the exit code.

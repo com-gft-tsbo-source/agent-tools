@@ -169,8 +169,8 @@ public final class TaskList {
         return transitions.requestReview(ref, revision, review, reason);
     }
 
-    public Map<String, Object> submitReview(String ref, String reportRef, long reportRevision) {
-        return transitions.submitReview(ref, reportRef, reportRevision);
+    public Map<String, Object> submitReview(String ref, String reportRef, long reportRevision, String reopenTo) {
+        return transitions.submitReview(ref, reportRef, reportRevision, reopenTo);
     }
 
     public Map<String, Object> approve(String ref, long revision, boolean asAgent) {
