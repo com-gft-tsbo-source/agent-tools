@@ -245,8 +245,8 @@ public final class TaskList {
         return read.resolve(refs);
     }
 
-    /** The issues of the entries {@code refs}, of the whole Task List without one. */
-    public List<Map<String, Object>> lint(List<String> refs) {
+    /** The lint report of the entries {@code refs}, of the whole Task List without one. */
+    public Map<String, Object> lint(List<String> refs) {
         return read.lint(refs);
     }
 }

@@ -224,6 +224,19 @@ class TicketWaitsCliTest {
             resolveTicket();
             assertEquals("T-0001", task("next").get("handle"));
         }
+
+        @Test
+        void aGlobWaitIsNamedByItsInputAndAnAwaitedTicketAsAwaited() {
+            task("create", "--no-preflight", "--title", "Build");
+            task("update", "T-0001", "--revision", "1", "--awaits", ticket);
+            task("create", "--no-preflight", "--body", "{\"title\": \"Docs\", \"inputs\": "
+                    + "[{\"glob\": \"roadmap/ticket/*.md\"}]}");
+
+            assertEquals(Map.of("waiting-for-human", List.of(awaitsEntry("T-0001"),
+                    Map.of("task", "T-0002", "kind", "awaits", "ticket", ticket,
+                            "reason", "input roadmap/ticket/*.md matches " + ticket + " (open)"))),
+                    waiting("next"));
+        }
     }
 
     @Nested

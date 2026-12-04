@@ -216,7 +216,7 @@ final class Transitions {
             if (t.isTask() && t.readyStatus() && TaskReadiness.dependencies(order).open(t, byId).isEmpty()) {
                 for (var w : ticketWaits(t, order)) {
                     waiting.add(Entry.ordered("task", t.handle().toString(), "kind", "awaits", "ticket", w.ticket(),
-                            "reason", "awaits " + w.ticket() + " (" + w.status() + ")"));
+                            "reason", w.cause()));
                 }
             }
             String reason = switch (t.state()) {

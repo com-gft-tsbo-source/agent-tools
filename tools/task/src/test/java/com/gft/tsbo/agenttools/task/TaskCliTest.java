@@ -953,6 +953,24 @@ class TaskCliTest {
         }
 
         @Test
+        void lintCountsTheEntriesAndTheIssuesBySeverity() throws IOException {
+            ok("create", "--body", "{\"title\": \"Old\", \"outputs\": [{\"path\": \"a.md\"}]}");
+            ok("create", "--title", "Unchecked");
+            var task = ws.resolve("tasks/T-0001-old.md");
+            Files.writeString(task, Files.readString(task).replace("path: a.md", "glob: src/**"));
+
+            var run = cli.run("at-task", "lint");
+
+            assertEquals(5, run.exit(), run.stderr());
+            var report = run.jsonObject();
+            // the two Tasks and their Group
+            assertEquals(List.of(3L, 1L, 1L, 0L), List.of(report.get("documents"), report.get("errors"),
+                    report.get("warnings"), report.get("infos")), run.stdout());
+            assertEquals(List.of("T-0001", "T-0002"), ((List<?>) report.get("issues")).stream()
+                    .map(i -> ((Map<?, ?>) i).get("document")).toList());
+        }
+
+        @Test
         void markdownShowsTheIssuesAlsoWithErrors() throws IOException {
             ok("create", "--body", "{\"title\": \"Old\", \"outputs\": [{\"path\": \"a.md\"}]}");
             var task = ws.resolve("tasks/T-0001-old.md");
@@ -963,9 +981,19 @@ class TaskCliTest {
             assertEquals(5, run.exit(), run.stderr());
             assertEquals("", run.stderr());
             assertEquals("""
-                    | severity | handle | message                                                                      |
-                    | -------- | ------ | ---------------------------------------------------------------------------- |
-                    | error    | T-0001 | output src/** is a glob; outputs name files by path (Outputs as a contract). |
+                    | field     | value |
+                    | --------- | ----- |
+                    | documents | 1     |
+                    | errors    | 1     |
+                    | warnings  | 0     |
+                    | infos     | 0     |
+
+                    ## issues
+
+                    | severity | document | message                                                                      |
+                    | -------- | -------- | ---------------------------------------------------------------------------- |
+                    | error    | T-0001   | output src/** is a glob; outputs name files by path (Outputs as a contract). |
+
                     """, run.stdout());
         }
     }
@@ -1074,8 +1102,9 @@ class TaskCliTest {
         @Test
         void lintAndProgressReportTheTaskList() {
             ok("create", "--title", "One", "--labels", "analysis");
-            assertEquals(List.of(Map.of("severity", "warning", "handle", "T-0001",
-                    "message", "has neither outputs nor a review; nothing checks it.")), ok("lint").json());
+            assertEquals(Map.of("documents", 2L, "errors", 0L, "warnings", 1L, "infos", 0L, "issues",
+                    List.of(Map.of("severity", "warning", "document", "T-0001",
+                            "message", "has neither outputs nor a review; nothing checks it."))), ok("lint").json());
             var progress = json("progress");
             assertEquals(Map.of("ready", 1L), progress.get("states"));
             assertEquals(Map.of("ready", 1L), ((Map<?, ?>) progress.get("labels")).get("analysis"));
@@ -1174,12 +1203,13 @@ class TaskCliTest {
             Files.writeString(task, Files.readString(task).replace("path: a.md", "glob: src/**"));
             ok("create", "--title", "Clean", "--review", "human");
 
-            assertEquals(List.of(), ok("lint", "T-0002").json());
-            assertEquals(List.of(), ok("lint", "G-0000").json());
+            assertEquals(List.of(), ok("lint", "T-0002").jsonObject().get("issues"));
+            assertEquals(List.of(), ok("lint", "G-0000").jsonObject().get("issues"));
             ok("lint", "T-0002", "--format", "md");
             var run = cli.run("at-task", "lint", "T-0002", "T-0001");
             assertEquals(5, run.exit(), run.stderr());
-            var issues = (List<?>) run.json();
+            assertEquals(2L, run.jsonObject().get("documents"));
+            var issues = (List<?>) run.jsonObject().get("issues");
             assertEquals(1, issues.size(), run.stdout());
             assertTrue(issues.toString().contains("T-0001") && issues.toString().contains("output src/** is a glob"),
                     run.stdout());
