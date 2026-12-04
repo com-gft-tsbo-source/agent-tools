@@ -2,11 +2,11 @@
 id: G-01M8Y1K0AVEK4GJZ4R43Q16VSG
 handle: G-0004
 type: group
-title: 'P3b - Running Agents: analysis and authoring'
+title: P3b - Detail P3b (renumbered to P4-P6 and P9 by TICKET-0138)
 status: enabled
-revision: 1
+revision: 2
 created: 2026-12-03T13:30:34.204946800Z
-updated: 2026-12-03T13:30:34.204946800Z
+updated: 2026-12-04T09:55:05.782666600Z
 author: agent:meta
 refs: []
 key: p3b
