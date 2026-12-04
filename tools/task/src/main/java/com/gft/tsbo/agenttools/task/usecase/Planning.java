@@ -201,7 +201,8 @@ final class Planning {
      * @param omit    the human's {@code --preflight none}
      * @param asAgent whether an Agent calls; only a human omits the Preflight (Detailing T-0070 item 2)
      */
-    Map<String, Object> update(String ref, long revision, Map<String, Object> body, boolean omit, boolean asAgent) {
+    Map<String, Object> update(String ref, long revision, Map<String, Object> body, InputFlags inputs, boolean omit,
+            boolean asAgent) {
         if (omit) {
             if (asAgent) {
                 throw new ToolException(Problem.rejected("Only a human omits a Task's Preflight (--preflight none)."));
@@ -225,6 +226,7 @@ final class Planning {
                     + " are kept by at-task itself.");
         }
         var e = context.task(ref);
+        body = withInputs(e, body, inputs);
         // A human details a draft through them (Drafts and Consult Levels item 2).
         var whileOpen = body.keySet().stream().filter(OPEN_ONLY::contains).toList();
         if (!whileOpen.isEmpty() && e.state() != TaskState.OPEN && e.state() != TaskState.DRAFT) {
@@ -313,8 +315,8 @@ final class Planning {
      * {@code awaits} and {@code vars}, only during its Preflight Run; a refine that changes nothing writes nothing
      * (Detailing T-0070 item 3).
      */
-    Map<String, Object> refine(String ref, long revision, Map<String, Object> body) {
-        var foreign = body.keySet().stream().filter(k -> !REFINABLE.contains(k)).toList();
+    Map<String, Object> refine(String ref, long revision, Map<String, Object> request, InputFlags inputs) {
+        var foreign = request.keySet().stream().filter(k -> !REFINABLE.contains(k)).toList();
         if (!foreign.isEmpty()) {
             throw ToolException.usage("refine changes only " + REFINABLE + ", not " + foreign + ".");
         }
@@ -325,6 +327,7 @@ final class Planning {
                     + "; refine changes a Task only during its Preflight Run."));
         }
         Revisions.require(e.handle(), e.revision(), revision);
+        var body = withInputs(e, request, inputs);
         var stored = context.tasks().read(e.id()).document();
         List<Map<String, Object>> awaits = body.containsKey(Entry.AWAITS)
                 ? new TicketWaits(context).refs(body.get(Entry.AWAITS)) : null;
@@ -349,6 +352,17 @@ final class Planning {
                 fm.put(key, body.get(key));
             }
         }), changed.contains("description") ? (String) body.get("description") : null, true);
+    }
+
+    /** The body with the input flags applied over the Task's stored inputs; an {@code id} value names a Document. */
+    private Map<String, Object> withInputs(Entry e, Map<String, Object> body, InputFlags inputs) {
+        for (var id : inputs.ids()) {
+            if (context.documents().find(id).isEmpty()) {
+                throw new ToolException(Problem.rejected("--input " + id + " names no Document; name a ticket by "
+                        + "its file's glob, roadmap/ticket/TICKET-NNNN-*.md."));
+            }
+        }
+        return inputs.applyTo(body, context.tasks().read(e.id()).document().frontmatter().get("inputs"));
     }
 
     Map<String, Object> cancel(String ref, long revision, String reason) {
