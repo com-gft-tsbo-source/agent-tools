@@ -3,10 +3,10 @@ id: T-01M906QK92ZPKWFFVRP2N424P0
 handle: T-0093
 type: task
 title: Cite no tickets in help texts and only decision tickets in javadoc
-status: in-review
-revision: 7
+status: done
+revision: 8
 created: 2026-12-04T09:38:56.445225300Z
-updated: 2026-12-04T22:05:02.905495057Z
+updated: 2026-12-04T22:13:06.094746829Z
 author: agent:meta
 refs:
   - id: T-01M906QEQKSKN4EW5GW1Y2A03Y
@@ -56,3 +56,4 @@ Tests: a test in `common` or each Tool that fails when a contract's text contain
 - 2026-12-04T21:59:19.933518695Z r5 agent:coder [in-progress → open] fail lifecycle — failed run: The output tools/roadmap/src/main/resources/openapi.yaml has not changed since the Task's first start. The output tools/wayfinder/src/main/resources/openapi.yaml has not changed since the Task's first start. The output tools/task/src/main/resources/openapi.yaml has not changed since the Task's first start.
 - 2026-12-04T22:01:02.054837398Z r6 agent:coder [open → in-progress] start lifecycle — started
 - 2026-12-04T22:05:02.904991556Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Contracts of roadmap, wayfinder and task cite no tickets; Detail-ticket citations removed from javadoc; ContractsCiteNoTicketsTest in common. Reviewer: look at the javadoc edits in 24 files, and tools/CLAUDE.md, which still links Detail tickets.; waiting for review
+- 2026-12-04T22:13:06.094235978Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0091
