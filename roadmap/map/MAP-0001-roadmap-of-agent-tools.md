@@ -4,9 +4,9 @@ handle: MAP-0001
 type: map
 title: Roadmap of agent-tools
 status: active
-revision: 4
+revision: 5
 created: 2026-11-27T12:48:31.679379300Z
-updated: 2026-12-01T15:13:48.927676000Z
+updated: 2026-12-04T09:43:50.725906100Z
 author: agent:author
 refs: []
 ---
@@ -17,7 +17,7 @@ refs: []
 Done when all three hold, as [The Build Roadmap as Documents](../ticket/TICKET-0047-the-build-roadmap-as-documents.md) item 13 describes the handover of an architecture Roadmap:
 
 1. The ADRs and specs that decide the framework's design are approved in `docs/adr/` and `docs/spec/`.
-2. The framework's Transformation Plan ([PLAN-0001](../../docs/transformation-plan/PLAN-0001-agent-tools-framework.md)) is approved and its Groups are the outline up to P7, each linked to its phase file.
+2. The framework's Transformation Plan ([PLAN-0001](../../docs/transformation-plan/PLAN-0001-agent-tools-framework.md)) is approved and its Groups are the outline up to P13, each linked to its phase file.
 3. Each Group of the Plan was detailed before it started: a "Detail" ticket resolved its open decisions and references the tickets, ADRs, specs and Findings it builds on, so its Tasks derive from them.
 
 The Map lives as long as the Transformation. Reaching it is the human's judgement (`at-roadmap reach`), not the sum of resolved tickets.
@@ -38,16 +38,16 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 
 ## Not yet specified
 
-- **prompt-runner (P3b)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
-- **source-inventory (P3b)**: Fact format, storage and P3b content are settled ([Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)). Still open: the built-in kind list and Extractor declaration format in detail, the manifest-file catalogue for build units; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
-- **Orchestrator (P5)**: selection, stop conditions and retries are settled ([Task model](../ticket/TICKET-0007-task-model.md), [Recovering from aborted Runs](../ticket/TICKET-0013-recovering-from-aborted-runs.md)), as are its judgement calls and the Stop Summary ([Prompt inventory](../ticket/TICKET-0009-prompt-inventory.md)). Still open: the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
+- **prompt-runner (P6)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
+- **source-inventory (P6)**: Fact format, storage and P6 content are settled ([Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)). Still open: the built-in kind list and Extractor declaration format in detail, the manifest-file catalogue for build units; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
+- **Orchestrator (P7, P11)**: selection, stop conditions and retries are settled ([Task model](../ticket/TICKET-0007-task-model.md), [Recovering from aborted Runs](../ticket/TICKET-0013-recovering-from-aborted-runs.md)), as are its judgement calls and the Stop Summary ([Prompt inventory](../ticket/TICKET-0009-prompt-inventory.md)). Still open: the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
 - **Review gates**: the mechanism is settled (per-Task `review` field, checklist partials per Document Type). Still open: the default `review` setting per role/Document Type, and the content of the built-in checklists.
 - **Group hierarchy and shared variables**: nested Groups, and inheriting or propagating variables across Groups, including shared secrets such as API keys (deferred by [Managing Groups](../ticket/TICKET-0024-managing-groups.md); today the Workspace config is the only layer above Groups).
 - **Parallel Mode**: how the human grants it and how it is scoped.
 - **Test Project setup**: how the Test Project is provisioned as Workspaces (Migration; Documentation Transformation feeding a separate Creation) and what end-to-end checks each phase runs against them.
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).
-- **API/MCP (P6)**: order of adapters, hosting, auth for a local HTTP API.
-- **Analysis at scale (P7)**: Extractors beyond build units and the `at-facts` operations (on the format from [Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)), reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](../ticket/TICKET-0017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
+- **API/MCP (P13)**: order of adapters, hosting, auth for a local HTTP API.
+- **Analysis at scale (P8, P12)**: Extractors beyond build units and the `at-facts` operations (on the format from [Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)), reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](../ticket/TICKET-0017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
 - **Prompt Templates instead of the wayfinder skill**: whether the skill's procedures (chart, work through) become `roadmap/*` Prompt Templates driven by prompt-runner, once 060 shows where its vocabulary fits.
 - **Frontends of `at-roadmap`** (`at-map`, `at-ticket`, …), by the criterion of 054 and the outcome of 056.
 
@@ -109,3 +109,4 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 - 2026-12-01T14:04:26.393866900Z agent:meta — **2026-12-01** P2b is closed: done and reviewed ([P2b review](../../architecture/roadmap/reviews/phase-2b-review.md)); the open tickets [A Group for open points](../ticket/TICKET-0094-a-group-for-open-points.md), [Sources after create](../ticket/TICKET-0102-sources-after-create.md), [A skill for Agents using the Tools](../ticket/TICKET-0103-a-skill-for-agents-using-the-tools.md) and the new [Releasing an expired Lease over a hand edit](../ticket/TICKET-0119-releasing-an-expired-lease-over-a-hand-e.md) went to P3, [Contexts in the doc store](../ticket/TICKET-0105-contexts-in-the-doc-store.md) to P7; [A tracker doc for the wayfinder skill](../ticket/TICKET-0060-a-tracker-doc-for-the-wayfinder-skill.md) is resolved ([Detailing the P2b closing](../ticket/TICKET-0118-detailing-the-p2b-closing.md)).
 - 2026-12-01T15:13:48.921168300Z r4 agent:meta — updated not-yet-specified
 - 2026-12-04T08:29:30.031771000Z agent:meta log lifecycle — **2026-12-04** P3 is closed: done and reviewed ([P3 review](../../architecture/roadmap/reviews/phase-3-review.md)); the open tickets [Adding one input with refine](../ticket/TICKET-0133-adding-one-input-with-refine.md), [A Detail ticket naming a Task as a precondition](../ticket/TICKET-0134-a-detail-ticket-naming-a-task-as-a-preco.md) and the new [A Task's own writes and its Preflight Pin](../ticket/TICKET-0137-a-task-s-own-writes-and-its-preflight-pi.md) went to P3b ([Close P3](../../tasks/T-0078-close-p3.md)).
+- 2026-12-04T09:43:50.720394600Z r5 agent:meta update content {destination, not-yet-specified} — updated

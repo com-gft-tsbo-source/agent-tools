@@ -42,7 +42,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 
 ## Tools
 
-`at-task` · `at-template` · `at-spec` · `at-doc` · `at-review` · `at-prompt-runner` · `at-workspace` · `at-source-inventory` (P3b) and `at-facts` (P7), both executables of the one `facts` Tool. Jobs and layout: [README.md](README.md).
+`at-task` · `at-template` · `at-spec` · `at-doc` · `at-review` · `at-prompt-runner` · `at-workspace` · `at-source-inventory` (P6) and `at-facts` (P8), both executables of the one `facts` Tool. Jobs and layout: [README.md](README.md).
 
 ## Design principles
 
@@ -71,7 +71,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 
 ## Build strategy
 
-**Self-hosting**: `at-task` and `at-template` come first. From the end of P1, the framework's own work is tracked as Tasks in its own `creation` Workspace (the repo root). From P2, its ADRs and specs live in `docs/`. From P3b, it is built with the same generic prompts it ships ([Self-hosting Workspace](../roadmap/ticket/TICKET-0010-self-hosting-workspace.md)).
+**Self-hosting**: `at-task` and `at-template` come first. From the end of P1, the framework's own work is tracked as Tasks in its own `creation` Workspace (the repo root). From P2, its ADRs and specs live in `docs/`. From P9, it is built with the same generic prompts it ships ([Self-hosting Workspace](../roadmap/ticket/TICKET-0010-self-hosting-workspace.md)).
 
 | Phase | Content | Status |
 |---|---|---|
@@ -80,13 +80,18 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | [P2](roadmap/phase-2-specs-and-documents.md) | `doc` Tool with `at-doc` (every Document, store-wide queries and checks) and the Frontends `at-spec` (specs, ADRs) and `at-review` (Review Reports); framework Brief + Transformation Plan | done (reviewed 2026-11-20); tracked as Tasks (Group `p2`) |
 | [P2b](roadmap/phase-2b-roadmap.md) | `roadmap` Tool with `at-roadmap` (Maps and decision tickets in their own store), `at-wayfinder` import, shared machinery in `common`, the adapted upstream skills in `agent-tools-core`; this repository's Roadmap migrated into the store | done (reviewed 2026-12-01); tracked as Tasks (Group `p2b`) |
 | [P3](roadmap/phase-3-preflight-and-waits.md) | Preflight for every Task, re-run when its preconditions change; machine-readable History; a Task waits on its own while a ticket that concerns it is undecided | done (reviewed 2026-12-03); tracked as Tasks (Group `p3`) |
-| [P3b](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
-| [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
-| [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Parallel Mode | outline |
-| [P6](roadmap/phase-6-api-and-mcp.md) | HTTP API and MCP adapters from the same contracts | outline |
-| [P7](roadmap/phase-7-analysis-at-scale.md) | Analysis at scale: fact base, reflexion models, evidence-backed technical and business models for large legacy codebases | outline |
+| [P4](roadmap/phase-4-tool-fixes-and-ticket-prompts.md) | Tool fixes from the P2b and P3 reviews and small tickets; `at-template render --ticket`; the Transformation Plan superseded for the new phase list | detailed; tracked as Tasks (Group `p4`) |
+| [P5](roadmap/phase-5-stages-and-dialogues.md) | Quality check and Dialogues in `at-task` | outline |
+| [P6](roadmap/phase-6-the-new-tools.md) | `at-prompt-runner` (adapters, Run records, `run --ticket`, `next` over both stores), `at-workspace`, `facts` Tool as `at-source-inventory` | outline |
+| [P7](roadmap/phase-7-orchestration-tools.md) | Orchestrator loop, stop conditions, Parallel Mode | outline |
+| [P8](roadmap/phase-8-analysis-at-scale-tools.md) | Analysis-at-scale Tools: Extractors and `at-facts`, `at-reflexion`, model and mapping Document Types, merging Findings, repeating Loops | outline |
+| [P9](roadmap/phase-9-prompts-and-running-agents.md) | Prompt Templates, partials and skills; the first Agents running for real; end-to-end check against the Test Project | outline |
+| [P10](roadmap/phase-10-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
+| [P11](roadmap/phase-11-orchestration-and-planning.md) | the Orchestrator's judgement-call prompts, running for real | outline |
+| [P12](roadmap/phase-12-analysis-at-scale.md) | Analysis at scale: evidence-backed technical and business models for large legacy codebases, review at scale, second Test Project | outline |
+| [P13](roadmap/phase-13-api-and-mcp.md) | HTTP API and MCP adapters from the same contracts | outline |
 
-Phases P2–P7 are detailed as their turn comes, from the open areas listed in the map's "Not yet specified" section.
+Tools first: P4 to P8 build the CLI Tools with their features, P9 on the prompts and real Agent Runs; the phases after P3 were renumbered by [Tools first: renumbering the phases after P3](../roadmap/ticket/TICKET-0138-tools-first-renumbering-the-phases-after.md), which maps the old numbers to the new. Phases P4–P13 are detailed as their turn comes, from the open areas listed in the map's "Not yet specified" section.
 
 ## Test Project
 

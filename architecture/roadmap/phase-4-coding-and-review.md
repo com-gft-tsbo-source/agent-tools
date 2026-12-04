@@ -1,7 +1,3 @@
-# P4 — Coding and review
+# P4 (old) — Renumbered
 
-**Goal**: Coder-Agents produce target-architecture source code from specs; Review-Agents check it.
-
-**Scope (outline)**: Prompt Templates `author/acceptance-spec`, `coder/implement-component`, `coder/implement-tests`, `reviewer/review-code` (per [Prompt inventory](../../roadmap/ticket/TICKET-0009-prompt-inventory.md)); Review states in the task Tool exercised for real; first generated target code for the Test Project.
-
-**To add detail**: resolve the map's "Review gates" fog; decide [Specialised Executables for Agents](../../roadmap/ticket/TICKET-0056-specialised-executables-for-agents.md) on the measures of real prompt-runner Runs from P3; refine from P3 experience.
+The former P4, Coding and review, is [P10](phase-10-coding-and-review.md) since [Tools first: renumbering the phases after P3](../../roadmap/ticket/TICKET-0138-tools-first-renumbering-the-phases-after.md). The new P4 is [Tool fixes and ticket Prompts](phase-4-tool-fixes-and-ticket-prompts.md).
