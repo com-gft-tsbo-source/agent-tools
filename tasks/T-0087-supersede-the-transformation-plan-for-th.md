@@ -3,10 +3,10 @@ id: T-01M906PHD8PNWSZ7PP9SZK1A1N
 handle: T-0087
 type: task
 title: Supersede the Transformation Plan for the new phase list
-status: in-review
-revision: 7
+status: done
+revision: 8
 created: 2026-12-04T09:38:21.754489500Z
-updated: 2026-12-04T10:03:11.573976000Z
+updated: 2026-12-04T10:36:17.857578600Z
 author: agent:meta
 refs: []
 group: p4
@@ -63,3 +63,4 @@ The Group list of the Transformation Plan (input `plan`) changed with [Tools fir
 - 2026-12-04T10:01:33.665506100Z r6 agent:meta [open → in-progress] start lifecycle — started
 - 2026-12-04T10:02:58.782587300Z agent:meta log lifecycle — Revised PLAN-0002: Groups p2..p13 from the phase files, Purpose's generic prompts from p9, derives-from T-0087; at-doc lint clean.
 - 2026-12-04T10:03:11.572971100Z r7 agent:meta [in-progress → in-review] finish lifecycle — finished: PLAN-0002 (in review, r3) supersedes PLAN-0001 with Groups p2..p13 from the phase files, generic prompts from p9 and derives-from T-0087; review the Depends on lines read from the phase files (p8 on p6, p11 on p7 and p10, p12 on p8 and p11 and not p13, p13 on p12), then approve with: dist/bin/at-doc approve PLAN-0002 --revision 3.; waiting for review
+- 2026-12-04T10:36:17.857578600Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0085
