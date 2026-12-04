@@ -185,7 +185,7 @@ final class ReadModel {
         return shown(id, List.of());
     }
 
-    /** {@link #shown(String)} with what made its Preflight Pin stale, if anything (Detailing T-0071). */
+    /** {@link #shown(String)} with what made its Preflight Pin stale, if anything. */
     Result shown(String id, List<String> stale) {
         var view = detail(id);
         if (!stale.isEmpty()) {
@@ -557,7 +557,7 @@ final class ReadModel {
     }
 
     /**
-     * The Stage whose Prompt a Task gets (Detailing T-0072 item 2): the Preflight while one is due, i.e. for a Task
+     * The Stage whose Prompt a Task gets: the Preflight while one is due, i.e. for a Task
      * with a Preflight that is a draft or running its Preflight Run, or open with a Pin that {@code next} and
      * {@code start} would find missing or stale (checked here without writing); Execute otherwise,
      * {@code awaiting-approval} included. {@code requested} overrides it; a Task without a Preflight has no

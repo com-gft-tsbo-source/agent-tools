@@ -17,8 +17,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4,
- * Detailing T-0071): {@code {revision, refs, matches}}, written by the end of a Preflight Run, and what changed since.
+ * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4):
+ * {@code {revision, refs, matches}}, written by the end of a Preflight Run, and what changed since.
  * It pins the Task's revision, the {@code id} inputs (Documents), the Documents and tickets the input globs match,
  * the tickets the Task {@code awaits} and the Detail tickets naming it (A Detail ticket naming a Task as a
  * precondition), all read through the shared ref resolution; plain files and other types a glob matches are ignored.
@@ -42,7 +42,7 @@ final class PreflightPins {
         var read = inputs(t);
         var refs = new LinkedHashMap<String, Object>();
         read.refs().forEach((handle, r) -> refs.put(handle, r.revision()));
-        // The awaited tickets too, so their resolution makes the Pin stale (Detailing T-0071).
+        // The awaited tickets too, so their resolution makes the Pin stale.
         var awaited = context.tasks().references().resolve(t.awaits());
         for (var ticket : t.awaits()) {
             var r = awaited.get(ticket);

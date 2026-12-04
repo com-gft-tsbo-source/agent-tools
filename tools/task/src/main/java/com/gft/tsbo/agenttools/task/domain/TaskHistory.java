@@ -16,7 +16,7 @@ public final class TaskHistory {
 
     /**
      * The start of an Execute Run; a start from {@code draft} is a Preflight start, which checks and produces no
-     * outputs (Detailing T-0070 item 5).
+     * outputs.
      */
     public static boolean isExecuteStart(Change change) {
         return isStart(change) && !TaskState.DRAFT.text().equals(change.from());

@@ -171,7 +171,7 @@ class DetailCliTest extends RoadmapFixture {
         }
     }
 
-    /** The migration of a resolved Detailing ticket (Detailing T-0076 item 1). */
+    /** The migration of a resolved Detailing ticket. */
     @Nested
     class Migration {
 

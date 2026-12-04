@@ -49,7 +49,7 @@ class TemplateCliTest {
     }
 
     /**
-     * These tests render the Execute Prompt, so their Tasks have no Preflight (Detailing T-0072 item 4); a
+     * These tests render the Execute Prompt, so their Tasks have no Preflight; a
      * {@code create} of a Command Task stays as it is. {@link PreflightPromptCliTest} renders the Preflight Prompt.
      */
     private static String[] withoutPreflight(String executable, String... args) {

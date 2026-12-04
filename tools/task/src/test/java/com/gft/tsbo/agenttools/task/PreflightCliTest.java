@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The Preflight block and its Run (Enforcing Preflight and ticket waits in at-task items 1 to 3, 7 and 10, Preflight
- * and Quality check items 2 to 4, 6 and 9, The Preflight in P3, Detailing T-0070): the block and how it resolves,
+ * and Quality check items 2 to 4, 6 and 9, The Preflight in P3): the block and how it resolves,
  * the human's omission, handing a draft out for its Preflight, {@code refine}, the end of a Preflight Run, the
  * command {@code preflight} and the Stage in {@code list}.
  */

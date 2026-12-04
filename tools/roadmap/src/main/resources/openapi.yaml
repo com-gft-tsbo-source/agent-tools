@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   x-tool: roadmap
   description: |
-    Deciding a Transformation (The Build Roadmap as Documents, The roadmap contract): Roadmaps, each a Map with one
+    Deciding a Transformation: Roadmaps, each a Map with one
     Destination, and the decision tickets that are part of it, in their own store under <ws>/roadmap/map/ and
     <ws>/roadmap/ticket/ with the index .agent-tools/index/roadmap.json. A ticket names its Map with a part-of ref,
     always its first ref, and is blocked by the tickets and Maps of its depends-on refs; a blocking edge never
@@ -13,7 +13,7 @@ info:
     worked through frontier, next, claim, ticket resolve, log, release and recover, under a Lease whose length
     comes per kind from roadmap.lease-minutes. A ticket leaves the Roadmap through rule-out or ticket withdraw; a
     human reaches a Map with reach; graph draws them. import-batch writes Maps and tickets mapped from another
-    format, all or none. Operations marked x-agent are Agent Commands. Maps and tickets are named by Handle (MAP-0001, TICKET-0007) or Document ID.
+    format, all or none. Operations marked x-agent are Agent Commands. Maps and tickets are named by their Handle or by their Document ID.
 tags:
   - name: at-roadmap
     description: Decide a Transformation with Maps and decision tickets.
@@ -47,7 +47,7 @@ paths:
         per resolved ticket of the Map: title, link, gist) and one line per out-of-scope ticket appended to Out of
         scope (title, link, its gist or reason). Detail tickets are in neither: a generated "## Details" after
         Decisions so far lists them grouped by Task, one "- T-NNNN" line per Task in Handle order and under it one
-        "  - TICKET-NNNN [title](link): status" line per Detail ticket naming the Task, whatever its status; a
+        "  - <Handle> [title](link): status" line per Detail ticket naming the Task, whatever its status; a
         Detail ticket naming several Tasks appears under each. Without Detail tickets there is no Details section.
         Nothing generated is stored. No list of tickets: use list --map. A ticket is a usage error (exit 2) naming
         ticket show.
@@ -143,7 +143,7 @@ paths:
         A ticket of kind detail holds the decisions of one Detailing: it names the Tasks it details with --tasks
         (required for detail, refused for the other kinds, exit 5), each resolved through at-task and recorded as
         the Task's Handle (no Task or a missing one is exit 5, nothing written). Its driver is human. It never
-        amends (exit 5); --ref details=TICKET-NNNN points at the decision ticket whose implementation it pins
+        amends (exit 5); --ref details=<ticket> points at the decision ticket whose implementation it pins
         down, and only a Detail ticket details a ticket, never another Detail ticket (exit 5). A Detail ticket is
         claimed and resolved like any other but stays off the frontier, next and Decisions so far.
       parameters:
@@ -162,7 +162,7 @@ paths:
       tags: [at-roadmap]
       summary: Write Maps and tickets that already have a past, all or none (an import from another format).
       description: |
-        The one way into the store for Documents with a past (Detailing the roadmap import): a Tool reading another
+        The one way into the store for Documents with a past: a Tool reading another
         format, such as at-wayfinder import, maps it and calls this. A Map is only active; a ticket is open,
         resolved, out-of-scope or withdrawn, never claimed. fields may set gist, reason and resolved (default for a
         resolved ticket: now) besides kind and driver, but no other field at-roadmap keeps. A ref names a Document
@@ -220,7 +220,7 @@ paths:
         --tasks while it is open or claimed (else exit 5); a resolved, out-of-scope or withdrawn ticket is frozen
         (exit 5). --tasks replaces a Detail ticket's Tasks, checked as ticket create checks them, and a Detail
         ticket keeps its kind (exit 5).
-        The one change of a decided ticket (Detailing T-0076): --kind detail turns a resolved grilling ticket into a
+        The one change of a decided ticket: --kind detail turns a resolved grilling ticket into a
         Detail ticket, only together with --tasks (required, checked as ticket create checks them) and optionally
         --ref (replacing the other refs; without it they stay), no other flag beside them (exit 5). The Resolution,
         the gist, resolved and the status stay as they are; the Detail rules hold (no amends left, exit 5), and one
@@ -653,7 +653,7 @@ components:
         ref:
           type: array
           items: {type: string}
-          description: '<rel>=<Handle>[@<revision>][:<name>], e.g. derives-from=ADR-0007 or amends=TICKET-0003; not part-of (use --map) or depends-on (use --blocked-by).'
+          description: '<rel>=<Handle>[@<revision>][:<name>], e.g. derives-from=ADR-0007 or amends=<ticket Handle>; not part-of (use --map) or depends-on (use --blocked-by).'
     TicketChanges:
       type: object
       properties:
@@ -703,7 +703,7 @@ components:
         key: {type: string, description: 'Names the Document within the batch, for its refs and the response.'}
         source: {type: string, description: 'The file it comes from, relative to the working directory; its relative links are rebased from there.'}
         type: {type: string, enum: [map, ticket]}
-        handle: {type: string, description: 'The Handle wished for, e.g. TICKET-0007; kept if free.'}
+        handle: {type: string, description: 'The Handle wished for; kept if free.'}
         title: {type: string}
         status: {type: string, enum: [active, open, resolved, out-of-scope, withdrawn]}
         fields:

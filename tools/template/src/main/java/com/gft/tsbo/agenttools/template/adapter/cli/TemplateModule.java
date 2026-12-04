@@ -52,7 +52,7 @@ public final class TemplateModule implements ToolModule {
 
     /**
      * The template name, the placeholder values and, with {@code --task}, the Task's data; for a Preflight Prompt
-     * also the Execute Prompt it includes as {@code execute} (Detailing T-0072 item 1).
+     * also the Execute Prompt it includes as {@code execute}.
      */
     private record Call(String name, Map<String, String> fields, Input input, Included execute) {
     }

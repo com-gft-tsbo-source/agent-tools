@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The Prompt of a Task's current Stage (Preflight and Quality check item 8, Enforcing Preflight and ticket waits in
- * at-task item 10, Detailing T-0072 items 1 to 3) and the built-in template {@code preflight-task}.
+ * at-task item 10) and the built-in template {@code preflight-task}.
  */
 class PreflightPromptCliTest {
 

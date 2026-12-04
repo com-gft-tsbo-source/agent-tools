@@ -30,8 +30,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * {@code at-wayfinder import} (Detailing the roadmap import items 5 to 12, Detailing at-wayfinder import, Detailing
- * the scratch import): reads a map and the tickets beside it in one {@link Dialect}, maps them to Maps and tickets and
+ * {@code at-wayfinder import} (Detailing the roadmap import items 5 to 12, Detailing the scratch
+ * import): reads a map and the tickets beside it in one {@link Dialect}, maps them to Maps and tickets and
  * writes them through the roadmap store's import, all or none. Links in bodies and History follow through the import;
  * this use case points dangling ADR links at the doc store and rebases the gists and reasons, which the store keeps
  * as written.

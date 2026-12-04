@@ -76,7 +76,7 @@ final class Planning {
     /**
      * @param draft     create a draft, which a human details and releases with {@code approve}
      * @param omit      the human's {@code --no-preflight}: record {@code preflight: none} over any block
-     * @param asAgent   whether an Agent calls; only a human omits the Preflight (Detailing T-0070 item 2)
+     * @param asAgent   whether an Agent calls; only a human omits the Preflight
      */
     Map<String, Object> create(Map<String, Object> body, boolean draft, boolean omit, boolean asAgent) {
         if (omit && asAgent) {
@@ -140,7 +140,7 @@ final class Planning {
     }
 
     /**
-     * The Preflight block of a new Task or Loop (Detailing T-0070 items 1 and 2): the Task's own fields over a copy of
+     * The Preflight block of a new Task or Loop: the Task's own fields over a copy of
      * its Group's block; {@code omit} records {@code none} over both. A Command or Update Task refuses a block of its
      * own (exit 5) and takes none from its Group; {@code none} comes only from {@code omit}.
      */
@@ -199,7 +199,7 @@ final class Planning {
 
     /**
      * @param omit    the human's {@code --preflight none}
-     * @param asAgent whether an Agent calls; only a human omits the Preflight (Detailing T-0070 item 2)
+     * @param asAgent whether an Agent calls; only a human omits the Preflight
      */
     Map<String, Object> update(String ref, long revision, Map<String, Object> body, InputFlags inputs, boolean omit,
             boolean asAgent) {
@@ -312,8 +312,7 @@ final class Planning {
 
     /**
      * The Agent Command {@code refine}: changes the Task's own {@code description}, {@code inputs}, {@code outputs},
-     * {@code awaits} and {@code vars}, only during its Preflight Run; a refine that changes nothing writes nothing
-     * (Detailing T-0070 item 3).
+     * {@code awaits} and {@code vars}, only during its Preflight Run; a refine that changes nothing writes nothing.
      */
     Map<String, Object> refine(String ref, long revision, Map<String, Object> request, InputFlags inputs) {
         var foreign = request.keySet().stream().filter(k -> !REFINABLE.contains(k)).toList();
@@ -531,7 +530,7 @@ final class Planning {
     /**
      * Raises a member's revision with a History line; a member written in between is read once more. A member with a
      * Preflight that is open or awaiting approval goes to {@code draft} in the same write, since its Group's
-     * {@code vars} or {@code defaults} are its preconditions (Detailing T-0071).
+     * {@code vars} or {@code defaults} are its preconditions.
      */
     private long raise(String id, List<String> fields, String history) {
         try {

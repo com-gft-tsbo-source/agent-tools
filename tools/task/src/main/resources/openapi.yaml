@@ -476,7 +476,7 @@ paths:
         only human work remains, waiting-for-human lists one {task, kind, reason} per Task a human can act on,
         kind draft (one without a Preflight), awaiting-approval or in-review, and one {task, kind awaits,
         ticket, reason} per Task and unresolved ticket it awaits or an input glob matches, reason
-        'awaits TICKET-NNNN (<status>)' or 'input <glob> matches TICKET-NNNN (<status>)'; a draft or waiting
+        'awaits <Handle> (<status>)' or 'input <glob> matches <Handle> (<status>)', <Handle> being the ticket's; a draft or waiting
         Task whose predecessors are not done is not
         listed. disabled-groups names the disabled Groups.
         A Task is skipped while a ticket that concerns it is unresolved: one it awaits, one an input glob

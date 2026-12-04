@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The CLI tests whose subject is not the Preflight create their Tasks without one (Detailing T-0072 item 4): every
+ * The CLI tests whose subject is not the Preflight create their Tasks without one: every
  * Task with a prompt has a Preflight by default, so their helpers pass {@code create} through {@link #args}.
  */
 final class WithoutPreflight {

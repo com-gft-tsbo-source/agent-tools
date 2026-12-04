@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  *
  * <p>The class word anchors a structured line: the words between the transition and {@code content} or
  * {@code lifecycle} are the operation. {@code History} knows no Tool's operations; each Tool declares its own as
- * {@link Operation} constants (Detailing the History line). Older lines carry no class, are not migrated and count
+ * {@link Operation} constants. Older lines carry no class, are not migrated and count
  * as {@code content}.
  */
 public final class History {

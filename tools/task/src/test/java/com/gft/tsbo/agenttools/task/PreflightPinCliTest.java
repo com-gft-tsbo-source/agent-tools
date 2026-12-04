@@ -20,8 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4,
- * Detailing T-0071): written by the end of a Preflight Run, checked by {@code next} and {@code start}, and the moves
+ * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4):
+ * written by the end of a Preflight Run, checked by {@code next} and {@code start}, and the moves
  * to {@code draft} by {@code update} and {@code group update}; with a real doc store and roadmap store.
  */
 class PreflightPinCliTest {

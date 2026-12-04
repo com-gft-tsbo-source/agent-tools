@@ -28,8 +28,8 @@ paths:
         start of their day in UTC, oldest first, undated notes and whatever Decisions so far holds besides ticket
         lines (comments and blank lines dropped) appended to ## Notes, missing sections added empty. A closed ticket
         with a Resolution becomes resolved with the gist of its Decisions line, an open one without stays open and
-        unclaimed; the label gives the kind (task becomes errand, with --driver); each ticket asks for the Handle
-        TICKET-%04d of its id, is part-of the Map, depends-on its blocked_by tickets, and gets the H1 of its title and
+        unclaimed; the label gives the kind (task becomes errand, with --driver); each ticket asks for the ticket Handle
+        numbered by its id, in four digits, is part-of the Map, depends-on its blocked_by tickets, and gets the H1 of its title and
         the History entry "imported from <file>", naming its assignee if any. An "Amended by" blockquote line at the
         top of a Resolution gives each ticket linked before its first colon an amends ref to this one.
 
@@ -41,7 +41,7 @@ paths:
         wontfix ticket.
 
         Mapping: the map is read as in frontmatter, without frontmatter to check; with neither an H1 nor --title it
-        is a violation. Each ticket asks for the Handle TICKET-%04d of its NN and is titled by its H1; Type gives the
+        is a violation. Each ticket asks for the ticket Handle numbered by its NN in four digits and is titled by its H1; Type gives the
         kind as the label does; Status resolved becomes resolved with the gist of its Decisions line, wontfix becomes
         out-of-scope with the reason of its Out of scope line, which is dropped from the section (at-roadmap show
         generates it), its other lines kept as written; an absent Status, claimed, needs-triage, needs-info,

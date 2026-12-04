@@ -95,7 +95,7 @@ final class Redo {
     /**
      * The human command {@code preflight}: an {@code open} or {@code done} Task with a Preflight goes to {@code draft}
      * with {@code stage: preflight}; on a done Task it walks as {@code redo --to draft} does, so its dependants wait
-     * again (Drafts and Consult Levels item 4, Detailing T-0069 item 3, Detailing T-0070).
+     * again (Drafts and Consult Levels item 4, Detailing T-0069 item 3).
      */
     Map<String, Object> preflight(String ref, long revision, String reason, boolean asAgent) {
         if (asAgent) {

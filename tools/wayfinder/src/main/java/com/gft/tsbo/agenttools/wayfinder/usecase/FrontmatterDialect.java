@@ -11,9 +11,8 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * {@code --dialect frontmatter} (Detailing the roadmap import items 5, 6 and 8, Detailing at-wayfinder import items 3,
- * 7 and 8): the map and each ticket in {@code tickets/} carry YAML frontmatter; a ticket has {@code id},
- * {@code title}, one {@code wayfinder:<kind>} label, {@code status} {@code open} or {@code closed}, {@code assignee}
+ * {@code --dialect frontmatter} (Detailing the roadmap import items 5, 6 and 8): the map and each ticket in
+ * {@code tickets/} carry YAML frontmatter; a ticket has {@code id}, {@code title}, one {@code wayfinder:<kind>} label, {@code status} {@code open} or {@code closed}, {@code assignee}
  * and {@code blocked_by}, its Resolution under {@code ## Resolution}.
  */
 final class FrontmatterDialect implements Dialect {

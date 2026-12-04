@@ -11,10 +11,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Claiming a Document for a Run under a Lease and releasing it (Recovering from aborted Runs, Detailing Run and
- * Lease in common). It works on a Document's frontmatter, inside the Tool's own edit step, and neither reads nor
- * writes Documents; each Tool keeps the write, the History and the consequences of a release (a Blocker above the
- * attempts limit). The claimed and released statuses and the field holding the start come per type; {@code run},
+ * Claiming a Document for a Run under a Lease and releasing it (Recovering from aborted Runs). It works on a Document's
+ * frontmatter, inside the Tool's own edit step, and neither reads nor writes Documents; each Tool keeps the write, the
+ * History and the consequences of a release (a Blocker above the attempts limit). The claimed and released statuses and the field holding the start come per type; {@code run},
  * {@code lease-until} and {@code attempts} are the same for all.
  */
 public final class Lease {

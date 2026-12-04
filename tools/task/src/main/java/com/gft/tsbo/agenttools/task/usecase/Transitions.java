@@ -76,7 +76,7 @@ final class Transitions {
         var byId = context.byIdOrHandle(entries);
         for (var t : order.tasks()) {
             if (selectable(t) && readiness.ready(t, byId, order)) {
-                // Only the Task handed out is checked; a stale one goes out for its Preflight (Detailing T-0071).
+                // Only the Task handed out is checked; a stale one goes out for its Preflight.
                 var stale = pins.stale(t);
                 if (!stale.isEmpty()) {
                     t = backToPreflight(t, stale);
@@ -272,7 +272,7 @@ final class Transitions {
         if (!reasons.isEmpty()) {
             throw new ToolException(Problem.rejected(t.handle() + " is not ready.").with("reasons", reasons));
         }
-        // The Prompt the Agent rendered is the Execute one; it must render the Preflight's (Detailing T-0071).
+        // The Prompt the Agent rendered is the Execute one; it must render the Preflight's.
         var stale = pins.stale(t);
         if (!stale.isEmpty()) {
             var moved = backToPreflight(t, stale);
@@ -287,7 +287,7 @@ final class Transitions {
         var enriched = t.state() != TaskState.OPEN ? Map.<String, Object>of()
                 : snapshotEnriched(t, run != null ? run : t.handle() + "-" + started.replaceAll("[-:]", ""), order);
         // The revisions before the first start; a later Run only needs the targets to exist (Outputs as a contract).
-        // A Preflight start from draft records none: it produces no outputs (Detailing T-0070 item 5).
+        // A Preflight start from draft records none: it produces no outputs.
         boolean record = t.state() == TaskState.OPEN && !t.fm().containsKey("enriched") && !enriched.isEmpty()
                 && !TaskHistory.finishedOnce(context.tasks().read(t.id()).document().body());
         return change(t, revision, Operations.START, "started", fm -> {
@@ -357,9 +357,8 @@ final class Transitions {
     /**
      * The end of a Preflight Run checks no outputs: the Task goes to {@code awaiting-approval} when a {@code refine}
      * changed it since the Run's start under {@code approve: human}, otherwise to {@code open} for Execute; a
-     * successful Stage resets {@code attempts} (Detailing P3 item 5, Detailing T-0070 items
-     * 4 and 5). Either way it writes the Preflight Pin at the revision of this write, so the Run's own
-     * {@code refine} lies within it (Detailing T-0071).
+     * successful Stage resets {@code attempts} (Detailing P3 item 5). Either way it writes the Preflight
+     * Pin at the revision of this write, so the Run's own {@code refine} lies within it.
      */
     private Map<String, Object> finishPreflight(Entry t, String summary) {
         var pin = pins.pin(t, t.revision() + 1);
@@ -657,7 +656,7 @@ final class Transitions {
      * The human's {@code approve}: confirms a Task awaiting approval after its Preflight, or releases a draft without
      * a Preflight; either goes to {@code open} for Execute (Drafts and Consult Levels item 2, The
      * Preflight in P3 item 3). A draft with a Preflight passes it first (Enforcing Preflight and ticket waits in
-     * at-task item 3); an Agent is refused (Detailing T-0070 item 2).
+     * at-task item 3); an Agent is refused.
      */
     Map<String, Object> approve(String ref, long revision, boolean asAgent) {
         if (asAgent) {

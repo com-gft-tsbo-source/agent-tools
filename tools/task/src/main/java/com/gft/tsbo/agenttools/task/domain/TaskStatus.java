@@ -69,7 +69,7 @@ public record TaskStatus(TaskState status, String stage) {
         throw illegal("start");
     }
 
-    /** A Run that ends without finishing returns to the entry status of its Stage (Detailing T-0070 item 5). */
+    /** A Run that ends without finishing returns to the entry status of its Stage. */
     public TaskStatus back() {
         if (status != TaskState.IN_PROGRESS) {
             throw illegal("back");

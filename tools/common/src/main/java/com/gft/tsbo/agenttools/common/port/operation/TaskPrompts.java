@@ -10,14 +10,14 @@ import java.util.Map;
  */
 public interface TaskPrompts {
 
-    /** The Stage {@code preflight}, whose Prompt includes the Execute Prompt (Detailing T-0072 item 1). */
+    /** The Stage {@code preflight}, whose Prompt includes the Execute Prompt. */
     String PREFLIGHT = "preflight";
     /** The Stage {@code execute}: the Task's own Prompt. */
     String EXECUTE = "execute";
 
     /**
      * The rendered Task as {@code task.*}, {@code group.*}, {@code vars.*}, {@code inputs.*}, with the source of
-     * each variable, for the Stage rendered (Detailing T-0072 items 2 and 3).
+     * each variable, for the Stage rendered.
      *
      * @param template the Stage's template: the Preflight block's, or the rendered {@code template} field; or
      *                 {@code null}

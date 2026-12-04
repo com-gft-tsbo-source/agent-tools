@@ -218,7 +218,7 @@ public final class Tickets {
     }
 
     /**
-     * The one change of a decided ticket (An uninterrupted Task List item 11, Detailing T-0076 item 1): a resolved
+     * The one change of a decided ticket (An uninterrupted Task List item 11): a resolved
      * {@code grilling} ticket becomes a Detail ticket, with its Tasks and refs only.
      *
      * @throws ToolException rejected (exit 5) for another ticket or another change beside it

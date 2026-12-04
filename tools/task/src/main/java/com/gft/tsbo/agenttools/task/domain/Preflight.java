@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * The Preflight block {@code {template, role, approve}} of a Task or Loop (Preflight and Quality check item 2, The
- * Preflight in P3 item 2, Detailing T-0070 item 1). The file keeps what was set; a field left out is read over the
+ * Preflight in P3 item 2). The file keeps what was set; a field left out is read over the
  * built-in values.
  */
 public final class Preflight {
@@ -35,7 +35,7 @@ public final class Preflight {
     /**
      * Whether a History line of the Task written since its Pin changes a precondition: a {@code content} line that
      * names one of {@link #PRECONDITIONS} or no field at all (an unmarked line among them), and every {@code refine}
-     * and {@code group update} line (Detailing T-0071).
+     * and {@code group update} line.
      */
     public static boolean changesPrecondition(History.Entry entry) {
         if (!entry.isContent()) {
@@ -50,8 +50,7 @@ public final class Preflight {
 
     /**
      * Whether a change of its preconditions sends the Task back to {@code draft}: it has a Preflight and is
-     * {@code open} or {@code awaiting-approval} (Enforcing Preflight and ticket waits in at-task item 7, Detailing
-     * T-0071).
+     * {@code open} or {@code awaiting-approval} (Enforcing Preflight and ticket waits in at-task item 7).
      */
     public static boolean reopens(Map<String, Object> fm) {
         String status = String.valueOf(fm.get("status"));
@@ -61,7 +60,7 @@ public final class Preflight {
     /**
      * Whether an entry of {@code type} with {@code fm} has a Preflight: a Task with a prompt unless a human omitted it
      * ({@code preflight: none}), by default with the built-in block (Enforcing Preflight and ticket waits in at-task
-     * item 1, The Preflight in P3 item 1, Detailing T-0072 item 4); any other entry, a Loop, only with a block.
+     * item 1, The Preflight in P3 item 1); any other entry, a Loop, only with a block.
      */
     public static boolean has(String type, Map<String, Object> fm) {
         return fm.get(FIELD) instanceof Map<?, ?> || Entry.hasPrompt(type, fm) && !NONE.equals(fm.get(FIELD));
