@@ -120,7 +120,7 @@ A pointer from a Document to a location in source code that is not a Document (a
 _Avoid_: source link, citation
 
 **Pin**:
-The revision of a ref's target that the ref's writer read, kept on the ref so that a later change of the target shows as a stale Pin; carried by `reviews` refs and refs to a draft Document, renewed only deliberately.
+The revision of a ref's target that the ref's writer read, kept on the ref so that a later change of the target shows as a stale Pin; carried by `reviews` refs and refs to a draft Document, renewed only deliberately. The Preflight Pin is the one kept in a frontmatter field of its own instead of on refs.
 _Avoid_: version lock, snapshot ref
 
 **Content revision**:
@@ -172,11 +172,11 @@ How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `f
 _Avoid_: HITL mode, autonomy level
 
 **Detailing**:
-Completing a Task, adapting it to new tickets, findings and rules, and checking that its wording and preconditions still hold; part of working the Task List, not deciding. Done today in a grilling session, later by the Preflight; it records what concerns one Task in the Task and what concerns several in a Detail ticket.
+Completing a Task, adapting it to new tickets, findings and rules, and checking that its wording and preconditions still hold; part of working the Task List, not deciding. Detailing is the Task's Preflight, which grills the human on what it finds; it records what concerns one Task in the Task and what concerns several in a Detail ticket.
 _Avoid_: planning, refinement
 
 **Draft**:
-A Task in status `draft`: not detailed enough to be executed yet; its Preflight details it, or a human does and releases it with `approve`. Its dependants wait.
+A Task in status `draft`: not detailed enough to be executed yet, or due for its Preflight again. A Draft with a Preflight is detailed and released by its Preflight Run, and `approve` refuses it; only a Draft without one, which only the human creates (`create --draft --no-preflight`), waits for the human, who releases it with `approve`. Its dependants wait.
 _Avoid_: outline Task, stub
 
 **Output**:
@@ -184,16 +184,28 @@ What a Task promises: a named file, a Document deriving from it, or an extended 
 _Avoid_: deliverable, artifact, write scope
 
 **History**:
-The append-only log at the end of a Task; every line of a write that raises the Task's revision records that revision, `r7`, and every line of a transition that changes the Task's status carries that change, `[from → to]`. A log entry raises no revision and records none.
+The append-only log at the end of a Task, Map or ticket, one line grammar for every store, written and parsed by the Tool: `<instant> [r<rev>] <author> [run <Run>] [[<from> → <to>]] <operation> <content|lifecycle> [{<field>, …}] — <message>`. A write that raises the revision records it, `r7`; a transition carries its status change, `[from → to]`; the class follows from the operation: `content` where it changes a precondition or decides a ticket's outcome, `lifecycle` for a mere status change. A log entry raises no revision and records none; an old line without a class counts as `content`.
 _Avoid_: changelog, audit log
 
 **Blocker**:
-A recorded reason a Task cannot proceed until a human fixes or supplies something; it stops the line, and its answer is optional.
+A recorded reason a Task cannot proceed until a human fixes or supplies something; it stops the line until the human has triaged it, and its answer is optional. One that names a ticket left open ends in a Two-phase stop.
 _Avoid_: question, impediment
+
+**Ticket wait**:
+A Task waiting on its own while a ticket that concerns it is unresolved (not resolved, ruled out or withdrawn); a ticket concerns a not-done Task when an open Blocker of the Task names it, an input glob of the Task matches it, or the Task has an `awaits` ref to it. `next` skips the Task, `start` refuses it and its dependants wait through `depends-on`; nothing else stops. The Preflight or the human sets `awaits`.
+_Avoid_: ticket dependency, ticket blocker, cross-store edge
+
+**Two-phase stop**:
+How a Blocker naming a ticket left open is triaged: phase 1 stops the line until the human has triaged it; the human starts phase 2 by setting `awaits` on each Task the ticket affects, then resolving the Blocker, and from then on only those Tasks are in a Ticket wait. When nothing is Ready, `next` exits 10 with the `waiting-for-human` list of what only the human can move on.
+_Avoid_: partial stop, soft block
 
 **In Review**:
 The Task state in which an Agent's output awaits approval by a Review-Agent or a human.
 _Avoid_: Review (unqualified) — `review` is also a Document status
+
+**Awaiting Approval**:
+The Task state after a Preflight Run whose `refine` changed the Task under `approve: human`: its Execute waits until the human confirms the change with `approve`; an `update` of a precondition sends it back to `draft`.
+_Avoid_: pending approval, In Review
 
 **Review Report**:
 The Document in which a Review-Agent or a human records the verdict on a Task's output.
@@ -255,11 +267,11 @@ The sequence in which Tasks are processed: Group order first, then dependencies,
 _Avoid_: priority, queue order
 
 **Agent Command**:
-A Tool operation dedicated to answering exactly one question an Agent asks (e.g. "what is my next Task?"); the only kind of operation Prompt Templates may use.
+A Tool operation dedicated to answering exactly one question an Agent asks (e.g. "what is my next Task?"); the only kind of operation Prompt Templates may have the Agent run. A Prompt Template may name a human command only as a hand-off the human runs in the session, written `! at-task approve <task> --revision n`.
 _Avoid_: agent API, shortcut, alias
 
 **Ready Task**:
-An open Task, or a Draft with a Preflight, whose dependencies are done, whose inputs are present and which has no open Blocker; derived, never stored.
+An open Task, or a Draft with a Preflight, whose dependencies are done, whose inputs are present, which has no open Blocker and is in no Ticket wait; derived, never stored.
 _Avoid_: available task, unblocked task
 
 **Stage**:
@@ -267,8 +279,12 @@ One of up to three consecutive parts of working on a Task (Preflight, Execute, Q
 _Avoid_: step (a Loop's inline Task definitions), phase (a Group of the Self-hosting Workspace's Transformation Plan)
 
 **Preflight**:
-The optional Stage before Execute that checks whether a Task is described well enough for its predecessors' actual results, and refines it if not.
+The Stage before Execute that checks whether a Task is described well enough for its predecessors' actual results, and refines it if not; the default for every Task with a prompt (template `preflight-task`), which only the human omits (`preflight: none`). Its Prompt, the Preflight Prompt, includes the Task's own Prompt at its end, so one session holds the Preflight Run and the Execute Run.
 _Avoid_: refinement, pre-review, review
+
+**Preflight Pin**:
+The revisions of a Task and of its input Documents and tickets (`awaits` tickets included), and the set of its input glob matches, that its Preflight Run checked, written at that Run's end into the frontmatter field `preflight-pin`. A newer revision with a `content` History line since, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again.
+_Avoid_: preflight snapshot, precondition hash
 
 **Quality check**:
 The optional Stage after Execute that checks the result in the context of its own Task, independently of the Agent that executed it; unlike a Review, it does not judge the result against the project's state and direction.
@@ -277,6 +293,14 @@ _Avoid_: verify, review
 **Run**:
 One recorded execution of an Agent by the prompt-runner Tool.
 _Avoid_: session, call, execution
+
+**Preflight Run**:
+The Run of a Task's Preflight Stage, started by `start` on a Draft with a Preflight (`in-progress · preflight`); it may change the Task only through `refine`, and its `finish` checks no outputs, writes the Preflight Pin and moves the Task to `open`, or to Awaiting Approval when `refine` changed it under `approve: human`. A failed, aborted or released Preflight Run, or a Blocker during it, returns the Task to `draft`.
+_Avoid_: preflight session, detailing run
+
+**Execute Run**:
+The Run of a Task's Execute Stage, started by `start` on an `open` Task; it does the Task's work, and its `finish` checks the outputs.
+_Avoid_: main run, work run
 
 **Run Snapshot**:
 The copy of each `enrich` target a Task's `start` writes to `runs/<key>/before/`, for people and the retry diff; the key is `--run`, else the Handle plus the started instant, and no Run's Run Snapshot is overwritten or deleted.
