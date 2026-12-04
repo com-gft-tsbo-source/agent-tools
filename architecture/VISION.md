@@ -37,12 +37,12 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 3. The Meta-Agent drafts the Transformation Plan, asking the human through Blockers until the human approves it.
 4. Per Group, the Meta-Agent creates Tasks; Authors, Coders and Reviewers work through them.
 5. The Orchestrator runs **headless**, looped by `at-prompt-runner`. Each iteration asks `at-task next` for the first **Ready Task** in **Planned Order** and has it rendered (`at-template render`) and run.
-6. **Stop the line**: a single open Blocker halts processing (exit 10, [ADR 0003](../docs/adr/ADR-0003-a-single-open-blocker-stops-all-processi.md)). The Orchestrator writes a Stop Summary, the human answers, and the loop restarts. When nothing is left, the loop exits 11.
+6. **Stop the line**: an open Blocker halts processing (exit 10) until the human has triaged it; a Blocker naming an open ticket then leaves only the Tasks the human sets to await that ticket waiting, and the rest go on ([ADR 0010](../docs/adr/ADR-0010-a-single-open-blocker-stops-all-processi.md)). The Orchestrator writes a Stop Summary, the human answers, and the loop restarts. When nothing is left, the loop exits 11.
 7. Agents run **sequentially**. Several run at once only when the human explicitly grants Parallel Mode.
 
 ## Tools
 
-`at-task` · `at-template` · `at-spec` · `at-doc` · `at-review` · `at-prompt-runner` · `at-workspace` · `at-source-inventory` (P3) and `at-facts` (P7), both executables of the one `facts` Tool. Jobs and layout: [README.md](README.md).
+`at-task` · `at-template` · `at-spec` · `at-doc` · `at-review` · `at-prompt-runner` · `at-workspace` · `at-source-inventory` (P3b) and `at-facts` (P7), both executables of the one `facts` Tool. Jobs and layout: [README.md](README.md).
 
 ## Design principles
 
@@ -71,7 +71,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 
 ## Build strategy
 
-**Self-hosting**: `at-task` and `at-template` come first. From the end of P1, the framework's own work is tracked as Tasks in its own `creation` Workspace (the repo root). From P2, its ADRs and specs live in `docs/`. From P3, it is built with the same generic prompts it ships ([Self-hosting Workspace](../roadmap/ticket/TICKET-0010-self-hosting-workspace.md)).
+**Self-hosting**: `at-task` and `at-template` come first. From the end of P1, the framework's own work is tracked as Tasks in its own `creation` Workspace (the repo root). From P2, its ADRs and specs live in `docs/`. From P3b, it is built with the same generic prompts it ships ([Self-hosting Workspace](../roadmap/ticket/TICKET-0010-self-hosting-workspace.md)).
 
 | Phase | Content | Status |
 |---|---|---|
@@ -79,7 +79,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | [P1](roadmap/phase-1-task-and-template.md) | Go template engine, Document handling in `common`; `at-task` (Groups, Sets, Loops, recovery) + `at-template`; handover to self-hosting; split into [P1a](roadmap/phase-1a-task-core-and-template.md) (engine, Documents, `at-task` core, `at-template`) and [P1b](roadmap/phase-1b-sets-loops-recovery.md) (Sets, Loops, recovery) | done (P1a and P1b reviewed 2026-11-11); handed over to self-hosting |
 | [P2](roadmap/phase-2-specs-and-documents.md) | `doc` Tool with `at-doc` (every Document, store-wide queries and checks) and the Frontends `at-spec` (specs, ADRs) and `at-review` (Review Reports); framework Brief + Transformation Plan | done (reviewed 2026-11-20); tracked as Tasks (Group `p2`) |
 | [P2b](roadmap/phase-2b-roadmap.md) | `roadmap` Tool with `at-roadmap` (Maps and decision tickets in their own store), `at-wayfinder` import, shared machinery in `common`, the adapted upstream skills in `agent-tools-core`; this repository's Roadmap migrated into the store | done (reviewed 2026-12-01); tracked as Tasks (Group `p2b`) |
-| [P3](roadmap/phase-3-preflight-and-waits.md) | Preflight for every Task, re-run when its preconditions change; machine-readable History; a Task waits on its own while a ticket that concerns it is undecided | outline |
+| [P3](roadmap/phase-3-preflight-and-waits.md) | Preflight for every Task, re-run when its preconditions change; machine-readable History; a Task waits on its own while a ticket that concerns it is undecided | done (reviewed 2026-12-03); tracked as Tasks (Group `p3`) |
 | [P3b](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
 | [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Meta-Agent prompts, Parallel Mode | outline |
