@@ -384,6 +384,98 @@ class GroupsCliTest {
         }
     }
 
+    /** A Backlog is a disabled Group; {@code lint} warns about a dependency into one from an enabled Group. */
+    @Nested
+    class Backlog {
+
+        /** The lint issues about a {@code depends-on}, as {@code <severity> <document>: <message>}. */
+        private List<String> dependencyIssues() {
+            var run = cli.run("at-task", "lint");
+            return ((List<?>) run.jsonObject().get("issues")).stream().map(i -> (Map<?, ?>) i)
+                    .filter(i -> i.get("message").toString().startsWith("depends-on"))
+                    .map(i -> i.get("severity") + " " + i.get("document") + ": " + i.get("message")).toList();
+        }
+
+        private String group(String key) {
+            return String.valueOf(json("group", "show", key).get("handle"));
+        }
+
+        @Test
+        void aTaskOfAnEnabledGroupDependingOnADisabledGroupIsWarned() {
+            ok("group", "create", "--key", "parked", "--title", "Parked");
+            ok("group", "create", "--key", "p1", "--title", "P1");
+            ok("create", "--title", "Open point", "--group", "parked");
+            ok("create", "--title", "Uses it", "--group", "p1", "--depends-on", "T-0001");
+            assertEquals(List.of(), dependencyIssues());
+
+            ok("group", "disable", "parked", "--revision", "1");
+
+            assertEquals(List.of("warning T-0002: depends-on T-0001 is in the disabled Group " + group("parked")
+                    + "."), dependencyIssues());
+        }
+
+        @Test
+        void aDoneTargetIsWarnedToo() {
+            ok("group", "create", "--key", "parked", "--title", "Parked");
+            ok("group", "create", "--key", "p1", "--title", "P1");
+            ok("create", "--title", "Open point", "--group", "parked", "--review", "none");
+            ok("create", "--title", "Uses it", "--group", "p1", "--depends-on", "T-0001");
+            done("T-0001");
+            ok("group", "disable", "parked", "--revision", "1");
+
+            assertEquals(1, dependencyIssues().size(), dependencyIssues()::toString);
+        }
+
+        @Test
+        void setsAndLoopsAreWarnedOnEitherSide() {
+            ok("group", "create", "--key", "parked", "--title", "Parked");
+            ok("group", "create", "--key", "p1", "--title", "P1");
+            ok("create", "--body", "{\"type\": \"set\", \"title\": \"Items\", \"group\": \"parked\", "
+                    + "\"generator\": {\"list\": [\"x\"]}}");
+            ok("create", "--title", "Open point", "--group", "parked");
+            ok("create", "--body", "{\"title\": \"Uses the Set\", \"group\": \"p1\", \"depends-on\": [\"S-0001\"]}");
+            ok("create", "--body", "{\"type\": \"loop\", \"title\": \"Each\", \"group\": \"p1\", "
+                    + "\"depends-on\": [\"T-0001\"], \"for-each\": {\"set\": \"S-0001\"}, "
+                    + "\"do\": [{\"title\": \"Item\"}]}");
+            ok("group", "disable", "parked", "--revision", "1");
+
+            String g = group("parked");
+            assertEquals(List.of("warning L-0001: depends-on T-0001 is in the disabled Group " + g + ".",
+                    "warning T-0002: depends-on S-0001 is in the disabled Group " + g + "."), dependencyIssues());
+        }
+
+        @Test
+        void noWarningWhenBothGroupsAreEnabledOrBothDisabled() {
+            ok("group", "create", "--key", "parked", "--title", "Parked");
+            ok("group", "create", "--key", "p1", "--title", "P1");
+            ok("create", "--title", "Open point", "--group", "parked");
+            ok("create", "--title", "Uses it", "--group", "p1", "--depends-on", "T-0001");
+            ok("create", "--title", "Also parked", "--group", "parked", "--depends-on", "T-0001");
+            assertEquals(List.of(), dependencyIssues());
+
+            ok("group", "disable", "parked", "--revision", "1");
+            ok("group", "disable", "p1", "--revision", "1");
+
+            assertEquals(List.of(), dependencyIssues());
+        }
+
+        @Test
+        void aBacklogKeptLastGetsTheWarningAndTheLaterGroupError() throws IOException {
+            ok("group", "create", "--key", "backlog", "--title", "Backlog");
+            ok("group", "create", "--key", "p1", "--title", "P1");
+            ok("create", "--title", "Open point", "--group", "backlog");
+            ok("create", "--title", "Uses it", "--group", "p1", "--depends-on", "T-0001");
+            ok("group", "disable", "backlog", "--revision", "1");
+            String g = group("backlog");
+            // moved last by hand: reorder refuses the move over the dependency
+            var file = ws.resolve("tasks/" + g + "-backlog.md");
+            Files.writeString(file, Files.readString(file).replace("key: backlog\n", "key: backlog\norder: 100\n"));
+
+            assertEquals(List.of("error T-0002: depends-on T-0001 is in a later Group.",
+                    "warning T-0002: depends-on T-0001 is in the disabled Group " + g + "."), dependencyIssues());
+        }
+    }
+
     @Nested
     class Deleting {
 

@@ -475,16 +475,24 @@ final class ReadModel {
                 continue;
             }
             String h = e.handle().toString();
-            if (order.group(e.group()).isEmpty()) {
+            var group = order.group(e.group());
+            if (group.isEmpty()) {
                 issues.add(DocumentIssue.error(h, "group '" + e.group() + "' does not exist."));
             }
+            boolean enabled = group.map(g -> !g.disabled()).orElse(false);
             for (var dep : e.dependsOn()) {
                 var d = byId.get(dep);
                 if (d == null) {
                     issues.add(DocumentIssue.error(h, "depends-on " + dep + " is not a Task, Set or Loop."));
-                } else if (order.rank(d.group()) > order.rank(e.group())) {
+                    continue;
+                }
+                if (order.rank(d.group()) > order.rank(e.group())) {
                     issues.add(DocumentIssue.error(h, "depends-on " + d.handle() + " is in a later Group."));
                 }
+                // a Backlog, A Group for open points (TICKET-0094): whatever the target's state
+                order.group(d.group()).filter(Entry::disabled).filter(g -> enabled).ifPresent(g -> issues.add(
+                        DocumentIssue.warning(h, "depends-on " + d.handle() + " is in the disabled Group "
+                                + g.handle() + ".")));
             }
             if (e.isTask() && !e.state().isFinal()) {
                 var outputs = Entry.maps(stored.document().frontmatter().get("outputs"));
