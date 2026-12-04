@@ -723,7 +723,7 @@ paths:
       operationId: lint
       tags: [at-task]
       summary: Check entries of the Task List; errors exit 5 with the report.
-      description: Without arguments, every entry. Dependencies and Groups are resolved against the whole Task List.
+      description: Without arguments, every entry. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
       parameters:
         - name: entries
           in: query

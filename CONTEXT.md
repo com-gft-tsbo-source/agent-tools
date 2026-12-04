@@ -48,11 +48,11 @@ _Avoid_: task ticket, chore
 
 **Frontier**:
 The open, unblocked, unclaimed Tickets of a Roadmap.
-_Avoid_: backlog, ready tickets
+_Avoid_: ready tickets
 
 **Fog of war**:
 In-scope decisions that can be sensed but not yet phrased as a Ticket; kept as prose in the Map's Not yet specified.
-_Avoid_: backlog, later
+_Avoid_: later
 
 **Transformation Plan**:
 A Document the framework produces at runtime, together with a human, describing how one Transformation is carried out, organised into Groups.
@@ -213,7 +213,7 @@ _Avoid_: review, review document
 
 **Task List**:
 All entries in a Workspace's Task directory — Groups, Tasks, Sets and Loops; exactly one per Workspace.
-_Avoid_: backlog, queue, task file
+_Avoid_: queue, task file
 
 **Group**:
 An entry in the Task List, defined before the Tasks that belong to it, carrying a title, variables and default Task fields; usually one phase or wave of a Transformation Plan. A disabled Group keeps its Tasks but none of them is started until it is enabled again.
@@ -221,6 +221,10 @@ _Avoid_: epic, wave
 
 **Default Group**:
 The Group every Task List has automatically, holding all Tasks created without an explicit Group.
+
+**Backlog**:
+A disabled Group, by convention with the key `backlog` and kept last, holding open points no Agent works on until the human moves one into a phase with `at-task update --group`; `at-task lint` warns about a `depends-on` into it from an enabled Group.
+_Avoid_: parking lot, icebox
 
 **Set**:
 An entry in the Task List holding a frozen list of items calculated by a Generator — statically once, at its position, or dynamically each time a Loop uses it.
