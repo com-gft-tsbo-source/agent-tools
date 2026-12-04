@@ -25,7 +25,7 @@ while read -r name path; do
     fail "patches/$name.patch is stale: run scripts/skills/refresh.sh"
   else
     cp -r "$work/a" "$work/applied"
-    if [ -s "$work/committed.patch" ] && ! (cd "$work/applied" && git apply -p1 "$work/committed.patch"); then
+    if [ -s "$work/committed.patch" ] && ! (cd "$work/applied" && git apply --whitespace=nowarn -p1 "$work/committed.patch"); then
       fail "patches/$name.patch does not apply to upstream/matt-pocock-skills/$path"
     elif ! git diff --no-index --quiet "$work/applied" "$work/b"; then
       fail "upstream/matt-pocock-skills/$path + patches/$name.patch differs from plugins/core/skills/$name"
