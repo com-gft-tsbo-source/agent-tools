@@ -87,7 +87,7 @@ public final class RoadmapModule implements ToolModule {
         h.put("resolve", (r, context) -> Result.ok(Map.of("results", store(context).resolve(r.strings("refs"))
                 .stream().map(Resolution::toTree).toList())));
         h.put("lint", (r, context) -> {
-            var report = new Checks(store(context)).lint(r.strings("refs"));
+            var report = new Checks(store(context), context.clock()).lint(r.strings("refs"));
             return Result.report(report, (long) report.get("errors") > 0);
         });
         h.put("frontier", (r, context) -> {
@@ -101,7 +101,7 @@ public final class RoadmapModule implements ToolModule {
                 return Result.stopped(frontier.stop(), frontier.data());
             }
             var found = tickets(context).show(documents(context), frontier.first());
-            return Result.ok(found.body(), found.objects(), found.listing());
+            return Result.ok(frontier.withSkipped(found.body()), found.objects(), found.listing());
         });
         h.put("claim", (r, context) -> Result.ok(claims(context).claim(r.string("ticket").orElseThrow(),
                 r.revision(), run(r))));

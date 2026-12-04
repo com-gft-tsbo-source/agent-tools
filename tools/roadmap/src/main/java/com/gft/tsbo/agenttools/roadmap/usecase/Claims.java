@@ -39,11 +39,27 @@ public final class Claims {
     private static final String RESEARCH = "research";
 
     /**
-     * What {@code frontier} found: the takeable tickets grouped per Map, or the stop with its data.
+     * What {@code frontier} found: the takeable tickets grouped per Map, or the stop with its data; each with the
+     * {@code skipped} tickets of the release of expired Leases when there are any.
      *
-     * @param first the first takeable ticket, {@code null} when stopped
+     * @param first   the first takeable ticket, {@code null} when stopped
+     * @param skipped the tickets whose expired Lease stayed over a hand edit of Tool fields, {@code [{handle, reason}]}
      */
-    public record Frontier(Map<String, Object> body, StopReason stop, Map<String, Object> data, String first) {
+    public record Frontier(Map<String, Object> body, StopReason stop, Map<String, Object> data, String first,
+            List<Map<String, Object>> skipped) {
+
+        Frontier(Map<String, Object> body, StopReason stop, Map<String, Object> data, String first) {
+            this(body, stop, data, first, List.of());
+        }
+
+        /** The response with {@code skipped} added when there are any. */
+        public Map<String, Object> withSkipped(Map<String, Object> response) {
+            return Claims.withSkipped(response, skipped);
+        }
+    }
+
+    /** What a release of expired Leases did: the tickets released and those skipped over a hand edit. */
+    private record Expired(List<String> released, List<Map<String, Object>> skipped) {
     }
 
     private final Writes writes;
@@ -57,15 +73,21 @@ public final class Claims {
 
     /**
      * The takeable tickets of the Map, or of every active Map without one, after releasing expired Leases:
-     * {@code {maps: [{handle, title, tickets: [{handle, title, kind, driver, map, blocked-by}]}]}}. With none, the
-     * stop: done (the Map reached, or no active Map), busy (a ticket claimed, or an open one waiting for a claimed
-     * one), else waiting for the human.
+     * {@code {maps: [{handle, title, tickets: [{handle, title, kind, driver, map, blocked-by}]}], skipped}}. With
+     * none, the stop: done (the Map reached, or no active Map), busy (a ticket claimed, or an open one waiting for a
+     * claimed one), else waiting for the human; its data carries {@code skipped} too.
      *
      * @param map a Map's Handle or Document ID, or {@code null} for all active Maps
      * @throws ToolException not found (exit 3), usage (exit 2) for a ticket
      */
     public Frontier frontier(String map) {
-        releaseExpired(Operations.EXPIRE);
+        var skipped = releaseExpired(Operations.EXPIRE).skipped();
+        var found = takeable(map);
+        return new Frontier(withSkipped(found.body(), skipped), found.stop(), withSkipped(found.data(), skipped),
+                found.first(), skipped);
+    }
+
+    private Frontier takeable(String map) {
         var graph = new Graph(List.copyOf(writes.store().index().entries()));
         List<Entry> maps;
         if (map != null) {
@@ -130,26 +152,32 @@ public final class Claims {
     /**
      * The frontier, its first ticket claimed for the Run with {@code claim}; it stops as {@link #frontier} does.
      *
+     * Its claim releases no expired Leases again, so a skipped ticket is reported once.
+     *
      * @throws ToolException as {@link #frontier} and {@link #claim}
      */
     public Frontier next(String map, boolean claim, String run) {
         var frontier = frontier(map);
         if (claim && frontier.first() != null) {
-            claim(frontier.first(), writes.store().read(frontier.first()).revision(), run);
+            claimNow(frontier.first(), writes.store().read(frontier.first()).revision(), run);
         }
         return frontier;
     }
 
     /**
      * Claims a takeable ticket for the Run, until now plus its kind's Lease length, after releasing expired
-     * Leases.
+     * Leases; the response carries {@code skipped} when that release skipped any.
      *
      * @param run the Run, or {@code null}; given, it may hold only this one ticket besides research tickets
      * @throws ToolException rejected (exit 5) with the reasons for a ticket off the frontier; conflict (exit 4) for
      *                       a second claim in the Run or a stale revision; usage (exit 2) for a Map
      */
     public Map<String, Object> claim(String ticket, long revision, String run) {
-        releaseExpired(Operations.EXPIRE);
+        var skipped = releaseExpired(Operations.EXPIRE).skipped();
+        return withSkipped(claimNow(ticket, revision, run), skipped);
+    }
+
+    private Map<String, Object> claimNow(String ticket, long revision, String run) {
         var stored = writes.read(ticket, RoadmapPolicy.TICKET, "claim", "show");
         var handle = stored.entry().handle().toString();
         writes.refuseToolFieldEdits(stored);
@@ -277,21 +305,52 @@ public final class Claims {
                 reason == null ? "no reason given" : reason));
     }
 
-    /** {@code {released: [Handles]}}: every ticket whose Lease has expired, released as aborted. */
+    /**
+     * {@code {released: [Handles], skipped: [{handle, reason}]}}: every ticket whose Lease has expired, released as
+     * aborted, except those with hand edits of Tool fields.
+     */
     public Map<String, Object> recover() {
-        return Map.of("released", releaseExpired(Operations.RECOVER));
+        var expired = releaseExpired(Operations.RECOVER);
+        var result = new LinkedHashMap<String, Object>();
+        result.put("released", expired.released());
+        result.put("skipped", expired.skipped());
+        return result;
     }
 
-    private List<String> releaseExpired(Operation operation) {
+    /**
+     * Releases every expired Lease as aborted, but skips a ticket with hand edits of Tool fields and leaves its Lease
+     * (Releasing an expired Lease over a hand edit): only an explicit {@link #release} frees it, after the restore.
+     */
+    private Expired releaseExpired(Operation operation) {
         var released = new ArrayList<String>();
+        var skipped = new ArrayList<Map<String, Object>>();
         var now = writes.instant();
         for (var e : List.copyOf(writes.store().index().entries())) {
             if (RoadmapPolicy.TICKET.equals(e.type()) && LEASE.expired(e.frontmatter(), now)) {
-                releaseNow(writes.store().read(e.id().toString()), operation, "aborted", Lease.EXPIRED);
-                released.add(e.handle().toString());
+                var stored = writes.store().read(e.id().toString());
+                var edits = writes.toolFieldEdits(stored);
+                if (edits.isPresent()) {
+                    var skip = new LinkedHashMap<String, Object>();
+                    skip.put("handle", e.handle().toString());
+                    skip.put("reason", edits.get());
+                    skipped.add(skip);
+                } else {
+                    releaseNow(stored, operation, "aborted", Lease.EXPIRED);
+                    released.add(e.handle().toString());
+                }
             }
         }
-        return released;
+        return new Expired(released, skipped);
+    }
+
+    /** The response with {@code skipped} added when there are any; {@code null} stays {@code null}. */
+    private static Map<String, Object> withSkipped(Map<String, Object> response, List<Map<String, Object>> skipped) {
+        if (response == null || skipped.isEmpty()) {
+            return response;
+        }
+        var result = new LinkedHashMap<>(response);
+        result.put("skipped", skipped);
+        return result;
     }
 
     private Stored releaseNow(Stored stored, Operation operation, String outcome, String reason) {

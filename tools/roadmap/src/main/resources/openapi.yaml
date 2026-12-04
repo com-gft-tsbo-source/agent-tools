@@ -328,16 +328,19 @@ paths:
         A ticket is takeable when it is open, its Map is active and every depends-on target is closed: a ticket
         once resolved, out-of-scope or withdrawn, a Map once reached; a target not found stays open. Without a Map,
         every active Map in creation order, so a Map waiting for another is skipped only as far as its blocked
-        tickets go. Expired Leases are released first (aborted). blocked-by names the resolved tickets that blocked
-        a ticket, with their gist. With nothing takeable it stops instead (one 'stopped' line): exit 11 done when
-        the Map is reached, or without one when no Map is active; exit 14 busy when a ticket is claimed or an open
-        one waits, directly or through open tickets, for a claimed one ({claimed}); exit 10 waiting-for-human
-        otherwise, nothing open or tickets blocked only from outside the Map ({blocked: [{handle, open-blockers}]}).
+        tickets go. Expired Leases are released first (aborted), except a ticket with hand edits of Tool fields:
+        it stays claimed until an explicit release after the restore, and the response lists it under skipped
+        ([{handle, reason}], only when there are any; in the stopped line's data too). blocked-by names the
+        resolved tickets that blocked a ticket, with their gist. With nothing takeable it stops instead (one
+        'stopped' line): exit 11 done when the Map is reached, or without one when no Map is active; exit 14 busy
+        when a ticket is claimed or an open one waits, directly or through open tickets, for a claimed one
+        ({claimed}); exit 10 waiting-for-human otherwise, nothing open or tickets blocked only from outside the Map
+        ({blocked: [{handle, open-blockers}]}).
       parameters:
         - $ref: '#/components/parameters/OneMap'
       responses:
         '200':
-          description: '{maps: [{handle, title, tickets: [{handle, title, kind, driver, map, blocked-by: [{handle, gist}]}]}]}; driver is derived for every kind but errand.'
+          description: '{maps: [{handle, title, tickets: [{handle, title, kind, driver, map, blocked-by: [{handle, gist}]}]}], skipped}; driver is derived for every kind but errand.'
           content:
             application/json:
               schema: {type: object}
@@ -350,7 +353,8 @@ paths:
       summary: The first ticket of the frontier, claimed with --claim.
       description: |
         The first takeable ticket of the first Map with one, as ticket show gives it; with --claim it is claimed
-        as claim does. Stops as frontier does (exit 10, 11, 14).
+        as claim does. Stops as frontier does (exit 10, 11, 14). Releases expired Leases as frontier does, and
+        lists the tickets it skipped under skipped once, also with --claim.
       parameters:
         - $ref: '#/components/parameters/OneMap'
         - name: claim
@@ -360,7 +364,7 @@ paths:
         - $ref: '#/components/parameters/Run'
       responses:
         '200':
-          description: '{handle, path, driver, amended-by, detailed-by, frontmatter, body}.'
+          description: '{handle, path, driver, amended-by, detailed-by, frontmatter, body, skipped}.'
           content:
             application/json:
               schema: {type: object}
@@ -372,7 +376,8 @@ paths:
       x-agent: true
       summary: Claim a takeable ticket for a Run; it becomes claimed under a Lease of its kind's length.
       description: |
-        Expired Leases are released first. A ticket that is not takeable is refused (exit 5) with its reasons (not
+        Expired Leases are released first, except a ticket with hand edits of Tool fields, which stays claimed
+        and is listed under skipped ([{handle, reason}]) beside the written ticket. A ticket that is not takeable is refused (exit 5) with its reasons (not
         open, blocked and by which tickets, its Map reached). Given a Run, the Run holds one claimed ticket at a
         time, research tickets excepted: a second claim is a conflict (exit 4) naming the held ticket. The Lease
         runs until now plus roadmap.lease-minutes.<kind> (grilling, prototype and detail 240, research and errand
@@ -462,9 +467,12 @@ paths:
       operationId: recover
       tags: [at-roadmap]
       summary: Release every claimed ticket whose Lease has expired, as aborted.
+      description: |
+        A ticket with hand edits of Tool fields is skipped: it stays claimed until an explicit release after the
+        restore, and skipped names it with the reason.
       responses:
         '200':
-          description: '{released: [Handles]}.'
+          description: '{released: [Handles], skipped: [{handle, reason}]}.'
           content:
             application/json:
               schema: {type: object}
