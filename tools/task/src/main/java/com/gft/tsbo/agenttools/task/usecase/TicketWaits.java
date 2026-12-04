@@ -38,10 +38,15 @@ final class TicketWaits {
 
         /** Why the Task is not ready, as {@code start} and {@code show} give it. */
         String reason() {
+            return cause() + ".";
+        }
+
+        /** The reason without its closing period, as {@code next}'s {@code waiting-for-human} gives it. */
+        String cause() {
             return switch (via) {
-                case AWAITS -> "awaits " + ticket + " (" + status + ").";
-                case INPUT -> "input " + source + " matches " + ticket + " (" + status + ").";
-                case BLOCKER -> "its Blocker " + source + " names " + ticket + " (" + status + ").";
+                case AWAITS -> "awaits " + ticket + " (" + status + ")";
+                case INPUT -> "input " + source + " matches " + ticket + " (" + status + ")";
+                case BLOCKER -> "its Blocker " + source + " names " + ticket + " (" + status + ")";
             };
         }
     }

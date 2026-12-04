@@ -114,8 +114,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("resolve", ok((list, r) -> Map.of("results", list.resolve(r.strings("refs")).stream()
                 .map(Resolution::toTree).toList())));
         h.put("lint", (r, context) -> {
-            var issues = taskList(context).lint(r.strings("entries"));
-            return Result.report(issues, issues.stream().anyMatch(i -> "error".equals(i.get("severity"))));
+            var report = taskList(context).lint(r.strings("entries"));
+            return Result.report(report, (long) report.get("errors") > 0);
         });
         h.put("release", ok((list, r) -> list.release(task(r), r.string("run").orElse(null),
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));

@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.Page;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.domain.document.LintReport;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldKind;
@@ -38,7 +39,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -444,12 +444,12 @@ final class ReadModel {
     }
 
     /**
-     * The issues of the entries {@code refs}, of all without one, as {@code {severity, handle, message}}; the
+     * The {@link LintReport} of the entries {@code refs}, of all without one, counting the entries checked; the
      * adapter turns errors into exit 5.
      *
      * @throws ToolException not found (exit 3) for a ref that names no entry
      */
-    List<Map<String, Object>> lint(List<String> refs) {
+    Map<String, Object> lint(List<String> refs) {
         var tasks = context.tasks();
         var issues = new ArrayList<DocumentIssue>();
         var entries = context.entries();
@@ -457,10 +457,12 @@ final class ReadModel {
         var byId = context.byIdOrHandle(entries);
         var named = new HashSet<String>();
         refs.forEach(ref -> named.add(context.entry(ref).id()));
+        int checked = 0;
         for (var e : entries) {
             if (!named.isEmpty() && !named.contains(e.id())) {
                 continue;
             }
+            checked++;
             Stored stored;
             try {
                 stored = tasks.read(e.id());
@@ -505,15 +507,7 @@ final class ReadModel {
                 }
             }
         }
-        var views = new ArrayList<Map<String, Object>>();
-        for (var issue : issues) {
-            var view = new LinkedHashMap<String, Object>();
-            view.put("severity", issue.severity().name().toLowerCase(Locale.ROOT));
-            view.put("handle", issue.handle());
-            view.put("message", issue.message());
-            views.add(view);
-        }
-        return views;
+        return LintReport.of(checked, issues);
     }
 
     /** What {@code at-template render --task} needs (see {@link PromptData}). */
