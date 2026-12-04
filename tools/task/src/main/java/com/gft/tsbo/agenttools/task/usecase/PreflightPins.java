@@ -12,21 +12,24 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
 /**
  * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4,
  * Detailing T-0071): {@code {revision, refs, matches}}, written by the end of a Preflight Run, and what changed since.
- * It pins the Task's revision, the {@code id} inputs (Documents), the Documents and tickets the input globs match and
- * the tickets the Task {@code awaits}, all read through the shared ref resolution; plain files and other types a glob
- * matches are ignored.
+ * It pins the Task's revision, the {@code id} inputs (Documents), the Documents and tickets the input globs match,
+ * the tickets the Task {@code awaits} and the Detail tickets naming it (A Detail ticket naming a Task as a
+ * precondition), all read through the shared ref resolution; plain files and other types a glob matches are ignored.
+ * A ticket's change written by one of the Task's own Runs is none (A Task's own writes and its Preflight Pin).
  */
 final class PreflightPins {
 
     /** The executables whose types a Pin holds: Documents and tickets. */
     private static final Set<String> PINNED_OWNERS = Set.of("at-doc", "at-roadmap");
     private static final String AT_DOC = "at-doc";
+    private static final String AT_ROADMAP = "at-roadmap";
 
     private final TaskListContext context;
 
@@ -47,7 +50,47 @@ final class PreflightPins {
                 refs.putIfAbsent(r.handle(), r.revision());
             }
         }
+        var details = context.tickets().details(t.handle().toString());
+        var detailing = context.tasks().references().resolve(details);
+        for (var ticket : details) {
+            var r = detailing.get(ticket);
+            if (r != null && r.isFound()) {
+                refs.putIfAbsent(r.handle(), r.revision());
+            }
+        }
         return Entry.ordered("revision", revision, "refs", refs, "matches", read.matches());
+    }
+
+    /**
+     * The Pin an Execute {@code finish} writes: each pinned ticket whose changes since the Pin all come from the
+     * Task's own Runs at its current revision, the rest as pinned; empty when the Task has no Pin or nothing moved.
+     */
+    Optional<Map<String, Object>> advanced(Entry t) {
+        var pin = Entry.map(t.fm().get(Preflight.PIN));
+        if (!(pin.get("revision") instanceof Number)) {
+            return Optional.empty();
+        }
+        var pinnedRefs = Entry.map(pin.get("refs"));
+        var tickets = pinnedRefs.keySet().stream().filter(h -> AT_ROADMAP.equals(owner(h))).toList();
+        var resolved = context.tasks().references().resolve(tickets);
+        var own = ownRuns(t);
+        var refs = new LinkedHashMap<String, Object>(pinnedRefs);
+        boolean moved = false;
+        for (var handle : tickets) {
+            long pinned = pinnedRefs.get(handle) instanceof Number n ? n.longValue() : 0;
+            var r = resolved.get(handle);
+            if (r != null && r.isFound() && r.revision() != null && r.revision() > pinned
+                    && !changed(handle, r, pinned, own)) {
+                refs.put(handle, r.revision());
+                moved = true;
+            }
+        }
+        if (!moved) {
+            return Optional.empty();
+        }
+        var advanced = new LinkedHashMap<String, Object>(pin);
+        advanced.put("refs", refs);
+        return Optional.of(advanced);
     }
 
     /**
@@ -74,18 +117,30 @@ final class PreflightPins {
         vanished.forEach(m -> changes.add("vanished match " + m));
 
         var pinnedRefs = Entry.map(pin.get("refs"));
+        context.tickets().details(t.handle().toString()).stream()
+                .filter(d -> !pinnedRefs.containsKey(d) && !now.matches().contains(d))
+                .forEach(d -> changes.add("new Detail ticket " + d));
         var asked = pinnedRefs.keySet().stream().filter(h -> !vanished.contains(h)).toList();
         var resolved = context.tasks().references().resolve(asked);
+        var own = ownRuns(t);
         for (var handle : asked) {
             long pinned = pinnedRefs.get(handle) instanceof Number n ? n.longValue() : 0;
             var r = resolved.get(handle);
             if (r == null || !r.isFound()) {
                 changes.add("vanished " + handle);
-            } else if (changed(handle, r, pinned)) {
+            } else if (changed(handle, r, pinned, own)) {
                 changes.add(handle + " r" + pinned + "→r" + r.revision());
             }
         }
         return changes;
+    }
+
+    /** The Runs named in the Task's History: its own Runs, Preflight and Execute. */
+    private Set<String> ownRuns(Entry t) {
+        var runs = new LinkedHashSet<String>();
+        History.parsed(context.tasks().read(t.id()).document().body()).stream().map(History.Entry::run)
+                .filter(Objects::nonNull).forEach(runs::add);
+        return runs;
     }
 
     /** The Task's own change since the Pin: its precondition lines, their fields named. */
@@ -104,20 +159,21 @@ final class PreflightPins {
 
     /**
      * A Document changed when its content revision passed the pinned revision; a ticket when its revision did and a
-     * {@code content} line of its History was written since (an unmarked one counts).
+     * {@code content} line of its History was written since (an unmarked one counts) by none of {@code own}, the
+     * Task's own Runs.
      */
-    private boolean changed(String handle, Resolution r, long pinned) {
+    private boolean changed(String handle, Resolution r, long pinned, Set<String> own) {
         if (r.contentRevision() != null) {
             return r.contentRevision() > pinned;
         }
         if (r.revision() == null || r.revision() <= pinned) {
             return false;
         }
-        if (!"at-roadmap".equals(owner(handle))) {
+        if (!AT_ROADMAP.equals(owner(handle))) {
             return true;
         }
         return History.since(context.tickets().body(handle), pinned).stream().map(History::parse)
-                .anyMatch(History.Entry::isContent);
+                .anyMatch(e -> e.isContent() && !own.contains(e.run()));
     }
 
     /**

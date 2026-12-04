@@ -3,6 +3,9 @@ package com.gft.tsbo.agenttools.task.adapter.roadmap;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.port.Tickets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -10,8 +13,11 @@ import java.util.Objects;
 public final class AtRoadmapTickets implements Tickets {
 
     static final String AT_ROADMAP = "at-roadmap";
+    static final Map<String, Object> DETAILS = Map.of("all", true, "filter", List.of("kind = detail"),
+            "fields", "tasks");
 
     private final InvocationContext context;
+    private Map<String, List<String>> byTask;
 
     public AtRoadmapTickets(InvocationContext context) {
         this.context = context;
@@ -21,5 +27,21 @@ public final class AtRoadmapTickets implements Tickets {
     public String body(String ref) {
         var shown = Entry.map(context.call(AT_ROADMAP, "ticket.show", Map.of("ticket", ref), null));
         return Objects.toString(shown.get("body"), "");
+    }
+
+    /** One {@code list} per invocation, the Detail tickets by the Tasks they name. */
+    @Override
+    public List<String> details(String task) {
+        if (byTask == null) {
+            byTask = new HashMap<>();
+            var found = Entry.maps(Entry.map(context.call(AT_ROADMAP, "list", DETAILS, null)).get("documents"));
+            for (var d : found) {
+                if (d.get("tasks") instanceof List<?> tasks) {
+                    tasks.forEach(t -> byTask.computeIfAbsent(String.valueOf(t), k -> new ArrayList<>())
+                            .add(String.valueOf(d.get("handle"))));
+                }
+            }
+        }
+        return byTask.getOrDefault(task, List.of());
     }
 }

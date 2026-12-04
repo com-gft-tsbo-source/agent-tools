@@ -285,12 +285,15 @@ paths:
       summary: End the Run; the outputs are checked.
       description: |
         Passing checks move the Task to in-review (review is not none) or done; conforming Findings are approved.
+        A pinned ticket whose changes since the preflight-pin were all written by the Task's own Runs (the runs in
+        its History) is moved to its current revision in the Pin; the rest stay as pinned.
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
         changed it under approve human, otherwise to open for Execute; attempts is reset. Either way it
         writes preflight-pin {revision, refs, matches}: the revision it writes, the revisions of the input
-        Documents and of the Documents and tickets the input globs match, by Handle, and those matches. A
+        Documents, of the Documents and tickets the input globs match, of the tickets it awaits and of the Detail
+        tickets naming it in any status, by Handle, and the matches. A
         Preflight Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
       parameters:
         - $ref: '#/components/parameters/Task'
@@ -475,7 +478,8 @@ paths:
         The Task to hand out, when open with a Preflight, has its preflight-pin checked: stale (or missing), it
         goes to draft and is handed out for its Preflight, with stale: [<change>…]. A
         change is a precondition line of the Task's History since the Pin, a content change of a pinned Document
-        or ticket, a new or vanished glob match, or no Pin; a status change is none.
+        or ticket, a new or vanished glob match, a new Detail ticket naming the Task, or no Pin; a status change is
+        none, and so is a ticket's content line written by one of the Task's own Runs (a run of its History).
       parameters:
         - name: claim
           in: query

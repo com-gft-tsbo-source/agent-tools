@@ -76,11 +76,11 @@ public final class RoadmapModule implements ToolModule {
             return new Documents(store, context.clock(), RoadmapScope.HIDDEN).find(RoadmapScope.SCOPE, filters(r),
                     r.page(), rows);
         }));
-        h.put("ticket.create", (r, context) -> Result.ok(tickets(context).create(newTicket(r))));
+        h.put("ticket.create", (r, context) -> Result.ok(tickets(context).create(newTicket(r), run(r))));
         h.put("import-batch", (r, context) -> Result.ok(imports(context).importBatch(
                 Boolean.TRUE.equals(r.bodyObject().get("dry-run")), documents(r))));
         h.put("ticket.update", (r, context) -> Result.ok(tickets(context).update(r.string("ticket").orElseThrow(),
-                r.revision(), r.bodyObject())));
+                r.revision(), r.bodyObject(), run(r))));
         h.put("ticket.show", found((context, r) -> tickets(context).show(documents(context),
                 r.string("ticket").orElseThrow())));
         h.put("reindex", (r, context) -> Result.ok(documents(context).reindex()));

@@ -56,6 +56,16 @@ class TicketCliTest extends RoadmapFixture {
         }
 
         @Test
+        void recordsAGivenRunInItsHistoryLineOnly() throws IOException {
+            ok("ticket", "create", "--map", map, "--kind", "research", "--title", "Lexer", "--question", "Which?",
+                    "--run", "RUN-0007");
+
+            assertFalse(frontmatter("TICKET-0001").containsKey("run"));
+            assertTrue(Files.readString(file("TICKET-0001")).contains(
+                    "r1 agent:meta run RUN-0007 ticket create content — created\n"));
+        }
+
+        @Test
         void keepsAPinGivenOnARef() {
             OtherOwnersModule.document(SPEC, SPEC_ID, "spec", "draft", 2);
 
@@ -133,6 +143,17 @@ class TicketCliTest extends RoadmapFixture {
             var text = Files.readString(file(t));
             assertTrue(text.contains("# Lexer and tokens\n\n## Question\n\nHand-written or generated?\n"), text);
             assertTrue(text.contains("r2 agent:meta ticket update content {title, question} — updated\n"), text);
+        }
+
+        @Test
+        void recordsAGivenRunInItsHistoryLineOnly() throws IOException {
+            var t = ticket(map, "research", "Lexer");
+
+            ok("ticket", "update", t, "--revision", "1", "--question", "Which?", "--run", "RUN-0007");
+
+            assertFalse(frontmatter(t).containsKey("run"));
+            assertTrue(Files.readString(file(t)).contains("r2 agent:meta run RUN-0007 ticket update content {question}"
+                    + " — updated\n"));
         }
 
         @Test

@@ -59,11 +59,12 @@ public final class Tickets {
     /**
      * An {@code open} ticket with its skeleton and Question, in an active Map.
      *
+     * @param run the Run writing it, named in its History line only (A Task's own writes and its Preflight Pin)
      * @throws ToolException usage (exit 2) for a malformed or reserved ref; rejected (exit 5) for a reached Map, a
      *                       driver that does not fit the kind, a blocking target that is no ticket or Map or closes
      *                       a cycle, a ref that does not resolve, a Task that does not, a Detail rule broken
      */
-    public Map<String, Object> create(NewTicket ticket) {
+    public Map<String, Object> create(NewTicket ticket, String run) {
         var map = writes.activeMap(ticket.map());
         TicketKind.driverProblem(ticket.kind(), ticket.driver()).ifPresent(p -> {
             throw new ToolException(Problem.rejected("The new ticket breaks the rules of its type: " + p
@@ -95,7 +96,7 @@ public final class Tickets {
         }
         var body = skeletons.render(RoadmapPolicy.TICKET, ticket.title());
         body = Sections.replace(body, RoadmapPolicy.QUESTION, ticket.question(), List.of());
-        body = History.append(body, writes.now(), 1L, writes.author(), null, Operations.TICKET_CREATE, "created");
+        body = History.append(body, writes.now(), 1L, writes.author(), run, Operations.TICKET_CREATE, "created");
         var created = writes.store().create(new NewDocument(RoadmapPolicy.TICKET, ticket.title(), "open",
                 writes.author(), null, refs, fields, body, directory));
         return writes.written(created);
@@ -104,6 +105,8 @@ public final class Tickets {
     /**
      * Changes what the ticket's status allows.
      *
+     * @param run the Run writing the change, named in its History line without a claim (A Task's own writes and its
+     *            Preflight Pin); without it the line names the claim's Run
      * @throws ToolException usage (exit 2) for a Map, status, a field at-roadmap keeps or a malformed ref; rejected
      *                       (exit 5) for a frozen ticket, an open-only field on a claimed one, a reached target Map,
      *                       a driver that does not fit the kind, a blocking target that is no ticket or Map or
@@ -113,7 +116,7 @@ public final class Tickets {
      *                       revision
      */
     @SuppressWarnings("unchecked")
-    public Map<String, Object> update(String idOrHandle, long revision, Map<String, Object> changes) {
+    public Map<String, Object> update(String idOrHandle, long revision, Map<String, Object> changes, String run) {
         var changeable = new ArrayList<>(OPEN_ONLY);
         changeable.addAll(UNTIL_RESOLVED);
         Writes.requireChangeable(changes, Set.copyOf(changeable), "ticket update");
@@ -184,7 +187,7 @@ public final class Tickets {
                 partOf == null ? null : targetId(index, partOf)));
         var changed = new ArrayList<String>();
         changeable.stream().filter(changes::containsKey).forEach(changed::add);
-        var run = fm.get("run") instanceof String r ? r : null;
+        var written = run != null ? run : fm.get("run") instanceof String r ? r : null;
         var updated = writes.store().update(handle, revision, document -> {
             var next = new LinkedHashMap<>(document.frontmatter());
             var body = document.body();
@@ -207,7 +210,7 @@ public final class Tickets {
             } else if (tasks != null) {
                 next.put(RoadmapPolicy.TASKS, tasks);
             }
-            body = History.append(body, writes.now(), revision + 1, writes.author(), run, null, null,
+            body = History.append(body, writes.now(), revision + 1, writes.author(), written, null, null,
                     Operations.TICKET_UPDATE, changed, "updated");
             return new Document(next, body);
         });

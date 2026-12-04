@@ -86,6 +86,17 @@ class PreflightPromptCliTest {
         }
 
         @Test
+        void aDetailTicketNeedsNoPreflightAskedForTheOtherTasksItNames() {
+            at("create", "--title", "Build", "--template", "work-on-task");
+
+            var text = prompt("--task", "T-0001");
+
+            // The new ticket sends them to draft itself (A Detail ticket naming a Task as a precondition).
+            assertFalse(text.contains("at-task preflight"), text);
+            assertTrue(text.contains("the new ticket sends one that is `open` back to `draft`"), text);
+        }
+
+        @Test
         void theApproveHintComesOnlyUnderApproveHuman() {
             at("create", "--title", "Human", "--template", "work-on-task");
             at("create", "--title", "Agent", "--template", "work-on-task", "--preflight.approve", "agent");

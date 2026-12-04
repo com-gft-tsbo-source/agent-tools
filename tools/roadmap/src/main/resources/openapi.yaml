@@ -146,6 +146,8 @@ paths:
         amends (exit 5); --ref details=TICKET-NNNN points at the decision ticket whose implementation it pins
         down, and only a Detail ticket details a ticket, never another Detail ticket (exit 5). A Detail ticket is
         claimed and resolved like any other but stays off the frontier, next and Decisions so far.
+      parameters:
+        - $ref: '#/components/parameters/WritingRun'
       requestBody:
         required: true
         content:
@@ -231,9 +233,11 @@ paths:
         driver. status and the fields at-roadmap keeps (run, lease-until, attempts, claimed, resolved, gist,
         reason) are a usage error (exit 2). Cycles, targets and the Detail rules as for ticket create; a stale
         revision is exit 4.
+        Without --run the History line names the Run of the claim, if any.
       parameters:
         - $ref: '#/components/parameters/Ticket'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/WritingRun'
       requestBody:
         required: true
         content:
@@ -581,6 +585,11 @@ components:
       name: run
       in: query
       description: The Run working the ticket, e.g. RUN-0001; recorded in the ticket and its History.
+      schema: {type: string}
+    WritingRun:
+      name: run
+      in: query
+      description: The Run writing the ticket, e.g. RUN-0001; named in its History line only, it claims nothing.
       schema: {type: string}
     Map:
       name: map
