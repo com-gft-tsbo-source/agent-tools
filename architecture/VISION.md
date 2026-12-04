@@ -21,7 +21,7 @@ Each Transformation lives in its own **Workspace**. It starts from a human-autho
 | Actor | Kind | Job |
 |---|---|---|
 | Orchestrator | Agent | Drives a Transformation through a headless loop. It makes three judgement calls: plan the next Group or revise the plan; retry a failed Run or raise a Blocker; write the Stop Summary for the human. |
-| Meta-Agent | Agent | Plans: drafts the Transformation Plan with the human (draft + Blockers + human Review) and derives the Tasks of each Group. |
+| Meta-Agent | Agent | Plans: drafts the Transformation Plan with the human on a Roadmap ticket (approved through Review) and derives the Tasks of each Group in its Detail Task. |
 | Analyst-Agent | Agent | Reads Legacy Source and produces analyses. |
 | Author-Agent | Agent | Writes ADRs (incl. target-architecture options) and specs. |
 | Coder-Agent | Agent | Produces Target Source. |
@@ -33,9 +33,9 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 ## How it runs
 
 1. The human writes the Brief. Analysts analyse the Legacy Source (if any).
-2. The target architecture is documented, or proposed as options, in an ADR. The human chooses and approves it.
-3. The Meta-Agent drafts the Transformation Plan, asking the human through Blockers until the human approves it.
-4. Per Group, the Meta-Agent creates Tasks; Authors, Coders and Reviewers work through them.
+2. On a ticket of the architecture Map, the target architecture is documented in an ADR, or proposed as options the human chooses from in a grilling session. The human approves it.
+3. On the next ticket, the Meta-Agent drafts the Transformation Plan with the human, who approves it through Review ([Re-scoping P3 and P5 to the Roadmap](../roadmap/ticket/TICKET-0061-re-scoping-p3-and-p5-to-the-roadmap.md)).
+4. Per Group, a Detail Task has the Meta-Agent derive the Tasks with the human; Authors, Coders and Reviewers work through them.
 5. The Orchestrator runs **headless**, looped by `at-prompt-runner`. Each iteration asks `at-task next` for the first **Ready Task** in **Planned Order** and has it rendered (`at-template render`) and run.
 6. **Stop the line**: an open Blocker halts processing (exit 10) until the human has triaged it; a Blocker naming an open ticket then leaves only the Tasks the human sets to await that ticket waiting, and the rest go on ([ADR 0010](../docs/adr/ADR-0010-a-single-open-blocker-stops-all-processi.md)). The Orchestrator writes a Stop Summary, the human answers, and the loop restarts. When nothing is left, the loop exits 11.
 7. Agents run **sequentially**. Several run at once only when the human explicitly grants Parallel Mode.
@@ -82,7 +82,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | [P3](roadmap/phase-3-preflight-and-waits.md) | Preflight for every Task, re-run when its preconditions change; machine-readable History; a Task waits on its own while a ticket that concerns it is undecided | done (reviewed 2026-12-03); tracked as Tasks (Group `p3`) |
 | [P3b](roadmap/phase-3-analysis-and-authoring.md) | `at-prompt-runner`, `at-workspace`, `facts` Tool as `at-source-inventory`; analyst/author/review-document prompts | outline |
 | [P4](roadmap/phase-4-coding-and-review.md) | coder, acceptance-spec and review-code prompts | outline |
-| [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Meta-Agent prompts, Parallel Mode | outline |
+| [P5](roadmap/phase-5-orchestration.md) | Orchestrator loop, Parallel Mode | outline |
 | [P6](roadmap/phase-6-api-and-mcp.md) | HTTP API and MCP adapters from the same contracts | outline |
 | [P7](roadmap/phase-7-analysis-at-scale.md) | Analysis at scale: fact base, reflexion models, evidence-backed technical and business models for large legacy codebases | outline |
 

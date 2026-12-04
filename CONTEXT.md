@@ -358,7 +358,7 @@ The Agent that drives a Transformation: it delegates tasks to sub-agents via Too
 _Avoid_: controller, scheduler
 
 **Meta-Agent**:
-An Agent that plans: it builds the Transformation Plan and the tasks derived from it.
+An Agent that plans: it drafts the Transformation Plan on a Roadmap ticket and derives each Group's Tasks in its Detail Task.
 _Avoid_: planner
 
 **Analyst-Agent**:
