@@ -3,16 +3,20 @@ id: TICKET-01M8EGSPYGMWFWWGSTWR9FTXP5
 handle: TICKET-0103
 type: ticket
 title: A skill for Agents using the Tools
-status: open
-revision: 1
+status: resolved
+revision: 3
 created: 2026-11-27T12:48:31.696523900Z
-updated: 2026-11-27T12:48:31.696523900Z
+updated: 2026-12-04T09:36:02.588540600Z
 author: agent:author
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
     rel: part-of
     handle: MAP-0001
 kind: grilling
+gist: 'A skill for Agents using the Tools: two skills in agent-tools-core, using-the-tools
+  and authoring-with-the-tools, built in P9; the adapted skills, architecture/CLAUDE.md
+  and the partials point to them.'
+resolved: 2026-12-04T09:36:02.577167800Z
 ---
 # A skill for Agents using the Tools
 
@@ -28,7 +32,18 @@ To settle:
 - How does it relate to the launchers that `plugins/core/` does not ship yet ([Detailing P2b](TICKET-0076-detailing-p2b.md) item 7)?
 - Which Task replaces the steps written into the adapted skills in P2b with a pointer to it, and when?
 
+## Resolution
+
+Decided with the human on 2026-12-04 while detailing P3b (T-0079), see [Tools first: renumbering the phases after P3](TICKET-0138-tools-first-renumbering-the-phases-after.md); built in P9 with the prompts.
+
+1. Two skills in `agent-tools-core`, holding only what `--help` does not say: `using-the-tools` (the author variable, the revision discipline with exit 4, the exit codes, where the executables are, `--format`) and `authoring-with-the-tools` (writing Documents and tickets: create, edit the body, `revise`, `submit` with approval left to the human; Document Types and schemas, refs, Findings by kind; never a Document by hand).
+2. The adapted skills, `architecture/CLAUDE.md` and the partials of the Task templates point to them instead of repeating the steps.
+3. Further splits, per Tool or per store, come later when needed.
+4. The P9 Task that builds them also replaces the steps written into the adapted skills with pointers.
+
 ## History
 
 - 2026-11-27T12:48:30.468215400Z agent:author — imported from architecture/roadmap/tickets/103-a-skill-for-agents-using-the-tools.md, assignee: Thomas Brunko
 - 2026-11-27T12:48:31.629924600Z r1 agent:author — imported
+- 2026-12-04T09:36:01.716052000Z r2 agent:meta [open → claimed] claim lifecycle — claimed
+- 2026-12-04T09:36:02.581915100Z r3 agent:meta [claimed → resolved] ticket resolve content — resolved
