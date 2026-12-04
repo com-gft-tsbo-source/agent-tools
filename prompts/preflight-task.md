@@ -56,8 +56,8 @@ The skill hands back the settled points grouped by level; record each level so:
   `at-roadmap ticket create --map <Map> --kind detail --title "Detailing <subject>" --question "<what it settles>"`
   with `--tasks <Task>` for every affected Task and `--ref details=<ticket>` for each decision ticket whose
   implementation it pins down; then `at-roadmap claim` and `at-roadmap ticket resolve` with the decisions as its
-  Resolution and a one-line `gist`, in one go. Add it to {{ $task }}'s inputs through `refine` (the whole `inputs`
-  list). For each other Task in its `tasks` that is already `open`, ask the human to run
+  Resolution and a one-line `gist`, in one go. Add it to {{ $task }}'s inputs by the glob of its file,
+  `at-task refine {{ $task }} --revision <n> --input <name>=roadmap/ticket/TICKET-NNNN-*.md`. For each other Task in its `tasks` that is already `open`, ask the human to run
   `! at-task preflight <task> --revision <n>`, so that its Preflight picks the ticket up; a Task in `draft` picks it
   up in its own Preflight.
 - **decision** (changes a decision, fills a gap in one or reaches beyond the Task List): one decision ticket for

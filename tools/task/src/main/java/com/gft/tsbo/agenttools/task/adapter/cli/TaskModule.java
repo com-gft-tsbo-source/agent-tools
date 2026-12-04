@@ -78,8 +78,9 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("list", (r, c) -> taskList(c).list(r.strings("filter"), r.flag("all"), r.page()));
         h.put("show", (r, c) -> taskList(c).show(task(r)));
         h.put("update", (r, c) -> Result.ok(taskList(c).update(task(r), r.revision(), r.bodyObject(),
-                r.string("preflight").isPresent(), c.actsAsAgent())));
-        h.put("refine", ok((list, r) -> list.refine(task(r), r.revision(), r.bodyObject())));
+                r.strings("input"), r.strings("remove-input"), r.string("preflight").isPresent(), c.actsAsAgent())));
+        h.put("refine", ok((list, r) -> list.refine(task(r), r.revision(), r.bodyObject(), r.strings("input"),
+                r.strings("remove-input"))));
         h.put("preflight", (r, c) -> Result.ok(taskList(c).preflight(task(r), r.revision(),
                 r.string("reason").orElse(null), c.actsAsAgent())));
         h.put("cancel", ok((list, r) -> list.cancel(task(r), r.revision(), r.string("reason").orElse(null))));

@@ -81,13 +81,22 @@ public final class TaskList {
     }
 
     /** @param omit the human's {@code --preflight none} */
-    public Map<String, Object> update(String ref, long revision, Map<String, Object> body, boolean omit,
-            boolean asAgent) {
-        return planning.update(ref, revision, body, omit, asAgent);
+    /**
+     * @param inputs   {@code --input <name>=<value>}, applied after the body's inputs
+     * @param removals {@code --remove-input <name>}
+     */
+    public Map<String, Object> update(String ref, long revision, Map<String, Object> body, List<String> inputs,
+            List<String> removals, boolean omit, boolean asAgent) {
+        return planning.update(ref, revision, body, InputFlags.of(inputs, removals), omit, asAgent);
     }
 
-    public Map<String, Object> refine(String ref, long revision, Map<String, Object> body) {
-        return planning.refine(ref, revision, body);
+    /**
+     * @param inputs   {@code --input <name>=<value>}, applied after the body's inputs
+     * @param removals {@code --remove-input <name>}
+     */
+    public Map<String, Object> refine(String ref, long revision, Map<String, Object> body, List<String> inputs,
+            List<String> removals) {
+        return planning.refine(ref, revision, body, InputFlags.of(inputs, removals));
     }
 
     public Map<String, Object> cancel(String ref, long revision, String reason) {

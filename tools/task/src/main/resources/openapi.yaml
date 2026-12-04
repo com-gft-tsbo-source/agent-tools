@@ -107,9 +107,12 @@ paths:
         until a human releases it with approve. Both only while the Task is open or a draft (exit 5).
         A change of description, inputs, outputs, depends-on, awaits or vars sends an open or awaiting-approval
         Task with a Preflight to draft in the same write. preflight-pin is at-task's
-        (exit 2). awaits replaces the tickets the Task waits on; each must exist (exit 5).
+        (exit 2). awaits replaces the tickets the Task waits on; each must exist (exit 5). --input and
+        --remove-input change one input each, after the inputs of the body.
       parameters:
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Input'
+        - $ref: '#/components/parameters/RemoveInput'
         - name: preflight
           in: query
           description: none omits the Task's Preflight (a human only).
@@ -434,10 +437,13 @@ paths:
         Only while the Task is in-progress with stage preflight (exit 5 otherwise). awaits replaces the
         tickets the Task waits on; each must exist (exit 5). A refine that changes
         nothing writes nothing. A Task it changed under approve human waits for the human's approve after
-        finish; otherwise finish moves it to open for Execute.
+        finish; otherwise finish moves it to open for Execute. --input and --remove-input change one input
+        each, after the inputs of the body.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Input'
+        - $ref: '#/components/parameters/RemoveInput'
       requestBody:
         required: true
         content:
@@ -743,6 +749,20 @@ components:
       required: true
       description: The revision you last read; a newer one is a conflict (exit 4).
       schema: {type: integer}
+    Input:
+      name: input
+      in: query
+      description: <name>=<value> adds the input or replaces the one of that name. A value with *, ? or / is a glob, any other the Handle or ID of a Document (exit 5 if there is none; name a ticket by its file's glob).
+      schema:
+        type: array
+        items: {type: string}
+    RemoveInput:
+      name: remove-input
+      in: query
+      description: Removes the input of that name; a name the Task has no input of is exit 5, one also given to --input exit 2.
+      schema:
+        type: array
+        items: {type: string}
     Run:
       name: run
       in: query
