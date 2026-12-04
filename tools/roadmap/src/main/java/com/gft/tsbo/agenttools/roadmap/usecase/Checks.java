@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.LintReport;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.HandEdit;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -20,9 +21,12 @@ import java.util.Map;
 public final class Checks {
 
     private final DocumentStore store;
+    private final Clock clock;
 
-    public Checks(DocumentStore store) {
+    /** @param clock tells an expired Lease */
+    public Checks(DocumentStore store, Clock clock) {
         this.store = store;
+        this.clock = clock;
     }
 
     /**
@@ -73,16 +77,35 @@ public final class Checks {
             }
         }
         var edit = store.handEdit(stored).filter(HandEdit::edited);
+        var fm = stored.document().frontmatter();
         if (edit.isPresent() && !edit.get().toolFields().isEmpty()) {
             var fields = new ArrayList<String>();
             edit.get().toolFields().forEach((field, recorded) -> fields.add(field + " (recorded '" + recorded
                     + "')"));
-            issues.add(DocumentIssue.error(handle, "hand edit of Tool fields: " + String.join(", ", fields)
-                    + "; every write is refused until they are restored."));
+            var message = new StringBuilder("hand edit of Tool fields: " + String.join(", ", fields)
+                    + "; every write is refused until they are restored.");
+            if (below(fm.get("revision"), edit.get().toolFields().get("revision"))) {
+                message.append(" The file is older than the index's record, as after switching branches: run "
+                        + "at-roadmap reindex.");
+            }
+            if (Claims.LEASE.expired(fm, clock.instant())) {
+                message.append(" Its Lease has expired and stays until an explicit release after the restore.");
+            }
+            issues.add(DocumentIssue.error(handle, message.toString()));
         } else if (edit.isPresent() && RoadmapPolicy.frozen(stored.document().frontmatter())) {
             issues.add(DocumentIssue.error(handle, "hand edit of a frozen " + stored.entry().type() + " ("
                     + stored.document().frontmatter().get("status") + "); it stays as it was written."));
         }
         return issues;
+    }
+
+    /** Whether the file's revision is below the recorded one, as a branch switch leaves it. */
+    private static boolean below(Object revision, Object recorded) {
+        try {
+            return recorded != null && Long.parseLong(String.valueOf(revision))
+                    < Long.parseLong(String.valueOf(recorded));
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 }

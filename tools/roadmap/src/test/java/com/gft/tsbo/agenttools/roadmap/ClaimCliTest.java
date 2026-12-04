@@ -9,10 +9,12 @@ import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -517,6 +519,120 @@ class ClaimCliTest extends RoadmapFixture {
 
             assertEquals(List.of(a), ok("recover").get("released"));
             assertEquals("claimed", frontmatter(b).get("status"));
+        }
+
+        @Test
+        void recoverReleasesAnExpiredLeaseOverAHandEditOfContentAlone() throws IOException {
+            var m = map("Parser");
+            var a = ticket(m, "errand", "Inventory");
+            claim(a);
+            var path = file(a);
+            Files.writeString(path, Files.readString(path).replace("What about Inventory?", "What is in stock?"));
+            cli.at(NOW.plus(Duration.ofHours(3)));
+
+            var recovered = ok("recover");
+
+            assertEquals(List.of(a), recovered.get("released"));
+            assertEquals(List.of(), recovered.get("skipped"));
+            assertEquals("open", frontmatter(a).get("status"));
+            assertTrue(text(a).contains("What is in stock?"), text(a));
+        }
+    }
+
+    /**
+     * An expired Lease over a hand edit of Tool fields: skipped by every automatic release (Releasing an expired Lease
+     * over a hand edit).
+     */
+    @Nested
+    class ExpiredLeaseOverAHandEdit {
+
+        String m;
+        String a;
+        String b;
+        Path path;
+        String written;
+        String edited;
+
+        @BeforeEach
+        void claimEditByHandAndExpire() throws IOException {
+            m = map("Parser");
+            a = ticket(m, "errand", "Inventory");
+            b = ticket(m, "errand", "Survey");
+            claim(a, "--run", "RUN-0001");
+            path = file(a);
+            written = Files.readString(path);
+            edited = written.replace("revision: 2", "revision: 3");
+            Files.writeString(path, edited);
+            cli.at(NOW.plus(Duration.ofHours(3)));
+        }
+
+        @SuppressWarnings("unchecked")
+        void assertSkipped(Map<String, Object> response) throws IOException {
+            var skipped = (List<Map<String, Object>>) response.get("skipped");
+            assertEquals(List.of(a), handles(skipped), String.valueOf(response));
+            assertTrue(String.valueOf(skipped.get(0).get("reason"))
+                    .startsWith("hand edits of Tool fields: revision (recorded '2')"), String.valueOf(skipped));
+            assertEquals(edited, Files.readString(path));
+        }
+
+        @Test
+        void frontierSkipsItInItsBodyAndInAStop() throws IOException {
+            var frontier = ok("frontier");
+
+            assertEquals(List.of(b), handles(tickets(maps(frontier).get(0))));
+            assertSkipped(frontier);
+            claim(b);
+            assertSkipped(stopped(14, "frontier"));
+        }
+
+        @Test
+        void nextSkipsItOnceAlsoWhenItClaims() throws IOException {
+            var next = ok("next");
+
+            assertEquals(b, next.get("handle"));
+            assertSkipped(next);
+            var claimed = ok("next", "--claim");
+            assertEquals("claimed", frontmatter(b).get("status"));
+            assertSkipped(claimed);
+            assertSkipped(stopped(14, "next"));
+        }
+
+        @Test
+        void claimSkipsItAndClaimsTheGivenTicket() throws IOException {
+            var claimed = claim(b);
+
+            assertEquals("claimed", claimed.get("status"));
+            assertSkipped(claimed);
+        }
+
+        @Test
+        void recoverSkipsIt() throws IOException {
+            var recovered = ok("recover");
+
+            assertEquals(List.of(), recovered.get("released"));
+            assertSkipped(recovered);
+        }
+
+        @Test
+        void onlyAnExplicitReleaseFreesItAfterTheRestore() throws IOException {
+            assertEquals(5, fails("hand edits of Tool fields", "release", a, "--outcome", "aborted", "--run",
+                    "RUN-0001"));
+            Files.writeString(path, written);
+
+            assertEquals("open", ok("release", a, "--outcome", "aborted", "--run", "RUN-0001").get("status"));
+            assertEquals(List.of(), ok("recover").get("skipped"));
+        }
+
+        @Test
+        void printsTheSkippedTicketsReadably() {
+            var frontier = run("frontier", "--format", "md");
+            var recover = run("recover", "--format", "md");
+
+            assertEquals(0, frontier.exit(), frontier.stderr());
+            assertEquals(0, recover.exit(), recover.stderr());
+            for (var md : List.of(frontier.stdout(), recover.stdout())) {
+                assertTrue(md.contains("skipped") && md.contains(a) && md.contains("recorded '2'"), md);
+            }
         }
     }
 

@@ -185,6 +185,33 @@ class LintCliTest extends RoadmapFixture {
         assertEquals(3L, ok("ticket", "update", t, "--revision", "2", "--title", "C").get("revision"));
     }
 
+    /** A file older than the index's record, as a branch switch leaves it (P2b review finding 7). */
+    @Test
+    void namesReindexForAFileOlderThanItsRecord() throws IOException {
+        var t = ticket(map, "grilling", "A");
+        var path = file(t);
+        var before = Files.readString(path);
+        ok("ticket", "update", t, "--revision", "1", "--title", "B");
+        Files.writeString(path, before);
+
+        assertIssue("error " + t + ": hand edit of Tool fields: revision (recorded '2'); every write is refused "
+                + "until they are restored. The file is older than the index's record, as after switching branches: "
+                + "run at-roadmap reindex.", issues());
+    }
+
+    @Test
+    void namesAnExpiredLeaseThatStaysOverAHandEdit() throws IOException {
+        var t = ticket(map, "errand", "A", "--driver", "agent");
+        ok("claim", t, "--revision", "1");
+        var path = file(t);
+        Files.writeString(path, Files.readString(path).replace("revision: 2", "revision: 3"));
+        cli.at(ClaimCliTest.NOW.plus(java.time.Duration.ofHours(3)));
+
+        assertIssue("error " + t + ": hand edit of Tool fields: revision (recorded '2'); every write is refused "
+                + "until they are restored. Its Lease has expired and stays until an explicit release after the "
+                + "restore.", issues());
+    }
+
     @Test
     void exitsFiveWithTheReportInTheRequestedFormat() throws IOException {
         var t = ticket(map, "research", "A");

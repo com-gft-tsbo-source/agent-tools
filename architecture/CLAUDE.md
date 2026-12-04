@@ -3,6 +3,7 @@
 ## Roadmap
 
 - The Roadmap is the Map `MAP-0001` with its tickets in `../roadmap/` (the roadmap store), written only through `at-roadmap`; never edit a Map or ticket file by hand. How to read and write them is in the tracker doc, [`docs/agents/issue-tracker.md`](../docs/agents/issue-tracker.md). Sessions use `/agent-tools-core:wayfinder`.
+- After switching branches, run `at-roadmap reindex`: the index (`.agent-tools/index/`) is local and gitignored, so a ticket file older than its record looks like a hand edit, and every write to it is refused.
 - A later decision that changes an older ticket gets an `amends` ref to it (`--ref amends=TICKET-NNNN` on `ticket create` or `ticket resolve`). The older ticket's body stays untouched; `ticket show` computes its "Amended by" line.
 - The Map's "Decisions so far" is generated from the gists; there is no hand-written map line.
 - Resolving a ticket also updates the destination files in the same change: `VISION.md`, `README.md`, the affected `roadmap/phase-*.md`, and `../CONTEXT.md` for new terms.

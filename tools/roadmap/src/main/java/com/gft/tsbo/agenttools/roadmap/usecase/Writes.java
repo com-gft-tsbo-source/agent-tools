@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -98,15 +99,21 @@ public final class Writes {
 
     /** @throws ToolException rejected (exit 5) naming each Tool field whose value differs from the recorded one */
     void refuseToolFieldEdits(Stored stored) {
+        toolFieldEdits(stored).ifPresent(edits -> {
+            throw new ToolException(Problem.rejected(stored.entry().handle() + " has " + edits + ". Only at-roadmap "
+                    + "changes them; restore them in the file. Nothing was written."));
+        });
+    }
+
+    /** {@code hand edits of Tool fields: <field> (recorded '<value>'), …}; empty without such edits. */
+    Optional<String> toolFieldEdits(Stored stored) {
         var edit = store.handEdit(stored);
         if (edit.isEmpty() || edit.get().toolFields().isEmpty()) {
-            return;
+            return Optional.empty();
         }
         var fields = new ArrayList<String>();
         edit.get().toolFields().forEach((field, recorded) -> fields.add(field + " (recorded '" + recorded + "')"));
-        throw new ToolException(Problem.rejected(stored.entry().handle() + " has hand edits of Tool fields: "
-                + String.join(", ", fields) + ". Only at-roadmap changes them; restore them in the file. Nothing was "
-                + "written."));
+        return Optional.of("hand edits of Tool fields: " + String.join(", ", fields));
     }
 
     /**
