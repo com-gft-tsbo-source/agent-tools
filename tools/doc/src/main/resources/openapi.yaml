@@ -276,6 +276,58 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Revised'}
         default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/items/{field}:
+    post:
+      operationId: item.add
+      tags: [at-doc]
+      x-agent: true
+      summary: Append one item to a list field of a draft and print its number.
+      description: |
+        The field is a list of objects among the fields of the Document's own type (at-doc schema <type> shows
+        them), not one every Document has, such as refs or evidence. The request body is the item itself, checked against the
+        field's item schema. The item is appended, so the numbers of the items before it stay; number is its
+        position counted from 1, the number the body cites it by. Written as revise writes, revision + 1, pending
+        hand edits folded in. Only for a draft without an open successor; a frozen one is refused (exit 5), as
+        are another field and an item that breaks the schema, and nothing is written. Fails with exit 4 on a stale
+        revision, and with exit 5 when a Tool field (id, handle, type, revision, content-revision, created, author, status, submitted, reworked, approved, superseded) was edited by hand; A Task, Group, Set, Loop or Run is refused (exit 2) naming the Executable that writes it.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Field'
+        - $ref: '#/components/parameters/Revision'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Item'}
+      responses:
+        '200': {$ref: '#/components/responses/ItemWritten'}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{document}/items/{field}/{number}:
+    put:
+      operationId: item.replace
+      tags: [at-doc]
+      x-agent: true
+      summary: Replace one item of a list field of a draft, keeping its number.
+      description: |
+        As item add, for the item at number, counted from 1; a number the list does not have is refused (exit 5).
+        There is no remove: an item that goes is a hand edit, then revise.
+      parameters:
+        - $ref: '#/components/parameters/Document'
+        - $ref: '#/components/parameters/Field'
+        - name: number
+          in: path
+          required: true
+          description: The item's position in the list, counted from 1.
+          schema: {type: integer}
+        - $ref: '#/components/parameters/Revision'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Item'}
+      responses:
+        '200': {$ref: '#/components/responses/ItemWritten'}
+        default: {$ref: '#/components/responses/Problem'}
   /documents/{document}/submissions:
     post:
       operationId: submit
@@ -731,6 +783,12 @@ components:
       schema:
         type: array
         items: {type: string}
+    Field:
+      name: field
+      in: path
+      required: true
+      description: A list field of the Document's own type, e.g. sources.
+      schema: {type: string}
     Revision:
       name: revision
       in: query
@@ -799,6 +857,9 @@ components:
       description: Matches to skip before the --limit ones; only with --limit.
       schema: {type: integer}
   schemas:
+    Item:
+      type: object
+      description: One item of a list field, a JSON object; for sources {"title", "accessed", "url" or "path"}.
     NewDocument:
       type: object
       additionalProperties: false
@@ -887,6 +948,11 @@ components:
           schema: {type: object}
     Revised:
       description: '{handle, id, type, status, revision, path, stale-pins, changed}; changed is false when there was no hand edit; stale-pins [{ref, pinned, current}] only when a Pin''s target moved since.'
+      content:
+        application/json:
+          schema: {type: object}
+    ItemWritten:
+      description: '{handle, id, type, title, status, revision, path, field, number, stale-pins}; number is the position of the item, counted from 1; stale-pins as for revise.'
       content:
         application/json:
           schema: {type: object}

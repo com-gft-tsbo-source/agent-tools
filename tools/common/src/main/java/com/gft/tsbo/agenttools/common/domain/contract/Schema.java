@@ -23,17 +23,28 @@ import java.util.Map;
  * @param anyOf       the {@code anyOf} schemas, of which a value must match at least one; empty when not given
  * @param ifSchema    the {@code if} schema: a value matching it must also match {@code thenSchema}; or {@code null}
  * @param thenSchema  the {@code then} schema, or {@code null}
+ * @param requiredFrom {@code x-required-from} of a property: the status of its object from which on its
+ *                    {@code required} and {@code minItems} apply, in the order of that object's {@code status}
+ *                    enum; or {@code null}, when they always apply
  */
 public record Schema(String type, String description, Map<String, Schema> properties, List<String> required,
                      Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap,
                      String format, boolean closed, Integer minItems, List<Schema> anyOf, Schema ifSchema,
-                     Schema thenSchema) {
+                     Schema thenSchema, String requiredFrom) {
 
     public Schema {
         properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
         required = List.copyOf(required);
         enumValues = List.copyOf(enumValues);
         anyOf = List.copyOf(anyOf);
+    }
+
+    public Schema(String type, String description, Map<String, Schema> properties, List<String> required,
+                  Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap,
+                  String format, boolean closed, Integer minItems, List<Schema> anyOf, Schema ifSchema,
+                  Schema thenSchema) {
+        this(type, description, properties, required, items, enumValues, defaultValue, cliName, cliMap, format,
+                closed, minItems, anyOf, ifSchema, thenSchema, null);
     }
 
     public Schema(String type, String description, Map<String, Schema> properties, List<String> required,
@@ -50,6 +61,12 @@ public record Schema(String type, String description, Map<String, Schema> proper
 
     public static Schema ofType(String type) {
         return new Schema(type, null, Map.of(), List.of(), null, List.of(), null, null, false);
+    }
+
+    /** This schema without its {@code minItems}: what a property's value is checked against before its status. */
+    public Schema withoutMinItems() {
+        return new Schema(type, description, properties, required, items, enumValues, defaultValue, cliName, cliMap,
+                format, closed, null, anyOf, ifSchema, thenSchema, requiredFrom);
     }
 
     public boolean isObject() {

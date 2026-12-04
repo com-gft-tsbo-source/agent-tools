@@ -8,7 +8,9 @@ import java.util.Map;
  * Checks a JSON tree against the part of a schema the contract model keeps: type, enum, required
  * properties, undeclared ones where {@code additionalProperties} is false, {@code minItems}, {@code anyOf},
  * {@code if}/{@code then}, and the
- * schemas of properties and array items, at any depth. Every adapter validates
+ * schemas of properties and array items, at any depth. A property with {@code x-required-from} is checked for
+ * {@code required} and its {@code minItems} only once its object's {@code status} has reached that status in the
+ * order of the {@code status} enum (Sources after create); a status outside the enum, or none, counts as before. Every adapter validates
  * request bodies with it, so handlers receive only well-shaped values.
  */
 public final class SchemaValidation {
@@ -39,7 +41,7 @@ public final class SchemaValidation {
         }
         if (value instanceof Map<?, ?> map) {
             for (var required : schema.required()) {
-                if (!map.containsKey(required)) {
+                if (!map.containsKey(required) && !beforeRequired(schema, map, required)) {
                     violations.add(path + "." + required + " is required.");
                 }
             }
@@ -50,7 +52,9 @@ public final class SchemaValidation {
             }
             for (var property : schema.properties().entrySet()) {
                 if (map.containsKey(property.getKey())) {
-                    check(property.getValue(), map.get(property.getKey()), path + "." + property.getKey(), violations);
+                    var propertySchema = beforeRequired(schema, map, property.getKey())
+                            ? property.getValue().withoutMinItems() : property.getValue();
+                    check(propertySchema, map.get(property.getKey()), path + "." + property.getKey(), violations);
                 }
             }
         }
@@ -79,6 +83,22 @@ public final class SchemaValidation {
         if (schema.ifSchema() != null && validate(schema.ifSchema(), value, path).isEmpty()) {
             check(schema.thenSchema(), value, path, violations);
         }
+    }
+
+    /**
+     * Whether {@code field} of {@code object} is still before its {@code x-required-from}: the object's
+     * {@code status} comes earlier in the {@code status} enum, is not in it, or is missing.
+     */
+    private static boolean beforeRequired(Schema schema, Map<?, ?> object, String field) {
+        var property = schema.properties().get(field);
+        if (property == null || property.requiredFrom() == null) {
+            return false;
+        }
+        var status = schema.properties().get("status");
+        var order = status == null ? List.<String>of() : status.enumValues().stream().map(String::valueOf).toList();
+        int reached = object.get("status") == null ? -1 : order.indexOf(String.valueOf(object.get("status")));
+        int from = order.indexOf(property.requiredFrom());
+        return reached < 0 || reached < from;
     }
 
     private static boolean hasType(String type, Object value) {

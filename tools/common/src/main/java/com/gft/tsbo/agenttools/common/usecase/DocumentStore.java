@@ -729,8 +729,8 @@ public final class DocumentStore {
     }
 
     /**
-     * The Document as it is written: Handles in refs normalised, new refs stamped, evidence hashed, link
-     * definitions generated. Whatever breaks its type's rules, an invalid pin among them, goes to
+     * The Document as it is written: Handles in refs normalised, new refs stamped, evidence hashed, the body as
+     * the policy shapes it, link definitions generated. Whatever breaks its type's rules, an invalid pin among them, goes to
      * {@code violations}.
      *
      * @param previousRefs as {@link #write} takes them
@@ -744,7 +744,7 @@ public final class DocumentStore {
         if (fm.get("evidence") instanceof List<?> evidence) {
             fm.put("evidence", hashedEvidence(evidence, violations));
         }
-        String body = LinkDefinitions.apply(document.body(), links(fm, relative));
+        String body = LinkDefinitions.apply(policy.body().apply(fm, document.body()), links(fm, relative));
         violations.addAll(types.check(fm));
         var declared = names(fm);
         for (var used : LinkDefinitions.usedNames(body)) {

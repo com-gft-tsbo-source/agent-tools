@@ -161,6 +161,38 @@ class TypeRegistryTest {
                     new SchemaFile("nope.ext-x.schema.json", false, Map.of()));
             assertEquals(2, errors.size(), errors.toString());
         }
+
+        private static SchemaFile memo(String requiredFrom, boolean withStatus) {
+            var properties = new LinkedHashMap<String, Object>();
+            if (withStatus) {
+                properties.put("status", Map.of("type", "string", "enum", List.of("draft", "review")));
+            }
+            properties.put("sources", Map.of("type", "array", "x-required-from", requiredFrom));
+            return new SchemaFile("memo.schema.json", false, Map.of("x-prefix", "MEMO", "properties", properties));
+        }
+
+        @Test
+        void requiredFromNamesAStatusOfTheType() {
+            var files = builtIns();
+            files.add(memo("review", true));
+            assertEquals("review", TypeRegistry.build(files, INSTALLED).type("memo").orElseThrow().schema()
+                    .properties().get("sources").requiredFrom());
+        }
+
+        @Test
+        void requiredFromOutsideTheStatusEnumIsRefused() {
+            assertEquals(List.of("memo.schema.json: field 'sources' has x-required-from 'approved', which is not "
+                    + "one of the statuses [draft, review]."), loadErrors(memo("approved", true)));
+            assertEquals(List.of("memo.schema.json: field 'sources' has x-required-from 'review', but the type "
+                    + "has no status enum."), loadErrors(memo("review", false)));
+        }
+
+        @Test
+        void tellsTheCommonFieldsFromTheTypesOwn() {
+            var registry = TypeRegistry.build(builtIns(), INSTALLED);
+            assertTrue(registry.isCommonField("refs"));
+            assertTrue(!registry.isCommonField("confidence"));
+        }
     }
 
     @Nested
