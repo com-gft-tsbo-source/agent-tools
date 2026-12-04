@@ -42,10 +42,12 @@ public final class TypeRegistry {
     private final Map<String, DocumentType> types;
     private final Map<String, DocumentType> byPrefix = new HashMap<>();
     private final FindingKinds findingKinds;
+    private final Set<String> commonFields;
 
-    private TypeRegistry(Map<String, DocumentType> types, FindingKinds findingKinds) {
+    private TypeRegistry(Map<String, DocumentType> types, FindingKinds findingKinds, Set<String> commonFields) {
         this.types = types;
         this.findingKinds = findingKinds;
+        this.commonFields = Set.copyOf(commonFields);
         types.values().forEach(t -> byPrefix.put(t.prefix(), t));
     }
 
@@ -164,6 +166,7 @@ public final class TypeRegistry {
                     extensionFields);
         }
         builders.values().forEach(b -> b.checkTargets(builders.keySet()));
+        builders.values().forEach(Builder::checkRequiredFrom);
         var finding = builders.get("finding");
         var commonItem = finding == null ? Map.<String, Object>of()
                 : map(map(finding.properties.get("items")).get("items"));
@@ -182,7 +185,12 @@ public final class TypeRegistry {
         }
         var types = new LinkedHashMap<String, DocumentType>();
         builders.forEach((name, b) -> types.put(name, b.build()));
-        return new TypeRegistry(types, findingKinds);
+        return new TypeRegistry(types, findingKinds, map(commonTree.get("properties")).keySet());
+    }
+
+    /** A field every Document has ({@code document.schema.json}), as opposed to one of a type's own. */
+    public boolean isCommonField(String field) {
+        return commonFields.contains(field);
     }
 
     public FindingKinds findingKinds() {
@@ -304,6 +312,23 @@ public final class TypeRegistry {
             rels.values().forEach(rel -> rel.targets().stream().filter(t -> !typeNames.contains(t))
                     .forEach(t -> violations.add("type '" + name + "': rel '" + rel.name()
                             + "' targets the unknown type '" + t + "'.")));
+        }
+
+        /** Every {@code x-required-from} names a value of the type's {@code status} enum. */
+        void checkRequiredFrom() {
+            var statuses = list(map(properties.get("status")).get("enum")).stream().map(String::valueOf).toList();
+            properties.forEach((field, raw) -> {
+                if (!(map(raw).get("x-required-from") instanceof Object from)) {
+                    return;
+                }
+                if (statuses.isEmpty()) {
+                    violations.add(sources.get(1) + ": field '" + field + "' has x-required-from '" + from
+                            + "', but the type has no status enum.");
+                } else if (!statuses.contains(String.valueOf(from))) {
+                    violations.add(sources.get(1) + ": field '" + field + "' has x-required-from '" + from
+                            + "', which is not one of the statuses " + statuses + ".");
+                }
+            });
         }
 
         DocumentType build() {

@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.doc.usecase;
 
 import java.util.Set;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.domain.document.Scope;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
@@ -12,7 +13,7 @@ import java.util.stream.Stream;
 
 /**
  * The doc store's {@link StorePolicy} (Detailing the neutral store): the lifecycle's transition fields, frozen
- * once no longer a draft, and the Finding Kind check.
+ * once no longer a draft, the Finding Kind check, and a Research Note's {@code ## Sources} generated on every write.
  */
 public final class DocumentPolicy {
 
@@ -33,7 +34,8 @@ public final class DocumentPolicy {
      */
     public static StorePolicy of(TypeRegistry types) {
         return new StorePolicy(TOOL_FIELDS, fm -> !"draft".equals(fm.get("status")),
-                (stored, frozen) -> kindMismatches(types, stored, frozen), Set.of(Scope.DOC.executable()));
+                (stored, frozen) -> kindMismatches(types, stored, frozen), Set.of(Scope.DOC.executable()), Pins.OPEN,
+                SourcesSection::apply);
     }
 
     private static List<DocumentIssue> kindMismatches(TypeRegistry types, Stored stored, boolean frozen) {

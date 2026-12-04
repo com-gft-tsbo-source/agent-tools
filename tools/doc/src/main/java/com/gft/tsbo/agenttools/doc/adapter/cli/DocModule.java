@@ -26,6 +26,7 @@ import com.gft.tsbo.agenttools.doc.usecase.DocumentGraph;
 import com.gft.tsbo.agenttools.doc.usecase.DocumentPolicy;
 import com.gft.tsbo.agenttools.doc.usecase.Drafts;
 import com.gft.tsbo.agenttools.doc.usecase.Imports;
+import com.gft.tsbo.agenttools.doc.usecase.Items;
 import com.gft.tsbo.agenttools.doc.usecase.Lifecycle;
 import com.gft.tsbo.agenttools.doc.usecase.Reviews;
 import java.nio.file.Path;
@@ -87,6 +88,11 @@ public final class DocModule implements ToolModule {
         h.put("reanchor", (r, context) -> Result.ok(drafts(context).reanchor(Scope.DOC, document(r), r.revision())));
         h.put("import", (r, context) -> Result.ok(imports(context).importFrom(Scope.DOC, source(r))));
         lifecycle(h, "", Scope.DOC);
+        h.put("item.add", (r, c) -> Result.ok(new Items(store(c)).add(Scope.DOC, document(r),
+                r.string("field").orElseThrow(), r.revision(), r.body())));
+        h.put("item.replace", (r, c) -> Result.ok(new Items(store(c)).replace(Scope.DOC, document(r),
+                r.string("field").orElseThrow(), ((Number) r.parameter("number").orElseThrow()).longValue(),
+                r.revision(), r.body())));
         h.put("spec.list", found((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page(), ROWS)));
         h.put("spec.show", found((docs, r) -> docs.show(Scope.SPEC, document(r))));
         h.put("spec.lint", reported((checks, r) -> checks.lint(Scope.SPEC, r.strings("documents"))));

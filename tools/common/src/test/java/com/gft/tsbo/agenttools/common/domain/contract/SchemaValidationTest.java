@@ -134,4 +134,52 @@ class SchemaValidationTest {
             assertEquals(List.of(), SchemaValidation.validate(report, Map.of("verdict", "approved"), "body"));
         }
     }
+
+    @Nested
+    class RequiredFrom {
+
+        /** A note whose sources are required, and not empty, from review on. */
+        private final Schema note = SchemaTrees.toSchema(Map.of("type", "object",
+                "properties", Map.of(
+                        "status", Map.of("type", "string", "enum", List.of("draft", "review", "approved")),
+                        "sources", Map.of("type", "array", "minItems", 1L, "x-required-from", "review",
+                                "items", Map.of("type", "object", "required", List.of("title")))),
+                "required", List.of("sources")));
+
+        @Test
+        void isKeptFromTheTree() {
+            assertEquals("review", note.properties().get("sources").requiredFrom());
+            assertEquals(null, note.properties().get("status").requiredFrom());
+        }
+
+        @Test
+        void beforeTheStatusTheFieldMayBeMissingOrEmpty() {
+            assertEquals(List.of(), SchemaValidation.validate(note, Map.of("status", "draft"), "fm"));
+            assertEquals(List.of(), SchemaValidation.validate(note,
+                    Map.of("status", "draft", "sources", List.of()), "fm"));
+        }
+
+        @Test
+        void aStatusOutsideTheEnumOrNoneCountsAsBefore() {
+            assertEquals(List.of(), SchemaValidation.validate(note, Map.of(), "fm"));
+            assertEquals(List.of("fm.status must be one of [draft, review, approved], not open."),
+                    SchemaValidation.validate(note, Map.of("status", "open"), "fm"));
+        }
+
+        @Test
+        void atAndAfterTheStatusRequiredAndMinItemsApply() {
+            assertEquals(List.of("fm.sources is required."),
+                    SchemaValidation.validate(note, Map.of("status", "review"), "fm"));
+            assertEquals(List.of("fm.sources must have at least 1 item, not 0."),
+                    SchemaValidation.validate(note, Map.of("status", "approved", "sources", List.of()), "fm"));
+            assertEquals(List.of(), SchemaValidation.validate(note,
+                    Map.of("status", "review", "sources", List.of(Map.of("title", "T"))), "fm"));
+        }
+
+        @Test
+        void theRulesOfItemsStillApplyBeforeTheStatus() {
+            assertEquals(List.of("fm.sources[0].title is required."), SchemaValidation.validate(note,
+                    Map.of("status", "draft", "sources", List.of(Map.of())), "fm"));
+        }
+    }
 }

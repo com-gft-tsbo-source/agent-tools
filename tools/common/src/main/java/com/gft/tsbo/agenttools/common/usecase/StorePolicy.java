@@ -24,9 +24,12 @@ import java.util.function.Predicate;
  * @param openStatuses the statuses of a writer whose stale pins {@link DocumentStore#lint} warns about, so a store
  *                     whose Documents stay open in statuses of their own learns that a source changed (Shared
  *                     pieces for the roadmap store)
+ * @param body       the body as every write stores it, given the frontmatter being written and the body: a Tool
+ *                   generates a section from a field this way (Sources after create); unchanged by default
  */
 public record StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
-        BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners, Set<String> openStatuses) {
+        BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners, Set<String> openStatuses,
+        BiFunction<Map<String, Object>, String, String> body) {
 
     /** The fields the store itself writes: identity, {@code revision}, {@code created}, {@code author}, {@code status}. */
     public static final List<String> STORE_FIELDS = List.of("id", "handle", "type", "revision", "created", "author",
@@ -38,6 +41,13 @@ public record StorePolicy(List<String> toolFields, Predicate<Map<String, Object>
         Objects.requireNonNull(lint);
         owners = Set.copyOf(owners);
         openStatuses = Set.copyOf(openStatuses);
+        Objects.requireNonNull(body);
+    }
+
+    /** A policy that stores bodies as they are given. */
+    public StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
+            BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners, Set<String> openStatuses) {
+        this(toolFields, frozen, lint, owners, openStatuses, (fm, body) -> body);
     }
 
     /** A policy whose open statuses are the Document lifecycle's, {@link Pins#OPEN}. */

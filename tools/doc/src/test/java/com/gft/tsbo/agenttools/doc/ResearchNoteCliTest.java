@@ -133,8 +133,13 @@ class ResearchNoteCliTest {
             var body = String.valueOf(ok("show", "NOTE-0001").jsonObject().get("body"));
             assertTrue(body.startsWith("# Lookahead of the parser\n\n## Question\n"), body);
             assertTrue(body.contains("\n## Findings\n"), body);
-            assertTrue(body.contains("\n## Sources\n"), body);
             assertTrue(body.contains("(confidence: observed)"), body);
+            assertTrue(body.endsWith("""
+                    ## Sources
+
+                    1. The spec, https://example.org/spec, accessed 2026-11-26
+                    2. The parser, `src/parser.c`, accessed 2026-11-26
+                    """), body);
         }
 
         @Test
@@ -175,17 +180,6 @@ class ResearchNoteCliTest {
     class Refusals {
 
         @Test
-        void withoutSources() throws IOException {
-            refused("{\"question\": \"Q?\"}", "frontmatter.sources is required");
-        }
-
-        @Test
-        void withEmptySources() throws IOException {
-            refused("{\"question\": \"Q?\", \"sources\": []}",
-                    "frontmatter.sources must have at least 1 item, not 0");
-        }
-
-        @Test
         void aSourceWithNeitherUrlNorPath() throws IOException {
             refused("{\"question\": \"Q?\", \"sources\": [{\"title\": \"T\", \"accessed\": \"2026-11-26\"}]}",
                     "frontmatter.sources[0] matches none of its anyOf schemas: frontmatter.sources[0].url is "
@@ -209,6 +203,139 @@ class ResearchNoteCliTest {
         @Test
         void withoutQuestion() throws IOException {
             refused("{\"sources\": " + SOURCES + "}", "frontmatter.question is required");
+        }
+    }
+
+    @Nested
+    class SourcesAfterCreate {
+
+        private static final String URL = """
+                {"url": "https://example.org/spec", "title": "The spec", "accessed": "2026-11-26"}""";
+        private static final String PATH = """
+                {"path": "src/parser.c", "title": "The parser", "accessed": "2026-11-27"}""";
+
+        private Path path;
+
+        @BeforeEach
+        void createWithTheQuestionAlone() throws IOException {
+            Files.writeString(ws.resolve("note.json"), """
+                    {"type": "research-note", "title": "Lookahead",
+                     "fields": {"question": "How far does the parser look ahead?"}}""");
+            path = ws.resolve((String) ok("create", "--body", "@note.json").jsonObject().get("path"));
+        }
+
+        private String body() {
+            return String.valueOf(ok("show", "NOTE-0001").jsonObject().get("body"));
+        }
+
+        private long add(String source, long revision) throws IOException {
+            Files.writeString(ws.resolve("source.json"), source);
+            return (long) ok("item", "add", "NOTE-0001", "sources", "--body", "@source.json", "--revision",
+                    String.valueOf(revision)).jsonObject().get("number");
+        }
+
+        @Test
+        void aDraftWithoutSourcesIsCleanAndItsSourcesEmpty() {
+            assertTrue(body().endsWith("## Findings\n\n" + body().split("## Findings\n\n")[1].split("## Sources")[0]
+                    + "## Sources\n"), body());
+            assertEquals(List.of(), issues("NOTE-0001"));
+            var empty = ok("revise", "NOTE-0001", "--revision", "1");
+            assertEquals(false, empty.jsonObject().get("changed"));
+        }
+
+        @Test
+        void anEmptySourcesListIsAcceptedInADraft() throws IOException {
+            Files.writeString(ws.resolve("note.json"), """
+                    {"type": "research-note", "title": "Other", "fields": {"question": "Q?", "sources": []}}""");
+            ok("create", "--body", "@note.json");
+            assertEquals(List.of(), issues("NOTE-0002"));
+        }
+
+        @Test
+        void submitWithoutSourcesIsRefused() throws IOException {
+            var before = Files.readString(path);
+
+            var run = doc.run("at-doc", "submit", "NOTE-0001", "--revision", "1");
+
+            assertEquals(5, run.exit(), () -> run.stderr() + run.stdout());
+            assertEquals(List.of("frontmatter.sources is required."), run.problem().get("violations"));
+            assertEquals(before, Files.readString(path));
+        }
+
+        @Test
+        void addPrintsTheNumbersAndGeneratesTheSources() throws IOException {
+            assertEquals(1L, add(URL, 1));
+            assertEquals(2L, add(PATH, 2));
+
+            assertTrue(body().endsWith("""
+                    ## Sources
+
+                    1. The spec, https://example.org/spec, accessed 2026-11-26
+                    2. The parser, `src/parser.c`, accessed 2026-11-27
+                    """), body());
+            assertEquals(List.of(), issues("NOTE-0001"));
+        }
+
+        @Test
+        void replaceKeepsTheNumberAndRewritesItsLine() throws IOException {
+            add(URL, 1);
+            add(PATH, 2);
+            Files.writeString(ws.resolve("source.json"), """
+                    {"url": "https://example.org/spec2", "path": "spec.md", "title": "Spec 2", "accessed": "2026-11-28"}""");
+
+            var number = ok("item", "replace", "NOTE-0001", "sources", "1", "--body", "@source.json", "--revision", "3")
+                    .jsonObject().get("number");
+
+            assertEquals(1L, number);
+            assertTrue(body().contains("""
+                    1. Spec 2, https://example.org/spec2, `spec.md`, accessed 2026-11-28
+                    2. The parser, `src/parser.c`, accessed 2026-11-27
+                    """), body());
+        }
+
+        @Test
+        void reviseRestoresTheGeneratedListAndKeepsTheCitations() throws IOException {
+            add(URL, 1);
+            Files.writeString(path, Files.readString(path)
+                    .replace("## Findings\n", "## Findings\n\n- It looks one token ahead. [1]\n")
+                    .replace("1. The spec, https://example.org/spec, accessed 2026-11-26", "1. Edited by hand"));
+
+            ok("revise", "NOTE-0001", "--revision", "2");
+
+            var body = body();
+            assertTrue(body.contains("- It looks one token ahead. [1]\n"), body);
+            assertTrue(body.endsWith("## Sources\n\n1. The spec, https://example.org/spec, accessed 2026-11-26\n"),
+                    body);
+        }
+
+        @Test
+        void aMissingHeadingIsAppended() throws IOException {
+            Files.writeString(path, Files.readString(path).replace("## Sources\n", ""));
+
+            add(URL, 1);
+
+            assertTrue(body().endsWith("\n\n## Sources\n\n1. The spec, https://example.org/spec, accessed 2026-11-26\n"),
+                    body());
+        }
+
+        @Test
+        void aSectionAfterTheSourcesStays() throws IOException {
+            Files.writeString(path, Files.readString(path).replace("## Sources\n", "## Sources\n\nold\n\n## Notes\n\nKept.\n"));
+
+            add(URL, 1);
+
+            assertTrue(body().contains("## Sources\n\n1. The spec, https://example.org/spec, accessed 2026-11-26\n\n"
+                    + "## Notes\n\nKept.\n"), body());
+        }
+
+        @Test
+        void submitWithSourcesSucceeds() throws IOException {
+            add(URL, 1);
+
+            ok("submit", "NOTE-0001", "--revision", "2");
+
+            assertEquals("review", frontmatter("NOTE-0001").get("status"));
+            assertEquals(List.of(), issues("NOTE-0001"));
         }
     }
 
