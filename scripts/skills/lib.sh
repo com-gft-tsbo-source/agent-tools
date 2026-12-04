@@ -30,8 +30,12 @@ copy_normalized() {
 }
 
 # Prints the patch from $1/a to $1/b, with paths relative to the skill directory (apply with -p1).
+# Markdown files are diffed with git's markdown driver, so the hunk headers name the section heading on every
+# machine: Git for Windows sets that driver by default, git elsewhere does not, which made the patches differ.
 skill_patch() {
-  (cd "$1" && git diff --no-index --no-renames --no-color --no-ext-diff --src-prefix= --dst-prefix= a b) || true
+  printf '*.md diff=markdown\n' > "$1/.skill-attributes"
+  (cd "$1" && git -c core.attributesFile="$1/.skill-attributes" diff --no-index --no-renames --no-color \
+    --no-ext-diff --src-prefix= --dst-prefix= a b) || true
 }
 
 # Prints THIRD-PARTY-NOTICES.md for the manifest and upstream's LICENSE.
