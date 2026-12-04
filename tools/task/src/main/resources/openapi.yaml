@@ -380,7 +380,9 @@ paths:
         History lines written since the Pin. The message says how to renew the Pin in the Report's status: revise
         a draft, rework one in review first, supersede an approved one.
         A changes-requested Report sends the Task back to open by default, or to draft for a new Preflight when
-        it carries reopen-to: draft (at-review create --field reopen-to=draft).
+        it carries reopen-to: draft (at-review create --reopen-to draft). --reopen-to decides it for this call
+        instead, whatever the Report carries; the Report stays as it is. It is refused (exit 5) when the Report's
+        verdict is approved, for either value.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: revision
@@ -393,6 +395,10 @@ paths:
           required: true
           description: The Review Report (a review-report Document with a 'reviews' reference to the Task).
           schema: {type: string}
+        - name: reopen-to
+          in: query
+          description: Where changes requested send the Task, draft or open, in place of the Report's reopen-to.
+          schema: {type: string, enum: [draft, open]}
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}

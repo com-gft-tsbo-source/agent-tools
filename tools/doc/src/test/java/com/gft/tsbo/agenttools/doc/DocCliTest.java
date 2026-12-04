@@ -806,7 +806,7 @@ class DocCliTest {
                     "--type", "spec", "--title", "B", "--body", "{\"bogus\": 1}");
             fails(2, "body has no [items]", "at-doc", "create", "--type", "finding", "--title", "F",
                     "--body", "{\"items\": []}");
-            fails(2, "body has no [bogus]; it takes [task, verdict, title, ref, refs, evidence, fields].",
+            fails(2, "body has no [bogus]; it takes [task, verdict, title, reopen-to, ref, refs, evidence, fields].",
                     "at-review", "create", "--task", "T-0013", "--verdict", "approved", "--body", "{\"bogus\": 1}");
             assertEquals(List.of(), handles("at-doc", "find", "--filter", "title = B"));
         }

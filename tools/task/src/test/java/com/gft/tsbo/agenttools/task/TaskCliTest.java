@@ -213,7 +213,7 @@ class TaskCliTest {
 
         @Test
         void reopenToOpenIsTheDefault() {
-            String report = report("T-0001", "review", "changes-requested\nreopen-to: open", "");
+            String report = report("T-0001", "review", "changes-requested", "");
             assertEquals(0, submit(report).exit());
             var task = json("show", "T-0001");
             assertEquals("open", task.get("status"));
@@ -221,10 +221,51 @@ class TaskCliTest {
         }
 
         @Test
+        void theFlagReopenToDraftOverridesAReportWithoutTheField() {
+            String report = report("T-0001", "review", "changes-requested", "");
+            assertEquals(0, submit(report, "--reopen-to", "draft").exit());
+            var task = json("show", "T-0001");
+            assertEquals("draft", task.get("status"));
+            assertEquals(1L, task.get("rework"));
+            var history = (List<?>) task.get("history");
+            assertTrue(String.valueOf(history.get(history.size() - 1)).contains("; back to draft"),
+                    history.toString());
+            assertFalse(frontmatter(report).containsKey("reopen-to"), "the Report stays untouched");
+        }
+
+        @Test
+        void theFlagOverridesAReportThatSaysOtherwise() {
+            String toOpen = report("T-0001", "review", "changes-requested\nreopen-to: draft", "");
+            assertEquals(0, submit(toOpen, "--reopen-to", "open").exit());
+            assertEquals("open", json("show", "T-0001").get("status"));
+            assertEquals("draft", frontmatter(toOpen).get("reopen-to"));
+        }
+
+        @Test
+        void theFlagIsRefusedBesideTheVerdictApprovedForEitherValue() {
+            String report = report("T-0001", "review", "approved", "");
+            for (String value : List.of("draft", "open")) {
+                var run = submit(report, "--reopen-to", value);
+                assertEquals(5, run.exit(), run.stderr());
+                assertTrue(String.valueOf(run.problem().get("detail")).contains("only changes-requested"),
+                        run.stderr());
+            }
+            assertEquals("in-review", json("show", "T-0001").get("status"));
+            assertEquals(0L, json("show", "T-0001").get("rework"));
+        }
+
+        @Test
+        void aValueOtherThanDraftOrOpenIsAUsageError() {
+            String report = report("T-0001", "review", "changes-requested", "");
+            assertEquals(2, submit(report, "--reopen-to", "later").exit());
+            assertEquals("in-review", json("show", "T-0001").get("status"));
+        }
+
+        @Test
         void theHelpNamesReopenTo() {
             String help = ok("review", "submit", "--help").stdout();
             assertTrue(help.contains("A changes-requested Report sends the Task back to open by default"), help);
-            assertTrue(help.contains("(at-review create --field reopen-to=draft)"), help);
+            assertTrue(help.contains("--reopen-to"), help);
         }
 
         @Test

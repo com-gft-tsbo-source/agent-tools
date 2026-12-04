@@ -162,6 +162,38 @@ class ReviewCliTest {
         }
 
         @Test
+        void reopenToWritesTheFieldOfTheDraft() {
+            ok("at-review", "create", "--task", T13, "--verdict", "changes-requested", "--reopen-to", "draft");
+            assertEquals("draft", fm("REVIEW-0001").get("reopen-to"));
+        }
+
+        @Test
+        void withoutTheFlagTheFieldIsAbsent() {
+            ok("at-review", "create", "--task", T13, "--verdict", "changes-requested");
+            assertFalse(fm("REVIEW-0001").containsKey("reopen-to"));
+        }
+
+        @Test
+        void theFieldFlagStillWritesItAlone() {
+            ok("at-review", "create", "--task", T13, "--verdict", "changes-requested", "--field",
+                    "reopen-to=draft");
+            assertEquals("draft", fm("REVIEW-0001").get("reopen-to"));
+        }
+
+        @Test
+        void reopenToIsRefusedBesideApprovedAndBesideTheFieldAndForOtherValues() {
+            fails(5, "only changes-requested", "at-review", "create", "--task", T13, "--verdict", "approved",
+                    "--reopen-to", "open");
+            fails(5, "only changes-requested", "at-review", "create", "--task", T13, "--verdict", "approved",
+                    "--reopen-to", "draft");
+            fails(5, "--field reopen-to", "at-review", "create", "--task", T13, "--verdict", "changes-requested",
+                    "--reopen-to", "draft", "--field", "reopen-to=draft");
+            assertEquals(2, run("at-review", "create", "--task", T13, "--verdict", "changes-requested",
+                    "--reopen-to", "later").exit());
+            assertFalse(Files.exists(ws.resolve("docs/review-report")));
+        }
+
+        @Test
         void aWorkspaceSkeletonOverridesTheBuiltInOneAndOnlyTheTitleIsFilledIn() throws IOException {
             Files.createDirectories(ws.resolve(".agent-tools/types"));
             Files.writeString(ws.resolve(".agent-tools/types/review-report.body.md"),
@@ -214,7 +246,7 @@ class ReviewCliTest {
             var help = run("at-review", "create", "--help").stdout();
             assertTrue(help.contains("--task") && help.contains("--verdict"), help);
             assertFalse(help.contains("--type"), help);
-            assertTrue(help.contains("--field reopen-to=draft."), help);
+            assertTrue(help.contains("--reopen-to"), help);
 
             assertEquals(2, run("at-review", "create", "--task", T13, "--verdict", "fine").exit());
             assertEquals(2, run("at-review", "create", "--verdict", "approved").exit());

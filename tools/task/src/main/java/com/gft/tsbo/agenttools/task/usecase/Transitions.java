@@ -577,8 +577,12 @@ final class Transitions {
         });
     }
 
-    /** @param reportRevision the Review Report's revision its caller read */
-    Map<String, Object> submitReview(String ref, String reportRef, long reportRevision) {
+    /**
+     * @param reportRevision the Review Report's revision its caller read
+     * @param reopenTo       {@code draft} or {@code open} for this call in place of the Report's {@code reopen-to},
+     *                       or null
+     */
+    Map<String, Object> submitReview(String ref, String reportRef, long reportRevision, String reopenTo) {
         var t = context.task(ref);
         if (t.state() != TaskState.IN_REVIEW) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-review."));
@@ -602,6 +606,10 @@ final class Transitions {
                 .review();
         String reportId = report.id();
         if ("approved".equals(verdict)) {
+            if (reopenTo != null) {
+                throw new ToolException(Problem.rejected("--reopen-to goes with changes requested; " + report.handle()
+                        + " is approved, and only changes-requested sends a Task back."));
+            }
             boolean bothNeeded = review.equals("agent+human");
             if (!byHuman && (bothNeeded || review.equals("human"))) {
                 if (!bothNeeded) {
@@ -624,7 +632,7 @@ final class Transitions {
         }
         long rework = t.counter("rework") + 1;
         // reopen-to: draft sends the Task back to be detailed again (Drafts and Consult Levels item 6).
-        boolean toDraft = "draft".equals(report.reopenTo());
+        boolean toDraft = "draft".equals(reopenTo != null ? reopenTo : report.reopenTo());
         String history = "changes requested in " + report.handle() + (toDraft ? "; back to draft" : "");
         return change(t, t.revision(), Operations.REVIEW_SUBMIT, history, f -> {
             if (toDraft) {

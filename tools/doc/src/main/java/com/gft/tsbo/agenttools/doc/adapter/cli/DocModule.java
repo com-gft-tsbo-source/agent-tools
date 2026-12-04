@@ -220,7 +220,8 @@ public final class DocModule implements ToolModule {
         var body = r.bodyObject();
         return new Reviews.NewReview((String) body.get("task"), (String) body.get("verdict"),
                 (String) body.get("title"), (List<String>) body.get("ref"), (List<Map<String, Object>>) body.get("refs"),
-                (List<Object>) body.get("evidence"), (Map<String, Object>) body.get("fields"));
+                (List<Object>) body.get("evidence"), (Map<String, Object>) body.get("fields"),
+                (String) body.get("reopen-to"));
     }
 
     private static List<Path> directories(Workspace workspace, List<String> types) {

@@ -29,7 +29,7 @@ public final class Reviews {
 
     /** What {@code create} takes besides the Task and the verdict; refs, evidence and fields as in {@link Drafts}. */
     public record NewReview(String task, String verdict, String title, List<String> ref,
-                            List<Map<String, Object>> refs, List<Object> evidence, Map<String, Object> fields) {
+                            List<Map<String, Object>> refs, List<Object> evidence, Map<String, Object> fields, String reopenTo) {
 
         public NewReview {
             ref = ref == null ? List.of() : List.copyOf(ref);
@@ -61,6 +61,16 @@ public final class Reviews {
         if (review.fields().containsKey("verdict")) {
             throw ToolException.usage("Give the verdict with --verdict, not as a field.");
         }
+        if (review.reopenTo() != null) {
+            if ("approved".equals(review.verdict())) {
+                throw new ToolException(Problem.rejected("--reopen-to goes with the verdict changes-requested; only "
+                        + "changes-requested sends a Task back."));
+            }
+            if (review.fields().containsKey("reopen-to")) {
+                throw new ToolException(Problem.rejected("Give reopen-to with --reopen-to or --field reopen-to=, "
+                        + "not both."));
+            }
+        }
         var task = inReview(review.task());
         var open = store.index().entries().stream()
                 .filter(e -> TYPE.equals(e.type()) && List.of("draft", "review").contains(status(e)))
@@ -76,6 +86,9 @@ public final class Reviews {
         var refs = new ArrayList<>(review.ref());
         refs.add(REL + "=" + review.task());
         var fields = new LinkedHashMap<>(review.fields());
+        if (review.reopenTo() != null) {
+            fields.put("reopen-to", review.reopenTo());
+        }
         fields.put("verdict", review.verdict());
         String title = review.title() == null || review.title().isBlank() ? "Review of " + task.handle()
                 : review.title();
