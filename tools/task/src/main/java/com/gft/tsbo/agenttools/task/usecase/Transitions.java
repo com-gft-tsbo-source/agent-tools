@@ -344,10 +344,13 @@ final class Transitions {
                 .forEach(f -> context.documents().approve(f.handle(), f.revision()));
         boolean review = !"none".equals(rendered.review());
         String history = "finished" + (summary == null ? "" : ": " + summary) + (review ? "; waiting for review" : "");
+        // What the Task's own Runs wrote moves into the Pin (A Task's own writes and its Preflight Pin).
+        var pin = pins.advanced(t);
         return change(t, t.revision(), Operations.FINISH, history, fm -> {
             TaskStatus.move(fm, s -> s.finish(review));
             TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
+            pin.ifPresent(p -> fm.put(Preflight.PIN, p));
         });
     }
 

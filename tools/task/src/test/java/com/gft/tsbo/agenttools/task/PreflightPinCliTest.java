@@ -11,6 +11,7 @@ import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -312,6 +313,135 @@ class PreflightPinCliTest {
 
             assertTrue(md.contains(analysis + " r1→r2"), md);
             assertTrue(md.contains("preflight-pin"), md);
+        }
+    }
+
+    /** The Detail tickets naming a Task are in its Pin (A Detail ticket naming a Task as a precondition). */
+    @Nested
+    class DetailTickets {
+
+        /** A Task with a Preflight reading the analyses only, so no glob matches a ticket. */
+        private static final String ANALYSES = "{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, "
+                + "\"inputs\": [{\"name\": \"analyses\", \"glob\": \"docs/analysis/*.md\"}]}";
+
+        private String detail(String task) {
+            return (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind", "detail",
+                    "--title", "Detailing " + task, "--question", "How?", "--tasks", task).get("handle");
+        }
+
+        @Test
+        void finishPinsTheDetailTicketsNamingTheTask() {
+            task("create", "--body", ANALYSES);
+            var named = detail("T-0001");
+            task("create", "--title", "Other", "--no-preflight");
+            detail("T-0002");
+            task("start", "T-0001", "--revision", "1");
+
+            var done = task("finish", "T-0001");
+
+            assertEquals(Map.of(analysis, 1L, named, 1L), pin(done).get("refs"));
+            assertEquals(List.of(analysis), pin(done).get("matches"));
+        }
+
+        @Test
+        void aNewDetailTicketSendsAnOpenTaskToDraftOnNext() {
+            preflighted(ANALYSES);
+            var named = detail("T-0001");
+
+            var next = task("next");
+
+            assertEquals("draft", next.get("status"));
+            assertEquals("preflight", next.get("stage"));
+            assertEquals(List.of("new Detail ticket " + named), stale(next));
+        }
+
+        @Test
+        void aContentChangeOfAPinnedDetailTicketMakesItStaleAWithdrawnOneStaysPinned() {
+            task("create", "--body", ANALYSES);
+            var named = detail("T-0001");
+            task("start", "T-0001", "--revision", "1");
+            task("finish", "T-0001");
+
+            ok(roadmap, "at-roadmap", "ticket", "update", named, "--revision", "1", "--question", "How exactly?");
+            assertEquals(List.of(named + " r1→r2"), stale(task("next")));
+            preflightAgain();
+
+            // The withdrawal writes the reason, a content line: one more Preflight, then the ticket stays pinned.
+            ok(roadmap, "at-roadmap", "ticket", "withdraw", named, "--revision", "2", "--reason", "Settled.");
+            assertEquals(List.of(named + " r2→r3"), stale(task("next")));
+            var done = preflightAgain();
+
+            assertEquals(3L, ((Map<?, ?>) pin(done).get("refs")).get(named));
+            assertEquals(List.of(), stale(task("next")));
+        }
+
+        private Map<String, Object> preflightAgain() {
+            task("start", "T-0001", "--revision", revision(task("show", "T-0001")));
+            return task("finish", "T-0001");
+        }
+    }
+
+    /** A change by one of the Task's own Runs (A Task's own writes and its Preflight Pin). */
+    @Nested
+    class OwnRuns {
+
+        /** The one change a decided ticket takes: it becomes a Detail ticket of another Task. */
+        private void migrate(String... run) {
+            var args = new ArrayList<>(List.of("ticket", "update", ticket, "--revision", "3", "--kind",
+                    "detail", "--tasks", "T-0002"));
+            args.addAll(List.of(run));
+            ok(roadmap, "at-roadmap", args.toArray(String[]::new));
+        }
+
+        /** T-0001 through its Preflight, a second Task for the migrated ticket, T-0001 started by RUN-0001. */
+        private void started() {
+            var done = preflighted(TASK);
+            task("create", "--title", "Other", "--no-preflight");
+            task("start", "T-0001", "--revision", revision(done), "--run", "RUN-0001");
+        }
+
+        @Test
+        void aChangeByTheTasksRunDoesNotMakeItsPinStale() {
+            started();
+            migrate("--run", "RUN-0001");
+            task("release", "T-0001", "--outcome", "aborted");
+
+            var restarted = task("start", "T-0001", "--revision", revision(task("show", "T-0001")));
+
+            assertEquals("in-progress", restarted.get("status"));
+            assertEquals("execute", restarted.get("stage"));
+        }
+
+        @Test
+        void theSameChangeWithoutTheRunDoes() {
+            started();
+            migrate();
+            task("release", "T-0001", "--outcome", "aborted");
+
+            var run = refused(4, "start", "T-0001", "--revision", revision(task("show", "T-0001")));
+
+            assertEquals(List.of(ticket + " r3→r4"), run.problem().get("stale"));
+        }
+
+        @Test
+        void finishTakesTheRevisionTheRunWroteIntoThePin() {
+            started();
+            migrate("--run", "RUN-0001");
+
+            var done = task("finish", "T-0001");
+
+            assertEquals(Map.of(ticket, 4L, analysis, 1L), pin(done).get("refs"));
+        }
+
+        @Test
+        void finishKeepsThePinnedRevisionOverAChangeOfAnotherRun() throws IOException {
+            started();
+            migrate("--run", "RUN-0001");
+            handEdit(5, "- 2026-11-10T09:00:00Z r5 human:tester run RUN-0009 ticket update content {title} — x");
+
+            var done = task("finish", "T-0001");
+
+            assertEquals(Map.of(ticket, 3L, analysis, 1L), pin(done).get("refs"));
         }
     }
 

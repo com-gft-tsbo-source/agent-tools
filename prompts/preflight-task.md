@@ -57,9 +57,8 @@ The skill hands back the settled points grouped by level; record each level so:
   with `--tasks <Task>` for every affected Task and `--ref details=<ticket>` for each decision ticket whose
   implementation it pins down; then `at-roadmap claim` and `at-roadmap ticket resolve` with the decisions as its
   Resolution and a one-line `gist`, in one go. Add it to {{ $task }}'s inputs by the glob of its file,
-  `at-task refine {{ $task }} --revision <n> --input <name>=roadmap/ticket/TICKET-NNNN-*.md`. For each other Task in its `tasks` that is already `open`, ask the human to run
-  `! at-task preflight <task> --revision <n>`, so that its Preflight picks the ticket up; a Task in `draft` picks it
-  up in its own Preflight.
+  `at-task refine {{ $task }} --revision <n> --input <name>=roadmap/ticket/TICKET-NNNN-*.md`. Each other Task in
+  its `tasks` picks the ticket up in its own Preflight: the new ticket sends one that is `open` back to `draft`.
 - **decision** (changes a decision, fills a gap in one or reaches beyond the Task List): one decision ticket for
   all of them, `at-roadmap ticket create --map <Map> --kind grilling` with `--ref amends=<ticket>` for each ticket
   it amends, claimed and resolved the same way. Settled in this session, it stops nothing.
