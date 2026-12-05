@@ -29,19 +29,24 @@ import java.util.TreeSet;
  */
 public final class Tickets {
 
-    /** What {@code ticket create} takes; {@code blockedBy}, {@code ref} and {@code tasks} may be {@code null}. */
+    /**
+     * What {@code ticket create} takes; {@code blockedBy}, {@code ref} and {@code tasks} may be {@code null},
+     * {@code template} {@code null} or empty for none.
+     */
     public record NewTicket(String map, String kind, String title, String question, String driver,
-                            List<String> blockedBy, List<String> ref, List<String> tasks) {
+                            List<String> blockedBy, List<String> ref, List<String> tasks, String template) {
 
         public NewTicket {
             blockedBy = blockedBy == null ? List.of() : List.copyOf(blockedBy);
             ref = ref == null ? List.of() : List.copyOf(ref);
             tasks = tasks == null ? List.of() : List.copyOf(tasks);
+            template = template == null || template.isEmpty() ? null : template;
         }
     }
 
     /** The fields {@code ticket update} changes only while the ticket is open. */
-    private static final List<String> OPEN_ONLY = List.of("title", "question", "map", "kind", "driver");
+    private static final List<String> OPEN_ONLY = List.of("title", "question", "map", "kind", "driver",
+            RoadmapPolicy.TEMPLATE);
     /** The fields it changes while the ticket is open or claimed. */
     private static final List<String> UNTIL_RESOLVED = List.of("blocked-by", "ref", RoadmapPolicy.TASKS);
 
@@ -77,6 +82,9 @@ public final class Tickets {
         if (!ticket.tasks().isEmpty()) {
             proposed.put(RoadmapPolicy.TASKS, ticket.tasks());
         }
+        if (ticket.template() != null) {
+            proposed.put(RoadmapPolicy.TEMPLATE, ticket.template());
+        }
         proposed.put("refs", others);
         writes.refuseDetailProblems("The new ticket", proposed);
         var tasks = ticket.tasks().isEmpty() ? List.<String>of() : writes.tasks(ticket.tasks());
@@ -93,6 +101,9 @@ public final class Tickets {
         }
         if (!tasks.isEmpty()) {
             fields.put(RoadmapPolicy.TASKS, tasks);
+        }
+        if (ticket.template() != null) {
+            fields.put(RoadmapPolicy.TEMPLATE, ticket.template());
         }
         var body = skeletons.render(RoadmapPolicy.TICKET, ticket.title());
         body = Sections.replace(body, RoadmapPolicy.QUESTION, ticket.question(), List.of());
@@ -178,6 +189,11 @@ public final class Tickets {
         if (givenTasks != null ? !givenTasks.isEmpty() : fm.containsKey(RoadmapPolicy.TASKS)) {
             proposed.put(RoadmapPolicy.TASKS, givenTasks != null ? givenTasks : fm.get(RoadmapPolicy.TASKS));
         }
+        var template = changes.containsKey(RoadmapPolicy.TEMPLATE) ? changes.get(RoadmapPolicy.TEMPLATE)
+                : fm.get(RoadmapPolicy.TEMPLATE);
+        if (template instanceof String name && !name.isEmpty()) {
+            proposed.put(RoadmapPolicy.TEMPLATE, name);
+        }
         proposed.put("refs", newRefs);
         writes.refuseDetailProblems(handle, proposed);
         var tasks = givenTasks == null ? null : writes.tasks(givenTasks);
@@ -203,6 +219,13 @@ public final class Tickets {
                 next.remove("driver");
             } else {
                 next.put("driver", driver);
+            }
+            if (changes.containsKey(RoadmapPolicy.TEMPLATE)) {
+                if (proposed.get(RoadmapPolicy.TEMPLATE) instanceof String name) {
+                    next.put(RoadmapPolicy.TEMPLATE, name);
+                } else {
+                    next.remove(RoadmapPolicy.TEMPLATE);
+                }
             }
             next.put("refs", newRefs);
             if (tasks != null && tasks.isEmpty()) {

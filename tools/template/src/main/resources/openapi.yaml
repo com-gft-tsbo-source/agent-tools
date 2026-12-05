@@ -7,8 +7,8 @@ info:
     Renders Prompt Templates (Go text/template) into Prompts. Templates are found along the Template Search
     Path (template.search-path in the Workspace config, placeholders {group} and {role}), or given as
     path:<file>; render also takes it from stdin with --template -. Variables: task.*, group.*, inputs.* from
-    --task (rendered by at-task), and vars.* merged from Workspace config, Brief, Group, Task, --vars and --var;
-    --set <path>=<value> then overrides any path (highest).
+    --task (rendered by at-task), or ticket.* from --ticket (read through at-roadmap), and vars.* merged from
+    Workspace config, Brief, Group, Task, --vars and --var; --set <path>=<value> then overrides any path (highest).
 tags:
   - name: at-template
     description: Render Prompt Templates into Prompts.
@@ -20,10 +20,13 @@ paths:
       x-agent: true
       x-cli-text: prompt
       summary: Render a Prompt; --format text prints only the Prompt.
-      description: A missing variable or an unmet 'requires' is a usage error (exit 2).
+      description: >-
+        A missing variable or an unmet 'requires' is a usage error (exit 2), and so is --ticket beside --task. A
+        template no search path entry has is exit 3.
       parameters:
         - $ref: '#/components/parameters/Template'
         - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Ticket'
         - $ref: '#/components/parameters/Stage'
         - name: var
           in: query
@@ -66,6 +69,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Template'
         - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Ticket'
         - $ref: '#/components/parameters/Stage'
         - $ref: '#/components/parameters/TemplatePath'
         - $ref: '#/components/parameters/Group'
@@ -85,7 +89,8 @@ paths:
       description: >-
         Without arguments or --dir, the templates under prompts/ of the Workspace and of the installation. Each
         argument is a template name looked up along the search path, path:<file>, or - for stdin (once); an
-        unknown one exits 3. Arguments and --dir exclude each other. Errors exit 5 with the report.
+        unknown one exits 3. --ticket checks the one template render --ticket would render. Arguments, --dir and
+        --ticket exclude each other (exit 2). Errors exit 5 with the report.
       parameters:
         - name: templates
           in: query
@@ -98,6 +103,7 @@ paths:
           in: query
           description: Directory to check, searched recursively for *.md; not with template arguments.
           schema: {type: string}
+        - $ref: '#/components/parameters/Ticket'
         - $ref: '#/components/parameters/TemplatePath'
       responses:
         '200':
@@ -113,7 +119,7 @@ components:
       in: query
       description: >-
         Template name looked up along the search path, or path:<file>, or - for stdin (render only); defaults
-        to the Task's template.
+        to the Task's or the ticket's template.
       schema: {type: string}
     Task:
       name: task
@@ -123,6 +129,14 @@ components:
         template of the Task's current Stage: its Preflight block's template while a Preflight is due (a draft or
         a running Preflight, or an open Task whose Preflight Pin is missing or stale), with the Task's own
         Prompt included as execute; else the Task's template.
+      schema: {type: string}
+    Ticket:
+      name: ticket
+      in: query
+      description: >-
+        Ticket Handle or Document ID, read through at-roadmap; supplies ticket.* (its fields, driver, question and
+        map {handle, title}) and picks its template, else the default of its kind ticket/<kind>. It sets no search
+        path placeholder. A Detail ticket has no Prompt (exit 5); no such ticket is exit 3, a Map exit 2.
       schema: {type: string}
     Stage:
       name: stage

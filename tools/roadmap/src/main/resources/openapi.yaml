@@ -139,12 +139,13 @@ paths:
         ticket or a Map; any other type, a missing target or an edge that closes a cycle (a Map counts as blocked
         by its tickets, so a ticket blocked by its own Map is one) is refused (exit 5). --ref refuses part-of and
         depends-on (exit 2). A ref to a draft Document gets a Pin as at-doc create gives it; a Pin whose target
-        moved since is reported in stale-pins and does not stop the write.
+        moved since is reported in stale-pins and does not stop the write. --template names the Prompt Template
+        at-template render --ticket renders for it, unchecked here; without it the default of its kind applies.
         A ticket of kind detail holds the decisions of one Detailing: it names the Tasks it details with --tasks
         (required for detail, refused for the other kinds, exit 5), each resolved through at-task and recorded as
-        the Task's Handle (no Task or a missing one is exit 5, nothing written). Its driver is human. It never
-        amends (exit 5); --ref details=<ticket> points at the decision ticket whose implementation it pins
-        down, and only a Detail ticket details a ticket, never another Detail ticket (exit 5). A Detail ticket is
+        the Task's Handle (no Task or a missing one is exit 5, nothing written). Its driver is human, it names no
+        template (exit 5), and it never amends (exit 5); --ref details=<ticket> points at the decision ticket whose
+        implementation it pins down, and only a Detail ticket details a ticket, never another Detail ticket (exit 5). A Detail ticket is
         claimed and resolved like any other but stays off the frontier, next and Decisions so far.
       parameters:
         - $ref: '#/components/parameters/WritingRun'
@@ -216,7 +217,7 @@ paths:
       tags: [at-roadmap]
       summary: Change a ticket's title, Question, Map, kind, driver, blocking edges, refs or Tasks.
       description: |
-        --title, --question, --map, --kind and --driver only while the ticket is open, --blocked-by, --ref and
+        --title, --question, --map, --kind, --driver and --template only while the ticket is open, --blocked-by, --ref and
         --tasks while it is open or claimed (else exit 5); a resolved, out-of-scope or withdrawn ticket is frozen
         (exit 5). --tasks replaces a Detail ticket's Tasks, checked as ticket create checks them, and a Detail
         ticket keeps its kind (exit 5).
@@ -642,6 +643,7 @@ components:
         title: {type: string}
         question: {type: string, description: 'The text of ## Question.'}
         driver: {type: string, enum: [agent, human], description: 'Who drives an errand; only for errand.'}
+        template: {type: string, description: 'The Prompt Template of the ticket''s Prompt (at-template render --ticket), else the default of its kind; refused for detail.'}
         tasks:
           type: array
           items: {type: string}
@@ -662,6 +664,7 @@ components:
         map: {type: string, description: 'Moves the ticket into this active Map.'}
         kind: {type: string, enum: [research, prototype, grilling, errand, detail], description: 'detail only for a resolved grilling ticket, with --tasks.'}
         driver: {type: string, enum: [agent, human]}
+        template: {type: string, description: 'The Prompt Template of the ticket''s Prompt; "" clears it. Refused for detail.'}
         blocked-by:
           type: array
           items: {type: string}
@@ -708,7 +711,7 @@ components:
         status: {type: string, enum: [active, open, resolved, out-of-scope, withdrawn]}
         fields:
           type: object
-          description: 'Further frontmatter: kind and driver of a ticket, the tasks of a Detail ticket (Handles or Document IDs, resolved through at-task and stored by Handle; one that does not resolve refuses the batch), and gist, reason, resolved.'
+          description: 'Further frontmatter: kind, driver and template of a ticket, the tasks of a Detail ticket (Handles or Document IDs, resolved through at-task and stored by Handle; one that does not resolve refuses the batch), and gist, reason, resolved.'
         refs:
           type: array
           items:

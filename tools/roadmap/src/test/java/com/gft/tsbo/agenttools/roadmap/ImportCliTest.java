@@ -232,6 +232,13 @@ class ImportCliTest extends RoadmapFixture {
         }
 
         @Test
+        void writesATemplateGivenAmongTheFields() throws IOException {
+            imported(List.of(map(), ticket("t1", 1, "First", "open", Map.of("kind", "grilling", "template",
+                    "author/target-adr"), List.of(ref("part-of", "map")), null)));
+            assertEquals("author/target-adr", frontmatter("TICKET-0001").get("template"));
+        }
+
+        @Test
         void writesNothingOnADryRun() throws IOException {
             var run = importing(example(), "--dry-run");
             assertEquals(0, run.exit(), run.stderr());
@@ -321,6 +328,15 @@ class ImportCliTest extends RoadmapFixture {
             var errand = ticket("t2", 2, "Errand", "open", Map.of("kind", "errand"), List.of(ref("part-of", "map")),
                     null);
             assertTrue(names(violations("t2", List.of(map(), errand)), "driver"));
+        }
+
+        @Test
+        void aTemplateOnADetailTicket() throws IOException {
+            OtherOwnersModule.document(DetailCliTest.TASK, DetailCliTest.TASK_ID, "task", "open", 1);
+            var v = violations("t1", List.of(map(), ticket("t1", 1, "First", "open", Map.of("kind", "detail",
+                    "tasks", List.of(DetailCliTest.TASK), "template", "ticket/x"), List.of(ref("part-of", "map")),
+                    null)));
+            assertTrue(names(v, "a Detail ticket has no template"), v.toString());
         }
 
         @Test

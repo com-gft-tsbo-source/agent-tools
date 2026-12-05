@@ -17,9 +17,11 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.LoadContract;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.template.adapter.roadmap.AtRoadmapTickets;
 import com.gft.tsbo.agenttools.template.domain.Overrides;
 import com.gft.tsbo.agenttools.template.usecase.PromptTemplates;
 import com.gft.tsbo.agenttools.template.usecase.PromptTemplates.Input;
+import com.gft.tsbo.agenttools.template.usecase.TicketPrompts;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -51,8 +53,8 @@ public final class TemplateModule implements ToolModule {
     }
 
     /**
-     * The template name, the placeholder values and, with {@code --task}, the Task's data; for a Preflight Prompt
-     * also the Execute Prompt it includes as {@code execute}.
+     * The template name, the placeholder values and, with {@code --task}, the Task's data, with {@code --ticket} the
+     * ticket's; for a Preflight Prompt also the Execute Prompt it includes as {@code execute}.
      */
     private record Call(String name, Map<String, String> fields, Input input, Included execute) {
     }
@@ -70,6 +72,9 @@ public final class TemplateModule implements ToolModule {
         Included execute = null;
         if (request.string("stage").isPresent() && request.string("task").isEmpty()) {
             throw ToolException.usage("--stage chooses the Stage of a Task; give the Task with --task.");
+        }
+        if (request.string("ticket").isPresent() && request.string("task").isPresent()) {
+            throw ToolException.usage("A Prompt is for a Task or for a ticket; give --task or --ticket, not both.");
         }
         if (request.string("task").isPresent()) {
             var prompt = taskPrompts().promptData(context, request.string("task").get(),
@@ -95,13 +100,22 @@ public final class TemplateModule implements ToolModule {
                 }
                 execute = new Included(prompt.execute().template(), executeFields);
             }
-        } else if (context.workspace().isPresent() && tasks.isPresent()) {
-            var vars = tasks.get().workspaceVars(context);
-            data.put("vars", vars.values());
-            sources.putAll(vars.sources());
         } else {
-            data.put("vars", configVars(context.config()));
-            configVars(context.config()).keySet().forEach(k -> sources.put(k, "workspace config"));
+            if (request.string("ticket").isPresent()) {
+                var prompt = ticketPrompt(request, context);
+                data.put(TicketPrompts.TICKET, prompt.data());
+                if (name == null) {
+                    name = prompt.template();
+                }
+            }
+            if (context.workspace().isPresent() && tasks.isPresent()) {
+                var vars = tasks.get().workspaceVars(context);
+                data.put("vars", vars.values());
+                sources.putAll(vars.sources());
+            } else {
+                data.put("vars", configVars(context.config()));
+                configVars(context.config()).keySet().forEach(k -> sources.put(k, "workspace config"));
+            }
         }
         request.string("group").ifPresent(g -> fields.put("group", g));
         request.string("role").ifPresent(r -> fields.put("role", r));
@@ -184,6 +198,13 @@ public final class TemplateModule implements ToolModule {
         if (!names.isEmpty() && request.string("dir").isPresent()) {
             throw ToolException.usage("Name templates or give --dir, not both.");
         }
+        if (request.string("ticket").isPresent()) {
+            if (!names.isEmpty() || request.string("dir").isPresent()) {
+                throw ToolException.usage("--ticket lints the one template of the ticket's Prompt; name no "
+                        + "templates and give no --dir beside it.");
+            }
+            names = List.of(ticketPrompt(request, context).template());
+        }
         if (names.stream().filter(PromptTemplates.STDIN::equals).count() > 1) {
             throw ToolException.usage("'-' reads stdin and may be given once.");
         }
@@ -241,6 +262,11 @@ public final class TemplateModule implements ToolModule {
             }
         }
         return commands;
+    }
+
+    /** The ticket's Prompt, read through at-roadmap. */
+    private static TicketPrompts.TicketPrompt ticketPrompt(OperationRequest request, InvocationContext context) {
+        return new TicketPrompts(new AtRoadmapTickets(context)).prompt(request.string("ticket").orElseThrow());
     }
 
     /** The Tool owning the Task List, found on the class path (it is {@code at-task}). */

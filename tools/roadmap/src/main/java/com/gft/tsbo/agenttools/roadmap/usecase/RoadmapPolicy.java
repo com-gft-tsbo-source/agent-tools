@@ -29,6 +29,8 @@ public final class RoadmapPolicy {
     public static final String AMENDS = "amends";
     public static final String DETAILS = "details";
     public static final String TASKS = "tasks";
+    /** The Prompt Template a ticket names for its Prompt (Re-scoping P3 and P5 to the Roadmap item 7). */
+    public static final String TEMPLATE = "template";
 
     /** The fields only at-roadmap changes: those the store writes, the Lease's and the Resolution's. */
     public static final List<String> TOOL_FIELDS = Stream.concat(StorePolicy.STORE_FIELDS.stream(),
@@ -134,6 +136,7 @@ public final class RoadmapPolicy {
     /**
      * What breaks the rules of Detail tickets (An uninterrupted Task List items 4 and 5): a Detail ticket names its
      * Tasks and never amends; only a Detail ticket names Tasks or details a ticket, and never another Detail ticket.
+     * A Detail ticket names no template, since it has no Prompt (Re-scoping P3 and P5 to the Roadmap item 7).
      *
      * @param frontmatter the frontmatter of a ticket of the store by Handle or Document ID, for a details target
      */
@@ -144,6 +147,9 @@ public final class RoadmapPolicy {
         boolean tasks = fm.get(TASKS) instanceof List<?> list && !list.isEmpty();
         if (detail && !tasks) {
             problems.add("a Detail ticket names the Tasks it details (tasks)");
+        }
+        if (detail && fm.containsKey(TEMPLATE)) {
+            problems.add("a Detail ticket has no template; it is never rendered as a Prompt");
         }
         if (!detail && fm.containsKey(TASKS)) {
             problems.add("only a Detail ticket names Tasks; a " + fm.get("kind") + " ticket has no tasks");

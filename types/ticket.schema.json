@@ -24,6 +24,7 @@
       "enum": ["agent", "human"],
       "description": "Who drives an errand; required for errand, refused for the other kinds, whose driver is derived."
     },
+    "template": {"type": "string", "description": "The Prompt Template the ticket's Prompt is rendered from, looked up along the Template Search Path; without it the default of its kind, ticket/<kind>. Refused on a detail ticket, which has no Prompt."},
     "tasks": {"type": "array", "items": {"type": "string"}, "description": "The Tasks a Detail ticket details, by Handle; required for detail, refused for the other kinds."},
     "gist": {"type": "string", "description": "The decision in one line; required from resolved on. Written by the Tool."},
     "reason": {"type": "string", "description": "Why the ticket is out-of-scope or withdrawn. Written by the Tool."},
