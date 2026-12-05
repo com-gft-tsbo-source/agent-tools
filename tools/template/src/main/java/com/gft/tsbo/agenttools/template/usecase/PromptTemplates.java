@@ -157,7 +157,7 @@ public final class PromptTemplates {
             return input.sources().getOrDefault(parts[1], "unknown");
         }
         return parts[0].equals("task") || parts[0].equals("inputs") || parts[0].equals("group")
-                || parts[0].equals("execute") ? "task" : "unknown";
+                || parts[0].equals("execute") ? "task" : parts[0].equals(TicketPrompts.TICKET) ? "ticket" : "unknown";
     }
 
     private static Optional<Object> resolve(Map<String, Object> data, String path) {

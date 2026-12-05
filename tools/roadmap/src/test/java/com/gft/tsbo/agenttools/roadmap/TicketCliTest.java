@@ -255,6 +255,48 @@ class TicketCliTest extends RoadmapFixture {
     }
 
     @Nested
+    class Template {
+
+        @Test
+        void isSetOnCreateAndShownByShow() {
+            var t = ticket(map, "grilling", "Target", "--template", "author/target-adr");
+
+            assertEquals("author/target-adr", frontmatter(t).get("template"));
+            @SuppressWarnings("unchecked")
+            var shown = (Map<String, Object>) ok("ticket", "show", t).get("frontmatter");
+            assertEquals("author/target-adr", shown.get("template"));
+            assertFalse(frontmatter(ticket(map, "research", "Plain")).containsKey("template"));
+        }
+
+        @Test
+        void isChangedAndClearedByUpdateOnlyWhileOpen() throws IOException {
+            var t = ticket(map, "research", "Lexer");
+
+            ok("ticket", "update", t, "--revision", "1", "--template", "ticket/special");
+            assertEquals("ticket/special", frontmatter(t).get("template"));
+            assertTrue(Files.readString(file(t)).contains(" ticket update content {template} — updated\n"));
+            ok("ticket", "update", t, "--revision", "2", "--template", "");
+            assertFalse(frontmatter(t).containsKey("template"));
+
+            handSet(t, "status", "claimed");
+            assertEquals(5, fails("only while it is open", "ticket", "update", t, "--revision", "3",
+                    "--template", "x"));
+        }
+
+        @Test
+        void isRefusedOnADetailTicket() {
+            OtherOwnersModule.document(DetailCliTest.TASK, DetailCliTest.TASK_ID, "task", "open", 1);
+
+            assertEquals(5, fails("a Detail ticket has no template", "ticket", "create", "--map", map, "--kind",
+                    "detail", "--title", "D", "--question", "Q?", "--tasks", DetailCliTest.TASK, "--template",
+                    "ticket/x"));
+            var d = ticket(map, "detail", "D", "--tasks", DetailCliTest.TASK);
+            assertEquals(5, fails("a Detail ticket has no template", "ticket", "update", d, "--revision", "1",
+                    "--template", "ticket/x"));
+        }
+    }
+
+    @Nested
     class Cycles {
 
         @Test
