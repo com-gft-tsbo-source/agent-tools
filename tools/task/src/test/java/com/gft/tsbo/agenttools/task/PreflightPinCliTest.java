@@ -281,7 +281,7 @@ class PreflightPinCliTest {
             assertEquals("T-0002", next.get("handle"));
             assertEquals("draft", next.get("status"));
             assertEquals("preflight", next.get("stage"));
-            assertEquals(Map.of("template", "preflight-task", "role", "coder", "approve", "human"),
+            assertEquals(Map.of("template", "preflight-task", "role", "coder", "approve", "human", "always", false),
                     next.get("preflight"));
             assertEquals(List.of("no Pin"), stale(next));
         }

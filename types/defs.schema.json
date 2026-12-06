@@ -12,7 +12,7 @@
       "enum": ["draft", "review", "approved", "superseded"]
     },
     "preflight": {
-      "description": "The Preflight of a Task with a prompt (Preflight and Quality check, The Preflight in P3): a block whose fields default to template preflight-task, the Task's role and approve human, or none where a human omitted it.",
+      "description": "The Preflight of a Task with a prompt (Preflight and Quality check, The Preflight in P3): a block whose fields default to template preflight-task, the Task's role, approve human and always false, or none where a human omitted it.",
       "anyOf": [
         {"type": "string", "enum": ["none"]},
         {
@@ -21,10 +21,21 @@
           "properties": {
             "template": {"type": "string", "description": "The Prompt Template of the Preflight Run; preflight-task by default."},
             "role": {"type": "string", "enum": ["analyst", "author", "coder", "reviewer", "meta"], "description": "The role of the Preflight Run; the Task's own by default."},
-            "approve": {"type": "string", "enum": ["agent", "human"], "description": "human: a Preflight that changed the Task waits for the human's approve; agent: it goes straight on. human by default."}
+            "approve": {"type": "string", "enum": ["agent", "human"], "description": "human: a Preflight that changed the Task waits for the human's approve; agent: it goes straight on. human by default."},
+            "always": {"type": "boolean", "description": "true: every rework entry into open (a Review's changes requested, Quality-check errors) goes to draft for a new Preflight; false: the Preflight Pin decides. false by default."}
           }
         }
       ]
+    },
+    "quality-check": {
+      "description": "The Quality check of a Task with a prompt (Preflight and Quality check): the Stage after Execute that checks the result in the context of the Task. A block without a default; as merged it needs a template.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "template": {"type": "string", "description": "The Prompt Template of the Quality-check Run; no default."},
+        "role": {"type": "string", "enum": ["analyst", "author", "coder", "reviewer", "meta"], "description": "The role of the Quality-check Run; the Task's own by default."},
+        "always": {"type": "boolean", "description": "true: the Quality check follows every Execute, rework included; false: only the first. false by default."}
+      }
     }
   }
 }

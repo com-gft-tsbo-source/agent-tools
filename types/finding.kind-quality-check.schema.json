@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Built-in Finding Kind 'quality-check': the result of a Quality-check Run, one item per issue. Errors send the Task back to Execute; notes let it go on and stay for the Review.",
+  "type": "object",
+  "properties": {
+    "severity": {"type": "string", "enum": ["error", "note"], "description": "error: the Task must be reworked; note: worth knowing, the Task goes on."},
+    "issue": {"type": "string", "description": "What is wrong and what to change."},
+    "location": {"type": "string", "description": "Where: a file path relative to the Workspace with an optional :line, or a Document Handle."}
+  },
+  "required": ["severity", "issue"]
+}

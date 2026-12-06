@@ -679,7 +679,10 @@ class DocCliTest {
                     Map.of("name", "module-summary", "description", "What a module is for.", "items", true,
                             "key", "module:.+"),
                     Map.of("name", "note", "description", "Built-in Finding Kind 'note': prose only. A note "
-                            + "Finding carries no items; its result is the body.", "items", false, "key", "")),
+                            + "Finding carries no items; its result is the body.", "items", false, "key", ""),
+                    Map.of("name", "quality-check", "description", "Built-in Finding Kind 'quality-check': the "
+                            + "result of a Quality-check Run, one item per issue. Errors send the Task back to "
+                            + "Execute; notes let it go on and stay for the Review.", "items", true, "key", "")),
                     type(ok("at-doc", "schema", "finding"), 0).get("kinds"));
         }
 

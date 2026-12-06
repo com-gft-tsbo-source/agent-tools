@@ -40,7 +40,7 @@ class BuiltInTypesTest {
                         "loop", "finding", "review-report", "run", "map", "ticket", "research-note"),
                 registry.types().stream().map(DocumentType::name).collect(Collectors.toSet()));
         assertEquals("T", registry.type("task").orElseThrow().prefix());
-        assertEquals(Set.of("note"), registry.findingKinds().names());
+        assertEquals(Set.of("note", "quality-check"), registry.findingKinds().names());
     }
 
     @Test

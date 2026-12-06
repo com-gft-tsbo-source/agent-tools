@@ -31,6 +31,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
+import com.gft.tsbo.agenttools.task.domain.QualityCheck;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
@@ -71,6 +72,10 @@ final class ReadModel {
             Object preflight = Preflight.shown(e.index().type(), e.fm());
             if (preflight != null) {
                 view.put(Preflight.FIELD, preflight);
+            }
+            Object qualityCheck = QualityCheck.shown(e.index().type(), e.fm());
+            if (qualityCheck != null) {
+                view.put(QualityCheck.FIELD, qualityCheck);
             }
             view.put("state", derived(e, byId, order));
             view.put("group", e.group());
@@ -140,6 +145,10 @@ final class ReadModel {
                 Object preflight = Preflight.shown(e.index().type(), fm);
                 if (preflight != null) {
                     view.put(Preflight.FIELD, preflight);
+                }
+                Object qualityCheck = QualityCheck.shown(e.index().type(), fm);
+                if (qualityCheck != null) {
+                    view.put(QualityCheck.FIELD, qualityCheck);
                 }
                 view.put("vars", rendered.vars());
                 view.put("description", rendered.description());
@@ -345,10 +354,16 @@ final class ReadModel {
             rows.add(List.of(new Plain(t.group()), new Plain(t.handle().toString()), new Plain(t.revision()),
                     new Halves(t.index().type(), t.string("kind").orElse(null)),
                     new Halves(t.status(), shownState(t, derived(t, byId, order), pins)),
-                    new Plain(t.hasPreflight() ? "P" : null), new Plain(t.title()),
+                    new Plain(stages(t)), new Plain(t.title()),
                     new Plain(t.string("role").orElse(null)), new Refs(refs), new Plain(t.labels())));
         }
         return new Listing(total, null, COLUMNS, rows);
+    }
+
+    /** The column {@code stages}: P for a Preflight, Q for a Quality check, PQ for both, nothing for neither. */
+    private static String stages(Entry t) {
+        String letters = (t.hasPreflight() ? "P" : "") + (QualityCheck.has(t.index().type(), t.fm()) ? "Q" : "");
+        return letters.isEmpty() ? null : letters;
     }
 
     /** The objects of a response, checked against the types {@code names}. */
@@ -542,6 +557,9 @@ final class ReadModel {
         task.put("stage", stage);
         if (t.hasPreflight()) {
             task.put(Preflight.FIELD, Preflight.resolved(fm));
+        }
+        if (QualityCheck.has(t.index().type(), fm)) {
+            task.put(QualityCheck.FIELD, QualityCheck.resolved(fm));
         }
         var group = order.group(t.group());
         var data = new LinkedHashMap<String, Object>();

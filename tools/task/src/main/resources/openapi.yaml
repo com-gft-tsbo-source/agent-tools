@@ -26,6 +26,11 @@ paths:
         callable or Update Task refuses a block (exit 5), and a Command or Update Task takes none from its
         Group. --no-preflight, a human's only (exit 5 for an Agent), omits the Preflight and records preflight
         none over any block.
+        A quality-check block, its own fields over a copy of its Group's defaults.quality-check, gives the Task
+        a Quality check; there is none by default, and the block as merged needs a template (exit 5). role is
+        the Task's own and always false unless set. A Loop's block goes to its Instance Tasks with a prompt; a
+        Loop step takes none of its own (exit 5). A Set, Command, callable or Update Task refuses a block
+        (exit 5), and a Command or Update Task takes none from its Group.
         --draft creates the Task as a draft: not detailed enough to be executed yet. Only a Task with a prompt
         is a draft; a Set, Loop, Command, callable or Update Task refuses it (exit 5). --draft alone gives the
         same draft, which its Preflight Run details and releases. Only a draft without a Preflight
@@ -58,7 +63,8 @@ paths:
       summary: List Tasks, Sets and Loops in Planned Order, under their Groups.
       description: |
         Without --all, entries that are done or cancelled are left out; a --filter never brings them back.
-        In --format md the column stages shows P for a Task with a Preflight, and status/state appends the
+        In --format md the column stages shows P for a Task with a Preflight, Q for one with a Quality check,
+        PQ for both and nothing for neither, and status/state appends the
         Stage of the Task's current or next Run while it is not Execute: draft/ready · preflight for a draft
         waiting for its Preflight Run, in-progress · preflight while it runs, open/ready · preflight for an open
         Task whose preflight-pin is stale or missing, which next and start send to its Preflight.
@@ -105,6 +111,9 @@ paths:
         merged field by field over the Task's and turns its Preflight on: an open Task becomes a draft for
         its Preflight. --preflight none, a human's only (exit 5 for an Agent), omits it; a draft stays one
         until a human releases it with approve. Both only while the Task is open or a draft (exit 5).
+        A quality-check block is merged field by field over the Task's, and must then name a template (exit 5);
+        null removes it. It changes only while the Task is open or a draft (exit 5), and only on a Task with a
+        prompt (exit 5); an open Task stays open.
         A change of description, inputs, outputs, depends-on, awaits or vars sends an open or awaiting-approval
         Task with a Preflight to draft in the same write. preflight-pin is at-task's
         (exit 2). awaits replaces the tickets the Task waits on; each must exist (exit 5). --input and
@@ -811,6 +820,7 @@ components:
         callable: {type: boolean, description: A Command Task only a Set's task generator runs.}
         update: {type: string, description: Makes an Update Task that recalculates this Set when next reaches it.}
         preflight: {$ref: '#/components/schemas/PreflightBlock'}
+        quality-check: {$ref: '#/components/schemas/QualityCheckBlock'}
         type: {type: string, enum: [task, set, loop], description: The entry to create; task by default.}
         generator:
           type: object
@@ -844,6 +854,11 @@ components:
         template: {type: string}
         review: {type: string}
         preflight: {$ref: '#/components/schemas/PreflightBlock'}
+        quality-check:
+          description: The Quality-check block, merged over the Task's; null removes it.
+          anyOf:
+            - {$ref: '#/components/schemas/QualityCheckBlock'}
+            - {type: 'null'}
     TaskRefinement:
       type: object
       additionalProperties: false
@@ -856,11 +871,20 @@ components:
     PreflightBlock:
       type: object
       additionalProperties: false
-      description: The Preflight block; a field left out is preflight-task, the Task's role and human.
+      description: The Preflight block; a field left out is preflight-task, the Task's role, human and false.
       properties:
         template: {type: string, description: The Prompt Template of the Preflight Run.}
         role: {type: string, enum: [analyst, author, coder, reviewer, meta], description: The role of the Preflight Run.}
         approve: {type: string, enum: [agent, human], description: Who approves a Task its Preflight changed.}
+        always: {type: boolean, description: 'true: every rework entry into open goes to draft for a new Preflight.'}
+    QualityCheckBlock:
+      type: object
+      additionalProperties: false
+      description: The Quality-check block; it needs a template, role is the Task's and always false unless set.
+      properties:
+        template: {type: string, description: The Prompt Template of the Quality-check Run.}
+        role: {type: string, enum: [analyst, author, coder, reviewer, meta], description: The role of the Quality-check Run.}
+        always: {type: boolean, description: 'true: after every Execute; false: after the first only.'}
     NewGroup:
       type: object
       required: [key, title]
