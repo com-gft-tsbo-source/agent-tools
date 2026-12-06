@@ -287,7 +287,7 @@ The Stage before Execute that checks whether a Task is described well enough for
 _Avoid_: refinement, pre-review, review
 
 **Preflight Pin**:
-The revisions of a Task and of its input Documents and tickets (`awaits` tickets included), and the set of its input glob matches, that its Preflight Run checked, written at that Run's end into the frontmatter field `preflight-pin`. A newer revision with a `content` History line since, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again.
+The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked, written at that Run's end into the frontmatter field `preflight-pin`. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote.
 _Avoid_: preflight snapshot, precondition hash
 
 **Quality check**:
@@ -319,7 +319,7 @@ A Run that ended without success for a reason inside its Task or Agent (time or 
 _Avoid_: broken run, error run
 
 **Lease**:
-The time until which a started Task is considered actively worked on; once it expires, the Task is released as if its Run had been aborted.
+The time until which a started Task, or a claimed ticket, is considered actively worked on; once it expires, the Task or ticket is released as if its Run had been aborted.
 _Avoid_: lock, timeout
 
 **Parallel Mode**:
