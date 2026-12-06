@@ -291,7 +291,7 @@ The revisions of a Task, of its input Documents and tickets (`awaits` tickets in
 _Avoid_: preflight snapshot, precondition hash
 
 **Quality check**:
-The optional Stage after Execute that checks the result in the context of its own Task, independently of the Agent that executed it; unlike a Review, it does not judge the result against the project's state and direction. A Task has one only through its `quality-check` block (`template`, `role`, `always`), set on the Task, its Group's `defaults` or its Loop; its result is a Finding of the Finding Kind `quality-check`, one item per issue with a `severity` of `error` or `note`.
+The optional Stage after Execute that checks the result in the context of its own Task, independently of the Agent that executed it; unlike a Review, it does not judge the result against the project's state and direction. A Task has one only through its `quality-check` block (`template`, `role`, `always`), set on the Task, its Group's `defaults` or its Loop; its result is a Finding of the Finding Kind `quality-check`, one item per issue with a `severity` of `error` or `note`. It is due after the first successful Execute `finish` (`always: true`: after every one) and waits as `open` with `stage: quality-check`; an `error` sends the Task back to Execute as rework with the Finding as its input, notes let it go on to review or done.
 _Avoid_: verify, review
 
 **Run**:

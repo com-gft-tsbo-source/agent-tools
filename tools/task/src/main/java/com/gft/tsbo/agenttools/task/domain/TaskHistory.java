@@ -7,6 +7,11 @@ import java.util.Optional;
 /** What the changes of a Task's {@link History} mean: starts, finishes and Failed Runs over {@link TaskState}. */
 public final class TaskHistory {
 
+    /** The message of a Quality-check start, which tells it from an Execute start from {@code open}. */
+    public static final String QUALITY_CHECK_STARTED = "started the Quality check";
+    /** The end of the message of an Execute finish that leads to a Quality check. */
+    public static final String QUALITY_CHECK_DUE = "; Quality check due";
+
     private TaskHistory() {
     }
 
@@ -15,17 +20,25 @@ public final class TaskHistory {
     }
 
     /**
-     * The start of an Execute Run; a start from {@code draft} is a Preflight start, which checks and produces no
-     * outputs.
+     * The start of an Execute Run; a start from {@code draft} is a Preflight start and one whose message names the
+     * Quality check a Quality-check start, neither of which produces the Task's outputs (Stages and Dialogues in the
+     * one value item 2).
      */
     public static boolean isExecuteStart(Change change) {
-        return isStart(change) && !TaskState.DRAFT.text().equals(change.from());
+        return isStart(change) && !TaskState.DRAFT.text().equals(change.from())
+                && !change.text().startsWith(QUALITY_CHECK_STARTED);
     }
 
-    /** A successful {@code finish}: from in progress to done or into review. */
+    /**
+     * A successful {@code finish}: from in progress to done or into review, or an Execute finish whose output checks
+     * passed into a due Quality check.
+     */
     public static boolean isFinish(Change change) {
-        return TaskState.IN_PROGRESS.text().equals(change.from())
-                && (TaskState.DONE.text().equals(change.to()) || TaskState.IN_REVIEW.text().equals(change.to()));
+        if (!TaskState.IN_PROGRESS.text().equals(change.from())) {
+            return false;
+        }
+        return TaskState.DONE.text().equals(change.to()) || TaskState.IN_REVIEW.text().equals(change.to())
+                || TaskState.OPEN.text().equals(change.to()) && change.text().endsWith(QUALITY_CHECK_DUE);
     }
 
     public static boolean isFailedRun(Change change) {
@@ -64,6 +77,17 @@ public final class TaskHistory {
             if (isFinish(change)) {
                 start = null;
             } else if (isExecuteStart(change) && start == null) {
+                start = change.instant();
+            }
+        }
+        return Optional.ofNullable(start);
+    }
+
+    /** The instant of the last start of a Run of any Stage, if the Task ever started one. */
+    public static Optional<String> lastStart(String body) {
+        String start = null;
+        for (var change : History.changes(body)) {
+            if (isStart(change)) {
                 start = change.instant();
             }
         }

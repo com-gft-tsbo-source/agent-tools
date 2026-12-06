@@ -324,14 +324,15 @@ final class ReadModel {
     /**
      * The state as the Markdown views of Tasks show it in the column {@code status/state}: with the Stage of the
      * Task's current or next Run appended while it is not Execute (Task status and Stage as one value item 6). That
-     * is the derived Stage ({@code ready · preflight}, {@code in-progress · preflight}), and the Preflight for an
-     * {@code open} Task whose Preflight Pin is stale or missing, as {@code next}, {@code start} and
+     * is the derived Stage ({@code ready · preflight}, {@code in-progress · quality-check}), and the Preflight for an
+     * {@code open} Task bound for Execute whose Preflight Pin is stale or missing, as {@code next}, {@code start} and
      * {@code render --task} find it; one Pin check per such Task. {@code list} is its only caller while no
      * {@code find} lists Tasks.
      */
     private static String shownState(Entry t, String state, PreflightPins pins) {
         String stage = t.stage().orElse(null);
-        if (t.state() == TaskState.OPEN && t.hasPreflight() && !pins.stale(t).isEmpty()) {
+        if (t.state() == TaskState.OPEN && !t.taskStatus().isQualityCheck() && t.hasPreflight()
+                && !pins.stale(t).isEmpty()) {
             stage = Preflight.STAGE;
         }
         return stage == null || Preflight.EXECUTE.equals(stage) ? state : state + " · " + stage;
@@ -574,6 +575,11 @@ final class ReadModel {
         data.put("group", withDescription);
         String template = rendered.fields().get("template") instanceof String s ? s : null;
         String role = t.string("role").orElse(null);
+        if (TaskPrompts.QUALITY_CHECK.equals(stage)) {
+            var block = QualityCheck.resolved(fm);
+            return new PromptData(data, rendered.sources(), String.valueOf(block.get("template")), t.group(),
+                    block.get("role") instanceof String r ? r : null, stage, null);
+        }
         if (!TaskPrompts.PREFLIGHT.equals(stage)) {
             return new PromptData(data, rendered.sources(), template, t.group(), role, stage, null);
         }
@@ -583,7 +589,8 @@ final class ReadModel {
     }
 
     /**
-     * The Stage whose Prompt a Task gets: the Preflight while one is due, i.e. for a Task
+     * The Stage whose Prompt a Task gets: the Quality check while it is pending or running; the Preflight while one
+     * is due, i.e. for a Task
      * with a Preflight that is a draft or running its Preflight Run, or open with a Pin that {@code next} and
      * {@code start} would find missing or stale (checked here without writing); Execute otherwise,
      * {@code awaiting-approval} included. {@code requested} overrides it; a Task without a Preflight has no
@@ -600,8 +607,18 @@ final class ReadModel {
             }
             return TaskPrompts.PREFLIGHT;
         }
+        if (TaskPrompts.QUALITY_CHECK.equals(requested)) {
+            if (!QualityCheck.has(t.index().type(), t.fm())) {
+                throw new ToolException(Problem.rejected(t.handle() + " has no Quality check; render its Prompt "
+                        + "with --stage execute."));
+            }
+            return TaskPrompts.QUALITY_CHECK;
+        }
         if (requested != null) {
-            throw ToolException.usage("--stage is preflight or execute, not '" + requested + "'.");
+            throw ToolException.usage("--stage is preflight, execute or quality-check, not '" + requested + "'.");
+        }
+        if (t.taskStatus().isQualityCheck()) {
+            return TaskPrompts.QUALITY_CHECK;
         }
         if (!t.hasPreflight()) {
             return TaskPrompts.EXECUTE;

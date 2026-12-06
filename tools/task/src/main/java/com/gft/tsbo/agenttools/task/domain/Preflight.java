@@ -49,11 +49,13 @@ public final class Preflight {
 
     /**
      * Whether a change of its preconditions sends the Task back to {@code draft}: it has a Preflight and is
-     * {@code open} or {@code awaiting-approval} (Enforcing Preflight and ticket waits in at-task item 7).
+     * {@code open} or {@code awaiting-approval} (Enforcing Preflight and ticket waits in at-task item 7); a pending
+     * Quality check stays, since the Pin protects Execute only.
      */
     public static boolean reopens(Map<String, Object> fm) {
         String status = String.valueOf(fm.get("status"));
-        return has(fm) && (TaskState.OPEN.text().equals(status) || TaskState.AWAITING_APPROVAL.text().equals(status));
+        return has(fm) && (TaskState.OPEN.text().equals(status) && !TaskStatus.of(fm).isQualityCheck()
+                || TaskState.AWAITING_APPROVAL.text().equals(status));
     }
 
     /**
@@ -97,6 +99,14 @@ public final class Preflight {
         var out = new LinkedHashMap<String, Object>(Entry.map(under));
         out.putAll(Entry.map(over));
         return out;
+    }
+
+    /**
+     * Whether the Task's Preflight runs before every Execute: with {@code always: true} every rework entry into
+     * {@code open} goes to {@code draft} instead (Preflight and quality check item 2).
+     */
+    public static boolean always(Map<String, Object> fm) {
+        return has(fm) && Boolean.TRUE.equals(resolved(fm).get("always"));
     }
 
     /** Whether a Preflight Run ends in {@code awaiting-approval} when it changed the Task. */

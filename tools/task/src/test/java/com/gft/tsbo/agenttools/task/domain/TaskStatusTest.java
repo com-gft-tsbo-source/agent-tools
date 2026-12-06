@@ -17,6 +17,7 @@ class TaskStatusTest {
 
     private static final String PREFLIGHT = Preflight.STAGE;
     private static final String EXECUTE = Preflight.EXECUTE;
+    private static final String QUALITY_CHECK = QualityCheck.STAGE;
 
     /** A Task with a prompt, so with the default Preflight unless {@code preflight} is {@code false}. */
     private static Map<String, Object> task(String status, String stage, boolean preflight) {
@@ -53,8 +54,15 @@ class TaskStatusTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"", "preflight", "execute"})
-        void openIsExecuteWhateverIsStored(String stored) {
+        void openIsExecuteWhateverElseIsStored(String stored) {
             assertEquals(value(TaskState.OPEN, EXECUTE), TaskStatus.of(task("open", stored.isEmpty() ? null : stored)));
+        }
+
+        @Test
+        void openWithTheQualityCheckStoredIsAPendingQualityCheck() {
+            assertEquals(value(TaskState.OPEN, QUALITY_CHECK), TaskStatus.of(task("open", QUALITY_CHECK)));
+            assertEquals(value(TaskState.IN_PROGRESS, QUALITY_CHECK), TaskStatus.of(task("in-progress", QUALITY_CHECK)));
+            assertNull(TaskStatus.of(task("done", QUALITY_CHECK)).stage());
         }
 
         @ParameterizedTest
@@ -88,6 +96,7 @@ class TaskStatusTest {
         void aStartClaimsTheStageItsStatusIsTheEntryOf() {
             assertEquals(value(TaskState.IN_PROGRESS, PREFLIGHT), TaskStatus.toDraft(true).start());
             assertEquals(value(TaskState.IN_PROGRESS, EXECUTE), TaskStatus.reopen().start());
+            assertEquals(value(TaskState.IN_PROGRESS, QUALITY_CHECK), TaskStatus.qualityCheck().start());
             assertThrows(IllegalStateException.class, () -> TaskStatus.toDraft(false).start());
             assertThrows(IllegalStateException.class, () -> value(TaskState.DONE, null).start());
         }
@@ -96,6 +105,7 @@ class TaskStatusTest {
         void backReturnsToTheEntryStatusOfTheStage() {
             assertEquals(value(TaskState.DRAFT, PREFLIGHT), value(TaskState.IN_PROGRESS, PREFLIGHT).back());
             assertEquals(value(TaskState.OPEN, EXECUTE), value(TaskState.IN_PROGRESS, EXECUTE).back());
+            assertEquals(TaskStatus.qualityCheck(), value(TaskState.IN_PROGRESS, QUALITY_CHECK).back());
             assertThrows(IllegalStateException.class, () -> TaskStatus.reopen().back());
         }
 
@@ -115,11 +125,23 @@ class TaskStatusTest {
         }
 
         @Test
-        void finishEndsAnExecuteRunInReviewOrDone() {
+        void finishEndsAnExecuteRunInADueQualityCheckInReviewOrDone() {
             var running = value(TaskState.IN_PROGRESS, EXECUTE);
-            assertEquals(value(TaskState.IN_REVIEW, null), running.finish(true));
-            assertEquals(value(TaskState.DONE, null), running.finish(false));
-            assertThrows(IllegalStateException.class, () -> value(TaskState.IN_PROGRESS, PREFLIGHT).finish(false));
+            assertEquals(TaskStatus.qualityCheck(), running.finish(true, true));
+            assertEquals(value(TaskState.IN_REVIEW, null), running.finish(false, true));
+            assertEquals(value(TaskState.DONE, null), running.finish(false, false));
+            assertThrows(IllegalStateException.class,
+                    () -> value(TaskState.IN_PROGRESS, PREFLIGHT).finish(false, false));
+            assertThrows(IllegalStateException.class,
+                    () -> value(TaskState.IN_PROGRESS, QUALITY_CHECK).finish(false, false));
+        }
+
+        @Test
+        void aPassedQualityCheckGoesToReviewOrDone() {
+            var running = value(TaskState.IN_PROGRESS, QUALITY_CHECK);
+            assertEquals(value(TaskState.IN_REVIEW, null), running.passQualityCheck(true));
+            assertEquals(value(TaskState.DONE, null), running.passQualityCheck(false));
+            assertThrows(IllegalStateException.class, () -> TaskStatus.qualityCheck().passQualityCheck(false));
         }
 
         @Test
@@ -140,6 +162,14 @@ class TaskStatusTest {
 
     @Nested
     class Writing {
+
+        @Test
+        void aPendingQualityCheckStoresItsStage() {
+            var fm = task("in-progress", QUALITY_CHECK);
+            TaskStatus.qualityCheck().write(fm);
+            assertEquals("open", fm.get("status"));
+            assertEquals(QUALITY_CHECK, fm.get(TaskStatus.FIELD));
+        }
 
         @Test
         void onlyInProgressStoresTheStage() {
@@ -198,6 +228,21 @@ class TaskStatusTest {
         }
 
         @Test
+        void aReleasedQualityCheckRunGoesBackToItsPendingQualityCheck() {
+            var fm = task("open", QUALITY_CHECK);
+            TaskStatus.settle(task("in-progress", QUALITY_CHECK), fm);
+            assertEquals("open", fm.get("status"));
+            assertEquals(QUALITY_CHECK, fm.get(TaskStatus.FIELD));
+        }
+
+        @Test
+        void aClaimOfAPendingQualityCheckStartsIt() {
+            var fm = task("in-progress", null);
+            TaskStatus.settle(task("open", QUALITY_CHECK), fm);
+            assertEquals(QUALITY_CHECK, fm.get(TaskStatus.FIELD));
+        }
+
+        @Test
         void theEndOfAPreflightIsNoRelease() {
             var fm = task("in-progress", PREFLIGHT);
             TaskStatus.move(fm, s -> s.endPreflight(false));
@@ -233,6 +278,10 @@ class TaskStatusTest {
             assertTrue(TaskStatus.offRule(task("open", EXECUTE)).isPresent());
             assertTrue(TaskStatus.offRule(task("in-progress", null)).orElseThrow().contains("without a stage"));
             assertTrue(TaskStatus.offRule(task("in-progress", PREFLIGHT)).isEmpty());
+            assertTrue(TaskStatus.offRule(task("in-progress", QUALITY_CHECK)).isEmpty());
+            assertTrue(TaskStatus.offRule(task("open", QUALITY_CHECK)).isEmpty());
+            assertTrue(TaskStatus.offRule(task("in-review", QUALITY_CHECK)).orElseThrow()
+                    .contains("which its status in-review does not carry"));
             assertTrue(TaskStatus.offRule(task("draft", null)).isEmpty());
             assertNull(TaskStatus.of(task("cancelled", null)).stage());
         }

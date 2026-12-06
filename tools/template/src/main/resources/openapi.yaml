@@ -128,7 +128,8 @@ components:
         Task Handle; supplies task.*, group.*, inputs.*, vars.* and the search path placeholders, and picks the
         template of the Task's current Stage: its Preflight block's template while a Preflight is due (a draft or
         a running Preflight, or an open Task whose Preflight Pin is missing or stale), with the Task's own
-        Prompt included as execute; else the Task's template.
+        Prompt included as execute; its Quality-check block's template while a Quality check is pending or
+        running; else the Task's template.
       schema: {type: string}
     Ticket:
       name: ticket
@@ -142,9 +143,9 @@ components:
       name: stage
       in: query
       description: >-
-        The Stage of the Task to render instead of its current one; preflight on a Task without a Preflight
-        exits 5. Needs --task.
-      schema: {type: string, enum: [preflight, execute]}
+        The Stage of the Task to render instead of its current one; preflight on a Task without a Preflight,
+        or quality-check on one without a Quality check, exits 5. Needs --task.
+      schema: {type: string, enum: [preflight, execute, quality-check]}
     TemplatePath:
       name: template-path
       in: query
