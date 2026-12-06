@@ -3,10 +3,10 @@ id: T-01M96HAGRTJH4KYG3TPCNZAY94
 handle: T-0103
 type: task
 title: Add Consult Levels
-status: in-review
-revision: 7
+status: done
+revision: 8
 created: 2026-12-06T20:39:28.797842818Z
-updated: 2026-12-06T22:22:47.132204476Z
+updated: 2026-12-06T23:28:23.447648391Z
 author: agent:meta
 refs:
   - id: T-01M96HADV336YMR3CB0XZDKDS0
@@ -75,3 +75,4 @@ Tests (end to end through CliHarness): the built-in values; Group defaults and T
 - 2026-12-06T22:08:43.603578391Z r6 agent:coder [open → in-progress] start lifecycle — started
 - 2026-12-06T22:13:06.216130640Z agent:coder log lifecycle — Built domain.Consult, consult in create/update/refine/Group defaults/Loops, when rendered, show and task.consult; contract, type schemas, CONTEXT and README updated; tests ConsultLevelsCliTest and ConsultPromptCliTest written
 - 2026-12-06T22:22:47.131403143Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Consult Levels built (domain.Consult; create, update, refine, Group defaults, Loops, when rendered, show and task.consult; contract, type schemas, CONTEXT, README; ConsultLevelsCliTest, ConsultPromptCliTest); beyond the outputs a reviewer should look at: a consult that is not an object on create or update is exit 2 from the request check (as for quality-check), only a Group default gets exit 5; refine's contract lists consult only to refuse it with exit 5; a group update whose vars change a rendered when re-renders the Task like any rendered field.; waiting for review
+- 2026-12-06T23:28:23.446986556Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0101
