@@ -14,16 +14,18 @@ public interface TaskPrompts {
     String PREFLIGHT = "preflight";
     /** The Stage {@code execute}: the Task's own Prompt. */
     String EXECUTE = "execute";
+    /** The Stage {@code quality-check}, whose Prompt is its block's template. */
+    String QUALITY_CHECK = "quality-check";
 
     /**
      * The rendered Task as {@code task.*}, {@code group.*}, {@code vars.*}, {@code inputs.*}, with the source of
      * each variable, for the Stage rendered.
      *
-     * @param template the Stage's template: the Preflight block's, or the rendered {@code template} field; or
-     *                 {@code null}
+     * @param template the Stage's template: the Preflight or Quality-check block's, or the rendered
+     *                 {@code template} field; or {@code null}
      * @param group    the Task's Group key
      * @param role     the Stage's role, or {@code null}
-     * @param stage    {@link #PREFLIGHT} or {@link #EXECUTE}
+     * @param stage    {@link #PREFLIGHT}, {@link #EXECUTE} or {@link #QUALITY_CHECK}
      * @param execute  for the Preflight Stage, the Execute Stage its Prompt includes; else {@code null}
      */
     record PromptData(Map<String, Object> data, Map<String, String> sources, String template, String group,
@@ -40,9 +42,10 @@ public interface TaskPrompts {
 
     /**
      * @param task  the Task's ID or Handle
-     * @param stage {@link #PREFLIGHT} or {@link #EXECUTE}, or {@code null} for the Stage the Task's state calls for
+     * @param stage {@link #PREFLIGHT}, {@link #EXECUTE} or {@link #QUALITY_CHECK}, or {@code null} for the Stage the
+     *              Task's state calls for
      * @throws ToolException when there is no Workspace or no such Task, the Task does not render, or it has no
-     *                       Preflight to render (exit 5)
+     *                       Preflight or Quality check to render (exit 5)
      */
     PromptData promptData(InvocationContext context, String task, String stage);
 

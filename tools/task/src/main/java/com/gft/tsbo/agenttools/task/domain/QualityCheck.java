@@ -37,6 +37,21 @@ public final class QualityCheck {
         return out;
     }
 
+    /**
+     * Whether the Quality check is due after an Execute {@code finish}: with {@code always: true} after every one,
+     * else after the Task's first successful one only.
+     *
+     * @param finishedBefore whether an earlier {@code finish} of the Task succeeded
+     */
+    public static boolean due(String type, Map<String, Object> fm, boolean finishedBefore) {
+        return has(type, fm) && (!finishedBefore || Boolean.TRUE.equals(resolved(fm).get("always")));
+    }
+
+    /** Whether an item of a {@code quality-check} Finding is an error, which sends the Task back to Execute. */
+    public static boolean isError(Object item) {
+        return "error".equals(Entry.map(item).get("severity"));
+    }
+
     /** What {@code show} and JSON print: the resolved block, or nothing. */
     public static Object shown(String type, Map<String, Object> fm) {
         return has(type, fm) ? resolved(fm) : null;

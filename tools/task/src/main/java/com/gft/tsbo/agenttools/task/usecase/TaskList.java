@@ -201,7 +201,8 @@ public final class TaskList {
     /**
      * What {@code at-template render --task} needs (see {@link PromptData}).
      *
-     * @param stage {@code preflight}, {@code execute}, or {@code null} for the one the Task's state calls for
+     * @param stage {@code preflight}, {@code execute}, {@code quality-check}, or {@code null} for the one the Task's
+     *              state calls for
      */
     public PromptData promptData(String ref, String stage) {
         return read.promptData(ref, stage);

@@ -296,7 +296,7 @@ class GroupsCliTest {
                     + " = created), ftime (timestamp, file), description (text), state (draft|waiting|ready|blocked|"
                     + "open|in-progress|awaiting-approval|in-review|done|cancelled)."), help);
             assertTrue(help.contains("task: status (draft|open|in-progress|awaiting-approval|in-review|done|cancelled), "
-                    + "stage (preflight|execute)"), help);
+                    + "stage (preflight|execute|quality-check)"), help);
             assertTrue(help.contains("set: status (open|in-progress|in-review|done|cancelled)"), help);
             assertTrue(help.contains("loop: "), help);
             var groups = ok("group", "list", "--help").stdout();

@@ -36,8 +36,9 @@ paths:
         same draft, which its Preflight Run details and releases. Only a draft without a Preflight
         (--draft --no-preflight) waits for a human: next never hands it out, its dependants wait, and the
         human details it and releases it with approve.
-        No status stores a stage but in-progress: a draft is the Preflight when the Task has one (otherwise it
-        has no Stage), open is Execute, awaiting-approval, in-review, done and cancelled have none.
+        Only in-progress and a pending Quality check store a stage: a draft is the Preflight when the Task has
+        one (otherwise it has no Stage), open is Execute unless it stores stage quality-check, awaiting-approval,
+        in-review, done and cancelled have none.
       parameters:
         - name: draft
           in: query
@@ -67,9 +68,11 @@ paths:
         PQ for both and nothing for neither, and status/state appends the
         Stage of the Task's current or next Run while it is not Execute: draft/ready · preflight for a draft
         waiting for its Preflight Run, in-progress · preflight while it runs, open/ready · preflight for an open
-        Task whose preflight-pin is stale or missing, which next and start send to its Preflight.
+        Task bound for Execute whose preflight-pin is stale or missing, which next and start send to its
+        Preflight, open/ready · quality-check for a pending Quality check and in-progress · quality-check while
+        it runs.
         stage, in JSON, --filter, --format fields and print, is the Stage the status implies and absent where it
-        has none; only in-progress stores it.
+        has none; only in-progress and a pending Quality check (open) store it.
       parameters:
         - name: all
           in: query
@@ -115,7 +118,7 @@ paths:
         null removes it. It changes only while the Task is open or a draft (exit 5), and only on a Task with a
         prompt (exit 5); an open Task stays open.
         A change of description, inputs, outputs, depends-on, awaits or vars sends an open or awaiting-approval
-        Task with a Preflight to draft in the same write. preflight-pin is at-task's
+        Task with a Preflight to draft in the same write; a pending Quality check stays. preflight-pin is at-task's
         (exit 2). awaits replaces the tickets the Task waits on; each must exist (exit 5). --input and
         --remove-input change one input each, after the inputs of the body.
       parameters:
@@ -182,7 +185,9 @@ paths:
         given (Parallel Mode starts the Tasks that ready returns).
         An open Task with a Preflight whose preflight-pin is stale (or that has none) is sent to draft for its
         Preflight instead, and start is refused (exit 4) with stale: [<change>…] and the new revision;
-        render its Prompt again, which is now the Preflight's. A Task that is not ready is refused (exit 5)
+        render its Prompt again, which is now the Preflight's. A pending Quality check (open, stage quality-check)
+        checks no Pin: start begins its Quality-check Run, the History message 'started the Quality check'.
+        A Task that is not ready is refused (exit 5)
         with reasons, among them each unresolved ticket that concerns it: one it awaits, one an input glob
         matches, one an open Blocker names.
       parameters:
@@ -294,6 +299,9 @@ paths:
       summary: End the Run; the outputs are checked.
       description: |
         Passing checks move the Task to in-review (review is not none) or done; conforming Findings are approved.
+        A Task with a Quality check that is due (always true: after every Execute; false: after the first
+        successful finish only) goes to open with stage quality-check instead, attempts reset, the History
+        message ending '; Quality check due'.
         A pinned ticket whose changes since the preflight-pin were all written by the Task's own Runs (the runs in
         its History) is moved to its current revision in the Pin; the rest stay as pinned.
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
@@ -304,6 +312,14 @@ paths:
         Documents, of the Documents and tickets the input globs match, of the tickets it awaits and of the Detail
         tickets naming it in any status, by Handle, and the matches. A
         Preflight Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
+        A Quality-check Run (stage quality-check) checks its own output: the finding Documents of kind
+        quality-check with a derives-from reference to the Task written since the Run's start, drafts and
+        approved ones. None, or a lint error in one, is a Failed Run that returns it to open · quality-check;
+        the others are approved. An item with severity error in any of them sends the Task back to open for
+        Execute (to draft when its Preflight has always true), raises rework, above the rework limit with a
+        Blocker, and makes that Finding its input quality-check, replacing an earlier one; notes only move it
+        to in-review or done. attempts is reset. A Quality-check Run that ends otherwise returns it to
+        open · quality-check.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: summary
@@ -389,7 +405,7 @@ paths:
         History lines written since the Pin. The message says how to renew the Pin in the Report's status: revise
         a draft, rework one in review first, supersede an approved one.
         A changes-requested Report sends the Task back to open by default, or to draft for a new Preflight when
-        it carries reopen-to: draft (at-review create --reopen-to draft). --reopen-to decides it for this call
+        it carries reopen-to: draft (at-review create --reopen-to draft) or the Task's Preflight has always true. --reopen-to decides it for this call
         instead, whatever the Report carries; the Report stays as it is. It is refused (exit 5) when the Report's
         verdict is approved, for either value.
       parameters:
@@ -490,7 +506,7 @@ paths:
         listed. disabled-groups names the disabled Groups.
         A Task is skipped while a ticket that concerns it is unresolved: one it awaits, one an input glob
         matches, one an open Blocker names; its dependants wait through depends-on.
-        The Task to hand out, when open with a Preflight, has its preflight-pin checked: stale (or missing), it
+        The Task to hand out, when open with a Preflight and bound for Execute, has its preflight-pin checked: stale (or missing), it
         goes to draft and is handed out for its Preflight, with stale: [<change>…]. A
         change is a precondition line of the Task's History since the Pin, a content change of a pinned Document
         or ticket, a new or vanished glob match, a new Detail ticket naming the Task, or no Pin; a status change is
@@ -732,7 +748,7 @@ paths:
       operationId: lint
       tags: [at-task]
       summary: Check entries of the Task List; errors exit 5 with the report.
-      description: Without arguments, every entry. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
+      description: Without arguments, every entry. A stage stored outside in-progress and a pending Quality check, or missing on in-progress, is a warning; the next write repairs it. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
       parameters:
         - name: entries
           in: query

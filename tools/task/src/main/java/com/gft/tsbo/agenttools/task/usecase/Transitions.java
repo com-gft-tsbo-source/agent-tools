@@ -19,6 +19,7 @@ import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
+import com.gft.tsbo.agenttools.task.domain.QualityCheck;
 import com.gft.tsbo.agenttools.task.domain.TaskHistory;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
@@ -76,8 +77,9 @@ final class Transitions {
         var byId = context.byIdOrHandle(entries);
         for (var t : order.tasks()) {
             if (selectable(t) && readiness.ready(t, byId, order)) {
-                // Only the Task handed out is checked; a stale one goes out for its Preflight.
-                var stale = pins.stale(t);
+                // Only the Task handed out is checked; a stale one goes out for its Preflight. The Pin protects
+                // Execute only, so a pending Quality check goes out as it is.
+                var stale = t.taskStatus().isQualityCheck() ? List.<String>of() : pins.stale(t);
                 if (!stale.isEmpty()) {
                     t = backToPreflight(t, stale);
                 }
@@ -272,8 +274,10 @@ final class Transitions {
         if (!reasons.isEmpty()) {
             throw new ToolException(Problem.rejected(t.handle() + " is not ready.").with("reasons", reasons));
         }
-        // The Prompt the Agent rendered is the Execute one; it must render the Preflight's.
-        var stale = pins.stale(t);
+        // The Prompt the Agent rendered is the Execute one; it must render the Preflight's. A pending Quality check
+        // checks no Pin.
+        boolean qualityCheck = t.taskStatus().isQualityCheck();
+        var stale = qualityCheck ? List.<String>of() : pins.stale(t);
         if (!stale.isEmpty()) {
             var moved = backToPreflight(t, stale);
             throw new ToolException(Problem.conflict(t.handle() + "'s preconditions changed since its Preflight: "
@@ -284,13 +288,14 @@ final class Transitions {
         // One instant for both, so the snapshot's key can be found again from started.
         Instant now = context.clock().instant();
         String started = Timestamps.format(now);
-        var enriched = t.state() != TaskState.OPEN ? Map.<String, Object>of()
+        var enriched = t.state() != TaskState.OPEN || qualityCheck ? Map.<String, Object>of()
                 : snapshotEnriched(t, run != null ? run : t.handle() + "-" + started.replaceAll("[-:]", ""), order);
         // The revisions before the first start; a later Run only needs the targets to exist (Outputs as a contract).
         // A Preflight start from draft records none: it produces no outputs.
         boolean record = t.state() == TaskState.OPEN && !t.fm().containsKey("enriched") && !enriched.isEmpty()
                 && !TaskHistory.finishedOnce(context.tasks().read(t.id()).document().body());
-        return change(t, revision, Operations.START, "started", fm -> {
+        String history = qualityCheck ? TaskHistory.QUALITY_CHECK_STARTED : "started";
+        return change(t, revision, Operations.START, history, fm -> {
             if (record) {
                 fm.put("enriched", enriched);
             }
@@ -316,6 +321,9 @@ final class Transitions {
         }
         if (Preflight.STAGE.equals(t.taskStatus().stage())) {
             return finishPreflight(t, summary);
+        }
+        if (t.taskStatus().isQualityCheck()) {
+            return finishQualityCheck(t, summary);
         }
         var order = context.order();
         var stored = context.tasks().read(t.id());
@@ -343,15 +351,102 @@ final class Transitions {
         findings.values().stream().filter(f -> !"approved".equals(f.status()))
                 .forEach(f -> context.documents().approve(f.handle(), f.revision()));
         boolean review = !"none".equals(rendered.review());
-        String history = "finished" + (summary == null ? "" : ": " + summary) + (review ? "; waiting for review" : "");
+        // A due Quality check follows the output checks (Stages and Dialogues in the one value item 1).
+        boolean qualityCheck = QualityCheck.due(t.index().type(), stored.document().frontmatter(),
+                TaskHistory.finishedOnce(body));
+        String history = "finished" + (summary == null ? "" : ": " + summary)
+                + (qualityCheck ? TaskHistory.QUALITY_CHECK_DUE : review ? "; waiting for review" : "");
         // What the Task's own Runs wrote moves into the Pin (A Task's own writes and its Preflight Pin).
         var pin = pins.advanced(t);
         return change(t, t.revision(), Operations.FINISH, history, fm -> {
-            TaskStatus.move(fm, s -> s.finish(review));
+            TaskStatus.move(fm, s -> s.finish(qualityCheck, review));
+            if (qualityCheck) {
+                fm.put("attempts", 0L); // a successful Stage
+            }
             TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
             pin.ifPresent(p -> fm.put(Preflight.PIN, p));
         });
+    }
+
+    /**
+     * The end of a Quality-check Run: its output is every {@code quality-check} Finding deriving from the Task written
+     * since the Run's start, draft or approved; none, or one {@code at-doc lint} finds errors in, is a Failed Run.
+     * They are approved. An {@code error} item in any sends the Task back to Execute (to {@code draft} under a
+     * Preflight with {@code always: true}) with {@code rework} + 1, a Blocker above the rework limit, and the Finding
+     * as its input {@code quality-check}; notes only let it go on to review or done. A successful Stage resets
+     * {@code attempts} (Preflight and Quality check items 5 and 6).
+     */
+    private Map<String, Object> finishQualityCheck(Entry t, String summary) {
+        var stored = context.tasks().read(t.id());
+        var root = context.workspace().root();
+        Instant since = TaskHistory.lastStart(stored.document().body()).map(Instant::parse).orElse(Instant.EPOCH);
+        var findings = context.documents().derivingFrom(t.id(), t.handle().toString()).stream()
+                .filter(d -> "finding".equals(d.type()) && QualityCheck.STAGE.equals(d.kind())
+                        && ("draft".equals(d.status()) || "approved".equals(d.status()))
+                        && context.files().modified(root.resolve(d.path())).map(m -> m.isAfter(since)).orElse(false))
+                .toList();
+        var violations = new ArrayList<String>();
+        if (findings.isEmpty()) {
+            violations.add("No quality-check Finding written since the start of this Run has a derives-from "
+                    + "reference to " + t.handle() + ".");
+        } else {
+            context.documents().lint(findings.stream().map(Documents.Item::handle).toList()).stream()
+                    .filter(Documents.Issue::isError).forEach(i -> violations.add(i.document() + ": " + i.message()));
+        }
+        if (!violations.isEmpty()) {
+            failedRun(t, violations);
+        }
+        findings.stream().filter(f -> !"approved".equals(f.status()))
+                .forEach(f -> context.documents().approve(f.handle(), f.revision()));
+        var withErrors = findings.stream().filter(f -> Entry.maps(context.documents().read(f.handle()).frontmatter()
+                .get("items")).stream().anyMatch(QualityCheck::isError)).toList();
+        var rendered = context.render(stored.document().frontmatter(), stored.document().body(), context.order());
+        boolean review = !"none".equals(rendered.review());
+        var pin = pins.advanced(t);
+        String finished = "finished the Quality check" + (summary == null ? "" : ": " + summary);
+        if (withErrors.isEmpty()) {
+            return change(t, t.revision(), Operations.FINISH, finished + (review ? "; waiting for review" : ""),
+                    fm -> {
+                        TaskStatus.move(fm, s -> s.passQualityCheck(review));
+                        fm.put("attempts", 0L);
+                        TaskListContext.LEASE.end(fm);
+                        pin.ifPresent(p -> fm.put(Preflight.PIN, p));
+                    });
+        }
+        long rework = t.counter("rework") + 1;
+        boolean toDraft = Preflight.always(stored.document().frontmatter());
+        String finding = withErrors.get(withErrors.size() - 1).id();
+        return change(t, t.revision(), Operations.FINISH, finished + "; errors, back to "
+                + (toDraft ? "draft" : "execute"), fm -> {
+            reopen(fm, toDraft, rework, QualityCheck.STAGE, Entry.ordered("name", QualityCheck.STAGE, "id", finding),
+                    "The Quality check found errors " + rework + " times; decide how to go on.");
+            fm.put("attempts", 0L);
+            TaskListContext.LEASE.end(fm);
+            pin.ifPresent(p -> fm.put(Preflight.PIN, p));
+        });
+    }
+
+    /**
+     * A rework entry into {@code open} (Execute), or into {@code draft} when asked or under a Preflight with
+     * {@code always: true}: {@code rework} raised, the input {@code name} replaced by {@code input}, a Blocker
+     * above the rework limit.
+     */
+    private void reopen(Map<String, Object> fm, boolean toDraft, long rework, String name, Map<String, Object> input,
+            String question) {
+        if (toDraft || Preflight.always(fm)) {
+            TaskStatus.writeDraft(fm);
+        } else {
+            TaskStatus.reopen().write(fm);
+        }
+        fm.put("rework", rework);
+        var inputs = new ArrayList<Object>(Entry.maps(fm.get("inputs")).stream()
+                .filter(i -> !name.equals(i.get("name"))).toList());
+        inputs.add(input);
+        fm.put("inputs", inputs);
+        if (rework > context.settings().reworkLimit()) {
+            fm.put("blockers", withBlocker(Entry.maps(fm.get("blockers")), "at-task", question));
+        }
     }
 
     /**
@@ -630,25 +725,15 @@ final class Transitions {
                     + "', not approved or changes-requested."));
         }
         long rework = t.counter("rework") + 1;
-        // reopen-to: draft sends the Task back to be detailed again (Drafts and Consult Levels item 6).
-        boolean toDraft = "draft".equals(reopenTo != null ? reopenTo : report.reopenTo());
+        // reopen-to: draft sends the Task back to be detailed again (Drafts and Consult Levels item 6), as a
+        // Preflight with always: true does.
+        boolean toDraft = "draft".equals(reopenTo != null ? reopenTo : report.reopenTo())
+                || Preflight.always(context.tasks().read(t.id()).document().frontmatter());
         String history = "changes requested in " + report.handle() + (toDraft ? "; back to draft" : "");
         return change(t, t.revision(), Operations.REVIEW_SUBMIT, history, f -> {
-            if (toDraft) {
-                TaskStatus.writeDraft(f);
-            } else {
-                TaskStatus.reopen().write(f);
-            }
-            f.put("rework", rework);
+            reopen(f, toDraft, rework, "review", Entry.ordered("name", "review", "id", reportId, "min-status",
+                    "draft"), "Changes were requested " + rework + " times; decide how to go on.");
             f.remove("agent-approval");
-            var inputs = new ArrayList<Object>(Entry.maps(f.get("inputs")).stream()
-                    .filter(i -> !"review".equals(i.get("name"))).toList());
-            inputs.add(Entry.ordered("name", "review", "id", reportId, "min-status", "draft"));
-            f.put("inputs", inputs);
-            if (rework > context.settings().reworkLimit()) {
-                f.put("blockers", withBlocker(Entry.maps(f.get("blockers")), "at-task",
-                        "Changes were requested " + rework + " times; decide how to go on."));
-            }
         });
     }
 
