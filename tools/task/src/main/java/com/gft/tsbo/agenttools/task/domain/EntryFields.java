@@ -12,10 +12,11 @@ public final class EntryFields {
 
     public static final List<String> COMMON = List.of("type", "title", "description", "group", "depends-on");
     public static final List<String> TASK = List.of("role", "template", "review", "display", "labels", "inputs",
-            "outputs", "vars", "render", "delims", "command", "callable", "update", "preflight");
+            "outputs", "vars", "render", "delims", "command", "callable", "update", "preflight", "quality-check");
     public static final List<String> SET = List.of("generator", "format", "separator", "key", "mode", "timeout",
             "vars", "render", "delims");
-    public static final List<String> LOOP = List.of("for-each", "do", "vars", "render", "delims", "preflight");
+    public static final List<String> LOOP = List.of("for-each", "do", "vars", "render", "delims", "preflight",
+            "quality-check");
     public static final List<String> GENERATORS = List.of("command", "task", "template", "list", "outputs-of");
 
     private EntryFields() {
@@ -77,6 +78,9 @@ public final class EntryFields {
             }
             if (step.containsKey(Preflight.FIELD)) {
                 problems.add(where + ": a step takes its Loop's preflight, not one of its own.");
+            }
+            if (step.containsKey(QualityCheck.FIELD)) {
+                problems.add(where + ": a step takes its Loop's quality-check, not one of its own.");
             }
             problems.addAll(check(type, step, where));
         }

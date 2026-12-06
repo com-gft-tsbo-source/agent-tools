@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.task.domain.Items;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
+import com.gft.tsbo.agenttools.task.domain.QualityCheck;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
@@ -415,6 +416,10 @@ final class Iteration {
         boolean prompt = !fields.containsKey("command") && !fields.containsKey("update");
         if (loop.fm().containsKey(Preflight.FIELD) && !Entry.SET.equals(type) && prompt) {
             fields.put(Preflight.FIELD, loop.fm().get(Preflight.FIELD));
+        }
+        // Likewise its Quality-check block, which has no default.
+        if (loop.fm().containsKey(QualityCheck.FIELD) && !Entry.SET.equals(type) && prompt) {
+            fields.put(QualityCheck.FIELD, loop.fm().get(QualityCheck.FIELD));
         }
         fields.put("iteration", Entry.ordered("loop", loop.handle().toString(), "round", (long) roundIndex,
                 "vars", round));

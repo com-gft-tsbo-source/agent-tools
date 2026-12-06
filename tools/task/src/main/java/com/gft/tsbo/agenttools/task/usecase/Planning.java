@@ -20,6 +20,7 @@ import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
+import com.gft.tsbo.agenttools.task.domain.QualityCheck;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
@@ -43,9 +44,10 @@ final class Planning {
 
     /** The fields {@code update} may change; everything else is kept by transitions. */
     private static final List<String> UPDATABLE = List.of("title", "description", "display", "labels", "vars",
-            "depends-on", "awaits", "inputs", "outputs", "group", "role", "template", "review", "preflight");
+            "depends-on", "awaits", "inputs", "outputs", "group", "role", "template", "review", "preflight",
+            "quality-check");
     private static final List<String> OPEN_ONLY = List.of("depends-on", "awaits", "inputs", "outputs", "group",
-            "role", "template", "review", "preflight");
+            "role", "template", "review", "preflight", "quality-check");
     /** The fields an edit keeps apart from the frontmatter: the body's description and the refs. */
     private static final List<String> NOT_IN_FRONTMATTER = List.of("description", "depends-on", "awaits");
     static final String ENABLED = "enabled";
@@ -98,6 +100,10 @@ final class Planning {
             throw new ToolException(Problem.rejected("Only a Task with a prompt or a Loop has a Preflight, not a "
                     + type + "."));
         }
+        if (body.containsKey(QualityCheck.FIELD) && !allowed.contains(QualityCheck.FIELD)) {
+            throw new ToolException(Problem.rejected("Only a Task with a prompt or a Loop has a Quality check, not a "
+                    + type + "."));
+        }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("group", groupKey);
         var defaults = Entry.TASK.equals(type) ? Entry.map(group.fm().get("defaults")) : Map.<String, Object>of();
@@ -114,6 +120,7 @@ final class Planning {
         }
         checkIteration(type, fields);
         preflightOnCreate(type, body, defaults, fields, omit);
+        qualityCheckOnCreate(type, body, defaults, fields);
         var status = TaskStatus.created(draft, Entry.TASK.equals(type) && Preflight.has(type, fields));
         if (status.status() == TaskState.DRAFT) {
             refuseDraft(type, fields);
@@ -163,6 +170,41 @@ final class Planning {
             fields.remove(Preflight.FIELD);
         } else if (Entry.TASK.equals(type)) {
             fields.put(Preflight.FIELD, Preflight.merged(defaults.get(Preflight.FIELD), own));
+        }
+    }
+
+    /**
+     * The Quality-check block of a new Task or Loop: the Task's own fields over a copy of its Group's block. A Command,
+     * callable or Update Task refuses a block of its own (exit 5) and takes none from its Group; the block as merged
+     * needs a {@code template} (exit 5).
+     */
+    private static void qualityCheckOnCreate(String type, Map<String, Object> body, Map<String, Object> defaults,
+            Map<String, Object> fields) {
+        if (!fields.containsKey(QualityCheck.FIELD)) {
+            return;
+        }
+        Object own = body.get(QualityCheck.FIELD);
+        if (own != null && !(own instanceof Map<?, ?>)) {
+            throw new ToolException(Problem.rejected("A quality-check is a block {template, role, always}."));
+        }
+        if (Entry.TASK.equals(type) && !Entry.hasPrompt(type, fields)) {
+            if (own != null) {
+                throw new ToolException(Problem.rejected("Only a Task with a prompt or a Loop has a Quality check, "
+                        + "not a " + (fields.containsKey("update") ? "Update Task." : "Command Task.")));
+            }
+            fields.remove(QualityCheck.FIELD);
+            return;
+        }
+        var block = Preflight.merged(defaults.get(QualityCheck.FIELD), own);
+        requireTemplate(block);
+        fields.put(QualityCheck.FIELD, block);
+    }
+
+    /** A Quality-check block has no default template (exit 5 without one). */
+    private static void requireTemplate(Map<String, Object> block) {
+        if (!QualityCheck.hasTemplate(block)) {
+            throw new ToolException(Problem.rejected("A quality-check block needs a template; there is no "
+                    + "default."));
         }
     }
 
@@ -216,6 +258,10 @@ final class Planning {
         } else if (body.containsKey(Preflight.FIELD) && !(body.get(Preflight.FIELD) instanceof Map<?, ?>)) {
             throw new ToolException(Problem.rejected("Only a human omits a Task's Preflight, with --preflight none."));
         }
+        if (body.get(QualityCheck.FIELD) != null && !(body.get(QualityCheck.FIELD) instanceof Map<?, ?>)) {
+            throw new ToolException(Problem.rejected("A quality-check is a block {template, role, always}, or null "
+                    + "to remove it."));
+        }
         if (body.containsKey("status")) {
             throw ToolException.usage("A Task's status changes only through transitions (start, finish, "
                     + "review submit, blocker add, cancel), not through update.");
@@ -249,6 +295,13 @@ final class Planning {
             throw new ToolException(Problem.rejected("Only a Task with a prompt has a Preflight; " + e.handle()
                     + " has none."));
         }
+        if (body.get(QualityCheck.FIELD) instanceof Map<?, ?> block) {
+            if (!e.hasPrompt()) {
+                throw new ToolException(Problem.rejected("Only a Task with a prompt has a Quality check; "
+                        + e.handle() + " has none."));
+            }
+            requireTemplate(Preflight.merged(e.fm().get(QualityCheck.FIELD), block));
+        }
         if (body.containsKey("outputs") && e.isTask()) {
             var stored = context.tasks().read(e.id()).document();
             var probe = new LinkedHashMap<>(stored.frontmatter());
@@ -270,6 +323,8 @@ final class Planning {
             changes.forEach((key, value) -> {
                 if (key.equals(Preflight.FIELD)) {
                     setPreflight(fm, value);
+                } else if (key.equals(QualityCheck.FIELD)) {
+                    setQualityCheck(fm, value);
                 } else if (!NOT_IN_FRONTMATTER.contains(key)) {
                     fm.put(key, value);
                 }
@@ -304,6 +359,18 @@ final class Planning {
         fm.put(Preflight.FIELD, Preflight.merged(fm.get(Preflight.FIELD), value));
         if (TaskState.OPEN.text().equals(fm.get("status"))) {
             TaskStatus.writeDraft(fm);
+        }
+    }
+
+    /**
+     * A block is merged field by field over the Task's, {@code null} removes it. The Quality check is no precondition:
+     * an open Task stays open.
+     */
+    private static void setQualityCheck(Map<String, Object> fm, Object value) {
+        if (value == null) {
+            fm.remove(QualityCheck.FIELD);
+        } else {
+            fm.put(QualityCheck.FIELD, Preflight.merged(fm.get(QualityCheck.FIELD), value));
         }
     }
 
@@ -594,6 +661,10 @@ final class Planning {
             if (field.equals(Preflight.FIELD) && !(value instanceof Map<?, ?>)) {
                 throw new ToolException(Problem.rejected("No Group omits the Preflight for its Tasks; a default "
                         + "preflight is a block."));
+            }
+            if (field.equals(QualityCheck.FIELD) && !(value instanceof Map<?, ?>)) {
+                throw new ToolException(Problem.rejected("A default quality-check is a block {template, role, "
+                        + "always}."));
             }
             out.put(field, value instanceof String text && declared.type() != null
                     ? typed(field, declared.type(), text) : value);

@@ -6,9 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Preflight block {@code {template, role, approve}} of a Task or Loop (Preflight and Quality check item 2, The
- * Preflight in P3 item 2). The file keeps what was set; a field left out is read over the
- * built-in values.
+ * The Preflight block {@code {template, role, approve, always}} of a Task or Loop (Preflight and Quality check item
+ * 2, The Preflight in P3 item 2). The file keeps what was set; a field left out is read over the built-in values.
  */
 public final class Preflight {
 
@@ -71,7 +70,10 @@ public final class Preflight {
         return has(String.valueOf(fm.get("type")), fm);
     }
 
-    /** The block's fields over the built-in values: {@code template} preflight-task, {@code role} the Task's own. */
+    /**
+     * The block's fields over the built-in values: {@code template} preflight-task, {@code role} the Task's own,
+     * {@code approve} human, {@code always} false.
+     */
     public static Map<String, Object> resolved(Map<String, Object> fm) {
         var block = Entry.map(fm.get(FIELD));
         var out = new LinkedHashMap<String, Object>();
@@ -81,6 +83,7 @@ public final class Preflight {
             out.put("role", role);
         }
         out.put("approve", block.getOrDefault("approve", HUMAN));
+        out.put("always", block.getOrDefault("always", false));
         return out;
     }
 

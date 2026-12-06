@@ -19,7 +19,11 @@
     },
     "preflight": {
       "$ref": "#/$defs/preflight",
-      "description": "The Preflight block as set on create (the Task's own fields over a copy of its Group's or its Loop's block), read field by field over template preflight-task, the Task's role and approve human; none only where a human omitted it. A Task with a block is created as draft; Command, Update and callable Tasks have none."
+      "description": "The Preflight block as set on create (the Task's own fields over a copy of its Group's or its Loop's block), read field by field over template preflight-task, the Task's role, approve human and always false; none only where a human omitted it. A Task with a block is created as draft; Command, Update and callable Tasks have none."
+    },
+    "quality-check": {
+      "$ref": "#/$defs/quality-check",
+      "description": "The Quality-check block as set on create (the Task's own fields over a copy of its Group's or its Loop's block), read field by field over the Task's role and always false; it needs a template. Changed by update only while open or a draft, removed with null. Command, Update and callable Tasks have none."
     },
     "preflight-pin": {
       "type": "object",

@@ -96,7 +96,7 @@ class PreflightCliTest {
             assertEquals("draft", task.get("status"));
             assertEquals("preflight", task.get("stage"));
             assertEquals("ready", task.get("state"));
-            assertEquals(Map.of("template", "preflight-task", "role", "coder", "approve", "human"),
+            assertEquals(Map.of("template", "preflight-task", "role", "coder", "approve", "human", "always", false),
                     task.get("preflight"));
             assertTrue(file("T-0001").contains("preflight: {}"), file("T-0001"));
         }
@@ -106,7 +106,7 @@ class PreflightCliTest {
             var task = json("create", "--title", "Build");
             assertEquals("draft", task.get("status"));
             assertEquals("preflight", task.get("stage"));
-            assertEquals(Map.of("template", "preflight-task", "approve", "human"), task.get("preflight"));
+            assertEquals(Map.of("template", "preflight-task", "approve", "human", "always", false), task.get("preflight"));
             assertFalse(file("T-0001").contains("preflight:"), file("T-0001"));
         }
 
@@ -125,11 +125,11 @@ class PreflightCliTest {
             var task = json("create", "--body", "{\"title\": \"Build\", \"group\": \"g\", \"role\": \"coder\", "
                     + "\"preflight\": {\"role\": \"analyst\"}}");
             assertEquals("draft", task.get("status"));
-            assertEquals(Map.of("template", "preflight-task", "role", "analyst", "approve", "agent"),
+            assertEquals(Map.of("template", "preflight-task", "role", "analyst", "approve", "agent", "always", false),
                     task.get("preflight"));
             var fromGroup = json("create", "--body", "{\"title\": \"Ship\", \"group\": \"g\", \"role\": \"coder\"}");
             assertEquals("draft", fromGroup.get("status"));
-            assertEquals(Map.of("template", "preflight-task", "role", "meta", "approve", "agent"),
+            assertEquals(Map.of("template", "preflight-task", "role", "meta", "approve", "agent", "always", false),
                     fromGroup.get("preflight"));
             assertTrue(file("T-0002").contains("approve: agent"), file("T-0002"));
         }
@@ -156,7 +156,7 @@ class PreflightCliTest {
 
         @Test
         void anUnknownFieldOfTheBlockIsAUsageError() {
-            refused(2, "create", "--body", "{\"title\": \"Build\", \"preflight\": {\"always\": true}}");
+            refused(2, "create", "--body", "{\"title\": \"Build\", \"preflight\": {\"bogus\": true}}");
         }
 
         @Test
@@ -169,7 +169,7 @@ class PreflightCliTest {
             var instance = json("show", "T-0001");
             assertEquals("draft", instance.get("status"));
             assertEquals("preflight", instance.get("stage"));
-            assertEquals(Map.of("template", "preflight-task", "role", "coder", "approve", "agent"),
+            assertEquals(Map.of("template", "preflight-task", "role", "coder", "approve", "agent", "always", false),
                     instance.get("preflight"));
         }
 
@@ -212,7 +212,7 @@ class PreflightCliTest {
             ok("create", "--title", "Build");
             asAgent();
             refused(5, "update", "T-0001", "--revision", "1", "--preflight", "none");
-            assertEquals(Map.of("template", "preflight-task", "approve", "human"),
+            assertEquals(Map.of("template", "preflight-task", "approve", "human", "always", false),
                     json("show", "T-0001").get("preflight"));
         }
 
@@ -230,7 +230,7 @@ class PreflightCliTest {
         void updateMergesTheBlockFieldByField() {
             ok("create", "--body", "{\"title\": \"Build\", \"preflight\": {\"approve\": \"agent\"}}");
             var task = json("update", "T-0001", "--revision", "1", "--body", "{\"preflight\": {\"role\": \"meta\"}}");
-            assertEquals(Map.of("template", "preflight-task", "role", "meta", "approve", "agent"),
+            assertEquals(Map.of("template", "preflight-task", "role", "meta", "approve", "agent", "always", false),
                     task.get("preflight"));
         }
 
