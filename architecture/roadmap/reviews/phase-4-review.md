@@ -60,28 +60,28 @@ The open tickets on the Map, besides 0140 and 0141, have a phase: [A Finding Exe
 ## Findings
 
 1. **PLAN-0002 was never approved.** Source: Done when 1. T-0087 is `done` (REVIEW-0085), but its output, the Plan, is still in `review`, and PLAN-0001 is still the approved one. Proposed: **fix in P4**: the human runs `at-doc approve PLAN-0002 --revision 3` before T-0098 closes the phase. No Task is needed. Reason: Done when 1 asks for an approved successor. Approving is the human's step, and T-0087's summary names the command.
-   Decision: PLAN-0002 has been approved.
+   Decision: fix in P4, done by the human (`at-doc approve PLAN-0002`, PLAN-0001 `superseded`).
 2. **README's Tools table lacks the P4 commands of `task`, `doc`, `review` and `roadmap`.** Source: Done when 11, Drift rows 1–2. Proposed: **fix in P4**, in a docs Task before T-0098 (with findings 4 and 5). Reason: Done when 11 names the table, and every row but `template` misses a flag P4 added.
-   Decision: Proposal accepted.
+   Decision: fix in P4, done in T-0098 (folded in at its Preflight).
 3. **A Task's own Run changing an input Document still makes its Pin stale.** Source: Done when 5, Drift row 4. Proposed: **defer**: put [TICKET-0141](../../../roadmap/ticket/TICKET-0141-a-run-on-at-doc-writes.md) into a later phase file. P5 (Stages and Dialogues, the next `at-task` phase) or P6 (where `prompt-runner` writes Run records) both fit, and the human picks. Record in the Status line that Done when 5 holds for tickets. Reason: it needs `--run` on `at-doc`'s writes and a History check of Documents, which is a decision beyond 0137, and the ticket is open. It costs one extra Preflight Run only when a Task changes its own input Document.
-   Decision: Proposal accepted.
+   Decision: defer to P6 ([its phase file](../phase-6-the-new-tools.md)), through [A Run on at-doc writes](../../../roadmap/ticket/TICKET-0141-a-run-on-at-doc-writes.md).
 4. **`CONTEXT.md`'s Preflight Pin entry predates 0134 and 0137.** Source: Done when 11, Drift row 5. Proposed: **fix in P4**, in the same docs Task: name the Detail tickets that name the Task, and the exception for the Task's own Runs. Optionally say in **Lease** that tickets carry Leases too (Drift row 6). Reason: Agents read `CONTEXT.md` as the vocabulary, and the Pin is what sends them back to a Preflight.
-   Decision: Proposal accepted.
+   Decision: fix in P4, done in T-0098, Lease included.
 5. **`tools/CLAUDE.md` does not name the new parts of `doc` and `common`.** Source: Drift row 7. Proposed: **fix in P4**, in the same docs Task: `Items`, `SourcesSection`, the `StorePolicy` body hook and `x-required-from`. Reason: `tools/CLAUDE.md` is the module map every coder reads first, and T-0090 and T-0096 added their parts to it.
-   Decision: Proposal accepted.
+   Decision: fix in P4, done in T-0098.
 6. **TICKET-0140 (angle brackets as HTML entities in JSON output) and TICKET-0141 belong to no phase.** Source: Drift row 13. Proposed: **fix in P4**, in T-0098: name both in a later phase file, as [Closing P2](../../../roadmap/ticket/TICKET-0073-closing-p2.md) decides. 0141 goes as finding 3 says. 0140 is an `errand` on every Tool's JSON output, so P5, the next Tools phase, is the suggestion. Reason: open tickets must not fall between phases.
-   Decision: Proposal accepted.
+   Decision: fix in P4, done in T-0098: TICKET-0140 to [P5](../phase-5-stages-and-dialogues.md), TICKET-0141 to [P6](../phase-6-the-new-tools.md).
 7. **`next` names a glob wait by its glob, not by the input's name as Done when 3 says.** Source: Done when 3, Drift row 3. Proposed: **accept**. Reason: decided with the human in T-0089's Preflight to match `start` and `show`. The glob is what the human recognises in the Task file.
-   Decision: Proposal accepted.
+   Decision: accept.
 8. **`tools/CLAUDE.md` links nine Detail tickets.** Source: Done when 7, Drift row 8. Proposed: **accept**. Reason: 0138 item 6 covers help texts and javadoc, which ship with the Tools. `tools/CLAUDE.md` is this repository's development guide, where Detailing tickets are meaningful.
-   Decision: Proposal accepted.
+   Decision: accept.
 9. **The later-Group check on create and update looks only at Tasks' `depends-on`.** Source: Done when 8, Drift row 11. Proposed: **accept**. Reason: `lint` warns for Sets and Loops as 0094 decides, and the create-time check predates P4. A ticket can take it up if Sets and Loops with dependencies across Groups ever appear.
-   Decision: Proposal accepted.
+   Decision: accept.
 10. **`at-doc item` works on lists of objects only.** Source: Done when 9, Drift row 10. Proposed: **accept**. Reason: every list field `at-doc` writes today that needs it (`sources`) holds objects. The restriction is approved in REVIEW-0093 and refused with exit 5, not silently.
-    Decision: Proposal accepted.
+    Decision: accept.
 11. **Five redirect stubs where TICKET-0139 item 4 names two.** Source: Drift row 9. Proposed: **accept**. Reason: the three extra stubs keep the links from T-0029 and PLAN-0001 working. They are harmless and say where each phase went.
-    Decision: Proposal accepted.
+    Decision: accept.
 12. **A withdrawn Detail ticket sends its Task to one more Preflight**, contrary to T-0091's description. Source: Drift row 12. Proposed: **accept**. Reason: `withdraw` is a content change, the test pins the behaviour, and it was approved in REVIEW-0089. One extra Preflight is the safe side.
-    Decision: Proposal accepted.
+    Decision: accept.
 13. **`CLAUDE.md`'s environment section is Windows-only while the repository is also worked on Linux.** Source: Drift row 14. Proposed: **accept** for P4, and the human decides whether to scope the section by machine. Reason: it is not P4 drift, and the Windows instructions may still be right on that machine. On Linux they mislead only the git and `gh` steps.
-    Decision: Proposal accepted.
+    Decision: accept.
