@@ -42,12 +42,14 @@ public final class PlannedOrder {
     }
 
     /**
-     * Done for depending on it: a Task or Set that is {@code done}; a Loop once expanded with every instance done
-     * or cancelled (recursively for nested Loops).
+     * Done for depending on it: a Task or Set that is {@code done}, also while a Quality check a human asked for runs
+     * on a done Task, so its dependants do not wait again (Stages and Dialogues in the one value item 4); a Loop once
+     * expanded with every instance done or cancelled (recursively for nested Loops).
      */
     public boolean isDone(Entry entry) {
         if (!entry.isLoop()) {
-            return entry.state() == TaskState.DONE;
+            return entry.state() == TaskState.DONE
+                    || entry.isTask() && entry.taskStatus().checkReturn() == TaskState.DONE;
         }
         return entry.state() != TaskState.OPEN && instancesOf(entry).stream()
                 .allMatch(i -> i.state() == TaskState.CANCELLED || isDone(i));

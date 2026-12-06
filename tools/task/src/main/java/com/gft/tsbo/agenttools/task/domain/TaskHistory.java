@@ -94,6 +94,15 @@ public final class TaskHistory {
         return Optional.ofNullable(start);
     }
 
+    /**
+     * Whether the Task's last change of status is a successful {@code finish}: its last Execute succeeded and nothing
+     * came since, no rework, no Failed Run, no new start.
+     */
+    public static boolean lastChangeFinished(String body) {
+        var changes = History.changes(body);
+        return !changes.isEmpty() && isFinish(changes.get(changes.size() - 1));
+    }
+
     /** Whether a {@code finish} of the Task ever succeeded, to done or into review. */
     public static boolean finishedOnce(String body) {
         return History.changes(body).stream().anyMatch(TaskHistory::isFinish);

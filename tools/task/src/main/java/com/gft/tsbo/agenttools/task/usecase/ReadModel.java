@@ -56,6 +56,12 @@ final class ReadModel {
         this.readiness = readiness;
     }
 
+    /** The status a running manual Quality check returns to, as the one value reads it. */
+    private static Optional<String> checkReturn(Entry e) {
+        return e.isTask() ? Optional.ofNullable(e.taskStatus().checkReturn()).map(TaskState::text)
+                : Optional.empty();
+    }
+
     Map<String, Object> summary(Entry e, Map<String, Entry> byId, PlannedOrder order) {
         var view = new LinkedHashMap<String, Object>();
         view.put("handle", e.handle().toString());
@@ -69,6 +75,7 @@ final class ReadModel {
             displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
             e.stage().ifPresent(s -> view.put(TaskStatus.FIELD, s));
+            checkReturn(e).ifPresent(r -> view.put(TaskStatus.CHECK_RETURN, r));
             Object preflight = Preflight.shown(e.index().type(), e.fm());
             if (preflight != null) {
                 view.put(Preflight.FIELD, preflight);
@@ -108,7 +115,8 @@ final class ReadModel {
         if (!e.openBlockers().isEmpty()) {
             return "blocked";
         }
-        if (!e.readyStatus()) {
+        // A pending manual Quality check keeps the state of its status (done · quality-check).
+        if (!e.readyStatus() || e.pendingManualCheck()) {
             return order.derivedStatus(e);
         }
         if (order.group(e.group()).map(Entry::disabled).orElse(false)) {
@@ -268,6 +276,8 @@ final class ReadModel {
         var fm = new LinkedHashMap<>(e.fm());
         fm.remove(TaskStatus.FIELD);
         e.stage().ifPresent(s -> fm.put(TaskStatus.FIELD, s));
+        fm.remove(TaskStatus.CHECK_RETURN);
+        checkReturn(e).ifPresent(r -> fm.put(TaskStatus.CHECK_RETURN, r));
         return fm;
     }
 

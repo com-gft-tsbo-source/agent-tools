@@ -25,6 +25,7 @@ public final class Operations {
     public static final Operation REDO = Operation.lifecycle("redo");
     public static final Operation APPROVE = Operation.lifecycle("approve");
     public static final Operation PREFLIGHT = Operation.lifecycle("preflight");
+    public static final Operation QUALITY_CHECK = Operation.lifecycle("quality-check");
     public static final Operation REFINE = Operation.content("refine");
     /** An open Task whose Preflight Pin went stale, back in draft. */
     public static final Operation STALE = Operation.lifecycle("stale");

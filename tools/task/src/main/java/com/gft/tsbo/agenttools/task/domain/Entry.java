@@ -127,10 +127,18 @@ public record Entry(DocumentIndex.Entry index) {
 
     /**
      * The statuses a Task is Ready from: {@code open}, and {@code draft} with a Preflight, which is handed out for its
-     * Preflight Run under the rules of an open Task (Drafts and Consult Levels item 2, Detailing T-0069 item 1).
+     * Preflight Run under the rules of an open Task (Drafts and Consult Levels item 2, Detailing T-0069 item 1), and
+     * {@code in-review} or {@code done} with a manual Quality check pending (Stages and Dialogues in the one value
+     * item 4).
      */
     public boolean readyStatus() {
-        return state() == TaskState.OPEN || state() == TaskState.DRAFT && hasPreflight();
+        return state() == TaskState.OPEN || state() == TaskState.DRAFT && hasPreflight() || pendingManualCheck();
+    }
+
+    /** Whether a Quality check a human asked for waits on an {@code in-review} or {@code done} Task. */
+    public boolean pendingManualCheck() {
+        return isTask() && (state() == TaskState.IN_REVIEW || state() == TaskState.DONE)
+                && taskStatus().isQualityCheck();
     }
 
     /** Document IDs (or hand-written Handles) of the Tasks this one depends on. */

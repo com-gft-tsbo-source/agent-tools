@@ -106,6 +106,7 @@ final class Redo {
         if (!t.hasPreflight()) {
             throw new ToolException(Problem.rejected(t.handle() + " has no Preflight."));
         }
+        Transitions.refusePendingCheck(t);
         if (t.state() != TaskState.OPEN && t.state() != TaskState.DONE) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status()
                     + "; preflight takes an open or done Task."));
