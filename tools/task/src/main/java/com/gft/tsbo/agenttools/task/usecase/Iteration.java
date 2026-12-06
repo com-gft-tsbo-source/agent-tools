@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
+import com.gft.tsbo.agenttools.task.domain.Consult;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.Items;
@@ -420,6 +421,10 @@ final class Iteration {
         // Likewise its Quality-check block, which has no default.
         if (loop.fm().containsKey(QualityCheck.FIELD) && !Entry.SET.equals(type) && prompt) {
             fields.put(QualityCheck.FIELD, loop.fm().get(QualityCheck.FIELD));
+        }
+        // And its Consult Levels.
+        if (loop.fm().containsKey(Consult.FIELD) && !Entry.SET.equals(type) && prompt) {
+            fields.put(Consult.FIELD, loop.fm().get(Consult.FIELD));
         }
         fields.put("iteration", Entry.ordered("loop", loop.handle().toString(), "round", (long) roundIndex,
                 "vars", round));

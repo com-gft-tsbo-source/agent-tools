@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
+import com.gft.tsbo.agenttools.task.domain.Consult;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,7 +20,8 @@ import java.util.function.Supplier;
  * <ol>
  *   <li>{@code vars}: Workspace config → Transformation Brief → Group {@code vars} → Task {@code vars}; each value
  *       sees the lower layers and the values above it in its own layer;</li>
- *   <li>{@code display}, {@code review}, {@code template}, {@code labels}, {@code inputs}, {@code outputs};</li>
+ *   <li>{@code display}, {@code review}, {@code template}, {@code labels}, {@code inputs}, {@code outputs}, and of
+ *       {@code consult} only the {@code when} sentences;</li>
  *   <li>the body (without its History), which also sees {@code task.display} and {@code inputs.*}.</li>
  * </ol>
  * Structural fields ({@code title}, {@code group}, {@code role}, {@code status}, …) are never rendered.
@@ -40,7 +42,8 @@ public final class RenderTask {
     }
 
     /**
-     * @param fields  the rendered {@link #RENDERED} fields that are set
+     * @param fields  the rendered {@link #RENDERED} fields that are set, and {@code consult} with its {@code when}
+     *                rendered
      * @param sources where each top-level {@code vars} key came from, e.g. {@code group orders}
      */
     public record Rendered(Map<String, Object> fields, String description, Map<String, Object> vars,
@@ -95,6 +98,10 @@ public final class RenderTask {
                 fields.put(field, render ? renderTree(task.get(field), data, delims, where + " " + field)
                         : task.get(field));
             }
+        }
+        if (task.get(Consult.FIELD) instanceof Map<?, ?> consult) {
+            fields.put(Consult.FIELD, render ? Consult.withWhen(consult, (stage, when) -> renderTree(when, data,
+                    delims, where + " consult." + stage + ".when")) : consult);
         }
         if (fields.get("review") instanceof String review && !REVIEWS.contains(review)) {
             throw new RenderException(where + " review rendered to '" + review + "'; it must be one of " + REVIEWS

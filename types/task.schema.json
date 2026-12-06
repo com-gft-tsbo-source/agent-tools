@@ -30,6 +30,10 @@
       "$ref": "#/$defs/quality-check",
       "description": "The Quality-check block as set on create (the Task's own fields over a copy of its Group's or its Loop's block), read field by field over the Task's role and always false; it needs a template. Changed by update only while open or a draft, removed with null. Command, Update and callable Tasks have none."
     },
+    "consult": {
+      "$ref": "#/$defs/consult",
+      "description": "The Consult Levels as set on create (the Task's own Stages and fields over a copy of its Group's or its Loop's block), read over tentative for the Preflight and forbidden for Execute. Changed by update only while open or a draft, removed with null; never by refine. Command, Update and callable Tasks have none."
+    },
     "preflight-pin": {
       "type": "object",
       "description": "Tool field, written by the finish of a Preflight Run: what the Preflight checked. next and start send an open Task back to draft for a new Preflight when it is stale: a precondition line of the Task's History since revision, a content change of a pinned Document or ticket, a new or vanished glob match.",

@@ -14,6 +14,7 @@ import com.gft.tsbo.agenttools.common.domain.template.PromptTemplate;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
+import com.gft.tsbo.agenttools.task.domain.Consult;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.Operations;
@@ -45,9 +46,9 @@ final class Planning {
     /** The fields {@code update} may change; everything else is kept by transitions. */
     private static final List<String> UPDATABLE = List.of("title", "description", "display", "labels", "vars",
             "depends-on", "awaits", "inputs", "outputs", "group", "role", "template", "review", "preflight",
-            "quality-check");
+            "quality-check", "consult");
     private static final List<String> OPEN_ONLY = List.of("depends-on", "awaits", "inputs", "outputs", "group",
-            "role", "template", "review", "preflight", "quality-check");
+            "role", "template", "review", "preflight", "quality-check", "consult");
     /** The fields an edit keeps apart from the frontmatter: the body's description and the refs. */
     private static final List<String> NOT_IN_FRONTMATTER = List.of("description", "depends-on", "awaits");
     static final String ENABLED = "enabled";
@@ -104,6 +105,10 @@ final class Planning {
             throw new ToolException(Problem.rejected("Only a Task with a prompt or a Loop has a Quality check, not a "
                     + type + "."));
         }
+        if (body.containsKey(Consult.FIELD) && !allowed.contains(Consult.FIELD)) {
+            throw new ToolException(Problem.rejected("Only a Task with a prompt or a Loop has Consult Levels, not a "
+                    + type + "."));
+        }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("group", groupKey);
         var defaults = Entry.TASK.equals(type) ? Entry.map(group.fm().get("defaults")) : Map.<String, Object>of();
@@ -121,6 +126,7 @@ final class Planning {
         checkIteration(type, fields);
         preflightOnCreate(type, body, defaults, fields, omit);
         qualityCheckOnCreate(type, body, defaults, fields);
+        consultOnCreate(type, body, defaults, fields);
         var status = TaskStatus.created(draft, Entry.TASK.equals(type) && Preflight.has(type, fields));
         if (status.status() == TaskState.DRAFT) {
             refuseDraft(type, fields);
@@ -200,6 +206,39 @@ final class Planning {
         fields.put(QualityCheck.FIELD, block);
     }
 
+    /**
+     * The Consult Levels of a new Task or Loop: the Task's own Stages and fields over a copy of its Group's block. A
+     * Command, callable or Update Task refuses a block of its own (exit 5) and takes none from its Group.
+     */
+    private static void consultOnCreate(String type, Map<String, Object> body, Map<String, Object> defaults,
+            Map<String, Object> fields) {
+        if (!fields.containsKey(Consult.FIELD)) {
+            return;
+        }
+        Object own = body.get(Consult.FIELD);
+        if (own != null) {
+            refuseConsult(own);
+        }
+        if (Entry.TASK.equals(type) && !Entry.hasPrompt(type, fields)) {
+            if (own != null) {
+                throw new ToolException(Problem.rejected("Only a Task with a prompt or a Loop has Consult Levels, "
+                        + "not a " + (fields.containsKey("update") ? "Update Task." : "Command Task.")));
+            }
+            fields.remove(Consult.FIELD);
+            return;
+        }
+        var block = Consult.merged(defaults.get(Consult.FIELD), own);
+        refuseConsult(block);
+        fields.put(Consult.FIELD, block);
+    }
+
+    /** A {@code consult} that is no block, names another Stage or field, or an unknown level (exit 5). */
+    private static void refuseConsult(Object block) {
+        Consult.problem(block).ifPresent(p -> {
+            throw new ToolException(Problem.rejected(p));
+        });
+    }
+
     /** A Quality-check block has no default template (exit 5 without one). */
     private static void requireTemplate(Map<String, Object> block) {
         if (!QualityCheck.hasTemplate(block)) {
@@ -262,6 +301,9 @@ final class Planning {
             throw new ToolException(Problem.rejected("A quality-check is a block {template, role, always}, or null "
                     + "to remove it."));
         }
+        if (body.get(Consult.FIELD) != null) {
+            refuseConsult(body.get(Consult.FIELD));
+        }
         if (body.containsKey("status")) {
             throw ToolException.usage("A Task's status changes only through transitions (start, finish, "
                     + "review submit, blocker add, cancel), not through update.");
@@ -302,6 +344,10 @@ final class Planning {
             }
             requireTemplate(Preflight.merged(e.fm().get(QualityCheck.FIELD), block));
         }
+        if (body.containsKey(Consult.FIELD) && !e.hasPrompt()) {
+            throw new ToolException(Problem.rejected("Only a Task with a prompt has Consult Levels; " + e.handle()
+                    + " has none."));
+        }
         if (body.containsKey("outputs") && e.isTask()) {
             var stored = context.tasks().read(e.id()).document();
             var probe = new LinkedHashMap<>(stored.frontmatter());
@@ -325,6 +371,8 @@ final class Planning {
                     setPreflight(fm, value);
                 } else if (key.equals(QualityCheck.FIELD)) {
                     setQualityCheck(fm, value);
+                } else if (key.equals(Consult.FIELD)) {
+                    setConsult(fm, value);
                 } else if (!NOT_IN_FRONTMATTER.contains(key)) {
                     fm.put(key, value);
                 }
@@ -374,6 +422,18 @@ final class Planning {
         }
     }
 
+    /**
+     * Stages and fields are merged over the Task's, {@code null} removes its own so the built-in values apply. The
+     * Consult Levels are no precondition: an open Task stays open.
+     */
+    private static void setConsult(Map<String, Object> fm, Object value) {
+        if (value == null) {
+            fm.remove(Consult.FIELD);
+        } else {
+            fm.put(Consult.FIELD, Consult.merged(fm.get(Consult.FIELD), value));
+        }
+    }
+
     /** The fields {@code refine} changes (Preflight and Quality check item 4). */
     private static final List<String> REFINABLE = List.of("description", "inputs", "outputs", "awaits", "vars");
 
@@ -382,6 +442,10 @@ final class Planning {
      * {@code awaits} and {@code vars}, only during its Preflight Run; a refine that changes nothing writes nothing.
      */
     Map<String, Object> refine(String ref, long revision, Map<String, Object> request, InputFlags inputs) {
+        if (request.containsKey(Consult.FIELD)) {
+            throw new ToolException(Problem.rejected("refine does not change the Consult Levels: how much a Task "
+                    + "may hand back is the human's decision."));
+        }
         var foreign = request.keySet().stream().filter(k -> !REFINABLE.contains(k)).toList();
         if (!foreign.isEmpty()) {
             throw ToolException.usage("refine changes only " + REFINABLE + ", not " + foreign + ".");
@@ -665,6 +729,9 @@ final class Planning {
             if (field.equals(QualityCheck.FIELD) && !(value instanceof Map<?, ?>)) {
                 throw new ToolException(Problem.rejected("A default quality-check is a block {template, role, "
                         + "always}."));
+            }
+            if (field.equals(Consult.FIELD)) {
+                refuseConsult(value);
             }
             out.put(field, value instanceof String text && declared.type() != null
                     ? typed(field, declared.type(), text) : value);

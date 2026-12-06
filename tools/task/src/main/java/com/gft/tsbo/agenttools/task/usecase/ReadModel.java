@@ -28,6 +28,7 @@ import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Execute;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
+import com.gft.tsbo.agenttools.task.domain.Consult;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
@@ -157,6 +158,10 @@ final class ReadModel {
                 Object qualityCheck = QualityCheck.shown(e.index().type(), fm);
                 if (qualityCheck != null) {
                     view.put(QualityCheck.FIELD, qualityCheck);
+                }
+                Object consult = Consult.shown(e.index().type(), fm, rendered.fields().get(Consult.FIELD));
+                if (consult != null) {
+                    view.put(Consult.FIELD, consult);
                 }
                 view.put("vars", rendered.vars());
                 view.put("description", rendered.description());
@@ -571,6 +576,10 @@ final class ReadModel {
         }
         if (QualityCheck.has(t.index().type(), fm)) {
             task.put(QualityCheck.FIELD, QualityCheck.resolved(fm));
+        }
+        task.remove(Consult.FIELD);
+        if (t.hasPrompt()) {
+            task.put(Consult.FIELD, Consult.resolved(rendered.fields().get(Consult.FIELD)));
         }
         var group = order.group(t.group());
         var data = new LinkedHashMap<String, Object>();

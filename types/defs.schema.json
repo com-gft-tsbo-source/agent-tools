@@ -36,6 +36,24 @@
         "role": {"type": "string", "enum": ["analyst", "author", "coder", "reviewer", "meta"], "description": "The role of the Quality-check Run; the Task's own by default."},
         "always": {"type": "boolean", "description": "true: the Quality check follows every Execute, rework included; false: only the first. false by default."}
       }
+    },
+    "consult-stage": {
+      "description": "The Consult Level of one Stage and the conditions under which tentative allows a Dialogue.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {"type": "string", "enum": ["forbidden", "tentative", "allowed", "required"], "description": "forbidden: no Dialogue; tentative: a Dialogue when a condition applies (the grilling test, an entry of when, an explicit mention in the Prompt); allowed: whenever the Agent sees a need; required: the Stage cannot end successfully without one."},
+        "when": {"type": "array", "items": {"type": "string"}, "description": "Sentences naming when a Dialogue is called for, rendered like other Task fields."}
+      }
+    },
+    "consult": {
+      "description": "The Consult Levels of a Task with a prompt (Drafts and Consult Levels): how freely an Agent may start a Dialogue in each Stage. The Quality check has none. A Stage or field left out is tentative for the Preflight and forbidden for Execute, with no when.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preflight": {"$ref": "#/$defs/consult-stage"},
+        "execute": {"$ref": "#/$defs/consult-stage"}
+      }
     }
   }
 }

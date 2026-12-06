@@ -168,7 +168,7 @@ A planned exchange with the human over one or more rounds, asked for by an Agent
 _Avoid_: Blocker, Q&A, chat
 
 **Consult Level**:
-How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`.
+How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`. Set per Stage in a Task's `consult` field, on the Task, its Group's `defaults` or its Loop, with `when` listing the conditions for `tentative`; `tentative` for the Preflight and `forbidden` for Execute by default. `refine` cannot change it: how much a Task may hand back is the human's decision.
 _Avoid_: HITL mode, autonomy level
 
 **Detailing**:
