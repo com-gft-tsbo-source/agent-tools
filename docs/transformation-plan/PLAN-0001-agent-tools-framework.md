@@ -3,17 +3,20 @@ id: PLAN-01M7WAYG70TPV492HHEM4C59AX
 handle: PLAN-0001
 type: transformation-plan
 title: agent-tools framework
-status: approved
-revision: 4
+status: superseded
+revision: 5
+content-revision: 5
 created: 2026-11-20T11:19:57.434724300Z
-updated: 2026-11-20T11:33:20.236116800Z
+updated: 2026-12-06T19:53:15.648535515Z
 author: agent:author
 refs:
-  - id: T-0009
+  - id: T-01M75EDDVPNZGVNP1MXTK3N7AG
     rel: derives-from
+    handle: T-0009
   - id: BRIEF-01M7TEXK78576S0SYSPDD14AAH
     rel: depends-on
     name: brief
+    handle: BRIEF-0001
 submitted:
   by: agent:author
   at: 2026-11-20T11:20:36.471982800Z
@@ -22,6 +25,11 @@ approved:
   by: human:tsbo
   at: 2026-11-20T11:33:20.236116800Z
   revision: 4
+superseded:
+  by: human:brunko
+  at: 2026-12-06T19:53:15.648236200Z
+  revision: 5
+  successor: PLAN-01M907TJDXFAB382AHFJ4BFS91
 ---
 
 ## Purpose
