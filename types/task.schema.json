@@ -15,7 +15,12 @@
     "stage": {
       "type": "string",
       "enum": ["preflight", "execute", "quality-check"],
-      "description": "The Stage of a running Task, stored while in-progress (execute without one), and quality-check on an open Task whose Quality check is pending. Every other status implies its Stage and stores none: a draft is the Preflight when the Task has one, otherwise none; open without one is Execute; awaiting-approval, in-review, done and cancelled have none. show, JSON, Filter Expressions and Print Templates give the Stage so derived; the next write removes a stored one the status implies or adds a missing one."
+      "description": "The Stage of a running Task, stored while in-progress (execute without one), and quality-check on an open, in-review or done Task whose Quality check is pending (on in-review and done one a human asked for with quality-check). Every other status implies its Stage and stores none: a draft is the Preflight when the Task has one, otherwise none; open without one is Execute; awaiting-approval, in-review, done and cancelled have none. show, JSON, Filter Expressions and Print Templates give the Stage so derived; the next write removes a stored one the status implies or adds a missing one."
+    },
+    "check-return": {
+      "type": "string",
+      "enum": ["in-review", "done"],
+      "description": "Stored only while a Quality check a human asked for on an in-review or done Task runs (in-progress, stage quality-check): the status it came from, which notes return it to. Written only with the status and stage; the next write removes one stored elsewhere."
     },
     "preflight": {
       "$ref": "#/$defs/preflight",

@@ -405,8 +405,10 @@ final class Transitions {
         boolean review = !"none".equals(rendered.review());
         var pin = pins.advanced(t);
         String finished = "finished the Quality check" + (summary == null ? "" : ": " + summary);
+        var returnsTo = t.taskStatus().checkReturn();
         if (withErrors.isEmpty()) {
-            return change(t, t.revision(), Operations.FINISH, finished + (review ? "; waiting for review" : ""),
+            String next = returnsTo != null ? "; back to " + returnsTo.text() : review ? "; waiting for review" : "";
+            return change(t, t.revision(), Operations.FINISH, finished + next,
                     fm -> {
                         TaskStatus.move(fm, s -> s.passQualityCheck(review));
                         fm.put("attempts", 0L);
@@ -653,6 +655,7 @@ final class Transitions {
     Map<String, Object> requestReview(String ref, long revision, String review, String reason) {
         var t = context.task(ref);
         Revisions.require(t.handle(), t.revision(), revision);
+        refusePendingCheck(t);
         boolean done = t.state() == TaskState.DONE;
         boolean failed = t.state() == TaskState.OPEN
                 && TaskHistory.lastRunFailed(context.tasks().read(t.id()).document().body());
@@ -681,6 +684,7 @@ final class Transitions {
         if (t.state() != TaskState.IN_REVIEW) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-review."));
         }
+        refusePendingCheck(t);
         var report = context.documents().find(reportRef).orElseThrow(() -> new ToolException(
                 Problem.notFound("No Review Report " + reportRef + ".")));
         if (!"review-report".equals(report.type())) {
@@ -735,6 +739,48 @@ final class Transitions {
                     "draft"), "Changes were requested " + rework + " times; decide how to go on.");
             f.remove("agent-approval");
         });
+    }
+
+    /**
+     * The human's {@code quality-check} (Preflight and Quality check item 7, Stages and Dialogues in the one value
+     * item 4), for a Task with a Quality-check block: on {@code open} after a successful Execute with nothing since it
+     * makes the Quality check due; on {@code in-review} and {@code done} it keeps the status and stores the Stage, so
+     * dependants do not wait again, and {@code start} keeps the status in {@code check-return}. An Agent is refused.
+     */
+    Map<String, Object> requestQualityCheck(String ref, long revision, String reason, boolean asAgent) {
+        if (asAgent) {
+            throw new ToolException(Problem.rejected("Only a human asks for a Quality check (quality-check)."));
+        }
+        var t = context.task(ref);
+        Revisions.require(t.handle(), t.revision(), revision);
+        if (!QualityCheck.has(t.index().type(), t.fm())) {
+            throw new ToolException(Problem.rejected(t.handle() + " has no Quality check; give it a quality-check "
+                    + "block first."));
+        }
+        refusePendingCheck(t);
+        if (t.state() == TaskState.OPEN) {
+            if (t.taskStatus().isQualityCheck()) {
+                throw new ToolException(Problem.rejected(t.handle() + "'s Quality check is already due."));
+            }
+            if (!TaskHistory.lastChangeFinished(context.tasks().read(t.id()).document().body())) {
+                throw new ToolException(Problem.rejected(t.handle() + " is open for Execute; quality-check takes an "
+                        + "open Task only after its last Execute finished, with no rework or Failed Run since."));
+            }
+        } else if (t.state() != TaskState.IN_REVIEW && t.state() != TaskState.DONE) {
+            throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + "; quality-check takes an "
+                    + "open Task after Execute, or one in review or done."));
+        }
+        String history = "quality check requested" + (reason == null ? "" : ": " + reason);
+        return change(t, revision, Operations.QUALITY_CHECK, history,
+                fm -> TaskStatus.move(fm, TaskStatus::requestQualityCheck));
+    }
+
+    /** A Quality check a human asked for on an {@code in-review} or {@code done} Task comes first. */
+    static void refusePendingCheck(Entry t) {
+        if (t.pendingManualCheck()) {
+            throw new ToolException(Problem.rejected("A Quality check is pending on " + t.handle() + " (" + t.status()
+                    + " · quality-check); let it run first."));
+        }
     }
 
     /**

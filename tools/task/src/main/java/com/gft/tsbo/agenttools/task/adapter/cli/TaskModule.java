@@ -83,6 +83,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.strings("remove-input"))));
         h.put("preflight", (r, c) -> Result.ok(taskList(c).preflight(task(r), r.revision(),
                 r.string("reason").orElse(null), c.actsAsAgent())));
+        h.put("quality-check", (r, c) -> Result.ok(taskList(c).qualityCheck(task(r), r.revision(),
+                r.string("reason").orElse(null), c.actsAsAgent())));
         h.put("cancel", ok((list, r) -> list.cancel(task(r), r.revision(), r.string("reason").orElse(null))));
         h.put("reorder", ok((list, r) -> list.reorder(task(r), r.string("before").orElse(null),
                 r.string("after").orElse(null))));

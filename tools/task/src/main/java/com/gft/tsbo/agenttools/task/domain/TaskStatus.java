@@ -10,34 +10,53 @@ import java.util.function.UnaryOperator;
  * Stage as one value items 1 and 2). The Stage is implied by the status and stored only where the status leaves it
  * open: {@code draft} is the Preflight when the Task has one, otherwise no Stage; {@code open} is Execute, or the
  * Quality check with {@code stage: quality-check} stored (Stages and Dialogues in the one value item 1);
- * {@code awaiting-approval}, {@code in-review}, {@code done} and {@code cancelled} have none; {@code in-progress}
- * stores it, Execute without one.
+ * {@code awaiting-approval} and {@code cancelled} have none; {@code in-review} and {@code done} have none, or store
+ * the Quality check a human asked for ({@code at-task quality-check}, item 4); {@code in-progress} stores it, Execute
+ * without one, and a manual Quality check also the status it returns to in {@code check-return}.
  *
- * @param stage {@link Preflight#STAGE}, {@link Preflight#EXECUTE}, {@link QualityCheck#STAGE}, or {@code null} where
- *              the status has none
+ * @param stage       {@link Preflight#STAGE}, {@link Preflight#EXECUTE}, {@link QualityCheck#STAGE}, or {@code null}
+ *                    where the status has none
+ * @param checkReturn {@code in-review} or {@code done} while a manual Quality check runs, else {@code null}
  */
-public record TaskStatus(TaskState status, String stage) {
+public record TaskStatus(TaskState status, String stage, TaskState checkReturn) {
 
     public static final String FIELD = "stage";
+    public static final String CHECK_RETURN = "check-return";
 
     public TaskStatus {
         Objects.requireNonNull(status);
     }
 
+    public TaskStatus(TaskState status, String stage) {
+        this(status, stage, null);
+    }
+
     /**
      * The value a Task's frontmatter holds under the rule: the status as given, the Stage derived from it, a stored
-     * {@code stage} counting only on {@code in-progress} and, as the Quality check, on {@code open} (item 3).
+     * {@code stage} counting only on {@code in-progress} and, as the Quality check, on {@code open}, {@code in-review}
+     * and {@code done} (item 3); a stored {@code check-return} only on a running Quality check.
      */
     public static TaskStatus of(Map<String, Object> fm) {
         var status = TaskState.of(String.valueOf(fm.get("status")));
-        Object stored = fm.get(FIELD);
+        boolean qualityCheck = QualityCheck.STAGE.equals(fm.get(FIELD));
         return switch (status) {
             case DRAFT -> toDraft(Preflight.has(fm));
-            case OPEN -> QualityCheck.STAGE.equals(stored) ? qualityCheck() : reopen();
-            case IN_PROGRESS -> new TaskStatus(status, Preflight.STAGE.equals(stored) ? Preflight.STAGE
-                    : QualityCheck.STAGE.equals(stored) ? QualityCheck.STAGE : Preflight.EXECUTE);
+            case OPEN -> qualityCheck ? qualityCheck() : reopen();
+            case IN_PROGRESS -> qualityCheck ? new TaskStatus(status, QualityCheck.STAGE, returnsTo(fm))
+                    : new TaskStatus(status, Preflight.STAGE.equals(fm.get(FIELD)) ? Preflight.STAGE
+                            : Preflight.EXECUTE);
+            case IN_REVIEW, DONE -> new TaskStatus(status, qualityCheck ? QualityCheck.STAGE : null);
             default -> new TaskStatus(status, null);
         };
+    }
+
+    /** The stored {@code check-return}, when it is one a manual Quality check returns to. */
+    private static TaskState returnsTo(Map<String, Object> fm) {
+        Object stored = fm.get(CHECK_RETURN);
+        if (TaskState.IN_REVIEW.text().equals(stored)) {
+            return TaskState.IN_REVIEW;
+        }
+        return TaskState.DONE.text().equals(stored) ? TaskState.DONE : null;
     }
 
     /** A new Task: a draft when asked for or when it has a Preflight, otherwise open. */
@@ -65,6 +84,30 @@ public record TaskStatus(TaskState status, String stage) {
         return QualityCheck.STAGE.equals(stage);
     }
 
+    /**
+     * Whether a Quality check a human asked for on {@code in-review} or {@code done} is pending or running; other
+     * commands on the Task wait for it.
+     */
+    public boolean isManualQualityCheck() {
+        return isQualityCheck() && (status == TaskState.IN_REVIEW || status == TaskState.DONE || checkReturn != null);
+    }
+
+    /**
+     * The human's {@code quality-check}: an {@code open} Task (after Execute, which its caller checks) gets a pending
+     * Quality check; {@code in-review} and {@code done} keep their status and store the Stage, so dependants do not
+     * wait again (Stages and Dialogues in the one value item 4).
+     */
+    public TaskStatus requestQualityCheck() {
+        if (isQualityCheck()) {
+            throw illegal("take a second Quality check");
+        }
+        return switch (status) {
+            case OPEN -> qualityCheck();
+            case IN_REVIEW, DONE -> new TaskStatus(status, QualityCheck.STAGE);
+            default -> throw illegal("take a Quality check");
+        };
+    }
+
     /** An Update Task is done once {@code next} has updated its Set, without a Run. */
     public static TaskStatus done() {
         return new TaskStatus(TaskState.DONE, null);
@@ -76,19 +119,28 @@ public record TaskStatus(TaskState status, String stage) {
 
     /**
      * A start claims the Task for the Stage its status is the entry of: the Preflight from a draft, the Quality check
-     * from a pending one, else Execute.
+     * from a pending one, else Execute. A manual Quality check keeps the status it came from in {@code check-return}.
      */
     public TaskStatus start() {
         if (status == TaskState.DRAFT && Preflight.STAGE.equals(stage) || status == TaskState.OPEN) {
             return new TaskStatus(TaskState.IN_PROGRESS, stage);
         }
+        if ((status == TaskState.IN_REVIEW || status == TaskState.DONE) && isQualityCheck()) {
+            return new TaskStatus(TaskState.IN_PROGRESS, stage, status);
+        }
         throw illegal("start");
     }
 
-    /** A Run that ends without finishing returns to the entry status of its Stage. */
+    /**
+     * A Run that ends without finishing returns to the entry status of its Stage; a manual Quality check to the status
+     * it came from, pending again.
+     */
     public TaskStatus back() {
         if (status != TaskState.IN_PROGRESS) {
             throw illegal("back");
+        }
+        if (checkReturn != null) {
+            return new TaskStatus(checkReturn, QualityCheck.STAGE);
         }
         return Preflight.STAGE.equals(stage) ? toDraft(true) : isQualityCheck() ? qualityCheck() : reopen();
     }
@@ -118,12 +170,16 @@ public record TaskStatus(TaskState status, String stage) {
     }
 
     /**
-     * The end of a Quality-check Run with notes only: in review, or done. Errors go back to Execute or, under a
-     * Preflight with {@code always: true}, to {@code draft}, as rework does.
+     * The end of a Quality-check Run with notes only: back to {@code check-return} after a manual one, else in review
+     * or done. Errors go back to Execute or, under a Preflight with {@code always: true}, to {@code draft}, as rework
+     * does.
      */
     public TaskStatus passQualityCheck(boolean review) {
         if (status != TaskState.IN_PROGRESS || !isQualityCheck()) {
             throw illegal("end the Quality check");
+        }
+        if (checkReturn != null) {
+            return new TaskStatus(checkReturn, null);
         }
         return new TaskStatus(review ? TaskState.IN_REVIEW : TaskState.DONE, null);
     }
@@ -145,8 +201,8 @@ public record TaskStatus(TaskState status, String stage) {
     }
 
     /**
-     * Writes the value: {@code status}, and {@code stage} only on {@code in-progress} and for a pending Quality
-     * check, removed otherwise.
+     * Writes the value: {@code status}, {@code stage} only on {@code in-progress} and for a pending Quality check,
+     * {@code check-return} only while a manual Quality check runs; each removed otherwise.
      */
     public void write(Map<String, Object> fm) {
         fm.put("status", status.text());
@@ -154,6 +210,11 @@ public record TaskStatus(TaskState status, String stage) {
             fm.put(FIELD, stage);
         } else {
             fm.remove(FIELD);
+        }
+        if (checkReturn != null) {
+            fm.put(CHECK_RETURN, checkReturn.text());
+        } else {
+            fm.remove(CHECK_RETURN);
         }
     }
 
@@ -171,9 +232,9 @@ public record TaskStatus(TaskState status, String stage) {
      * The final pass of every write of a Task: what the edit left in {@code fm} is brought under the rule, the
      * frontmatter {@code before} the edit telling what the common Lease wrote, which knows no Stage. A claim
      * ({@code in-progress} from another status) starts the Stage its old status is the entry of; a release
-     * ({@code open} from {@code in-progress} with the Preflight still stored, which no move leaves on {@code open})
-     * goes back to the entry status of the Stage; anything else is read as it is and written back, which repairs a file
-     * off the rule (item 3).
+     * ({@code open} from {@code in-progress} with the Preflight or a {@code check-return} still stored, which no move
+     * leaves on {@code open}) goes back to the entry status of the Stage; anything else is read as it is and written
+     * back, which repairs a file off the rule (item 3).
      */
     public static void settle(Map<String, Object> before, Map<String, Object> fm) {
         var was = of(before);
@@ -182,7 +243,7 @@ public record TaskStatus(TaskState status, String stage) {
         if (status == TaskState.IN_PROGRESS && was.status() != TaskState.IN_PROGRESS) {
             now = was.start();
         } else if (status == TaskState.OPEN && was.status() == TaskState.IN_PROGRESS
-                && Preflight.STAGE.equals(fm.get(FIELD))) {
+                && (Preflight.STAGE.equals(fm.get(FIELD)) || fm.get(CHECK_RETURN) != null)) {
             now = was.back();
         } else {
             now = of(fm);
@@ -191,20 +252,23 @@ public record TaskStatus(TaskState status, String stage) {
     }
 
     /**
-     * What {@code lint} warns about: a stored {@code stage} outside {@code in-progress} and a pending Quality check,
-     * worded by whether the status implies it, carries none or implies another; or none on {@code in-progress}.
+     * What {@code lint} warns about: a stored {@code stage} where the status does not leave it open (outside
+     * {@code in-progress} and a pending Quality check), worded by whether the status implies it, carries none or
+     * implies another; none on {@code in-progress}; a {@code check-return} outside a running Quality check.
      */
     public static Optional<String> offRule(Map<String, Object> fm) {
         var value = of(fm);
         Object stored = fm.get(FIELD);
-        if (value.status() == TaskState.OPEN && value.isQualityCheck()) {
-            return Optional.empty();
+        Object returnsTo = fm.get(CHECK_RETURN);
+        if (returnsTo != null && (value.checkReturn() == null || !value.checkReturn().text().equals(returnsTo))) {
+            return Optional.of("stores check-return " + returnsTo + " outside a manual Quality check in progress; "
+                    + "the next write removes it.");
         }
         if (value.status() == TaskState.IN_PROGRESS) {
             return stored == null ? Optional.of("is in-progress without a stage; it is read as execute, and the next "
                     + "write adds it.") : Optional.empty();
         }
-        if (stored == null) {
+        if (stored == null || value.stored()) {
             return Optional.empty();
         }
         var status = value.status().text();
@@ -221,7 +285,7 @@ public record TaskStatus(TaskState status, String stage) {
 
     /** Whether the status leaves the Stage open, so that {@code stage} is stored. */
     private boolean stored() {
-        return status == TaskState.IN_PROGRESS || status == TaskState.OPEN && isQualityCheck();
+        return status == TaskState.IN_PROGRESS || isQualityCheck();
     }
 
     private IllegalStateException illegal(String move) {

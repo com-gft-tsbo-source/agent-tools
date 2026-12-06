@@ -181,6 +181,10 @@ public final class TaskList {
         return redo.preflight(ref, revision, reason, asAgent);
     }
 
+    public Map<String, Object> qualityCheck(String ref, long revision, String reason, boolean asAgent) {
+        return transitions.requestQualityCheck(ref, revision, reason, asAgent);
+    }
+
     // --- recovery
 
     public Map<String, Object> release(String ref, String run, String outcome, String reason) {

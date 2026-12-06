@@ -407,9 +407,10 @@ class QualityCheckStageCliTest {
         @Test
         void aStrayQualityCheckIsReadAsItsStatusSaysAndRepairedByTheNextWrite() throws IOException {
             create();
-            store("done", "quality-check");
+            store("cancelled", "quality-check");
             assertFalse(json("show", "T-0001").containsKey("stage"));
-            assertTrue(lint().contains("stores stage quality-check, which its status done does not carry"), lint());
+            assertTrue(lint().contains("stores stage quality-check, which its status cancelled does not carry"),
+                    lint());
 
             store("open", "preflight");
             assertEquals("execute", json("show", "T-0001").get("stage"));

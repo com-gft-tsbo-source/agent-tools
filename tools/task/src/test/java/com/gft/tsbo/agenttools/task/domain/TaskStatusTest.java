@@ -62,7 +62,8 @@ class TaskStatusTest {
         void openWithTheQualityCheckStoredIsAPendingQualityCheck() {
             assertEquals(value(TaskState.OPEN, QUALITY_CHECK), TaskStatus.of(task("open", QUALITY_CHECK)));
             assertEquals(value(TaskState.IN_PROGRESS, QUALITY_CHECK), TaskStatus.of(task("in-progress", QUALITY_CHECK)));
-            assertNull(TaskStatus.of(task("done", QUALITY_CHECK)).stage());
+            assertNull(TaskStatus.of(task("cancelled", QUALITY_CHECK)).stage());
+            assertNull(TaskStatus.of(task("awaiting-approval", QUALITY_CHECK)).stage());
         }
 
         @ParameterizedTest
@@ -269,6 +270,86 @@ class TaskStatusTest {
     }
 
     @Nested
+    class ManualQualityCheck {
+
+        private Map<String, Object> running(String returnsTo) {
+            var fm = task("in-progress", QUALITY_CHECK);
+            fm.put(TaskStatus.CHECK_RETURN, returnsTo);
+            return fm;
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"in-review", "done"})
+        void inReviewAndDoneStoreAPendingCheck(String status) {
+            var state = TaskState.of(status);
+            assertEquals(value(state, QUALITY_CHECK), TaskStatus.of(task(status, QUALITY_CHECK)));
+            assertEquals(value(state, QUALITY_CHECK), value(state, null).requestQualityCheck());
+            var fm = task(status, null);
+            TaskStatus.move(fm, TaskStatus::requestQualityCheck);
+            assertEquals(QUALITY_CHECK, fm.get(TaskStatus.FIELD));
+            assertTrue(TaskStatus.of(fm).isManualQualityCheck());
+        }
+
+        @Test
+        void openGetsTheQualityCheckDueAndOthersAreRefused() {
+            assertEquals(TaskStatus.qualityCheck(), TaskStatus.reopen().requestQualityCheck());
+            assertThrows(IllegalStateException.class, () -> TaskStatus.qualityCheck().requestQualityCheck());
+            assertThrows(IllegalStateException.class, () -> value(TaskState.DONE, QUALITY_CHECK)
+                    .requestQualityCheck());
+            assertThrows(IllegalStateException.class, () -> TaskStatus.toDraft(true).requestQualityCheck());
+            assertThrows(IllegalStateException.class, () -> TaskStatus.cancel().requestQualityCheck());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"in-review", "done"})
+        void startKeepsTheStatusInCheckReturnAndTheEndsReturnThere(String status) {
+            var state = TaskState.of(status);
+            var started = value(state, QUALITY_CHECK).start();
+            assertEquals(new TaskStatus(TaskState.IN_PROGRESS, QUALITY_CHECK, state), started);
+            assertEquals(started, TaskStatus.of(running(status)));
+            assertEquals(value(state, null), started.passQualityCheck(false));
+            assertEquals(value(state, null), started.passQualityCheck(true));
+            assertEquals(value(state, QUALITY_CHECK), started.back());
+
+            var fm = running(status);
+            started.passQualityCheck(false).write(fm);
+            assertFalse(fm.containsKey(TaskStatus.CHECK_RETURN));
+            assertFalse(fm.containsKey(TaskStatus.FIELD));
+        }
+
+        @Test
+        void aReleaseGoesBackToThePendingCheckAndAReopenDropsCheckReturn() {
+            var released = running("done");
+            released.put("status", "open");
+            TaskStatus.settle(running("done"), released);
+            assertEquals("done", released.get("status"));
+            assertEquals(QUALITY_CHECK, released.get(TaskStatus.FIELD));
+            assertFalse(released.containsKey(TaskStatus.CHECK_RETURN));
+
+            var reopened = running("done");
+            TaskStatus.reopen().write(reopened);
+            TaskStatus.settle(running("done"), reopened);
+            assertEquals("open", reopened.get("status"));
+            assertFalse(reopened.containsKey(TaskStatus.FIELD));
+            assertFalse(reopened.containsKey(TaskStatus.CHECK_RETURN));
+        }
+
+        @Test
+        void checkReturnIsReadOnlyOnARunningQualityCheck() {
+            assertNull(TaskStatus.of(running("open")).checkReturn());
+            var execute = task("in-progress", EXECUTE);
+            execute.put(TaskStatus.CHECK_RETURN, "done");
+            assertNull(TaskStatus.of(execute).checkReturn());
+            assertTrue(TaskStatus.offRule(execute).orElseThrow().contains("stores check-return done"));
+            var done = task("done", QUALITY_CHECK);
+            done.put(TaskStatus.CHECK_RETURN, "done");
+            assertTrue(TaskStatus.offRule(done).orElseThrow().contains("stores check-return done"));
+            assertTrue(TaskStatus.offRule(running("in-review")).isEmpty());
+            assertTrue(TaskStatus.offRule(task("done", QUALITY_CHECK)).isEmpty());
+        }
+    }
+
+    @Nested
     class OffRule {
 
         @Test
@@ -280,8 +361,9 @@ class TaskStatusTest {
             assertTrue(TaskStatus.offRule(task("in-progress", PREFLIGHT)).isEmpty());
             assertTrue(TaskStatus.offRule(task("in-progress", QUALITY_CHECK)).isEmpty());
             assertTrue(TaskStatus.offRule(task("open", QUALITY_CHECK)).isEmpty());
-            assertTrue(TaskStatus.offRule(task("in-review", QUALITY_CHECK)).orElseThrow()
-                    .contains("which its status in-review does not carry"));
+            assertTrue(TaskStatus.offRule(task("in-review", QUALITY_CHECK)).isEmpty());
+            assertTrue(TaskStatus.offRule(task("cancelled", QUALITY_CHECK)).orElseThrow()
+                    .contains("which its status cancelled does not carry"));
             assertTrue(TaskStatus.offRule(task("draft", null)).isEmpty());
             assertNull(TaskStatus.of(task("cancelled", null)).stage());
         }
