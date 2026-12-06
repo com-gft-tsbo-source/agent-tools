@@ -37,6 +37,10 @@
       "$ref": "#/$defs/quality-check",
       "description": "The Quality-check block each Instance Task with a prompt takes on expansion; it needs a template, and its steps set none of their own."
     },
+    "consult": {
+      "$ref": "#/$defs/consult",
+      "description": "The Consult Levels each Instance Task with a prompt takes on expansion; its steps set none of their own."
+    },
     "render": {"type": "boolean", "default": true, "description": "false switches rendering of this Loop off."},
     "delims": {
       "type": "array",
