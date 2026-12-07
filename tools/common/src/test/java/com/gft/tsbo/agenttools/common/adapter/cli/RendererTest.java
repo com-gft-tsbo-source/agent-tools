@@ -66,6 +66,29 @@ class RendererTest {
     }
 
     @Test
+    void aSectionsHeadingTakesOnlyOneLineFieldsAndMultiLineTextFollowsUnderItsName() {
+        var body = Map.of("entries", List.of(
+                row("entry", "D1", "open", false, "decisions", "Line one.\n\nLine two.", "rounds",
+                        List.of(row("round", 1, "text", "Yes.")))));
+        assertEquals("""
+                ## D1 · false
+
+                **decisions**
+
+                Line one.
+
+                Line two.
+
+                **rounds**
+
+                | round | text |
+                | ----- | ---- |
+                | 1     | Yes. |
+
+                """, md(body));
+    }
+
+    @Test
     void aMultiLineFieldOfAnObjectGetsItsOwnHeadingAndIsPrintedRaw() {
         var body = row("handle", "SPEC-0001", "body", "# Title\n\n| a | b |\n", "status", "draft");
         assertEquals("""

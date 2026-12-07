@@ -27,6 +27,10 @@ public final class Operations {
     public static final Operation PREFLIGHT = Operation.lifecycle("preflight");
     public static final Operation QUALITY_CHECK = Operation.lifecycle("quality-check");
     public static final Operation REFINE = Operation.content("refine");
+    /** A Run that asks the human, into {@code awaiting-human}. */
+    public static final Operation CONSULT = Operation.lifecycle("consult");
+    /** A round or the Decisions of a Dialogue; like {@link #LOG} no precondition and no revision. */
+    public static final Operation DIALOGUE = Operation.lifecycle("dialogue");
     /** An open Task whose Preflight Pin went stale, back in draft. */
     public static final Operation STALE = Operation.lifecycle("stale");
     /** A member's line when its Group's update changes its rendering. */

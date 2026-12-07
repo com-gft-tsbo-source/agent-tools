@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.document.History.Change;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class TaskHistoryTest {
@@ -90,5 +92,58 @@ class TaskHistoryTest {
         String executed = preflight + "- t4 a [open → in-progress] start lifecycle — started\n";
         assertEquals("t4", TaskHistory.firstStart(executed).orElseThrow());
         assertEquals("t4", TaskHistory.roundStart(executed).orElseThrow());
+    }
+
+    @Nested
+    class EnteringAStage {
+
+        private static final String CREATED = "## History\n\n- t1 r1 a create content — created\n";
+
+        @Test
+        void aMoveIntoDraftOrOpenEntersExceptAReleaseAndAReturnFromAwaitingHuman() {
+            assertTrue(TaskHistory.entersStage(History.parse("t r2 h [done → open] redo lifecycle — reopened")));
+            assertTrue(TaskHistory.entersStage(History.parse("t r2 a [open → draft] stale lifecycle — x")));
+            assertTrue(TaskHistory.entersStage(History.parse(
+                    "t r2 a [in-progress → open] finish lifecycle — finished the Preflight")));
+            assertTrue(TaskHistory.entersStage(History.parse("t r2 h [awaiting-approval → open] approve lifecycle "
+                    + "— approved")));
+            assertFalse(TaskHistory.entersStage(History.parse("t r2 a [in-progress → open] release lifecycle — x")));
+            assertFalse(TaskHistory.entersStage(History.parse("t r2 a [in-progress → open] fail lifecycle — "
+                    + "failed run: x")));
+            assertFalse(TaskHistory.entersStage(History.parse("t r2 a [in-progress → draft] expire lifecycle — x")));
+            assertFalse(TaskHistory.entersStage(History.parse("t r2 h [awaiting-human → open] resume lifecycle — "
+                    + "resumed")));
+            assertFalse(TaskHistory.entersStage(History.parse("t r2 a [in-progress → open] finish lifecycle — "
+                    + "finished" + TaskHistory.QUALITY_CHECK_DUE)), "into the Quality check, not Execute");
+            assertFalse(TaskHistory.entersStage(History.parse("t r2 a [open → in-progress] start lifecycle — x")));
+        }
+
+        @Test
+        void consultsCountSinceTheEntryAndAReturnFromAwaitingHumanKeepsThem() {
+            String consulted = CREATED + "- t2 r2 a [draft → in-progress] start lifecycle — started\n"
+                    + "- t3 r3 a [in-progress → awaiting-human] consult lifecycle — consulted\n"
+                    + "- t4 r4 h [awaiting-human → draft] resume lifecycle — resumed\n"
+                    + "- t5 r5 a [draft → in-progress] start lifecycle — started\n"
+                    + "- t6 r6 a [in-progress → awaiting-human] consult lifecycle — consulted\n";
+            assertEquals(2, TaskHistory.consultsInStage(consulted));
+            String released = consulted + "- t7 r7 h [awaiting-human → draft] resume lifecycle — resumed\n"
+                    + "- t8 r8 a [draft → in-progress] start lifecycle — started\n"
+                    + "- t9 r9 a [in-progress → draft] release lifecycle — released\n";
+            assertEquals(2, TaskHistory.consultsInStage(released));
+            String entered = released + "- t10 r10 a [draft → in-progress] start lifecycle — started\n"
+                    + "- t11 r11 a [in-progress → open] finish lifecycle — finished the Preflight\n";
+            assertEquals(0, TaskHistory.consultsInStage(entered));
+        }
+
+        @Test
+        void aDialogueInTheStageIsAConsultOrADialogueLineSinceTheEntryNotALog() {
+            String started = CREATED + "- t2 r2 a [draft → in-progress] start lifecycle — started\n"
+                    + "- t3 a log lifecycle — asked the human\n";
+            assertFalse(TaskHistory.dialogueInStage(started));
+            assertTrue(TaskHistory.dialogueInStage(started + "- t4 a dialogue lifecycle — Dialogue D1, round 1\n"));
+            String reentered = started + "- t4 a dialogue lifecycle — Dialogue D1, round 1\n"
+                    + "- t5 r3 a [in-progress → open] finish lifecycle — finished the Preflight\n";
+            assertFalse(TaskHistory.dialogueInStage(reentered));
+        }
     }
 }

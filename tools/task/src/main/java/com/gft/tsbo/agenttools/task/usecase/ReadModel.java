@@ -29,6 +29,7 @@ import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Consult;
+import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
@@ -168,6 +169,10 @@ final class ReadModel {
             } catch (RenderException ex) {
                 view.put("render-error", ex.getMessage());
             }
+            var dialogue = dialogue(stored.document().body());
+            if (!dialogue.isEmpty()) {
+                view.put(Dialogue.FIELD, dialogue);
+            }
             view.put("depends-on", e.dependsOn().stream()
                     .map(d -> byId.containsKey(d) ? byId.get(d).handle().toString() : d).toList());
             if (!e.awaits().isEmpty()) {
@@ -262,7 +267,7 @@ final class ReadModel {
         var index = e.index();
         var fm = withStage(e);
         var virtuals = FieldData.common(fm, index.path(), index.modified());
-        virtuals.put(FieldData.DESCRIPTION, () -> History.description(context.tasks().read(e.id()).document()
+        virtuals.put(FieldData.DESCRIPTION, () -> Dialogue.description(context.tasks().read(e.id()).document()
                 .body()));
         if (state != null) {
             virtuals.put(FieldData.STATE, state);
@@ -350,7 +355,10 @@ final class ReadModel {
                 && !pins.stale(t).isEmpty()) {
             stage = Preflight.STAGE;
         }
-        return stage == null || Preflight.EXECUTE.equals(stage) ? state : state + " · " + stage;
+        // awaiting-human names either Stage, since its status implies none (Stages and Dialogues in the one value
+        // item 3).
+        boolean shown = stage != null && (!Preflight.EXECUTE.equals(stage) || t.state() == TaskState.AWAITING_HUMAN);
+        return shown ? state + " · " + stage : state;
     }
 
     /** The Markdown view of {@code list}: one table across Groups, in Planned Order. */
@@ -549,6 +557,11 @@ final class ReadModel {
         return LintReport.of(checked, issues);
     }
 
+    /** The entries of the Task's {@code ## Dialogue} section, as {@code show} and the Prompt data carry them. */
+    private static List<Map<String, Object>> dialogue(String body) {
+        return Dialogue.entries(body).stream().map(Dialogue.Item::toMap).toList();
+    }
+
     /** What {@code at-template render --task} needs (see {@link PromptData}). */
     PromptData promptData(String ref, String requested) {
         var t = context.task(ref);
@@ -571,6 +584,7 @@ final class ReadModel {
         task.put("attempts", t.counter("attempts"));
         task.put("revision", t.revision());
         task.put("stage", stage);
+        task.put(Dialogue.FIELD, dialogue(stored.document().body()));
         if (t.hasPreflight()) {
             task.put(Preflight.FIELD, Preflight.resolved(fm));
         }
@@ -644,7 +658,7 @@ final class ReadModel {
         }
         boolean preflightStage = Preflight.STAGE.equals(t.taskStatus().stage());
         boolean due = switch (t.state()) {
-            case DRAFT, IN_PROGRESS -> preflightStage;
+            case DRAFT, IN_PROGRESS, AWAITING_HUMAN -> preflightStage;
             case OPEN -> !new PreflightPins(context).stale(t).isEmpty();
             default -> false;
         };

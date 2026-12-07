@@ -274,15 +274,20 @@ public final class Renderer {
         }
     }
 
-    /** One section per object: a heading from its scalar fields, then its other fields. */
+    /**
+     * One section per object: a heading from its one-line scalar fields, then its other fields, multi-line text
+     * printed raw under its name.
+     */
     private static void sections(StringBuilder out, List<?> items, int level) {
         for (var item : items) {
             var map = (Map<?, ?>) item;
-            var title = map.values().stream().filter(v -> isScalar(v) && v != null).map(Renderer::scalar).toList();
+            var title = map.values().stream().filter(v -> isScalar(v) && v != null && !isMultiLine(v))
+                    .map(Renderer::scalar).toList();
             out.append("#".repeat(Math.min(level, 6))).append(' ').append(String.join(" · ", title)).append("\n\n");
-            var rest = map.entrySet().stream().filter(e -> !isScalar(e.getValue())).toList();
+            var rest = map.entrySet().stream().filter(e -> !isScalar(e.getValue()) || isMultiLine(e.getValue()))
+                    .toList();
             for (var entry : rest) {
-                if (rest.size() > 1) {
+                if (rest.size() > 1 || isMultiLine(entry.getValue())) {
                     out.append("**").append(entry.getKey()).append("**\n\n");
                 }
                 markdownBlock(out, entry.getValue(), level + 1);

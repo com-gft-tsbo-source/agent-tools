@@ -15,6 +15,7 @@ import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Consult;
+import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.Operations;
@@ -463,7 +464,7 @@ final class Planning {
                 ? new TicketWaits(context).refs(body.get(Entry.AWAITS)) : null;
         var changed = body.keySet().stream().filter(key -> switch (key) {
             case "description" -> !String.valueOf(body.get(key)).strip()
-                    .equals(History.description(stored.body()).strip());
+                    .equals(Dialogue.description(stored.body()).strip());
             case Entry.AWAITS -> !awaits.stream().map(r -> r.get("handle")).toList().equals(e.awaits());
             default -> !body.get(key).equals(stored.frontmatter().get(key));
         }).toList();

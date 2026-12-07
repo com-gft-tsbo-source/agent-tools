@@ -12,7 +12,8 @@ import java.util.function.UnaryOperator;
  * Quality check with {@code stage: quality-check} stored (Stages and Dialogues in the one value item 1);
  * {@code awaiting-approval} and {@code cancelled} have none; {@code in-review} and {@code done} have none, or store
  * the Quality check a human asked for ({@code at-task quality-check}, item 4); {@code in-progress} stores it, Execute
- * without one, and a manual Quality check also the status it returns to in {@code check-return}.
+ * without one, and a manual Quality check also the status it returns to in {@code check-return}; {@code awaiting-human}
+ * stores the Stage that consulted, {@code preflight} or {@code execute} (item 3).
  *
  * @param stage       {@link Preflight#STAGE}, {@link Preflight#EXECUTE}, {@link QualityCheck#STAGE}, or {@code null}
  *                    where the status has none
@@ -45,6 +46,8 @@ public record TaskStatus(TaskState status, String stage, TaskState checkReturn) 
             case IN_PROGRESS -> qualityCheck ? new TaskStatus(status, QualityCheck.STAGE, returnsTo(fm))
                     : new TaskStatus(status, Preflight.STAGE.equals(fm.get(FIELD)) ? Preflight.STAGE
                             : Preflight.EXECUTE);
+            case AWAITING_HUMAN -> new TaskStatus(status, Preflight.STAGE.equals(fm.get(FIELD)) ? Preflight.STAGE
+                    : Preflight.EXECUTE);
             case IN_REVIEW, DONE -> new TaskStatus(status, qualityCheck ? QualityCheck.STAGE : null);
             default -> new TaskStatus(status, null);
         };
@@ -161,6 +164,17 @@ public record TaskStatus(TaskState status, String stage, TaskState checkReturn) 
         return approval ? new TaskStatus(TaskState.AWAITING_APPROVAL, null) : reopen();
     }
 
+    /**
+     * {@code consult} ends a Preflight or Execute Run in {@code awaiting-human}, which keeps the Stage (Drafts and
+     * Consult Levels item 8, Stages and Dialogues in the one value item 3); the Quality check has no Dialogue.
+     */
+    public TaskStatus consult() {
+        if (status != TaskState.IN_PROGRESS || isQualityCheck()) {
+            throw illegal("consult");
+        }
+        return new TaskStatus(TaskState.AWAITING_HUMAN, stage);
+    }
+
     /** The end of an Execute Run: to a due Quality check, in review, or done. */
     public TaskStatus finish(boolean qualityCheck, boolean review) {
         if (status != TaskState.IN_PROGRESS || !Preflight.EXECUTE.equals(stage)) {
@@ -201,7 +215,8 @@ public record TaskStatus(TaskState status, String stage, TaskState checkReturn) 
     }
 
     /**
-     * Writes the value: {@code status}, {@code stage} only on {@code in-progress} and for a pending Quality check,
+     * Writes the value: {@code status}, {@code stage} only on {@code in-progress}, {@code awaiting-human} and for a
+     * pending Quality check,
      * {@code check-return} only while a manual Quality check runs; each removed otherwise.
      */
     public void write(Map<String, Object> fm) {
@@ -264,9 +279,9 @@ public record TaskStatus(TaskState status, String stage, TaskState checkReturn) 
             return Optional.of("stores check-return " + returnsTo + " outside a manual Quality check in progress; "
                     + "the next write removes it.");
         }
-        if (value.status() == TaskState.IN_PROGRESS) {
-            return stored == null ? Optional.of("is in-progress without a stage; it is read as execute, and the next "
-                    + "write adds it.") : Optional.empty();
+        if (value.status() == TaskState.IN_PROGRESS || value.status() == TaskState.AWAITING_HUMAN) {
+            return stored == null ? Optional.of("is " + value.status().text() + " without a stage; it is read as "
+                    + "execute, and the next write adds it.") : Optional.empty();
         }
         if (stored == null || value.stored()) {
             return Optional.empty();
@@ -285,7 +300,7 @@ public record TaskStatus(TaskState status, String stage, TaskState checkReturn) 
 
     /** Whether the status leaves the Stage open, so that {@code stage} is stored. */
     private boolean stored() {
-        return status == TaskState.IN_PROGRESS || isQualityCheck();
+        return status == TaskState.IN_PROGRESS || status == TaskState.AWAITING_HUMAN || isQualityCheck();
     }
 
     private IllegalStateException illegal(String move) {
