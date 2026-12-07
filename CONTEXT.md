@@ -164,11 +164,11 @@ A unit of work assigned to one Agent, with declared input documents, expected ou
 _Avoid_: job, ticket, issue
 
 **Dialogue**:
-A planned exchange with the human over one or more rounds, asked for by an Agent with `consult` while the Task is `awaiting-human`, and recorded in the Task's Dialogue section; part of the normal flow, unlike a Blocker. It is about an answer the Task needs, while a Blocker is about a problem outside the Task that needs fixing.
+A planned exchange with the human over one or more rounds, recorded as one entry of the Task's Dialogue section (`## Dialogue`, above the History) with `dialogue`: asked for by an Agent with `consult`, which ends its Run and leaves the Task `awaiting-human` in its Stage, or held in the session itself, which records it without a `consult`. An entry is open until it has its Decisions. Part of the normal flow, unlike a Blocker: it is about an answer the Task needs, while a Blocker is about a problem outside the Task that needs fixing.
 _Avoid_: Blocker, Q&A, chat
 
 **Consult Level**:
-How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`. Set per Stage in a Task's `consult` field, on the Task, its Group's `defaults` or its Loop, with `when` listing the conditions for `tentative`; `tentative` for the Preflight and `forbidden` for Execute by default. `refine` cannot change it: how much a Task may hand back is the human's decision.
+How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`. Set per Stage in a Task's `consult` field, on the Task, its Group's `defaults` or its Loop, with `when` listing the conditions for `tentative`; `tentative` for the Preflight and `forbidden` for Execute by default. `refine` cannot change it: how much a Task may hand back is the human's decision. Under `required` the Stage ends only after a Dialogue since the Task last entered it; the consult limit (`task.consult-limit`, 3 by default) counts the `consult`s per entry into the Stage.
 _Avoid_: HITL mode, autonomy level
 
 **Detailing**:

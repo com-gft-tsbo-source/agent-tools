@@ -43,9 +43,10 @@ paths:
         same draft, which its Preflight Run details and releases. Only a draft without a Preflight
         (--draft --no-preflight) waits for a human: next never hands it out, its dependants wait, and the
         human details it and releases it with approve.
-        Only in-progress and a pending Quality check store a stage: a draft is the Preflight when the Task has
-        one (otherwise it has no Stage), open is Execute unless it stores stage quality-check, in-review and done
-        have none unless they store a pending quality-check, awaiting-approval and cancelled have none.
+        Only in-progress, awaiting-human and a pending Quality check store a stage: a draft is the Preflight when
+        the Task has one (otherwise it has no Stage), open is Execute unless it stores stage quality-check,
+        in-review and done have none unless they store a pending quality-check, awaiting-approval and cancelled
+        have none, awaiting-human stores the Stage that consulted, preflight or execute.
       parameters:
         - name: draft
           in: query
@@ -339,12 +340,80 @@ paths:
         in-review or done Task, the History message ending '; back to <status>'. attempts is reset. A
         Quality-check Run that ends otherwise returns it to open · quality-check, or to its check-return with
         the Quality check pending again.
+        Under the Consult Level required for its Stage, the Preflight or Execute is refused (exit 5) without a
+        Dialogue since the Task last entered the Stage: a consult or a dialogue, not a log. A return from
+        awaiting-human enters no Stage, nor does a released Run; rework, reopening, a stale Pin and the end of
+        the Preflight do.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: summary
           in: query
           description: Recorded in the History.
           schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/consultation:
+    post:
+      operationId: consult
+      tags: [at-task]
+      x-agent: true
+      summary: Ask the human during your Run; it ends the Run and the Task awaits the human.
+      description: |
+        During a Preflight or Execute Run, when you need an answer to go on (a problem outside the Task is a
+        Blocker instead). It ends the Run without counting an attempt and moves the Task to awaiting-human,
+        which keeps its Stage, and opens a new entry D<n> of the Task's ## Dialogue section with the questions and
+        the progress; no Lease and no recover apply there. The Consult Level of the Stage decides: forbidden
+        refuses it, tentative needs --condition, allowed records one if given, required needs none (the History
+        says required). At most task.consult-limit (default 3) consults per entry into the Stage; a return from
+        awaiting-human is no new entry. Refused (exit 5) outside a Preflight or Execute Run, by its level, for a
+        when:<n> without that sentence and at the limit; another Run than the one running is exit 4.
+        While awaiting-human, only dialogue, log and blocker add (which leaves it there) apply to the Task.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Run'
+        - name: questions
+          in: query
+          required: true
+          description: File (relative to the working directory, - for stdin) with the questions in the grilling format, each with its context, the options and a recommendation.
+          schema: {type: string}
+        - name: progress
+          in: query
+          required: true
+          description: File (or -) with what is done, what is half-done and what the questions block.
+          schema: {type: string}
+        - name: condition
+          in: query
+          description: 'Why a Dialogue is due: grilling, when:<n> (the n-th when sentence of the Stage, from 1) or prompt:"<quote>"; required under tentative.'
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/dialogue:
+    post:
+      operationId: dialogue
+      tags: [at-task]
+      x-agent: true
+      summary: Record a round, or the Decisions, of the Task's Dialogue.
+      description: |
+        Appends the file's text as the next round of the open entry of the ## Dialogue section, or with
+        --decisions as its Decisions, which close it. Without an open entry it opens a new one in the Task's
+        Stage, as an in-session grilling records itself; such an entry counts for the Consult Level required.
+        The section is append-only, like the History. For a Task in a Preflight or Execute Run or awaiting-human
+        (exit 5 otherwise, the Quality check included). Like log: one History line, no revision, no Lease
+        renewal. Text with a line the section or the History read as their own (## Dialogue, ## History,
+        ### D<n> — …, #### Questions, #### Progress, #### Round <k> — …, #### Decisions) is a usage error.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - name: entry
+          in: query
+          required: true
+          description: File (relative to the working directory, - for stdin) with the round or the Decisions.
+          schema: {type: string}
+        - name: decisions
+          in: query
+          description: The text is the entry's Decisions, which close it.
+          schema: {type: boolean}
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}

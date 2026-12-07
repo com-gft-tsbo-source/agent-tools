@@ -9,13 +9,13 @@
   "properties": {
     "status": {
       "type": "string",
-      "enum": ["draft", "open", "in-progress", "awaiting-approval", "in-review", "done", "cancelled"],
-      "description": "Stored state, changed only by transition commands; ready and blocked are derived, never stored. draft: not detailed enough to be executed yet, its dependants wait; awaiting-approval: its Preflight changed it and the human approves it."
+      "enum": ["draft", "open", "in-progress", "awaiting-approval", "awaiting-human", "in-review", "done", "cancelled"],
+      "description": "Stored state, changed only by transition commands; ready and blocked are derived, never stored. draft: not detailed enough to be executed yet, its dependants wait; awaiting-approval: its Preflight changed it and the human approves it; awaiting-human: a Run asked the human with consult, and the Dialogue is held; only its dependants wait."
     },
     "stage": {
       "type": "string",
       "enum": ["preflight", "execute", "quality-check"],
-      "description": "The Stage of a running Task, stored while in-progress (execute without one), and quality-check on an open, in-review or done Task whose Quality check is pending (on in-review and done one a human asked for with quality-check). Every other status implies its Stage and stores none: a draft is the Preflight when the Task has one, otherwise none; open without one is Execute; awaiting-approval, in-review, done and cancelled have none. show, JSON, Filter Expressions and Print Templates give the Stage so derived; the next write removes a stored one the status implies or adds a missing one."
+      "description": "The Stage of a running Task, stored while in-progress (execute without one), the Stage that consulted while awaiting-human (preflight or execute), and quality-check on an open, in-review or done Task whose Quality check is pending (on in-review and done one a human asked for with quality-check). Every other status implies its Stage and stores none: a draft is the Preflight when the Task has one, otherwise none; open without one is Execute; awaiting-approval, in-review, done and cancelled have none. show, JSON, Filter Expressions and Print Templates give the Stage so derived; the next write removes a stored one the status implies or adds a missing one."
     },
     "check-return": {
       "type": "string",

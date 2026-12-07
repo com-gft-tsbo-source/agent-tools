@@ -9,15 +9,15 @@ import java.util.Locale;
  * never stored.
  */
 public enum TaskState {
-    DRAFT, OPEN, IN_PROGRESS, AWAITING_APPROVAL, IN_REVIEW, DONE, CANCELLED;
+    DRAFT, OPEN, IN_PROGRESS, AWAITING_APPROVAL, AWAITING_HUMAN, IN_REVIEW, DONE, CANCELLED;
 
     /**
      * The order of the Virtual Field {@code state} in Filter Expressions: a Task's status, whose open sub-states
-     * share the rank of {@code open}; {@code draft} ranks first, {@code awaiting-approval} with {@code in-progress}
-     * (Drafts and Consult Levels item 17).
+     * share the rank of {@code open}; {@code draft} ranks first, {@code awaiting-approval} and {@code awaiting-human}
+     * with {@code in-progress} (Drafts and Consult Levels item 17).
      */
     public static final FieldKind KIND = FieldKind.ranked(List.of(List.of("draft"),
-            List.of("waiting", "ready", "blocked", "open"), List.of("in-progress", "awaiting-approval"),
+            List.of("waiting", "ready", "blocked", "open"), List.of("in-progress", "awaiting-approval", "awaiting-human"),
             List.of("in-review"), List.of("done"), List.of("cancelled")));
 
     public static TaskState of(String text) {

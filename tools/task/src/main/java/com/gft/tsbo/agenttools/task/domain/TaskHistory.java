@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.task.domain;
 
 import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.document.History.Change;
+import java.util.List;
 import java.util.Optional;
 
 /** What the changes of a Task's {@link History} mean: starts, finishes and Failed Runs over {@link TaskState}. */
@@ -101,6 +102,57 @@ public final class TaskHistory {
     public static boolean lastChangeFinished(String body) {
         var changes = History.changes(body);
         return !changes.isEmpty() && isFinish(changes.get(changes.size() - 1));
+    }
+
+    /**
+     * Whether a History line enters a Stage, for the consult limit and the Consult Level {@code required} (Drafts and
+     * Consult Levels item 7): a move into {@code draft} (the Preflight) or {@code open} (Execute), except a return from
+     * {@code awaiting-human}, a Run released into the entry status of its own Stage (any move out of
+     * {@code in-progress} but {@code finish}) and an Execute finish into a due Quality check. Rework, reopening, a
+     * stale Pin and the end of the Preflight into {@code open} enter one.
+     */
+    public static boolean entersStage(History.Entry line) {
+        if (line.from() == null || line.to() == null || line.from().equals(line.to())) {
+            return false;
+        }
+        boolean draft = TaskState.DRAFT.text().equals(line.to());
+        if (!draft && !TaskState.OPEN.text().equals(line.to())) {
+            return false;
+        }
+        if (TaskState.AWAITING_HUMAN.text().equals(line.from())) {
+            return false;
+        }
+        if (TaskState.IN_PROGRESS.text().equals(line.from())
+                && !Operations.FINISH.name().equals(line.operation())) {
+            return false;
+        }
+        return draft || !line.text().endsWith(QUALITY_CHECK_DUE);
+    }
+
+    /** The History lines since the Task last entered its current Stage; all of them when it was created into it. */
+    public static List<History.Entry> sinceStageEntry(String body) {
+        var lines = History.parsed(body);
+        int from = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            if (entersStage(lines.get(i))) {
+                from = i + 1;
+            }
+        }
+        return lines.subList(from, lines.size());
+    }
+
+    /** The {@code consult}s since the Task last entered its Stage, which the consult limit counts. */
+    public static long consultsInStage(String body) {
+        return sinceStageEntry(body).stream().filter(l -> Operations.CONSULT.name().equals(l.operation())).count();
+    }
+
+    /**
+     * Whether a Dialogue was held since the Task last entered its Stage: a {@code consult} or a {@code dialogue}
+     * line; a {@code log} line does not count (Stages and Dialogues in the one value item 5).
+     */
+    public static boolean dialogueInStage(String body) {
+        return sinceStageEntry(body).stream().anyMatch(l -> Operations.CONSULT.name().equals(l.operation())
+                || Operations.DIALOGUE.name().equals(l.operation()));
     }
 
     /** Whether a {@code finish} of the Task ever succeeded, to done or into review. */

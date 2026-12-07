@@ -14,6 +14,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
@@ -165,6 +166,14 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
         return stored.entry().id().toString();
     }
 
+    /** A transition that also changes the body above the History, e.g. the Dialogue section. */
+    String change(Entry e, long revision, Operation operation, String history, Consumer<Map<String, Object>> edit,
+            UnaryOperator<String> body) {
+        var stored = tasks.update(e.id(), revision, edited(e, operation, List.of(), history, edit, null, false,
+                body));
+        return stored.entry().id().toString();
+    }
+
     /**
      * The Documents the instances of a Loop produced (deriving from an instance), nested Loops included, as
      * {@code {id, handle, type, title, status, path}}; in Planned Order of the instances.
@@ -247,15 +256,26 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
      */
     UnaryOperator<Document> edited(Entry e, Operation operation, List<String> fields, String history,
             Consumer<Map<String, Object>> edit, String description, boolean testRender) {
+        return edited(e, operation, fields, history, edit, description, testRender, UnaryOperator.identity());
+    }
+
+    /**
+     * @param description a new description, written above the Dialogue section and the History, which are kept; or
+     *                    {@code null}
+     * @param bodyEdit    a change of the body before its History line is appended
+     */
+    UnaryOperator<Document> edited(Entry e, Operation operation, List<String> fields, String history,
+            Consumer<Map<String, Object>> edit, String description, boolean testRender,
+            UnaryOperator<String> bodyEdit) {
         return doc -> {
             var fm = new LinkedHashMap<>(doc.frontmatter());
             edit.accept(fm);
             if (e.isTask()) {
                 TaskStatus.settle(doc.frontmatter(), fm);
             }
-            String body = doc.body();
+            String body = bodyEdit.apply(doc.body());
             if (description != null) {
-                body = History.withDescription(body, description);
+                body = Dialogue.withDescription(body, description);
             }
             if (testRender && e.isTask()) {
                 testRender(fm, body, order());

@@ -7,6 +7,7 @@ import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.task.domain.Consult;
+import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -110,7 +111,7 @@ public final class RenderTask {
         if (fields.get("display") instanceof String display) {
             structural.put("display", display);
         }
-        String description = History.description(body);
+        String description = Dialogue.description(body);
         if (!description.isBlank()) {
             data.put("inputs", inputs.apply(Entry.maps(fields.get("inputs"))));
         }

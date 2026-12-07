@@ -13,6 +13,8 @@ import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.usecase.Lease;
+import com.gft.tsbo.agenttools.task.domain.Consult;
+import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
@@ -189,7 +191,7 @@ final class Transitions {
     private Result nothingReady(PlannedOrder order) {
         // A Loop in progress waits for its instances, which are listed themselves.
         boolean left = order.tasks().stream().anyMatch(t -> switch (t.state()) {
-            case DRAFT, AWAITING_APPROVAL, IN_REVIEW -> true;
+            case DRAFT, AWAITING_APPROVAL, AWAITING_HUMAN, IN_REVIEW -> true;
             case OPEN -> !t.callable();
             default -> false;
         });
@@ -319,6 +321,9 @@ final class Transitions {
         if (t.state() != TaskState.IN_PROGRESS) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-progress."));
         }
+        if (!t.taskStatus().isQualityCheck()) {
+            requireDialogue(t);
+        }
         if (Preflight.STAGE.equals(t.taskStatus().stage())) {
             return finishPreflight(t, summary);
         }
@@ -366,6 +371,114 @@ final class Transitions {
             TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
             pin.ifPresent(p -> fm.put(Preflight.PIN, p));
+        });
+    }
+
+    /**
+     * Under the Consult Level {@code required} a Stage ends only after a Dialogue since the Task last entered it: a
+     * {@code consult} or a {@code dialogue}, not a {@code log} (Drafts and Consult Levels item 7, Stages and Dialogues
+     * in the one value item 5).
+     */
+    private void requireDialogue(Entry t) {
+        var doc = context.tasks().read(t.id()).document();
+        String stage = t.taskStatus().stage();
+        if (Consult.REQUIRED.equals(Consult.level(doc.frontmatter(), stage))
+                && !TaskHistory.dialogueInStage(doc.body())) {
+            throw new ToolException(Problem.rejected(t.handle() + "'s Consult Level for the " + stage + " is "
+                    + "required: hold a Dialogue before finish, with consult, or record the grilling of this session "
+                    + "with dialogue."));
+        }
+    }
+
+    /**
+     * {@code consult} (Drafts and Consult Levels item 8): ends a Preflight or Execute Run in {@code awaiting-human}
+     * with the Stage kept, counting no attempt, and opens a new entry of the Task's {@code ## Dialogue} section with
+     * the questions and the progress. Refused under {@code forbidden}, under {@code tentative} without a condition, for
+     * a {@code when:<n>} without that sentence, and at the consult limit per entry into the Stage.
+     */
+    Map<String, Object> consult(String ref, String run, String questions, String progress, String condition) {
+        var t = context.task(ref);
+        refuseStructure(questions, "--questions");
+        refuseStructure(progress, "--progress");
+        var parsed = Consult.condition(condition).orElseThrow(() -> ToolException.usage("--condition is grilling, "
+                + "when:<n> or prompt:\"<quote>\", not '" + condition + "'."));
+        TaskListContext.LEASE.checkRelease(t.handle().toString(), t.fm(), run);
+        if (t.taskStatus().isQualityCheck()) {
+            throw new ToolException(Problem.rejected(t.handle() + " is in its Quality check, which has no Dialogue; "
+                    + "only a Preflight or Execute Run consults."));
+        }
+        var doc = context.tasks().read(t.id()).document();
+        String stage = t.taskStatus().stage();
+        String level = Consult.level(doc.frontmatter(), stage);
+        switch (level) {
+            case Consult.FORBIDDEN -> throw new ToolException(Problem.rejected(t.handle() + "'s Consult Level for "
+                    + "the " + stage + " is forbidden: decide and record your assumption with log, or raise a Blocker "
+                    + "if you cannot go on."));
+            case Consult.TENTATIVE -> {
+                if (condition == null) {
+                    throw new ToolException(Problem.rejected(t.handle() + "'s Consult Level for the " + stage
+                            + " is tentative: name the condition that applies with --condition grilling, when:<n> "
+                            + "or prompt:\"<quote>\"."));
+                }
+            }
+            default -> {
+            }
+        }
+        if (parsed.when() > 0) {
+            var when = Consult.when(doc.frontmatter(), stage);
+            if (parsed.when() > when.size()) {
+                throw new ToolException(Problem.rejected(t.handle() + "'s " + stage + " has " + when.size()
+                        + " when sentences; there is no when:" + parsed.when() + "."));
+            }
+        }
+        long limit = context.settings().consultLimit();
+        if (TaskHistory.consultsInStage(doc.body()) >= limit) {
+            throw new ToolException(Problem.rejected(t.handle() + " has reached the consult limit of " + limit
+                    + " in this entry into its " + stage + "; decide and record your assumption with log, or raise "
+                    + "a Blocker."));
+        }
+        String why = condition != null ? " (" + condition + ")" : Consult.REQUIRED.equals(level) ? " (required)" : "";
+        int number = Dialogue.entries(doc.body()).size() + 1;
+        return read.detail(context.change(t, t.revision(), Operations.CONSULT, "consulted the human" + why
+                + ": Dialogue D" + number, fm -> {
+                    TaskStatus.move(fm, TaskStatus::consult);
+                    TaskListContext.LEASE.end(fm);
+                }, body -> Dialogue.consulted(body, context.now(), stage, "consult" + why, questions, progress)));
+    }
+
+    /**
+     * {@code dialogue} (Planned dialogues with the human item 5, Stages and Dialogues in the one value item 5): a round
+     * of the open Dialogue entry, or with {@code decisions} its Decisions; without an open entry it opens one in the
+     * Stage, as an in-session grilling records itself. During a Preflight or Execute Run and on
+     * {@code awaiting-human}; like {@code log} no revision and no precondition.
+     */
+    Map<String, Object> dialogue(String ref, String text, boolean decisions) {
+        var t = context.task(ref);
+        refuseStructure(text, "--entry");
+        var status = t.taskStatus();
+        boolean running = t.state() == TaskState.IN_PROGRESS && !status.isQualityCheck();
+        if (!running && t.state() != TaskState.AWAITING_HUMAN) {
+            throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + t.stage().map(s -> " · " + s)
+                    .orElse("") + "; a Dialogue is held during a Preflight or Execute Run or while awaiting-human."));
+        }
+        String author = context.settings().author();
+        var stored = context.tasks().amend(t.id(), doc -> {
+            String now = context.now();
+            String body = Dialogue.added(doc.body(), now, status.stage(), author, text, decisions);
+            var entries = Dialogue.entries(body);
+            var entry = entries.get(entries.size() - 1);
+            String message = "Dialogue " + entry.name() + (decisions ? ", Decisions"
+                    : ", round " + entry.rounds().size());
+            String run = doc.frontmatter().get("run") instanceof String r ? r : null;
+            return new Document(doc.frontmatter(), History.append(body, now, null, author, run, Operations.DIALOGUE,
+                    message));
+        });
+        return read.detail(stored.entry().id().toString());
+    }
+
+    private static void refuseStructure(String text, String flag) {
+        Dialogue.problem(text).ifPresent(p -> {
+            throw ToolException.usage(flag + ": " + p);
         });
     }
 

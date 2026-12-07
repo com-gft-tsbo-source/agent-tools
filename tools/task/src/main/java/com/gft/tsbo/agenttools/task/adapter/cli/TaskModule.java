@@ -66,8 +66,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
 
     @Override
     public Map<String, Object> configDefaults() {
-        return Map.of("task", Map.of("attempts-limit", 2L, "rework-limit", 2L, "lease-minutes", 120L,
-                "shell", "bash"));
+        return Map.of("task", Map.of("attempts-limit", 2L, "rework-limit", 2L, "consult-limit", 3L,
+                "lease-minutes", 120L, "shell", "bash"));
     }
 
     @Override
@@ -91,6 +91,10 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("start", ok((list, r) -> list.start(task(r), r.revision(), r.string("run").orElse(null))));
         h.put("log", ok((list, r) -> list.log(task(r), r.string("message").orElseThrow())));
         h.put("finish", ok((list, r) -> list.finish(task(r), r.string("summary").orElse(null))));
+        h.put("consult", (r, c) -> Result.ok(taskList(c).consult(task(r), r.string("run").orElse(null),
+                text(r, c, "questions"), text(r, c, "progress"), r.string("condition").orElse(null))));
+        h.put("dialogue", (r, c) -> Result.ok(taskList(c).dialogue(task(r), text(r, c, "entry"),
+                r.flag("decisions"))));
         h.put("blocker.add", ok((list, r) -> list.addBlocker(task(r), r.string("question").orElseThrow())));
         h.put("blocker.resolve", ok((list, r) -> list.resolveBlocker(task(r), r.string("blocker").orElseThrow(),
                 r.string("answer").orElseThrow())));
@@ -178,7 +182,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         Config config = context.config();
         Map<String, Object> vars = config.get(Config.COMMON, "vars").map(Entry::map).orElse(Map.of());
         return new TaskList.Settings(context.author(), number(config, "attempts-limit", 2),
-                number(config, "rework-limit", 2), number(config, "lease-minutes", 120),
+                number(config, "rework-limit", 2), number(config, "consult-limit", 3),
+                number(config, "lease-minutes", 120),
                 config.getString("task", "shell").orElse("bash"), vars);
     }
 
@@ -191,6 +196,21 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 throw ToolException.usage("Configuration task." + key + " must be a whole number, not '" + v + "'.");
             }
         }).orElse(fallback);
+    }
+
+    /**
+     * The text of the file a parameter names, relative to the working directory, or stdin for {@code -}; a missing or
+     * blank file is a usage error.
+     */
+    private static String text(OperationRequest request, InvocationContext context, String name) {
+        String path = request.string(name).orElseThrow();
+        String text = "-".equals(path) ? context.stdin()
+                : context.files().read(context.environment().workingDirectory().resolve(path).normalize())
+                        .orElseThrow(() -> ToolException.usage("--" + name + ": no file " + path + "."));
+        if (text.isBlank()) {
+            throw ToolException.usage("--" + name + ": " + path + " is empty.");
+        }
+        return text;
     }
 
     private static String task(OperationRequest request) {

@@ -173,13 +173,13 @@ class TaskStatusTest {
         }
 
         @Test
-        void onlyInProgressStoresTheStage() {
+        void onlyInProgressAndAwaitingHumanStoreTheStage() {
             var fm = task("done", EXECUTE);
             value(TaskState.IN_PROGRESS, PREFLIGHT).write(fm);
             assertEquals("in-progress", fm.get("status"));
             assertEquals(PREFLIGHT, fm.get(TaskStatus.FIELD));
             for (var status : TaskState.values()) {
-                if (status == TaskState.IN_PROGRESS) {
+                if (status == TaskState.IN_PROGRESS || status == TaskState.AWAITING_HUMAN) {
                     continue;
                 }
                 var written = task("in-progress", PREFLIGHT);
@@ -366,6 +366,41 @@ class TaskStatusTest {
                     .contains("which its status cancelled does not carry"));
             assertTrue(TaskStatus.offRule(task("draft", null)).isEmpty());
             assertNull(TaskStatus.of(task("cancelled", null)).stage());
+        }
+    }
+
+    @Nested
+    class AwaitingHuman {
+
+        @Test
+        void consultMovesAPreflightOrExecuteRunThereKeepingItsStage() {
+            assertEquals(value(TaskState.AWAITING_HUMAN, PREFLIGHT),
+                    value(TaskState.IN_PROGRESS, PREFLIGHT).consult());
+            assertEquals(value(TaskState.AWAITING_HUMAN, EXECUTE), value(TaskState.IN_PROGRESS, EXECUTE).consult());
+            assertThrows(IllegalStateException.class, () -> value(TaskState.IN_PROGRESS, QUALITY_CHECK).consult());
+            assertThrows(IllegalStateException.class, () -> value(TaskState.OPEN, EXECUTE).consult());
+        }
+
+        @Test
+        void itStoresItsStageAndReadsExecuteWithoutOne() {
+            assertEquals(PREFLIGHT, TaskStatus.of(task("awaiting-human", PREFLIGHT)).stage());
+            assertEquals(EXECUTE, TaskStatus.of(task("awaiting-human", EXECUTE)).stage());
+            assertEquals(EXECUTE, TaskStatus.of(task("awaiting-human", null)).stage());
+            var fm = task("in-progress", PREFLIGHT);
+            TaskStatus.move(fm, TaskStatus::consult);
+            assertEquals("awaiting-human", fm.get("status"));
+            assertEquals(PREFLIGHT, fm.get(TaskStatus.FIELD));
+            assertTrue(TaskStatus.offRule(fm).isEmpty());
+            assertTrue(TaskStatus.offRule(task("awaiting-human", null)).orElseThrow().contains("without a stage"));
+        }
+
+        @Test
+        void aWriteKeepsItWithItsStage() {
+            var before = task("awaiting-human", EXECUTE);
+            var fm = new LinkedHashMap<>(before);
+            TaskStatus.settle(before, fm);
+            assertEquals("awaiting-human", fm.get("status"));
+            assertEquals(EXECUTE, fm.get(TaskStatus.FIELD));
         }
     }
 }

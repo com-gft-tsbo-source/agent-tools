@@ -39,8 +39,9 @@ public final class TaskList {
      *
      * @param leaseMinutes how long a started Task stays claimed: the Run time limit plus a margin
      */
-    public record Settings(String author, long attemptsLimit, long reworkLimit, long leaseMinutes, String shell,
-                           Map<String, Object> configVars) {
+    /** @param consultLimit the {@code consult}s allowed per entry into a Stage ({@code task.consult-limit}) */
+    public record Settings(String author, long attemptsLimit, long reworkLimit, long consultLimit,
+                           long leaseMinutes, String shell, Map<String, Object> configVars) {
     }
 
     private final ReadModel read;
@@ -155,6 +156,17 @@ public final class TaskList {
 
     public Map<String, Object> finish(String ref, String summary) {
         return transitions.finish(ref, summary);
+    }
+
+    /**
+     * @param condition {@code grilling}, {@code when:<n>}, {@code prompt:"<quote>"} or {@code null}
+     */
+    public Map<String, Object> consult(String ref, String run, String questions, String progress, String condition) {
+        return transitions.consult(ref, run, questions, progress, condition);
+    }
+
+    public Map<String, Object> dialogue(String ref, String entry, boolean decisions) {
+        return transitions.dialogue(ref, entry, decisions);
     }
 
     public Map<String, Object> addBlocker(String ref, String question) {
