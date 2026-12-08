@@ -188,7 +188,7 @@ The append-only log at the end of a Task, Map or ticket, one line grammar for ev
 _Avoid_: changelog, audit log
 
 **Blocker**:
-A recorded reason a Task cannot proceed until a human fixes or supplies something; it stops the line until the human has triaged it, and its answer is optional. One that names a ticket left open ends in a Two-phase stop.
+A recorded reason a Task cannot proceed until a human fixes or supplies something; it stops the line until the human has triaged it, and its answer is optional: given, it goes into the next Prompt; left out, nothing of the Blocker does. One that names a ticket left open ends in a Two-phase stop.
 _Avoid_: question, impediment
 
 **Ticket wait**:

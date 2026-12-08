@@ -600,7 +600,9 @@ final class ReadModel {
         task.putAll(rendered.fields());
         task.putIfAbsent("labels", List.of()); // so that a Group description can test .task.labels
         task.put("description", rendered.description());
-        task.put("blockers", t.blockers());
+        // a Blocker resolved without an answer carries nothing for the Task (Drafts and Consult Levels item 16)
+        task.put("blockers", t.blockers().stream()
+                .filter(b -> b.get("resolved") == null || b.get("answer") != null).toList());
         task.put("rework", t.counter("rework"));
         task.put("attempts", t.counter("attempts"));
         task.put("revision", t.revision());

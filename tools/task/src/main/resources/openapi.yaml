@@ -468,7 +468,11 @@ paths:
     post:
       operationId: blocker.resolve
       tags: [at-task]
-      summary: Answer a Blocker; the answer is part of the next Prompt.
+      summary: Resolve a Blocker, with an answer for the next Prompt or without one.
+      description: |
+        With --answer the History records "resolved: <answer>" and the answer is part of the next Prompt. Without
+        --answer the History says "resolved" and nothing of the Blocker goes into the next Prompt; show still lists
+        it. A blank answer is refused (exit 2): leave it out instead.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: blocker
@@ -478,8 +482,7 @@ paths:
           schema: {type: string}
         - name: answer
           in: query
-          required: true
-          description: The answer.
+          description: The answer, for the next Prompt; not blank.
           schema: {type: string}
       responses:
         '200': {$ref: '#/components/responses/Task'}
