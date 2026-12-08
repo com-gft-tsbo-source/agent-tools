@@ -783,7 +783,14 @@ final class Transitions {
         return read.detail(t.id());
     }
 
+    /**
+     * Resolves a Blocker; without an answer ({@code null}) the History says only "resolved" and the Prompt data
+     * leaves the Blocker out (Drafts and Consult Levels item 16).
+     */
     Map<String, Object> resolveBlocker(String ref, String blockerId, String answer) {
+        if (answer != null && answer.isBlank()) {
+            throw ToolException.usage("--answer is blank; to resolve without an answer, leave it out.");
+        }
         var t = context.task(ref);
         var blocker = t.blockers().stream().filter(b -> blockerId.equals(b.get("id"))).findFirst()
                 .orElseThrow(() -> new ToolException(Problem.notFound(t.handle() + " has no Blocker " + blockerId
@@ -791,13 +798,15 @@ final class Transitions {
         if (blocker.get("resolved") != null) {
             throw new ToolException(Problem.rejected(blockerId + " of " + t.handle() + " is already resolved."));
         }
-        String history = "blocker " + blockerId + " resolved: " + answer;
+        String history = "blocker " + blockerId + " resolved" + (answer == null ? "" : ": " + answer);
         return change(t, t.revision(), Operations.BLOCKER_RESOLVE, history, fm -> {
             var list = new ArrayList<Map<String, Object>>();
             for (var b : Entry.maps(fm.get("blockers"))) {
                 var copy = new LinkedHashMap<>(b);
                 if (blockerId.equals(b.get("id"))) {
-                    copy.put("answer", answer);
+                    if (answer != null) {
+                        copy.put("answer", answer);
+                    }
                     copy.put("resolved-by", context.settings().author());
                     copy.put("resolved", context.now());
                 }
