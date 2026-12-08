@@ -1,6 +1,6 @@
-# I2 — Separate decision semantics from work execution
+# I3 — Separate decision semantics from work execution
 
-**Depends on:** I0, I1.  
+**Depends on:** I1, I2.  
 **Outcome:** Decision Tickets and executable Tasks have distinct semantics, but share effective prerequisite and scheduling infrastructure. Existing histories remain accessible.  
 **Decision gate:** The human must approve a successor to ADR-0011 before permitting cross-store blocking edges.
 
@@ -15,7 +15,7 @@
 | Group / Set / Loop | Existing organization, deterministic generation and iteration mechanisms. |
 | Work Item | Non-persisted scheduling interface for applicable Tasks, Tickets and executable entries. Not a new Document type. |
 | Effective Wait Graph | Directed blocking prerequisites, including implicit gates where their producer/semantics are known. |
-| Execution mode | Agent, human or command; exact representation agreed in I0, not redundant with role/command. |
+| Execution mode | Agent, human or command; exact representation agreed in I1, not redundant with role/command. |
 | Purpose | Decision support or implementation; metadata, not a distinct scheduler or lifecycle. |
 
 ```mermaid
@@ -59,7 +59,7 @@ An agent Task consulting a human remains an agent Task. A human Task needs an ex
 
 ## Effective Wait Graph
 
-Use the normalized I1 model, but include only actual blocking edges. Model Ticket-to-Ticket/Map waits, Map completion gates, Task-to-Task/Set/Loop waits, new Ticket-to-Task requirements, existing `awaits`, matching unresolved Ticket input globs, open Blocker references when they impose a specific wait, and known producers of required artifacts if the contract makes them prerequisites. Model dynamic loop expansion and new glob matches. Disabled Groups, external resources and human approvals are readiness reasons, not invented graph edges.
+Use the normalized I2 model, but include only actual blocking edges. Model Ticket-to-Ticket/Map waits, Map completion gates, Task-to-Task/Set/Loop waits, new Ticket-to-Task requirements, existing `awaits`, matching unresolved Ticket input globs, open Blocker references when they impose a specific wait, and known producers of required artifacts if the contract makes them prerequisites. Model dynamic loop expansion and new glob matches. Disabled Groups, external resources and human approvals are readiness reasons, not invented graph edges.
 
 ```mermaid
 flowchart LR
@@ -73,12 +73,12 @@ The cycle above must be refused or reported and quarantined before any affected 
 ## Tools and implementation
 
 - `common`: effective wait derivation, cycle detection, readiness explanations, snapshot-aware validation and a shared write coordination protocol. Use one validated graph transaction or equivalent lock/serialization for concurrent dependency-changing writes. Individual Document revision checks do not protect global acyclicity.
-- `at-task`: human execution and completion, purpose classification, compatible `awaits` handling, readiness checks; preserve default Group, Preflight Pins, existing output contracts and redo/review semantics.
+- `at-task`: human execution and completion, purpose classification, compatible `awaits` handling, readiness checks; preserve default Group, I0 reference-native Preflight pins and the validation checkpoint, existing output contracts and redo/review semantics.
 - `at-roadmap`: permit approved cross-store prerequisite types, check readiness and Map completion, keep claims and decision authority, preserve `frontier` semantics and `reach` as human-only. Detail records remain outside frontier.
 - `at-doc`: ensure Research Notes may derive from a Research Task; preserve old references and document provenance.
 - `at-template`: render Task prompts for decision-support work and Decision Ticket prompts where applicable.
-- Adapted `wayfinder` and tracker contract: minimally update creation, wiring, `next`, research/prototype/errand hand-offs and reporting in this same phase; do not leave skills creating unsupported ticket kinds. Full impact workflow is I5.
-- `at-prompt-runner`: define expected unified `next` read contract now; implement only when runner is available (I6). Until then, document manual owner commands and ordering.
+- Adapted `wayfinder` and tracker contract: minimally update creation, wiring, `next`, research/prototype/errand hand-offs and reporting in this same phase; do not leave skills creating unsupported ticket kinds. Full impact workflow is I6.
+- `at-prompt-runner`: define expected unified `next` read contract now; implement only when runner is available (I7). Until then, document manual owner commands and ordering.
 
 Preserve two-phase Blocker triage: global stop until human triage, then only affected work waits. Ensure prerequisite Tasks for a blocked decision can run after triage and are not themselves blocked by that decision. Preserve local `next` for each owner; cross-owner next must find ready prerequisite work of an urgent decision before unrelated work, and return human actions without claiming them. Explicitly decide whether disabled Groups or future decision-support work affect Map reach.
 
@@ -93,4 +93,8 @@ Inventory open and resolved kinds, active claims, incoming/outgoing references a
 3. Cross-owner cycles, concurrent writes creating a cycle jointly, and cycles introduced by dynamic dependencies are prevented or safely quarantined.
 4. Map reach, loop completion, disabled Groups, callable Tasks and Preflight/Review behavior remain correct.
 5. Existing resolved Roadmap history and pinned references remain intelligible; migration is idempotent and recoverable; no duplicate execution.
-6. Existing Wayfinder/Grilling sessions operate with the revised tracker contract. A compatibility fallback remains documented if I0 rejects the full semantic refactor.
+6. Existing Wayfinder/Grilling sessions operate with the revised tracker contract. A compatibility fallback remains documented if I1 rejects the full semantic refactor.
+
+## Pinning under the revised Work model
+
+When a Research or Errand Ticket becomes a Task, transfer only semantically equivalent reference observations. A changed target identity or changed relation meaning is not the same validated prerequisite: keep provenance and require revalidation rather than copying the old pin as current. Derive preconditions from I2's view; a scheduling edge need not be pinned unless the Task consumes the target's content or output. Keep human Tasks and preflight opt-out subject to existing or explicitly approved authority rules. Do not make a cross-store wait arise solely because a ref is stale. Add migration fixtures for pinned `awaits`, Detail records, converted Tickets and Reviews, multiple pin contexts, and unchanged Tasks.
