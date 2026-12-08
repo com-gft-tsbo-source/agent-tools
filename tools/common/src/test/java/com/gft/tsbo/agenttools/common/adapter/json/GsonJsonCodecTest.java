@@ -45,4 +45,12 @@ class GsonJsonCodecTest {
     void prettyIndentsByTwo() {
         assertEquals("{\n  \"a\": [\n    1\n  ]\n}", json.writePretty(Map.of("a", List.of(1))));
     }
+
+    @Test
+    void writesAngleBracketsAndAmpersandsPlainly() {
+        var text = "agent:<role> & <next part>";
+
+        assertEquals("{\"d\":\"" + text + "\"}", json.write(Map.of("d", text)));
+        assertEquals("{\n  \"d\": \"" + text + "\"\n}", json.writePretty(Map.of("d", text)));
+    }
 }
