@@ -395,6 +395,17 @@ class TaskStatusTest {
         }
 
         @Test
+        void resumeReturnsToTheEntryStatusOfItsStage() {
+            assertEquals(TaskStatus.toDraft(true), value(TaskState.AWAITING_HUMAN, PREFLIGHT).resume());
+            assertEquals(TaskStatus.reopen(), value(TaskState.AWAITING_HUMAN, EXECUTE).resume());
+            assertThrows(IllegalStateException.class, () -> value(TaskState.IN_PROGRESS, EXECUTE).resume());
+            var fm = task("awaiting-human", EXECUTE);
+            TaskStatus.move(fm, TaskStatus::resume);
+            assertEquals("open", fm.get("status"));
+            assertFalse(fm.containsKey(TaskStatus.FIELD));
+        }
+
+        @Test
         void aWriteKeepsItWithItsStage() {
             var before = task("awaiting-human", EXECUTE);
             var fm = new LinkedHashMap<>(before);

@@ -106,10 +106,11 @@ public final class TaskHistory {
 
     /**
      * Whether a History line enters a Stage, for the consult limit and the Consult Level {@code required} (Drafts and
-     * Consult Levels item 7): a move into {@code draft} (the Preflight) or {@code open} (Execute), except a return from
-     * {@code awaiting-human}, a Run released into the entry status of its own Stage (any move out of
-     * {@code in-progress} but {@code finish}) and an Execute finish into a due Quality check. Rework, reopening, a
-     * stale Pin and the end of the Preflight into {@code open} enter one.
+     * Consult Levels item 7): a move into {@code draft} (the Preflight) or {@code open} (Execute), except the return of
+     * {@code resume} from {@code awaiting-human}, a Run released into the entry status of its own Stage (any move out of
+     * {@code in-progress} but {@code finish}) and an Execute finish into a due Quality check. Rework, reopening (a
+     * {@code redo} from {@code awaiting-human} included), a stale Pin and the end of the Preflight into {@code open}
+     * enter one.
      */
     public static boolean entersStage(History.Entry line) {
         if (line.from() == null || line.to() == null || line.from().equals(line.to())) {
@@ -119,7 +120,7 @@ public final class TaskHistory {
         if (!draft && !TaskState.OPEN.text().equals(line.to())) {
             return false;
         }
-        if (TaskState.AWAITING_HUMAN.text().equals(line.from())) {
+        if (TaskState.AWAITING_HUMAN.text().equals(line.from()) && Operations.RESUME.name().equals(line.operation())) {
             return false;
         }
         if (TaskState.IN_PROGRESS.text().equals(line.from())
@@ -132,13 +133,23 @@ public final class TaskHistory {
     /** The History lines since the Task last entered its current Stage; all of them when it was created into it. */
     public static List<History.Entry> sinceStageEntry(String body) {
         var lines = History.parsed(body);
+        return lines.subList(stageEntry(lines), lines.size());
+    }
+
+    /** The same lines as written, for a Prompt to show. */
+    public static List<String> linesSinceStageEntry(String body) {
+        var lines = History.entries(body);
+        return lines.subList(stageEntry(History.parsed(body)), lines.size());
+    }
+
+    private static int stageEntry(List<History.Entry> lines) {
         int from = 0;
         for (int i = 0; i < lines.size(); i++) {
             if (entersStage(lines.get(i))) {
                 from = i + 1;
             }
         }
-        return lines.subList(from, lines.size());
+        return from;
     }
 
     /** The {@code consult}s since the Task last entered its Stage, which the consult limit counts. */

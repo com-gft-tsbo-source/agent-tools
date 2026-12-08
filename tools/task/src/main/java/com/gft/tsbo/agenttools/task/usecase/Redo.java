@@ -19,7 +19,7 @@ import java.util.Set;
 
 /**
  * {@code redo} (Templated Task definitions, Sets and iteration): reopens done or in-review Tasks (running ones are
- * released as aborted first) and, transitively, everything that depends on them. Redoing a Set or Loop cancels the
+ * released as aborted first, an open Dialogue of one awaiting-human is abandoned, Drafts and Consult Levels item 15) and, transitively, everything that depends on them. Redoing a Set or Loop cancels the
  * Loops' instances and opens them again, so they are produced and expanded anew. Approved outputs stay frozen; the
  * next {@code finish} produces superseding Documents.
  */
@@ -75,7 +75,8 @@ final class Redo {
         } else {
             var group = context.group(groupKey);
             order.tasks().stream().filter(t -> t.isTask() && t.group().equals(group.group()))
-                    .filter(t -> wanted.contains(t.status()) || t.state() == TaskState.IN_PROGRESS)
+                    .filter(t -> wanted.contains(t.status()) || t.state() == TaskState.IN_PROGRESS
+                            || t.state() == TaskState.AWAITING_HUMAN)
                     .forEach(starts::add);
             reason = "group vars changed (redo --group " + group.group() + ")";
         }
@@ -145,7 +146,8 @@ final class Redo {
             } else if (e.state() == TaskState.IN_PROGRESS) {
                 plan.release().add(e);
                 plan.reopen().add(e);
-            } else if (e.state() == TaskState.DONE || e.state() == TaskState.IN_REVIEW) {
+            } else if (e.state() == TaskState.DONE || e.state() == TaskState.IN_REVIEW
+                    || e.state() == TaskState.AWAITING_HUMAN) {
                 plan.reopen().add(e);
             } else if (!starts.contains(e)) {
                 continue; // an open or cancelled dependant needs nothing, nor do its dependants
@@ -230,7 +232,7 @@ final class Redo {
         for (var e : plan.reopen()) {
             var current = context.entry(e.id());
             boolean toDraft = drafted != null && drafted.id().equals(e.id());
-            context.change(current, current.revision(), toDraft ? draftedOp : Operations.REDO,
+            context.leaving(current, current.revision(), toDraft ? draftedOp : Operations.REDO,
                     toDraft ? draftedLine : "reopened: " + reason, fm -> {
                 if (toDraft) {
                     TaskStatus.writeDraft(fm);
@@ -240,7 +242,7 @@ final class Redo {
                 fm.put("attempts", 0L);
                 fm.put("rework", 0L);
                 fm.remove("agent-approval");
-            }, null, false);
+            });
         }
     }
 

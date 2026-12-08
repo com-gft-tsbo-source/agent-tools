@@ -34,6 +34,7 @@ import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.QualityCheck;
+import com.gft.tsbo.agenttools.task.domain.TaskHistory;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
@@ -562,10 +563,30 @@ final class ReadModel {
         return Dialogue.entries(body).stream().map(Dialogue.Item::toMap).toList();
     }
 
-    /** What {@code at-template render --task} needs (see {@link PromptData}). */
+    /**
+     * What {@code at-template render --task} needs (see {@link PromptData}). A Task awaiting the human gets the
+     * Prompt of its Dialogue, {@code dialogue/consult}, with the Prompt of the Stage that consulted to include and
+     * {@code consulted}: the History lines since the Task entered that Stage and the last Dialogue entry (Drafts and
+     * Consult Levels item 10); {@code requested} renders the Stage's own Prompt instead.
+     */
     PromptData promptData(String ref, String requested) {
         var t = context.task(ref);
-        String stage = stage(t, requested);
+        var prompt = stagePrompt(t, stage(t, requested));
+        if (requested != null || t.state() != TaskState.AWAITING_HUMAN) {
+            return prompt;
+        }
+        var body = context.tasks().read(t.id()).document().body();
+        var entries = Dialogue.entries(body);
+        var consulted = new LinkedHashMap<String, Object>();
+        consulted.put("history", TaskHistory.linesSinceStageEntry(body));
+        consulted.put("entry", entries.isEmpty() ? Map.of() : entries.get(entries.size() - 1).toMap());
+        var data = new LinkedHashMap<>(prompt.data());
+        data.put("consulted", consulted);
+        return new PromptData(data, prompt.sources(), Consult.TEMPLATE, prompt.group(), prompt.role(), prompt.stage(),
+                null, prompt);
+    }
+
+    private PromptData stagePrompt(Entry t, String stage) {
         var stored = context.tasks().read(t.id());
         var order = context.order();
         var rendered = context.testRender(stored.document().frontmatter(), stored.document().body(), order);

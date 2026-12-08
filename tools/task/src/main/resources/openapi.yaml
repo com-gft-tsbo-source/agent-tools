@@ -158,6 +158,9 @@ paths:
       operationId: cancel
       tags: [at-task]
       summary: Cancel a Task that is not done.
+      description: |
+        On a Task awaiting-human an open Dialogue entry stays as a record, closed with the History message as
+        #### Abandoned; the History line ends '; Dialogue D<n> abandoned'.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -261,7 +264,9 @@ paths:
         produces superseding Documents. --dry-run lists the whole chain without changing anything.
         --to draft sends the Task given with --entry back to draft, to be detailed again (by its Preflight if it
         has one);
-        its dependants are reopened to open. It takes one Task: with --group, or on a Set or Loop, it is a
+        its dependants are reopened to open. A Task awaiting-human is reopened too, with --group as well; its open
+        Dialogue entry stays as a record, closed as #### Abandoned, and its History line ends
+        '; Dialogue D<n> abandoned'. It takes one Task: with --group, or on a Set or Loop, it is a
         usage error (exit 2).
       parameters:
         - name: entry
@@ -368,7 +373,8 @@ paths:
         says required). At most task.consult-limit (default 3) consults per entry into the Stage; a return from
         awaiting-human is no new entry. Refused (exit 5) outside a Preflight or Execute Run, by its level, for a
         when:<n> without that sentence and at the limit; another Run than the one running is exit 4.
-        While awaiting-human, only dialogue, log and blocker add (which leaves it there) apply to the Task.
+        While awaiting-human, only dialogue, log and blocker add (which leaves it there) apply to the Task, and
+        resume, cancel and redo take it out.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Run'
@@ -397,12 +403,14 @@ paths:
       summary: Record a round, or the Decisions, of the Task's Dialogue.
       description: |
         Appends the file's text as the next round of the open entry of the ## Dialogue section, or with
-        --decisions as its Decisions, which close it. Without an open entry it opens a new one in the Task's
+        --decisions as its Decisions, which close it (cancel and redo close an open entry as abandoned, resume
+        --reason as resumed). Without an open entry it opens a new one in the Task's
         Stage, as an in-session grilling records itself; such an entry counts for the Consult Level required.
         The section is append-only, like the History. For a Task in a Preflight or Execute Run or awaiting-human
         (exit 5 otherwise, the Quality check included). Like log: one History line, no revision, no Lease
         renewal. Text with a line the section or the History read as their own (## Dialogue, ## History,
-        ### D<n> — …, #### Questions, #### Progress, #### Round <k> — …, #### Decisions) is a usage error.
+        ### D<n> — …, #### Questions, #### Progress, #### Round <k> — …, #### Decisions, #### Abandoned,
+        #### Resumed) is a usage error.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: entry
@@ -414,6 +422,29 @@ paths:
           in: query
           description: The text is the entry's Decisions, which close it.
           schema: {type: boolean}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/resumption:
+    post:
+      operationId: resume
+      tags: [at-task]
+      x-agent: true
+      summary: Return a Task awaiting-human to its Stage once the Dialogue has its Decisions.
+      description: |
+        Ends the Dialogue session: the Task goes back to the entry status of the Stage that consulted, draft
+        for the Preflight, open for Execute, and its next Run reads the Decisions. It needs the Decisions of the
+        last entry of the ## Dialogue section (dialogue --decisions). A human may resume without them with
+        --reason, which closes an open entry as #### Resumed; an Agent's --reason is refused (exit 5). The session
+        is not a Run: no Lease, no attempt; the return is no new entry into the Stage for the consult limit.
+        Refused (exit 5) unless the Task is awaiting-human, so also after cancel or redo abandoned its Dialogue.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+        - name: reason
+          in: query
+          description: A human's reason to resume without Decisions, recorded in the History.
+          schema: {type: string}
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -611,15 +642,19 @@ paths:
       summary: The first Ready Task in Planned Order.
       description: |
         Stops instead (one 'stopped' line): exit 10 when a Blocker is open or only human work remains,
-        exit 11 when nothing is left (no draft, no Task awaiting approval, in review or open), exit 14 while a
+        exit 11 when nothing is left (no draft, no Task awaiting approval or the human, in review or open), exit 14
+        while a
         Task is in progress. An open Blocker stops the line with waiting-for-human: one {task, kind blocked,
         blocker, reason, ticket?} per open Blocker, reason its question, ticket the first one it names. When
         only human work remains, waiting-for-human lists one {task, kind, reason} per Task a human can act on,
-        kind draft (one without a Preflight), awaiting-approval or in-review, and one {task, kind awaits,
+        kind draft (one without a Preflight), awaiting-approval or in-review; one {task, kind awaiting-human,
+        stage, dialogue, reason} per Task holding a Dialogue, dialogue its entry D<n>, reason 'a Dialogue in its
+        <stage> waits for the human: Work on <task>'; and one {task, kind awaits,
         ticket, reason} per Task and unresolved ticket it awaits or an input glob matches, reason
         'awaits <Handle> (<status>)' or 'input <glob> matches <Handle> (<status>)', <Handle> being the ticket's; a draft or waiting
         Task whose predecessors are not done is not
-        listed. disabled-groups names the disabled Groups.
+        listed. A Task awaiting-human never stops the line: next hands out the Ready Tasks beside it, and only
+        its dependants wait. disabled-groups names the disabled Groups.
         A Task is skipped while a ticket that concerns it is unresolved: one it awaits, one an input glob
         matches, one an open Blocker names; its dependants wait through depends-on.
         The Task to hand out, when open with a Preflight and bound for Execute, has its preflight-pin checked: stale (or missing), it

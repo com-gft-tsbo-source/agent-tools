@@ -99,6 +99,40 @@ class DialogueTest {
     }
 
     @Test
+    void anAbandonedOrResumedEntryIsClosedWithoutDecisions() {
+        String abandoned = Dialogue.abandoned(consulted(), "cancelled: no longer needed");
+        assertTrue(abandoned.contains("""
+                Half done.
+
+                #### Abandoned
+
+                cancelled: no longer needed
+
+                ## History
+                """), abandoned);
+        var d1 = Dialogue.entries(abandoned).get(0);
+        assertEquals("cancelled: no longer needed", d1.abandoned());
+        assertNull(d1.decisions());
+        assertFalse(d1.open());
+        assertTrue(Dialogue.open(abandoned).isEmpty());
+        String next = Dialogue.added(abandoned, "t5", "execute", "agent:a", "Asked anew.", false);
+        assertEquals(2, Dialogue.open(next).orElseThrow().number(), "a later round opens a new entry");
+
+        String resumed = Dialogue.resumed(consulted(), "the human answered by phone");
+        var r1 = Dialogue.entries(resumed).get(0);
+        assertEquals("the human answered by phone", r1.resumed());
+        assertFalse(r1.open());
+        assertTrue(resumed.contains("#### Resumed\n\nthe human answered by phone\n\n## History"), resumed);
+    }
+
+    @Test
+    void onlyAnOpenEntryIsClosed() {
+        String decided = Dialogue.added(consulted(), "t3", "preflight", "agent:a", "Done.", true);
+        assertEquals(decided, Dialogue.abandoned(decided, "cancelled"));
+        assertEquals(BODY, Dialogue.resumed(BODY, "x"));
+    }
+
+    @Test
     void theDescriptionLeavesTheSectionOutAndANewOneKeepsIt() {
         String body = consulted();
         assertEquals("Build it.\n", Dialogue.description(body));
@@ -117,6 +151,8 @@ class DialogueTest {
         assertTrue(Dialogue.problem("x\n## History\n").isPresent());
         assertTrue(Dialogue.problem("## Dialogue").isPresent());
         assertTrue(Dialogue.problem("#### Decisions").isPresent());
+        assertTrue(Dialogue.problem("#### Abandoned").isPresent());
+        assertTrue(Dialogue.problem("#### Resumed").isPresent());
         assertTrue(Dialogue.problem("#### Round 2 — t a").isPresent());
         assertTrue(Dialogue.problem("### D3 — t execute dialogue").isPresent());
     }
@@ -129,5 +165,7 @@ class DialogueTest {
         assertEquals("Which store?", shown.get("questions"));
         assertEquals(List.of(), shown.get("rounds"));
         assertEquals("", shown.get("decisions"), "every key is there for a template");
+        assertEquals("", shown.get("abandoned"));
+        assertEquals("", shown.get("resumed"));
     }
 }

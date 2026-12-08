@@ -26,10 +26,17 @@ public interface TaskPrompts {
      * @param group    the Task's Group key
      * @param role     the Stage's role, or {@code null}
      * @param stage    {@link #PREFLIGHT}, {@link #EXECUTE} or {@link #QUALITY_CHECK}
-     * @param execute  for the Preflight Stage, the Execute Stage its Prompt includes; else {@code null}
+     * @param execute   for the Preflight Stage, the Execute Stage its Prompt includes; else {@code null}
+     * @param consulted for a Task awaiting the human, the Prompt of the Stage that consulted, which the Dialogue's
+     *                  {@code template} receives rendered as {@code consulted.prompt}; else {@code null}
      */
     record PromptData(Map<String, Object> data, Map<String, String> sources, String template, String group,
-                      String role, String stage, Execute execute) {
+                      String role, String stage, Execute execute, PromptData consulted) {
+
+        public PromptData(Map<String, Object> data, Map<String, String> sources, String template, String group,
+                String role, String stage, Execute execute) {
+            this(data, sources, template, group, role, stage, execute, null);
+        }
     }
 
     /** The template and role of the Execute Stage, rendered into a Preflight Prompt as {@code execute}. */

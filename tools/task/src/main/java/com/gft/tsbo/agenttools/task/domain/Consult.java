@@ -24,6 +24,8 @@ public final class Consult {
     public static final List<String> LEVELS = List.of(FORBIDDEN, TENTATIVE, ALLOWED, REQUIRED);
     public static final String LEVEL = "level";
     public static final String WHEN = "when";
+    /** The built-in Prompt of a Dialogue session, rendered for a Task awaiting the human. */
+    public static final String TEMPLATE = "dialogue/consult";
     private static final Map<String, String> DEFAULTS = Map.of("preflight", "tentative", "execute", "forbidden");
 
     private static final Pattern WHEN_CONDITION = Pattern.compile("when:(\\d+)");
