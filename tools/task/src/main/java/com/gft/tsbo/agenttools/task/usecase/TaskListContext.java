@@ -31,6 +31,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
@@ -172,6 +173,22 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
         var stored = tasks.update(e.id(), revision, edited(e, operation, List.of(), history, edit, null, false,
                 body));
         return stored.entry().id().toString();
+    }
+
+    /**
+     * A change that takes a Task out of {@code awaiting-human} without {@code resume} ({@code cancel}, {@code redo}):
+     * its open Dialogue entry stays as a record, abandoned with the History message, which says so (Drafts and
+     * Consult Levels item 15). Any other entry changes as {@link #change(Entry, long, Operation, String, Consumer,
+     * String, boolean)} does.
+     */
+    String leaving(Entry e, long revision, Operation operation, String history, Consumer<Map<String, Object>> edit) {
+        var open = e.state() == TaskState.AWAITING_HUMAN ? Dialogue.open(tasks.read(e.id()).document().body())
+                : Optional.<Dialogue.Item>empty();
+        if (open.isEmpty()) {
+            return change(e, revision, operation, history, edit, null, false);
+        }
+        return change(e, revision, operation, history + "; Dialogue " + open.get().name() + " abandoned", edit,
+                body -> Dialogue.abandoned(body, history));
     }
 
     /**

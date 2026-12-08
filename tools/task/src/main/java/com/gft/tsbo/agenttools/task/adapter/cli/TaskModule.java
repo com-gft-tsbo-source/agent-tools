@@ -95,6 +95,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 text(r, c, "questions"), text(r, c, "progress"), r.string("condition").orElse(null))));
         h.put("dialogue", (r, c) -> Result.ok(taskList(c).dialogue(task(r), text(r, c, "entry"),
                 r.flag("decisions"))));
+        h.put("resume", (r, c) -> Result.ok(taskList(c).resume(task(r), r.revision(), r.string("reason").orElse(null),
+                c.actsAsAgent())));
         h.put("blocker.add", ok((list, r) -> list.addBlocker(task(r), r.string("question").orElseThrow())));
         h.put("blocker.resolve", ok((list, r) -> list.resolveBlocker(task(r), r.string("blocker").orElseThrow(),
                 r.string("answer").orElseThrow())));

@@ -169,6 +169,14 @@ public final class TaskList {
         return transitions.dialogue(ref, entry, decisions);
     }
 
+    /**
+     * @param reason  a human's reason to resume without Decisions, or {@code null}
+     * @param asAgent whether an Agent acts, which gives no reason
+     */
+    public Map<String, Object> resume(String ref, long revision, String reason, boolean asAgent) {
+        return transitions.resume(ref, revision, reason, asAgent);
+    }
+
     public Map<String, Object> addBlocker(String ref, String question) {
         return transitions.addBlocker(ref, question);
     }

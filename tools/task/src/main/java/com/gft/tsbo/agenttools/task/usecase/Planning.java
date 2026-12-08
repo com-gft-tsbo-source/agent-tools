@@ -501,8 +501,8 @@ final class Planning {
         if (e.state() == TaskState.DONE) {
             throw new ToolException(Problem.rejected(e.handle() + " is done; it cannot be cancelled."));
         }
-        return change(e, revision, Operations.CANCEL, List.of(), "cancelled" + (reason == null ? "" : ": " + reason),
-                fm -> TaskListContext.put(e, fm, TaskStatus.cancel()), null, false);
+        return read.detail(context.leaving(e, revision, Operations.CANCEL, "cancelled"
+                + (reason == null ? "" : ": " + reason), fm -> TaskListContext.put(e, fm, TaskStatus.cancel())));
     }
 
     Map<String, Object> createGroup(Map<String, Object> body) {

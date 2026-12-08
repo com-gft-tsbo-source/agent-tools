@@ -14,7 +14,9 @@ import java.util.regex.Pattern;
  * {@code ### D<n> — <instant> <stage> <opened>}, {@code <opened>} being {@code consult …} or {@code dialogue}; under
  * it {@code #### Questions} and {@code #### Progress} when {@code consult} opened it, one
  * {@code #### Round <k> — <instant> <author>} per round and {@code #### Decisions} last. An entry is open until it has
- * Decisions. The description of a Task is the body above the section.
+ * Decisions, or until {@code cancel} or {@code redo} abandons it ({@code #### Abandoned}, Drafts and Consult Levels
+ * item 15) or a human resumes the Task without Decisions ({@code #### Resumed}, item 11), each with its reason. The
+ * description of a Task is the body above the section.
  */
 public final class Dialogue {
 
@@ -23,7 +25,7 @@ public final class Dialogue {
 
     private static final Pattern ENTRY = Pattern.compile("### D(\\d+) — (\\S+) (\\S+) (.+)");
     private static final Pattern ROUND = Pattern.compile("#### Round (\\d+) — (\\S+) (\\S+)");
-    private static final Pattern PART = Pattern.compile("#### (Questions|Progress|Decisions)");
+    private static final Pattern PART = Pattern.compile("#### (Questions|Progress|Decisions|Abandoned|Resumed)");
     private static final String DASH = " — ";
 
     private Dialogue() {
@@ -41,17 +43,19 @@ public final class Dialogue {
      * One entry of the section.
      *
      * @param questions {@code null} unless {@code consult} opened it, like {@code progress}
-     * @param decisions {@code null} while the entry is open
+     * @param decisions {@code null} unless the entry was decided
+     * @param abandoned {@code null} unless {@code cancel} or {@code redo} left the entry open; the reason
+     * @param resumed   {@code null} unless a human resumed the Task without Decisions; the reason
      */
     public record Item(int number, String instant, String stage, String opened, String questions, String progress,
-                       List<Round> rounds, String decisions) {
+                       List<Round> rounds, String decisions, String abandoned, String resumed) {
 
         public Item {
             rounds = List.copyOf(rounds);
         }
 
         public boolean open() {
-            return decisions == null;
+            return decisions == null && abandoned == null && resumed == null;
         }
 
         public String name() {
@@ -67,7 +71,8 @@ public final class Dialogue {
                     "open", open(), "questions", questions == null ? "" : questions,
                     "progress", progress == null ? "" : progress,
                     "rounds", rounds.stream().map(Round::toMap).toList(),
-                    "decisions", decisions == null ? "" : decisions);
+                    "decisions", decisions == null ? "" : decisions,
+                    "abandoned", abandoned == null ? "" : abandoned, "resumed", resumed == null ? "" : resumed);
         }
     }
 
@@ -115,7 +120,7 @@ public final class Dialogue {
         return items;
     }
 
-    /** The open entry: the last one, while it has no Decisions. */
+    /** The open entry: the last one, while it is neither decided, abandoned nor resumed. */
     public static Optional<Item> open(String body) {
         var entries = entries(body);
         return entries.isEmpty() || !entries.get(entries.size() - 1).open() ? Optional.empty()
@@ -150,6 +155,20 @@ public final class Dialogue {
         }
         block.append(text.strip());
         return appended(body, block.toString());
+    }
+
+    /** {@code cancel} or {@code redo}: the open entry gets the reason as {@code #### Abandoned}; else unchanged. */
+    public static String abandoned(String body, String reason) {
+        return closed(body, "Abandoned", reason);
+    }
+
+    /** A human resumes the Task without Decisions: the open entry gets the reason as {@code #### Resumed}. */
+    public static String resumed(String body, String reason) {
+        return closed(body, "Resumed", reason);
+    }
+
+    private static String closed(String body, String part, String reason) {
+        return open(body).isEmpty() ? body : appended(body, "#### " + part + "\n\n" + reason.strip());
     }
 
     /**
@@ -241,7 +260,7 @@ public final class Dialogue {
         Item build() {
             close();
             return new Item(number, instant, stage, opened, parts.get("Questions"), parts.get("Progress"), rounds,
-                    parts.get("Decisions"));
+                    parts.get("Decisions"), parts.get("Abandoned"), parts.get("Resumed"));
         }
     }
 }
