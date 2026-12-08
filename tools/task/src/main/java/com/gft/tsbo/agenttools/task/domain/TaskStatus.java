@@ -175,6 +175,18 @@ public record TaskStatus(TaskState status, String stage, TaskState checkReturn) 
         return new TaskStatus(TaskState.AWAITING_HUMAN, stage);
     }
 
+    /**
+     * {@code resume} returns from {@code awaiting-human} to the entry status of the Stage that consulted: {@code draft}
+     * for the Preflight, {@code open} for Execute (Drafts and Consult Levels item 11, Stages and Dialogues in the one
+     * value item 3).
+     */
+    public TaskStatus resume() {
+        if (status != TaskState.AWAITING_HUMAN) {
+            throw illegal("resume");
+        }
+        return Preflight.STAGE.equals(stage) ? toDraft(true) : reopen();
+    }
+
     /** The end of an Execute Run: to a due Quality check, in review, or done. */
     public TaskStatus finish(boolean qualityCheck, boolean review) {
         if (status != TaskState.IN_PROGRESS || !Preflight.EXECUTE.equals(stage)) {

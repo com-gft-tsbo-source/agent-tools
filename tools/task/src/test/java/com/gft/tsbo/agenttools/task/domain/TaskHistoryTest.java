@@ -113,6 +113,9 @@ class TaskHistoryTest {
             assertFalse(TaskHistory.entersStage(History.parse("t r2 a [in-progress → draft] expire lifecycle — x")));
             assertFalse(TaskHistory.entersStage(History.parse("t r2 h [awaiting-human → open] resume lifecycle — "
                     + "resumed")));
+            assertTrue(TaskHistory.entersStage(History.parse("t r2 h [awaiting-human → open] redo lifecycle — "
+                    + "reopened: redo T-0001; Dialogue D1 abandoned")), "only resume returns");
+            assertTrue(TaskHistory.entersStage(History.parse("t r2 h [awaiting-human → draft] redo lifecycle — x")));
             assertFalse(TaskHistory.entersStage(History.parse("t r2 a [in-progress → open] finish lifecycle — "
                     + "finished" + TaskHistory.QUALITY_CHECK_DUE)), "into the Quality check, not Execute");
             assertFalse(TaskHistory.entersStage(History.parse("t r2 a [open → in-progress] start lifecycle — x")));

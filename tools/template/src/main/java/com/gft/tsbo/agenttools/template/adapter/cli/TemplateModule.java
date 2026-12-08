@@ -54,13 +54,18 @@ public final class TemplateModule implements ToolModule {
 
     /**
      * The template name, the placeholder values and, with {@code --task}, the Task's data, with {@code --ticket} the
-     * ticket's; for a Preflight Prompt also the Execute Prompt it includes as {@code execute}.
+     * ticket's; for a Preflight Prompt also the Execute Prompt it includes as {@code execute}; for a Task awaiting
+     * the human the Prompt of the Stage that consulted, which the Dialogue's Prompt includes as
+     * {@code consulted.prompt}.
      */
-    private record Call(String name, Map<String, String> fields, Input input, Included execute) {
+    private record Call(String name, Map<String, String> fields, Input input, Included execute, Included consulted) {
     }
 
-    /** The Execute template a Preflight Prompt includes, with its own placeholder values. */
-    private record Included(String name, Map<String, String> fields) {
+    /**
+     * A template another Prompt includes, with its own placeholder values; the Prompt of a consulting Preflight with
+     * the Execute Prompt it includes in turn.
+     */
+    private record Included(String name, Map<String, String> fields, Included execute) {
     }
 
     private Call call(OperationRequest request, InvocationContext context) {
@@ -70,6 +75,7 @@ public final class TemplateModule implements ToolModule {
         Map<String, String> sources = new LinkedHashMap<>();
         var tasks = ServiceLoader.load(TaskPrompts.class).findFirst();
         Included execute = null;
+        Included consulted = null;
         if (request.string("stage").isPresent() && request.string("task").isEmpty()) {
             throw ToolException.usage("--stage chooses the Stage of a Task; give the Task with --task.");
         }
@@ -88,17 +94,15 @@ public final class TemplateModule implements ToolModule {
             if (name == null) {
                 name = prompt.template();
             }
-            if (prompt.execute() != null) {
-                var executeFields = new HashMap<String, String>(fields);
-                executeFields.remove("role");
-                if (prompt.execute().role() != null) {
-                    executeFields.put("role", prompt.execute().role());
+            execute = included(prompt.execute(), fields);
+            if (prompt.consulted() != null) {
+                var stage = prompt.consulted();
+                if (stage.template() == null) {
+                    throw ToolException.usage("The Task has no template for the Prompt of its " + stage.stage()
+                            + ", which the Prompt of its Dialogue includes.");
                 }
-                if (prompt.execute().template() == null) {
-                    throw ToolException.usage("The Task has no template for its Execute Prompt, which its "
-                            + "Preflight Prompt includes.");
-                }
-                execute = new Included(prompt.execute().template(), executeFields);
+                var stageFields = withRole(fields, stage.role());
+                consulted = new Included(stage.template(), stageFields, included(stage.execute(), stageFields));
             }
         } else {
             if (request.string("ticket").isPresent()) {
@@ -148,7 +152,29 @@ public final class TemplateModule implements ToolModule {
         for (var assignment : request.parameter("set").map(v -> (List<?>) v).orElse(List.of())) {
             overridden.add(Overrides.set(data, String.valueOf(assignment)));
         }
-        return new Call(name, fields, new Input(data, sources, overridden), execute);
+        return new Call(name, fields, new Input(data, sources, overridden), execute, consulted);
+    }
+
+    /** The Execute Prompt a Preflight Prompt includes, or {@code null} for any other Stage. */
+    private static Included included(TaskPrompts.Execute execute, Map<String, String> fields) {
+        if (execute == null) {
+            return null;
+        }
+        if (execute.template() == null) {
+            throw ToolException.usage("The Task has no template for its Execute Prompt, which its Preflight Prompt "
+                    + "includes.");
+        }
+        return new Included(execute.template(), withRole(fields, execute.role()), null);
+    }
+
+    /** The placeholder values with the role replaced, or removed without one. */
+    private static Map<String, String> withRole(Map<String, String> fields, String role) {
+        var changed = new HashMap<String, String>(fields);
+        changed.remove("role");
+        if (role != null) {
+            changed.put("role", role);
+        }
+        return changed;
     }
 
     private static boolean fromStdin(OperationRequest request) {
@@ -159,6 +185,12 @@ public final class TemplateModule implements ToolModule {
         var call = call(request, context);
         var templates = templates(request, context);
         var input = call.input();
+        if (call.consulted() != null) {
+            var stage = call.consulted();
+            var stageInput = stage.execute() == null ? input : withExecute(input,
+                    templates.render(stage.execute().name(), stage.execute().fields(), asExecute(input)).get("prompt"));
+            input = withConsulted(input, templates.render(stage.name(), stage.fields(), stageInput).get("prompt"));
+        }
         if (call.execute() != null) {
             input = withExecute(input, templates.render(call.execute().name(), call.execute().fields(),
                     asExecute(input)).get("prompt"));
@@ -181,6 +213,15 @@ public final class TemplateModule implements ToolModule {
     private static Input withExecute(Input input, Object prompt) {
         var data = new LinkedHashMap<String, Object>(input.data());
         data.put("execute", prompt);
+        return new Input(data, input.sources(), input.overridden());
+    }
+
+    /** The data of a Dialogue's Prompt: the consulting Stage's Prompt as {@code consulted.prompt}. */
+    private static Input withConsulted(Input input, Object prompt) {
+        var data = new LinkedHashMap<String, Object>(input.data());
+        var consulted = new LinkedHashMap<String, Object>(map(data.get("consulted")));
+        consulted.put("prompt", prompt);
+        data.put("consulted", consulted);
         return new Input(data, input.sources(), input.overridden());
     }
 

@@ -104,13 +104,10 @@ class ConsultDialogueCliTest {
         assertEquals(0, run.exit(), () -> run.stderr() + run.stdout());
     }
 
-    /**
-     * Back from {@code awaiting-human} to the entry status of the Stage by hand, as {@code resume} will (T-0105)
-     * without a History line, and the next Run started.
-     */
-    private void backAndStarted() throws IOException {
-        String text = file().replace("status: awaiting-human", "status: open").replaceAll("\nstage: \\w+", "");
-        Files.writeString(taskFile(), text);
+    /** Back from {@code awaiting-human} to the entry status of the Stage through a human's resume, and the next Run. */
+    private void backAndStarted() {
+        ok("resume", "T-0001", "--revision", String.valueOf(json("show", "T-0001").get("revision")), "--reason",
+                "go on");
         ok("start", "T-0001", "--revision", String.valueOf(json("show", "T-0001").get("revision")), "--run",
                 "RUN-1");
     }

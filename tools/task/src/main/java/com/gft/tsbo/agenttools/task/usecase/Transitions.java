@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /** The Agent Commands and the transitions of a Task: the stop rules, Runs, Blockers and Reviews. */
 final class Transitions {
@@ -208,7 +209,8 @@ final class Transitions {
     }
 
     /**
-     * One entry per Task a human can act on, in Planned Order: {@code {task, kind, reason}}, and one of kind
+     * One entry per Task a human can act on, in Planned Order: {@code {task, kind, reason}}, for a Task awaiting-human
+     * with its {@code stage} and its {@code dialogue} entry (Drafts and Consult Levels item 14), and one of kind
      * {@code awaits} per Task and unresolved ticket it awaits or an input glob matches (Detailing P3 item 8). A
      * draft or waiting Task whose predecessors are not done is left out, since no human can act on it yet. An open
      * Blocker has stopped the line before ({@link #stopped}).
@@ -222,6 +224,17 @@ final class Transitions {
                     waiting.add(Entry.ordered("task", t.handle().toString(), "kind", "awaits", "ticket", w.ticket(),
                             "reason", w.cause()));
                 }
+            }
+            if (t.state() == TaskState.AWAITING_HUMAN) {
+                String stage = t.taskStatus().stage();
+                var entries = Dialogue.entries(context.tasks().read(t.id()).document().body());
+                var entry = Entry.ordered("task", t.handle().toString(), "kind", t.status(), "stage", stage);
+                if (!entries.isEmpty()) {
+                    entry.put("dialogue", entries.get(entries.size() - 1).name());
+                }
+                entry.put("reason", "a Dialogue in its " + stage + " waits for the human: Work on " + t.handle());
+                waiting.add(entry);
+                continue;
             }
             String reason = switch (t.state()) {
                 case DRAFT -> !t.hasPreflight() && TaskReadiness.dependencies(order).open(t, byId).isEmpty()
@@ -474,6 +487,39 @@ final class Transitions {
                     message));
         });
         return read.detail(stored.entry().id().toString());
+    }
+
+    /**
+     * {@code resume} (Drafts and Consult Levels item 11): back from {@code awaiting-human} to the entry status of the
+     * Stage that consulted, {@code draft} or {@code open} (Stages and Dialogues in the one value item 3). It needs the
+     * Decisions of the last Dialogue entry unless a human gives {@code reason}, which closes an open entry as
+     * resumed; an Agent gives none. Not a Run: no Lease, no attempt. A Task whose Dialogue {@code cancel} or
+     * {@code redo} abandoned is no longer {@code awaiting-human}, so it is refused.
+     */
+    Map<String, Object> resume(String ref, long revision, String reason, boolean asAgent) {
+        if (asAgent && reason != null) {
+            throw new ToolException(Problem.rejected("Only a human resumes a Task without Decisions (--reason); "
+                    + "record the Decisions with dialogue --decisions, then resume."));
+        }
+        var t = context.task(ref);
+        Revisions.require(t.handle(), t.revision(), revision);
+        if (t.state() != TaskState.AWAITING_HUMAN) {
+            throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + "; resume takes a Task "
+                    + "awaiting-human."));
+        }
+        var entries = Dialogue.entries(context.tasks().read(t.id()).document().body());
+        var last = entries.isEmpty() ? null : entries.get(entries.size() - 1);
+        boolean decided = last != null && last.decisions() != null;
+        if (!decided && reason == null) {
+            throw new ToolException(Problem.rejected(t.handle() + "'s Dialogue has no Decisions yet; record them "
+                    + "with dialogue --decisions, then resume."));
+        }
+        String stage = Preflight.STAGE.equals(t.taskStatus().stage()) ? "the Preflight" : "the Execute";
+        String history = decided ? "resumed " + stage + " with the Decisions of " + last.name()
+                + (reason == null ? "" : ": " + reason) : "resumed " + stage + " without Decisions: " + reason;
+        return read.detail(context.change(t, revision, Operations.RESUME, history,
+                fm -> TaskStatus.move(fm, TaskStatus::resume),
+                decided ? UnaryOperator.identity() : body -> Dialogue.resumed(body, reason)));
     }
 
     private static void refuseStructure(String text, String flag) {

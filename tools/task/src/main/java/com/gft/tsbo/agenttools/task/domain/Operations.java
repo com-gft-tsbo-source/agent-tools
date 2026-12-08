@@ -31,6 +31,8 @@ public final class Operations {
     public static final Operation CONSULT = Operation.lifecycle("consult");
     /** A round or the Decisions of a Dialogue; like {@link #LOG} no precondition and no revision. */
     public static final Operation DIALOGUE = Operation.lifecycle("dialogue");
+    /** Back from {@code awaiting-human} to the entry status of the Stage that consulted. */
+    public static final Operation RESUME = Operation.lifecycle("resume");
     /** An open Task whose Preflight Pin went stale, back in draft. */
     public static final Operation STALE = Operation.lifecycle("stale");
     /** A member's line when its Group's update changes its rendering. */

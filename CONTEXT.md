@@ -164,7 +164,7 @@ A unit of work assigned to one Agent, with declared input documents, expected ou
 _Avoid_: job, ticket, issue
 
 **Dialogue**:
-A planned exchange with the human over one or more rounds, recorded as one entry of the Task's Dialogue section (`## Dialogue`, above the History) with `dialogue`: asked for by an Agent with `consult`, which ends its Run and leaves the Task `awaiting-human` in its Stage, or held in the session itself, which records it without a `consult`. An entry is open until it has its Decisions. Part of the normal flow, unlike a Blocker: it is about an answer the Task needs, while a Blocker is about a problem outside the Task that needs fixing.
+A planned exchange with the human over one or more rounds, recorded as one entry of the Task's Dialogue section (`## Dialogue`, above the History) with `dialogue`: asked for by an Agent with `consult`, which ends its Run and leaves the Task `awaiting-human` in its Stage, or held in the session itself, which records it without a `consult`. An entry is open until it has its Decisions, or until `cancel` or `redo` abandons it or a human resumes the Task without them; `resume` hands the Task back to its Stage. Part of the normal flow, unlike a Blocker: it is about an answer the Task needs, while a Blocker is about a problem outside the Task that needs fixing.
 _Avoid_: Blocker, Q&A, chat
 
 **Consult Level**:
