@@ -275,7 +275,7 @@ A Tool operation dedicated to answering exactly one question an Agent asks (e.g.
 _Avoid_: agent API, shortcut, alias
 
 **Ready Task**:
-An open Task, or a Draft with a Preflight, whose dependencies are done, whose inputs are present, which has no open Blocker and is in no Ticket wait; derived, never stored.
+An open Task, or a Draft with a Preflight, whose dependencies are done, whose inputs are present, which has no open Blocker and is in no Ticket wait; also an `in-review` or `done` Task whose Quality check a human asked for with `at-task quality-check` is pending. Derived, never stored.
 _Avoid_: available task, unblocked task
 
 **Stage**:
