@@ -344,6 +344,10 @@ final class Planning {
                         + e.handle() + " has none."));
             }
             requireTemplate(Preflight.merged(e.fm().get(QualityCheck.FIELD), block));
+        } else if (body.containsKey(QualityCheck.FIELD) && e.taskStatus().isQualityCheck()) {
+            // Without its block a pending Quality check has no Prompt to run.
+            throw new ToolException(Problem.rejected(e.handle() + "'s Quality check is pending; its quality-check "
+                    + "block can be removed once the check has run."));
         }
         if (body.containsKey(Consult.FIELD) && !e.hasPrompt()) {
             throw new ToolException(Problem.rejected("Only a Task with a prompt has Consult Levels; " + e.handle()

@@ -65,6 +65,13 @@ class QualityCheckBlockCliTest {
         return String.valueOf(json("show", handle).get("revision"));
     }
 
+    /** T-0001 with a Quality check, its Execute finished: {@code open · quality-check}. */
+    private void pendingQualityCheck() {
+        ok("create", "--no-preflight", "--review", "none", "--title", "Build", "--quality-check.template", "qc");
+        ok("next", "--claim");
+        assertEquals("quality-check", json("finish", "T-0001", "--summary", "built").get("stage"));
+    }
+
     @Nested
     class OnCreate {
 
@@ -238,6 +245,25 @@ class QualityCheckBlockCliTest {
         }
 
         @Test
+        void aPendingQualityCheckKeepsItsBlock() throws IOException {
+            pendingQualityCheck();
+            String stderr = refused(5, "update", "T-0001", "--revision", revision("T-0001"), "--body",
+                    "{\"quality-check\": null}");
+            assertTrue(stderr.contains("can be removed once the check has run"), stderr);
+            assertTrue(file("T-0001").contains("quality-check:\n  template: qc\n"), file("T-0001"));
+            var merged = json("update", "T-0001", "--revision", revision("T-0001"), "--body",
+                    "{\"quality-check\": {\"always\": true}}");
+            assertEquals("quality-check", merged.get("stage"));
+            assertEquals(Map.of("template", "qc", "always", true), merged.get("quality-check"));
+        }
+
+        @Test
+        void theHelpNamesTheRefusal() {
+            String help = ok("update", "--help").stdout();
+            assertTrue(help.contains("not while a Quality check is pending"), help);
+        }
+
+        @Test
         void aCommandTaskRefusesIt() {
             ok("create", "--body", "{\"title\": \"Lint\", \"command\": \"true\"}");
             refused(5, "update", "T-0001", "--revision", "1", "--body", "{" + QC + "}");
@@ -271,6 +297,51 @@ class QualityCheckBlockCliTest {
             var task = json("update", "T-0001", "--revision", "1", "--preflight.always");
             assertEquals(Map.of("template", "preflight-task", "approve", "human", "always", true),
                     task.get("preflight"));
+        }
+
+        @Test
+        void aGroupsDefaultsSetIt() {
+            ok("group", "create", "--body", "{\"key\": \"g\", \"title\": \"G\", "
+                    + "\"defaults\": {\"preflight\": {\"always\": true}}}");
+            var task = json("create", "--title", "Build", "--group", "g");
+            assertEquals(Map.of("template", "preflight-task", "approve", "human", "always", true),
+                    task.get("preflight"));
+        }
+
+        @Test
+        void aLoopsBlockSetsItOnItsInstanceTasks() {
+            ok("create", "--body", "{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"template\": \"a\"}}");
+            ok("create", "--body", "{\"type\": \"loop\", \"title\": \"Each\", \"for-each\": {\"set\": \"S-0001\"}, "
+                    + "\"preflight\": {\"always\": true}, \"do\": [{\"title\": \"One\"}]}");
+            ok("next");
+            assertEquals(Map.of("template", "preflight-task", "approve", "human", "always", true),
+                    json("show", "T-0001").get("preflight"));
+        }
+    }
+
+    @Nested
+    class Lint {
+
+        @Test
+        void aPendingQualityCheckWithoutABlockIsAnErrorThatStays() throws IOException {
+            pendingQualityCheck();
+            Path path;
+            try (var files = Files.list(ws.resolve("tasks"))) {
+                path = files.filter(p -> p.getFileName().toString().startsWith("T-0001-")).findFirst().orElseThrow();
+            }
+            String content = Files.readString(path);
+            assertTrue(content.contains("quality-check:\n  template: qc\n"), content);
+            Files.writeString(path, content.replace("quality-check:\n  template: qc\n", ""));
+            var lint = cli.run("at-task", "lint", "--format", "md");
+            assertEquals(5, lint.exit(), lint.stderr() + lint.stdout());
+            assertTrue(lint.stdout().contains("stores stage quality-check without a quality-check block"),
+                    lint.stdout());
+            ok("update", "T-0001", "--revision", revision("T-0001"), "--description", "Build it.");
+            assertTrue(file("T-0001").contains("stage: quality-check"), "a write does not repair it");
+            assertEquals(5, cli.run("at-task", "lint").exit());
+            ok("update", "T-0001", "--revision", revision("T-0001"), "--body", "{" + QC + "}");
+            assertEquals(0, cli.run("at-task", "lint").exit(), "a block again is the repair");
+            assertEquals("quality-check", json("show", "T-0001").get("stage"));
         }
     }
 
