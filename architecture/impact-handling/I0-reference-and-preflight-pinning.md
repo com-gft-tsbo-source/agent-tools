@@ -20,6 +20,18 @@ The targeted source inspection on 2026-12-08 found:
 - `next` and `start` send an open Execute Task with stale/missing pin back to draft; pending Quality Check is exempt. `preflight: none` and other current opt-out rules remain unchanged. `finishPreflight` currently resolves revisions at finish; own-Run ticket writes are ignored by stale checking and may advance pins on finish, but foreign changes must not be hidden. Do not expand that exception to `at-doc` in this phase without a separate approved behavior change.
 - TICKET-0134, TICKET-0137, T-0091 and open TICKET-0141 describe the recent amendments; confirm successors. The T-0091 record notes that Detail Ticket withdrawal is actually a content change and triggers another Preflight, contrary to its initial description. Preserve tested behavior, not obsolete prose.
 
+### Recheck against `70cad40` (2026-12-09)
+
+The baseline above was taken at `c8990d7` (merge of PR #214). `main` has since moved to `70cad40` (P5 closed, PRs #215–#219: T-0106, T-0107, T-0108, T-0111, T-0109). The recheck found:
+
+- **Unchanged**: `types/*.schema.json`, `Pins.java`, `PreflightPins.java`, `Preflight.java` and `PreflightPinCliTest.java`. The baseline above still holds; the I0 design needs no change.
+- **Pending Quality Check** (T-0111): `update` refuses to remove the `quality-check` block of a Task whose Quality Check is pending, and `lint` reports a Task with stage `quality-check` but no block as an error. `ready` now also covers an `in-review`/`done` Task with a pending Quality Check (`CONTEXT.md`). The migration must leave `quality-check` blocks and stages untouched, and its inventory must list Tasks with a pending Quality Check, which are exempt from the pin check.
+- **Optional Blocker answer** (T-0106): `blocker resolve` without `--answer` writes no `answer`. This does not touch the pins, but it is another tool write on a Task that must not affect the pin check or the checkpoint.
+- **New open tickets for P6** from the P5 review: TICKET-0146 (answered Blockers in Prompts), TICKET-0147 (a Loop and its Group's defaults; it names P6 as "the next phase to touch at-task", which stops being true if I0 comes first) and the errand TICKET-0148 (U+FFFD from another clone; a resolved ticket is frozen). A migration that rewrites many Task files must not spread or "repair" such characters along the way; settle TICKET-0148 before the migration or exclude the affected files explicitly.
+- **Phase position**: P5 is done; `T-0110 Detail P6` is in `draft`. Where I0 goes relative to P6 (and to TICKET-0141, which is assigned to P6) is part of the I0 decision gate.
+
+The tickets that introduced the Preflight Pin and must be checked for `amends`: TICKET-0120 (item 9), TICKET-0129 (Detailing T-0071), TICKET-0134, TICKET-0137; others that mention it: TICKET-0121, -0122, -0125, -0132, -0143, -0145.
+
 Inspect current `main`, schema extensions, `common` reference validation and indexing, `at-task` commands and rendering, owner resolution contracts and `PreflightPinCliTest.java` before implementation. Establish a reproducible pre-change test baseline.
 
 ## Concepts and objects

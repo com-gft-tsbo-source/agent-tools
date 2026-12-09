@@ -2,7 +2,7 @@
 
 **Status:** Proposed architecture and implementation roadmap, for human review; not approved ADRs or authorization to change the repository.  
 **Version:** 2 — 2026-12-08. Supersedes the P0–P6 proposal.
-**Basis:** Design discussion of 2026-12-06–08, earlier repository inspection and targeted inspection of the current Preflight implementation (`main` tree identifier `c8990d78eb4f9423fe3a22472e122d4e3deaa5c1`). Recheck the live repository before implementation; this is not a new full audit.  
+**Basis:** Design discussion of 2026-12-06–08, earlier repository inspection and targeted inspection of the current Preflight implementation (`main` commit `c8990d78eb4f9423fe3a22472e122d4e3deaa5c1`; rechecked for I0 against `70cad40` on 2026-12-09, see [I0](I0-reference-and-preflight-pinning.md#recheck-against-70cad40-2026-12-09)). Recheck the live repository before implementation; this is not a new full audit.  
 **Audience:** The human architect and the agent working in the agent-tools self-hosting Workspace.
 
 ## Assignment to the receiving agent
