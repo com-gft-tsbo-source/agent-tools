@@ -127,8 +127,9 @@ paths:
         its Preflight. --preflight none, a human's only (exit 5 for an Agent), omits it; a draft stays one
         until a human releases it with approve. Both only while the Task is open or a draft (exit 5).
         A quality-check block is merged field by field over the Task's, and must then name a template (exit 5);
-        null removes it. It changes only while the Task is open or a draft (exit 5), and only on a Task with a
-        prompt (exit 5); an open Task stays open.
+        null removes it, but not while a Quality check is pending (open · quality-check, exit 5): it can be
+        removed once the check has run. It changes only while the Task is open or a draft (exit 5), and only on
+        a Task with a prompt (exit 5); an open Task stays open.
         A consult block is merged Stage by Stage and field by field over the Task's, a when list replacing the
         whole list, and checked as on create (exit 5); null removes the Task's own, so the built-in levels apply.
         It changes only while the Task is open or a draft (exit 5), and only on a Task with a prompt (exit 5);
@@ -902,7 +903,7 @@ paths:
       operationId: lint
       tags: [at-task]
       summary: Check entries of the Task List; errors exit 5 with the report.
-      description: Without arguments, every entry. A stage stored outside in-progress and a pending Quality check, or missing on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the next write repairs it. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
+      description: Without arguments, every entry. A stage stored outside in-progress and a pending Quality check, or missing on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the next write repairs it. A stage quality-check without a quality-check block is an error that no write repairs; give the Task a block with update, or remove the stage by hand. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
       parameters:
         - name: entries
           in: query
@@ -1026,7 +1027,7 @@ components:
         review: {type: string}
         preflight: {$ref: '#/components/schemas/PreflightBlock'}
         quality-check:
-          description: The Quality-check block, merged over the Task's; null removes it.
+          description: The Quality-check block, merged over the Task's; null removes it, unless a Quality check is pending.
           anyOf:
             - {$ref: '#/components/schemas/QualityCheckBlock'}
             - {type: 'null'}

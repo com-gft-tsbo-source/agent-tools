@@ -544,8 +544,13 @@ final class ReadModel {
                 }
             }
             if (e.isTask()) {
-                TaskStatus.offRule(stored.document().frontmatter())
-                        .ifPresent(m -> issues.add(DocumentIssue.warning(h, m)));
+                var fm = stored.document().frontmatter();
+                TaskStatus.offRule(fm).ifPresent(m -> issues.add(DocumentIssue.warning(h, m)));
+                if (TaskStatus.of(fm).isQualityCheck() && !QualityCheck.has(e.index().type(), fm)) {
+                    issues.add(DocumentIssue.error(h, "stores stage quality-check without a quality-check block, "
+                            + "so its Quality check has no Prompt; give it a block with update, or remove the stage "
+                            + "by hand to make it an Execute Task."));
+                }
             }
             if (e.state() == TaskState.OPEN) {
                 try {
