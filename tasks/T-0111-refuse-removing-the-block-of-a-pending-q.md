@@ -4,14 +4,70 @@ handle: T-0111
 type: task
 title: Refuse removing the block of a pending Quality check
 status: done
-revision: 8
+revision: 9
 created: 2026-12-08T10:03:27.967230400Z
-updated: 2026-12-08T10:41:22.085512400Z
+updated: 2026-12-09T13:30:20.835308200Z
 author: agent:meta
 refs:
   - id: T-01M96HAYQMS2YNEMNNKERDQFRS
     rel: depends-on
     handle: T-0108
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96J643WQBANTT8QCCA2E343
+    rel: input
+    handle: TICKET-0144
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96KSBZZV8090M47J2BXSMGM
+    rel: input
+    handle: TICKET-0145
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPY9MJTFNGB1TJADWJX5
+    rel: input
+    handle: TICKET-0033
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8S45QKDXVXCCJXP4VT5YXMB
+    rel: input
+    handle: TICKET-0121
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -33,24 +89,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0143: 3
-    TICKET-0144: 3
-    TICKET-0145: 3
-    TICKET-0142: 3
-    TICKET-0033: 1
-    TICKET-0121: 3
-    TICKET-0132: 3
-  matches:
-    - TICKET-0143
-    - TICKET-0144
-    - TICKET-0145
-    - TICKET-0142
-    - TICKET-0033
-    - TICKET-0121
-    - TICKET-0132
+  policy: v1
 ---
 Fix finding 1 of the P5 review (input `review`), decided by the human on 2026-12-08 as 'fix in P5', refusing the update.
 
@@ -72,3 +113,4 @@ Work test-first: a failing CLI test for each item first. `at-task update --help`
 - 2026-12-08T10:29:55.461754300Z agent:coder log lifecycle — Tests first (3 red: update refusal, its help, lint error; the 2 always tests green on existing behaviour); Planning.update refuses quality-check null on a pending Quality check (exit 5), ReadModel.lint reports stage quality-check without a block as an error; contract and tools/CLAUDE.md updated
 - 2026-12-08T10:35:29.831264600Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: update refuses quality-check null on a pending Quality check (exit 5) and lint reports stage quality-check without a block as an error no write repairs, with CLI tests for both and for the Preflight's always from a Group and a Loop; beyond the outputs a reviewer should look at Planning.update, ReadModel.lint (the lint error covers every stored stage quality-check without a block, not only on open) and the clause added to tools/CLAUDE.md.; waiting for review
 - 2026-12-08T10:41:22.085512400Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0107
+- 2026-12-09T13:30:20.835308200Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

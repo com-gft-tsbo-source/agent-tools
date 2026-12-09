@@ -4,14 +4,38 @@ handle: T-0084
 type: task
 title: Check the Detail rules on import-batch and fix the stage lint message
 status: done
-revision: 8
+revision: 9
 created: 2026-12-03T14:35:20.126428200Z
-updated: 2026-12-03T14:51:47.671332900Z
+updated: 2026-12-09T13:30:20.245191600Z
 author: agent:meta
 refs:
   - id: T-01M8S4EP5B25EPNHTNS1NMJ1H9
     rel: depends-on
     handle: T-0077
+  - id: REVIEW-01M8Y4FG4TQA1JQPPSH35ADS0H
+    rel: input
+    handle: REVIEW-0079
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VDB1WR1DS06G7W62E55S3J
+    rel: input
+    handle: TICKET-0126
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
 group: p3
 role: coder
 template: work-on-task
@@ -37,16 +61,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    REVIEW-0079: 3
-    TICKET-0126: 3
-    TICKET-0132: 3
-  matches:
-    - REVIEW-0079
-    - TICKET-0126
-    - TICKET-0132
+  policy: v1
 ---
 Fix findings 3 and 9 of the P3 review (input `review`), decided as proposed in REVIEW-0079 (input `decisions`). Read `tools/CLAUDE.md` before you start; work test-first.
 
@@ -76,3 +93,4 @@ Fix findings 3 and 9 of the P3 review (input `review`), decided as proposed in R
 - 2026-12-03T14:48:37.451021400Z agent:coder log lifecycle — Tests first (ImportCliTest, DetailCliTest Migration, TaskStatusCliTest), red for the intended reasons; then Imports.tasks, RoadmapPolicy.name, the article in Tickets, ImportedDocument.fields, TaskStatus.offRule by case; mvn verify green; md output of lint and the import-batch refusal checked
 - 2026-12-03T14:48:41.211059600Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: import-batch resolves a ticket's tasks through Writes.tasks (unknown Task a per-key violation, Document ID stored by Handle), Detail violations name refs by Handle, the migration refusal says 'an open', and the leftover-stage lint message is worded by implies / does not carry / implies another; beyond the outputs, a reviewer should look at the one-line change of tools/CLAUDE.md and at how RoadmapPolicy.name now also words the details violation; waiting for review
 - 2026-12-03T14:51:47.671332900Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0080
+- 2026-12-09T13:30:20.245191600Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

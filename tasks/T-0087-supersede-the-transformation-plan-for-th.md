@@ -4,11 +4,49 @@ handle: T-0087
 type: task
 title: Supersede the Transformation Plan for the new phase list
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:38:21.754489500Z
-updated: 2026-12-04T10:36:17.857578600Z
+updated: 2026-12-09T13:30:20.312295600Z
 author: agent:meta
-refs: []
+refs:
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906GFE3NZGBP5YR2H7QBKSP
+    rel: input
+    handle: TICKET-0138
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYGZR8ATRJQ4XA389N4
+    rel: input
+    handle: TICKET-0069
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: PLAN-01M7WAYG70TPV492HHEM4C59AX
+    rel: input
+    handle: PLAN-0001
+    via:
+      - id
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: meta
 template: work-on-task
@@ -33,17 +71,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    PLAN-0001: 4
-    TICKET-0139: 3
-    TICKET-0138: 3
-    TICKET-0069: 1
-  matches:
-    - TICKET-0139
-    - TICKET-0138
-    - TICKET-0069
+  policy: v1
 ---
 The Group list of the Transformation Plan (input `plan`) changed with [Tools first: renumbering the phases after P3](roadmap/ticket/TICKET-0138-tools-first-renumbering-the-phases-after.md) (input `decision`), so it is superseded, as its section Rolling wave and [The framework's Transformation Plan](roadmap/ticket/TICKET-0069-the-framework-s-transformation-plan.md) (input `plan-rules`) say.
 
@@ -64,3 +94,4 @@ The Group list of the Transformation Plan (input `plan`) changed with [Tools fir
 - 2026-12-04T10:02:58.782587300Z agent:meta log lifecycle — Revised PLAN-0002: Groups p2..p13 from the phase files, Purpose's generic prompts from p9, derives-from T-0087; at-doc lint clean.
 - 2026-12-04T10:03:11.572971100Z r7 agent:meta [in-progress → in-review] finish lifecycle — finished: PLAN-0002 (in review, r3) supersedes PLAN-0001 with Groups p2..p13 from the phase files, generic prompts from p9 and derives-from T-0087; review the Depends on lines read from the phase files (p8 on p6, p11 on p7 and p10, p12 on p8 and p11 and not p13, p13 on p12), then approve with: dist/bin/at-doc approve PLAN-0002 --revision 3.; waiting for review
 - 2026-12-04T10:36:17.857578600Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0085
+- 2026-12-09T13:30:20.312295600Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

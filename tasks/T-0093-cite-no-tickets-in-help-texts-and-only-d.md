@@ -4,14 +4,36 @@ handle: T-0093
 type: task
 title: Cite no tickets in help texts and only decision tickets in javadoc
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:38:56.445225300Z
-updated: 2026-12-04T22:13:06.094746829Z
+updated: 2026-12-09T13:30:20.430732200Z
 author: agent:meta
 refs:
   - id: T-01M906QEQKSKN4EW5GW1Y2A03Y
     rel: depends-on
     handle: T-0092
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906GFE3NZGBP5YR2H7QBKSP
+    rel: input
+    handle: TICKET-0138
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -32,14 +54,9 @@ outputs:
 rework: 0
 attempts: 1
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 3
-  refs:
-    TICKET-0139: 3
-    TICKET-0138: 3
-  matches:
-    - TICKET-0139
-    - TICKET-0138
+  policy: v1
 ---
 Apply [Tools first: renumbering the phases after P3](roadmap/ticket/TICKET-0138-tools-first-renumbering-the-phases-after.md) item 6 (input `decision`; P3 review finding 23, input `review-p3`): the contracts of all Tools cite no tickets (today `roadmap`, `wayfinder` and `task` do); javadoc cites decision tickets only, never a Detail ticket (`at-roadmap list --type ticket --filter 'kind = detail'` lists them; `grep -rn TICKET- tools/` finds the citations). Reword each help text so it states the behaviour without the citation; change no behaviour.
 
@@ -57,3 +74,4 @@ Tests: a test in `common` or each Tool that fails when a contract's text contain
 - 2026-12-04T22:01:02.054837398Z r6 agent:coder [open → in-progress] start lifecycle — started
 - 2026-12-04T22:05:02.904991556Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Contracts of roadmap, wayfinder and task cite no tickets; Detail-ticket citations removed from javadoc; ContractsCiteNoTicketsTest in common. Reviewer: look at the javadoc edits in 24 files, and tools/CLAUDE.md, which still links Detail tickets.; waiting for review
 - 2026-12-04T22:13:06.094235978Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0091
+- 2026-12-09T13:30:20.430732200Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

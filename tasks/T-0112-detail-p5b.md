@@ -4,14 +4,94 @@ handle: T-0112
 type: task
 title: Detail P5b
 status: done
-revision: 8
+revision: 9
 created: 2026-12-09T09:38:45.925402900Z
-updated: 2026-12-09T10:09:50.569616000Z
+updated: 2026-12-09T13:30:20.852218700Z
 author: agent:meta
 refs:
   - id: T-01M96HB29Q1YN5GFGRHFXPMH88
     rel: depends-on
     handle: T-0109
+  - id: TICKET-01M8RFVY276DMGAE0M21N6MGQG
+    rel: input
+    handle: TICKET-0116
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M9D0F32B1B71VQCPPBYDTHF9
+    rel: input
+    handle: TICKET-0149
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VM5J7HD1YW3AGV4VTZHJ6V
+    rel: input
+    handle: TICKET-0129
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8XX5TRRK1G0XNH8A7847R5S
+    rel: input
+    handle: TICKET-0134
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M902NHVQPGNPR7HS5NX0W1M2
+    rel: input
+    handle: TICKET-0137
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYGB2AAEFW77YY3FN0F
+    rel: input
+    handle: TICKET-0083
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYGVGQT4F46VZQ31W3N
+    rel: input
+    handle: TICKET-0085
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYGYR7CQT38WEVJJ6WQ
+    rel: input
+    handle: TICKET-0070
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
 group: p5b
 role: meta
 template: work-on-task
@@ -48,30 +128,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0116: 3
-    TICKET-0149: 3
-    TICKET-0143: 3
-    TICKET-0120: 3
-    TICKET-0129: 4
-    TICKET-0134: 3
-    TICKET-0137: 3
-    TICKET-0083: 1
-    TICKET-0085: 1
-    TICKET-0070: 1
-  matches:
-    - TICKET-0116
-    - TICKET-0149
-    - TICKET-0143
-    - TICKET-0120
-    - TICKET-0129
-    - TICKET-0134
-    - TICKET-0137
-    - TICKET-0083
-    - TICKET-0085
-    - TICKET-0070
+  policy: v1
 ---
 Derive the next Task List, as [An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md) item 1 (input `uninterrupted`) puts it at the end of the list: give Group `p5b` its Tasks from the phase file of P5b (input `phase`, its 'To add detail') and [Reference-native Preflight Pins](roadmap/ticket/TICKET-0149-reference-native-preflight-pins.md) (input `decision`), with Deliverables and a refined 'Done when' in the phase file, and record the Detailing as the Detail step of `CLAUDE.md` says (one Detail ticket naming every new Task, a decision ticket where a decision changes). It builds on the decisions 0149 amends (inputs `waits`, `pin`, `detail-precondition`, `own-writes`, `pinning`), on the Pins in `common` (input `pins-common`) and on how a phase is reviewed and closed (input `review`). The proposal I0 (input `proposal`) is input, not truth; [Detailing P5](roadmap/ticket/TICKET-0143-detailing-p5.md) (input `detail-p5`) shows how the Tasks of the last phase were cut.
 
@@ -104,3 +163,4 @@ The last Tasks of `p5b` are its review, its closing and 'Detail P6' (T-0110, mov
 - 2026-12-09T10:05:44.464608700Z agent:meta log lifecycle — Recorded: decision ticket TICKET-0150 (amends 0149 item 14), Tasks T-0113 to T-0119 in Group p5b (G-0007), T-0110 now depends on T-0119, Detail ticket TICKET-0151, Deliverables and Done when in the phase file
 - 2026-12-09T10:06:10.521164700Z r7 agent:meta [in-progress → in-review] finish lifecycle — finished: Detailed P5b in two rounds: Group p5b (G-0007) with T-0113 to T-0119 (baseline, Pins in refs in schema and common, at-task's Pin in refs, at-migrate preflight-pins, migrating this Workspace, review, close), T-0110 moved into p5b behind T-0119, Detail ticket TICKET-0151, decision ticket TICKET-0150 (amends 0149 item 14: preflight-pin stays a legacy schema field until at-migrate is dropped, ignored by at-task before at-migrate exists), Deliverables and Done when in the phase file; a reviewer should look at TICKET-0150 and at TICKET-0151 also naming T-0112 and T-0110 in its tasks.; waiting for review
 - 2026-12-09T10:09:50.569616000Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0109
+- 2026-12-09T13:30:20.852218700Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

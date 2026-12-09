@@ -4,14 +4,54 @@ handle: T-0085
 type: task
 title: Fix the approve hint and the help on drafts and reopen-to
 status: done
-revision: 6
+revision: 7
 created: 2026-12-03T14:35:25.302835000Z
-updated: 2026-12-03T15:07:15.076473900Z
+updated: 2026-12-09T13:30:20.270514200Z
 author: agent:meta
 refs:
   - id: T-01M8S4EP5B25EPNHTNS1NMJ1H9
     rel: depends-on
     handle: T-0077
+  - id: REVIEW-01M8Y4FG4TQA1JQPPSH35ADS0H
+    rel: input
+    handle: REVIEW-0079
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S45QKDXVXCCJXP4VT5YXMB
+    rel: input
+    handle: TICKET-0121
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYG09AYKC45B6VTXV1E
+    rel: input
+    handle: TICKET-0080
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8VPN4MQR3FE67KPW9H3ZMQH
+    rel: input
+    handle: TICKET-0131
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
 group: p3
 role: coder
 template: work-on-task
@@ -37,20 +77,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 3
-  refs:
-    REVIEW-0079: 3
-    TICKET-0120: 3
-    TICKET-0121: 3
-    TICKET-0080: 1
-    TICKET-0131: 4
-  matches:
-    - REVIEW-0079
-    - TICKET-0120
-    - TICKET-0121
-    - TICKET-0080
-    - TICKET-0131
+  policy: v1
 ---
 Fix findings 4, 5 and 6 of the P3 review (input `review`), decided as proposed in REVIEW-0079 (input `decisions`). Read `tools/CLAUDE.md` before you start.
 
@@ -76,3 +105,4 @@ Fix findings 4, 5 and 6 of the P3 review (input `review`), decided as proposed i
 - 2026-12-03T15:02:52.461826500Z agent:coder log lifecycle — preflight-task steps 4 and 5 name the revision finish wrote; create's help states the default Preflight and that only --draft --no-preflight waits for approve; review submit and at-review create name reopen-to (and at-review's --field text); tests in PreflightPromptCliTest, DraftsCliTest, TaskCliTest, ReviewCliTest; mvn verify green, at-template lint clean
 - 2026-12-03T15:02:57.071653900Z r5 agent:coder [in-progress → in-review] finish lifecycle — finished: Fixed P3 review findings 4-6: the approve hint names the revision finish wrote, create's help states the default Preflight and when a draft waits for approve, and review submit and at-review create name reopen-to; beyond the outputs, look at the --field text of at-review create and the help tests in DraftsCliTest, TaskCliTest and ReviewCliTest.; waiting for review
 - 2026-12-03T15:07:15.075470300Z r6 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0081
+- 2026-12-09T13:30:20.270514200Z r7 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

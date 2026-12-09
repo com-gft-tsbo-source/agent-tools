@@ -4,14 +4,28 @@ handle: T-0098
 type: task
 title: Close P4
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:39:32.134128400Z
-updated: 2026-12-06T20:08:03.872253798Z
+updated: 2026-12-09T13:30:20.557311900Z
 author: agent:meta
 refs:
   - id: T-01M906R78QC7EVG9V9AG08P3CY
     rel: depends-on
     handle: T-0097
+  - id: TICKET-01M8EGSPYGYR7CQT38WEVJJ6WQ
+    rel: input
+    handle: TICKET-0070
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: meta
 template: work-on-task
@@ -40,13 +54,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0070: 1
-    TICKET-0139: 3
-  matches:
-    - TICKET-0070
+  policy: v1
 ---
 Close P4 as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides (input `method`), after the human's Review Report on the P4 review Task decided each finding of `architecture/roadmap/reviews/phase-4-review.md` (input `review`):
 
@@ -74,3 +84,4 @@ MAP-0001 is not among the outputs: a Task's outputs reach no Document of the roa
 - 2026-12-06T20:06:37.416754900Z agent:meta log lifecycle — Docs fixes of findings 2, 4, 5 done; TICKET-0140 named in P5, TICKET-0141 in P6; Decision lines rewritten; Status line, State line, VISION row; MAP-0001 logged; lints 0 errors (at-task: 5 leftover-stage warnings, P3 finding 19), all relative links resolve
 - 2026-12-06T20:06:40.621806189Z r7 agent:meta [in-progress → in-review] finish lifecycle — finished: Closed P4: Status line, Decision lines in the P3 form, State line and VISION row, MAP-0001 entry, TICKET-0140 to P5 and TICKET-0141 to P6, and the folded docs fixes in README's Tools table, CONTEXT.md (Preflight Pin, Lease) and tools/CLAUDE.md; reviewers should check those three docs against the help texts, and note that at-task lint keeps the five accepted leftover-stage warnings.; waiting for review
 - 2026-12-06T20:08:03.871580057Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0096
+- 2026-12-09T13:30:20.557311900Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

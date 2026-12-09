@@ -4,14 +4,60 @@ handle: T-0114
 type: task
 title: 'Pins in refs: schema and common'
 status: done
-revision: 8
+revision: 9
 created: 2026-12-09T10:03:37.901392300Z
-updated: 2026-12-09T11:07:43.951681600Z
+updated: 2026-12-09T13:30:20.892307300Z
 author: agent:meta
 refs:
   - id: T-01M9D445NW3J2D3RA7ZD0QBZK3
     rel: depends-on
     handle: T-0113
+  - id: TICKET-01M9D471K4Q61CT1AFZA9CX5TH
+    rel: input
+    handle: TICKET-0151
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M9D0F32B1B71VQCPPBYDTHF9
+    rel: input
+    handle: TICKET-0149
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M9D419A2X2DXR1RZ3E3ECY9J
+    rel: input
+    handle: TICKET-0150
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYGB2AAEFW77YY3FN0F
+    rel: input
+    handle: TICKET-0083
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYGVGQT4F46VZQ31W3N
+    rel: input
+    handle: TICKET-0085
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M9D471K4Q61CT1AFZA9CX5TH
+    rel: detailed-by
+    handle: TICKET-0151
+    pins:
+      preflight:
+        revision: 3
 group: p5b
 role: coder
 template: work-on-task
@@ -38,20 +84,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0151: 3
-    TICKET-0149: 3
-    TICKET-0150: 3
-    TICKET-0083: 1
-    TICKET-0085: 1
-  matches:
-    - TICKET-0151
-    - TICKET-0149
-    - TICKET-0150
-    - TICKET-0083
-    - TICKET-0085
+  policy: v1
 ---
 Deliverable 2 of the phase file (input `phase`): the schema and `common` side of [Reference-native Preflight Pins](roadmap/ticket/TICKET-0149-reference-native-preflight-pins.md) (input `decision`) items 6 to 9 and 11, as [Detailing P5b](roadmap/ticket/TICKET-0151-detailing-p5b.md) (input `detailing`) pins down. It builds on [Pinning what a ref was read at](roadmap/ticket/TICKET-0083-pinning-what-a-ref-was-read-at.md) (input `pinning`, item 1 amended by 0149) and [Detailing pins in common](roadmap/ticket/TICKET-0085-detailing-pins-in-common.md) (input `pins-common`); the baseline (input `baseline`) names the code as it is.
 
@@ -87,3 +122,4 @@ Nothing writes or reads a Preflight Pin in `refs` yet; that is the next Task. Te
 - 2026-12-09T11:04:33.745975900Z agent:coder log lifecycle — Tests and docs: TypeRegistryTest, DocumentStoreTest, PinsCliTest, ReviewCliTest, TicketCliTest, PinsInRefsCliTest; contracts of at-doc, at-roadmap, at-task and tools/CLAUDE.md; mvn verify green, 1727 tests; lint of the repo unchanged
 - 2026-12-09T11:04:39.995918600Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Pins in refs in schema and common: pins and via on refs, the tool-owned Task rels input and detailed-by, x-unique-refs and preflight-validation, checked and kept by every Tool's writes; waiting for review
 - 2026-12-09T11:07:43.951681600Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0111
+- 2026-12-09T13:30:20.892307300Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

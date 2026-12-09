@@ -4,14 +4,46 @@ handle: T-0075
 type: task
 title: Record Detailing in a Detail ticket
 status: done
-revision: 9
+revision: 10
 created: 2026-12-01T15:44:21.480906200Z
-updated: 2026-12-03T12:25:00.356671300Z
+updated: 2026-12-09T13:30:20.112284600Z
 author: agent:meta
 refs:
   - id: T-01M8S4EEVSG33T193ATJ565EV8
     rel: depends-on
     handle: T-0074
+  - id: TICKET-01M8S45RKQ6PNEH39H1F1JJQRH
+    rel: input
+    handle: TICKET-0122
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8RFVY276DMGAE0M21N6MGQG
+    rel: input
+    handle: TICKET-0116
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VPMYZP3PT3N4DHJEAHSDPJ
+    rel: input
+    handle: TICKET-0130
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
 group: p3
 role: meta
 template: work-on-task
@@ -38,19 +70,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-stage: execute
-preflight-pin:
+preflight-validation:
   revision: 5
-  refs:
-    TICKET-0122: 3
-    TICKET-0116: 3
-    TICKET-0120: 3
-    TICKET-0130: 3
-  matches:
-    - TICKET-0122
-    - TICKET-0116
-    - TICKET-0120
-    - TICKET-0130
+  policy: v1
 ---
 Switch the written procedure of Detailing to the kind `detail` of T-0068, as [An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md) item 10 decides, and make the default Preflight the one text of Detailing ([Enforcing Preflight and ticket waits in at-task](roadmap/ticket/TICKET-0120-enforcing-preflight-and-ticket-waits-in.md) item 9: the Preflight replaces the Detailing).
 
@@ -79,3 +101,4 @@ Check with `at-template render --task` on a Task of this Group that both Prompts
 - 2026-12-03T12:23:10.434803000Z agent:meta log lifecycle — preflight-task absorbs the Detail step (levels, Detail ticket via create/claim/resolve, decision ticket, tasks ~ lookup, ! at-task preflight hand-off); CLAUDE.md Detail T-NNNN runs the Preflight ahead of time, What comes next follows at-task next; work-on-task: arising ticket never detail; claim and ticket resolve marked x-agent (MapCliTest updated); mvn verify green, at-template lint --dir prompts clean, T-0079 (draft) and T-0078 --stage execute render.
 - 2026-12-03T12:23:14.500499600Z r8 agent:meta [in-progress → in-review] finish lifecycle — finished: Detailing now has one written procedure, the preflight-task Prompt (levels, Detail ticket, decision ticket), with CLAUDE.md's Detail step running it ahead of time and What comes next following at-task next; reviewers should look beyond the outputs at the x-agent marks on at-roadmap claim and ticket resolve (TICKET-0097 item 10) with MapCliTest, and the non-blocking tickets TICKET-0133 and TICKET-0134.; waiting for review
 - 2026-12-03T12:25:00.356671300Z r9 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0075
+- 2026-12-09T13:30:20.112284600Z r10 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

@@ -4,14 +4,68 @@ handle: T-0082
 type: task
 title: Keep status and Stage consistent through one value
 status: done
-revision: 9
+revision: 10
 created: 2026-12-03T10:58:23.628977000Z
-updated: 2026-12-03T13:54:05.687825100Z
+updated: 2026-12-09T13:30:20.203850200Z
 author: agent:meta
 refs:
   - id: T-01M8S4EKW04379TP7A4231XE46
     rel: depends-on
     handle: T-0076
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPY9MJTFNGB1TJADWJX5
+    rel: input
+    handle: TICKET-0033
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S45QKDXVXCCJXP4VT5YXMB
+    rel: input
+    handle: TICKET-0121
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VFED6GV3QYFKPX4RN6T65F
+    rel: input
+    handle: TICKET-0127
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VHZ0DH385B7BBTTJ9BJKZP
+    rel: input
+    handle: TICKET-0128
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8VHZ0DH385B7BBTTJ9BJKZP
+    rel: detailed-by
+    handle: TICKET-0128
+    pins:
+      preflight:
+        revision: 4
 group: p3
 role: coder
 template: work-on-task
@@ -39,22 +93,9 @@ outputs:
   - path: tools/task/src/test/java/com/gft/tsbo/agenttools/task/domain/TaskStatusTest.java
   - path: tools/task/src/main/resources/openapi.yaml
   - path: types/task.schema.json
-preflight-pin:
+preflight-validation:
   revision: 5
-  refs:
-    TICKET-0132: 3
-    TICKET-0033: 1
-    TICKET-0120: 3
-    TICKET-0121: 3
-    TICKET-0127: 3
-    TICKET-0128: 4
-  matches:
-    - TICKET-0132
-    - TICKET-0033
-    - TICKET-0120
-    - TICKET-0121
-    - TICKET-0127
-    - TICKET-0128
+  policy: v1
 ---
 Build [Task status and Stage as one value](roadmap/ticket/TICKET-0132-task-status-and-stage-as-one-value.md) (input `decision`, item 10 of the phase file): `status` and `stage` stay two frontmatter fields behind one value of the Task domain, their only writer. It amends 0033 items 3 and 9, 0120 item 7 and 0127 item 2 (inputs `stages`, `preflight-rules`, `detailing-draft`); the Preflight's default resolved on read (input `existing-tasks`) and the moves of T-0070 (input `detailing-preflight`) keep their behaviour. Read `tools/CLAUDE.md` before you start.
 
@@ -92,3 +133,4 @@ Build [Task status and Stage as one value](roadmap/ticket/TICKET-0132-task-statu
 - 2026-12-03T13:48:51.096220400Z agent:coder log lifecycle — TaskStatus value with moves and the final pass in TaskListContext.edited; all writers moved over; readers, list display, lint warning, contract texts and schema done; tests added; running mvn verify
 - 2026-12-03T13:52:57.329567900Z r8 agent:coder [in-progress → in-review] finish lifecycle — finished: TaskStatus (domain) is the only writer of status and stage, with named moves and a final pass TaskStatus.settle in TaskListContext.edited and Planning.raiseOnce; readers (show, JSON, filters, Print Templates, Prompt choice) use the derived Stage, list md appends a due Preflight on open Tasks, lint warns about off-rule files (7 on this repo, exit 0), contract and schema texts follow the rule; mvn verify green. Review beyond the outputs: the settle rule telling a Lease release from the end of a Preflight by the stored preflight stage, TaskListContext.put for mixed Task/Set/Loop writes, the new TaskStatus.done() for Update Tasks, the updated expectations in DraftsCliTest/TaskCliTest/PreflightCliTest (open now shows stage execute, a draft without a Preflight none), TaskStatusCliTest, and tools/CLAUDE.md.; waiting for review
 - 2026-12-03T13:54:05.686308800Z r9 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0078
+- 2026-12-09T13:30:20.203850200Z r10 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

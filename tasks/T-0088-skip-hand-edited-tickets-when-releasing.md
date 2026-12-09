@@ -4,14 +4,52 @@ handle: T-0088
 type: task
 title: Skip hand-edited tickets when releasing expired Leases
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:38:28.594777200Z
-updated: 2026-12-04T11:36:36.351363100Z
+updated: 2026-12-09T13:30:20.336258600Z
 author: agent:meta
 refs:
   - id: T-01M906PHD8PNWSZ7PP9SZK1A1N
     rel: depends-on
     handle: T-0087
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906GFE3NZGBP5YR2H7QBKSP
+    rel: input
+    handle: TICKET-0138
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8RYNS45R8J9HE0V2YZCAA8K
+    rel: input
+    handle: TICKET-0119
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYNFPP9NZ8JJ1K7VHDS
+    rel: input
+    handle: TICKET-0110
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 2
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -36,18 +74,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0139: 3
-    TICKET-0138: 3
-    TICKET-0119: 3
-    TICKET-0110: 2
-  matches:
-    - TICKET-0139
-    - TICKET-0138
-    - TICKET-0119
-    - TICKET-0110
+  policy: v1
 ---
 Build [Releasing an expired Lease over a hand edit](roadmap/ticket/TICKET-0119-releasing-an-expired-lease-over-a-hand-e.md) (input `ticket`): the automatic release of expired Leases in `frontier`, `next`, `claim` and `recover` skips a ticket whose Tool fields were edited by hand, leaves its Lease, and reports it under `skipped` with the reason; `at-roadmap lint` reports it; only an explicit `release` frees it (`Claims.releaseExpired()` today calls `releaseNow` without `refuseToolFieldEdits`).
 
@@ -82,3 +111,4 @@ Tests (CliHarness, scratch Workspace): a claimed ticket whose Lease expired and 
 - 2026-12-04T11:31:42.971000300Z agent:coder log lifecycle — mvn verify green; md output of frontier, next, claim, recover, lint and the busy stop checked by hand in a scratch Workspace with a 1-minute Lease.
 - 2026-12-04T11:31:47.752352400Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Expired Leases over a hand edit of Tool fields are skipped by frontier, next, claim and recover and listed under skipped, lint names the expired Lease and run at-roadmap reindex for a file older than its record, and the contract, tracker doc and architecture/CLAUDE.md say so; reviewers should look at Claims.Frontier (new skipped component, next --claim no longer re-releases through claimNow), Writes.toolFieldEdits and Checks now taking a Clock.; waiting for review
 - 2026-12-04T11:36:36.350763400Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0086
+- 2026-12-09T13:30:20.336258600Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

@@ -4,14 +4,96 @@ handle: T-0101
 type: task
 title: Run the Quality-check Stage
 status: done
-revision: 8
+revision: 9
 created: 2026-12-06T20:39:22.711475003Z
-updated: 2026-12-06T21:44:19.842012460Z
+updated: 2026-12-09T13:30:20.632482400Z
 author: agent:meta
 refs:
   - id: T-01M96HA7XT4DY0HDR7G78K0A9F
     rel: depends-on
     handle: T-0100
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPY9MJTFNGB1TJADWJX5
+    rel: input
+    handle: TICKET-0033
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S45QKDXVXCCJXP4VT5YXMB
+    rel: input
+    handle: TICKET-0121
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPY494CJE1VR8FC21Y8F
+    rel: input
+    handle: TICKET-0019
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M96KSBZZV8090M47J2BXSMGM
+    rel: input
+    handle: TICKET-0145
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96J643WQBANTT8QCCA2E343
+    rel: input
+    handle: TICKET-0144
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96KSBZZV8090M47J2BXSMGM
+    rel: detailed-by
+    handle: TICKET-0145
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96J643WQBANTT8QCCA2E343
+    rel: detailed-by
+    handle: TICKET-0144
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -40,26 +122,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0143: 3
-    TICKET-0142: 3
-    TICKET-0033: 1
-    TICKET-0132: 3
-    TICKET-0121: 3
-    TICKET-0019: 1
-    TICKET-0145: 3
-    TICKET-0144: 3
-  matches:
-    - TICKET-0143
-    - TICKET-0142
-    - TICKET-0033
-    - TICKET-0132
-    - TICKET-0121
-    - TICKET-0019
-    - TICKET-0145
-    - TICKET-0144
+  policy: v1
 ---
 Deliverable 2 of the phase file (input `phase`): the Stage `quality-check` in the one value of status and Stage, as [Stages and Dialogues in the one value](roadmap/ticket/TICKET-0142-stages-and-dialogues-in-the-one-value.md) (input `decision`) items 1 and 2 decide and [Detailing P5](roadmap/ticket/TICKET-0143-detailing-p5.md) (input `detailing`) pins down. After Execute's `finish` (output checks passed) a Task with a Quality check that is due (`always: false`: after the first Execute only; `true`: after every Execute) goes to `open` with the stored `stage: quality-check`; `next` hands it out and `start` starts the Quality-check Run, its History message naming the Stage. The Run's output is a Finding of the Kind `quality-check` ([Structured Findings](roadmap/ticket/TICKET-0019-structured-findings.md), input `findings`); `finish` in this Stage reads its items: any `error` sends the Task to `open` (Execute) with `rework` + 1 (a Blocker above the rework limit) and makes the Finding an input of the next Execute; notes only let it go on to `in-review` or `done`. A successful Stage resets `attempts`. `at-template render --task` renders the block's `template` for this Stage; a missing template fails as for any Stage (the templates come with P9; tests use one in a scratch Workspace). The Preflight's `always: true` sends every rework entry into `open` (a Review's changes requested, Quality-check errors) to `draft` instead. Which Finding counts, how it becomes the next Execute's input and that a pending Quality check checks no Preflight Pin are pinned down in [Detailing the Quality-check Stage](roadmap/ticket/TICKET-0145-detailing-the-quality-check-stage.md) (input `detailing-stage`); the block itself in [Detailing the Quality-check block](roadmap/ticket/TICKET-0144-detailing-the-quality-check-block.md) (input `detailing-block`).
 
@@ -84,3 +149,4 @@ Tests: the full path with errors and with notes, `always` on both blocks, the re
 - 2026-12-06T21:40:40.782341656Z agent:coder log lifecycle — TaskHistory reads the Stage from the messages; ReadModel shows �� quality-check and renders the block's template; at-template --stage quality-check; contracts, CONTEXT.md, README, tools/CLAUDE.md updated; tests QualityCheckStageCliTest, TaskStatusTest, QualityCheckPromptCliTest; mvn verify green; md output checked
 - 2026-12-06T21:40:44.814088551Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Built the Quality-check Stage (open �� quality-check after Execute, its Run's quality-check Finding read by finish, errors as rework, notes going on, the Preflight's always on rework); a reviewer should look at TaskHistory telling the Quality-check start and the Execute finish into it by History message, Transitions.reopen now shared with review submit, the finish response showing state waiting after errors (at-doc read before the approval), and the unrelated escaped angle brackets in at-task's JSON output (TICKET-0140, T-0107).; waiting for review
 - 2026-12-06T21:44:19.841380016Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0099
+- 2026-12-09T13:30:20.632482400Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

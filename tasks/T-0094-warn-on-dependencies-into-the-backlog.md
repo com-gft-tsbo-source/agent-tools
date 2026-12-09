@@ -4,14 +4,36 @@ handle: T-0094
 type: task
 title: Warn on dependencies into the Backlog
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:39:01.561723900Z
-updated: 2026-12-04T22:37:37.906675775Z
+updated: 2026-12-09T13:30:20.452057500Z
 author: agent:meta
 refs:
   - id: T-01M906QK92ZPKWFFVRP2N424P0
     rel: depends-on
     handle: T-0093
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYGVMVSNAJQ745XZ0J7
+    rel: input
+    handle: TICKET-0094
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -28,14 +50,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0139: 3
-    TICKET-0094: 3
-  matches:
-    - TICKET-0139
-    - TICKET-0094
+  policy: v1
 ---
 Build [A Group for open points](roadmap/ticket/TICKET-0094-a-group-for-open-points.md) (input `ticket`): no new mechanism, the Backlog is a disabled Group (by convention `backlog`). `at-task lint` warns when a work entry (Task, Set or Loop) of an enabled Group has a `depends-on` to a work entry of a disabled Group: `depends-on <Handle> is in the disabled Group <Group Handle>.` It warns whatever the target's state, a final one included, and independently of the error `depends-on <Handle> is in a later Group.`: a target in a later disabled Group (a Backlog kept last) gets both. `CONTEXT.md` gets the term Backlog: a disabled Group, kept last, that holds open points no Agent works on until the human moves them into a phase with `at-task update --group`. Remove `backlog` from the _Avoid_ lines of Frontier, Fog of war and Task List, keeping their other words.
 
@@ -56,3 +73,4 @@ Tests: the warning on a scratch Workspace, for a Task and for a Set or Loop on e
 - 2026-12-04T22:36:01.443043783Z agent:coder log lifecycle — lint warns on a depends-on from an enabled Group into a disabled one (ReadModel.lint), tests in GroupsCliTest.Backlog, contract description extended; CONTEXT.md defines Backlog and drops backlog from three Avoid lines; mvn verify green, md output checked
 - 2026-12-04T22:36:04.424470141Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: lint warns on a depends-on from an enabled into a disabled Group (Tasks, Sets, Loops, any target state, alongside the later-Group error) and CONTEXT.md defines Backlog; beyond the outputs a reviewer should look at ReadModel.lint, GroupsCliTest.Backlog and the lint description in openapi.yaml, and note that Planning.checkGroupOrder checks only Tasks' depends-on, not Sets' and Loops'.; waiting for review
 - 2026-12-04T22:37:37.906189144Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0092
+- 2026-12-09T13:30:20.452057500Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

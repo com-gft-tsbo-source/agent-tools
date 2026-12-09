@@ -4,14 +4,92 @@ handle: T-0099
 type: task
 title: Detail P5
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:39:37.802121500Z
-updated: 2026-12-06T20:45:13.434559559Z
+updated: 2026-12-09T13:30:20.592066900Z
 author: agent:meta
 refs:
   - id: T-01M906RP4E0QT3SXM7VEV18QGF
     rel: depends-on
     handle: T-0098
+  - id: TICKET-01M8RFVY276DMGAE0M21N6MGQG
+    rel: input
+    handle: TICKET-0116
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906GFE3NZGBP5YR2H7QBKSP
+    rel: input
+    handle: TICKET-0138
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPY9MJTFNGB1TJADWJX5
+    rel: input
+    handle: TICKET-0033
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYG09AYKC45B6VTXV1E
+    rel: input
+    handle: TICKET-0080
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYF49SB59CX1QFG9WJP
+    rel: input
+    handle: TICKET-0057
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8S45QKDXVXCCJXP4VT5YXMB
+    rel: input
+    handle: TICKET-0121
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: meta
 template: work-on-task
@@ -46,28 +124,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0116: 3
-    TICKET-0138: 3
-    TICKET-0033: 1
-    TICKET-0080: 1
-    TICKET-0132: 3
-    TICKET-0057: 1
-    TICKET-0121: 3
-    TICKET-0120: 3
-    TICKET-0139: 3
-  matches:
-    - TICKET-0116
-    - TICKET-0138
-    - TICKET-0033
-    - TICKET-0080
-    - TICKET-0132
-    - TICKET-0057
-    - TICKET-0121
-    - TICKET-0120
-    - TICKET-0139
+  policy: v1
 ---
 Derive the next Task List, as [An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md) item 1 (input `uninterrupted`) puts it at the end of the list: create Group `p5` and its Tasks from the phase file of P5 (input `phase`) and the tickets it links, with Deliverables and a 'done when' list in the phase file, and record the Detailing as the Detail step of `CLAUDE.md` says (one Detail ticket naming every new Task, a decision ticket where a decision changes). It builds on the Stage and Dialogue decisions (inputs `stages`, `drafts`, `dialogues`, `one-value`), on what P3 left for this phase (input `preflight-p3` item 2, input `waits` for `next`'s `waiting-for-human`), on the renumbering (input `decision`) and on the P4 review (input `review-p4`, finding 6); [Detailing P4](roadmap/ticket/TICKET-0139-detailing-p4.md) (input `detail-p4`) shows how the Tasks of the last phase were cut.
 
@@ -104,3 +163,4 @@ Recording: one Detail ticket of kind `detail` naming every new Task in `tasks` a
 - 2026-12-06T20:41:11.535319134Z agent:meta log lifecycle — Recorded: TICKET-0140 resolved (no defect), decision ticket TICKET-0142, Group p5 (G-0006), Tasks T-0100 to T-0110, Detail ticket TICKET-0143, Deliverables and Done when in the phase file
 - 2026-12-06T20:41:15.748304417Z r7 agent:meta [in-progress → in-review] finish lifecycle — finished: Detailed P5 in three rounds: Group p5 (G-0006) with T-0100 to T-0110, Detail ticket TICKET-0143, decision ticket TICKET-0142 (amends 0033, 0080, 0120, 0132), TICKET-0140 resolved as no defect, Deliverables and Done when in the phase file; a reviewer should look at TICKET-0142 item 4 (check-return), the Group text's Windows-only build note carried over from G-0005 while this clone runs on Linux, and TICKET-0141 named in T-0110's text only.; waiting for review
 - 2026-12-06T20:45:13.433764684Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0097
+- 2026-12-09T13:30:20.592066900Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

@@ -4,14 +4,44 @@ handle: T-0106
 type: task
 title: Make the Blocker answer optional
 status: done
-revision: 8
+revision: 9
 created: 2026-12-06T20:39:37.617625514Z
-updated: 2026-12-08T09:11:10.109033300Z
+updated: 2026-12-09T13:30:20.727575200Z
 author: agent:meta
 refs:
   - id: T-01M96HAPJX9SC09YR0VGY579GN
     rel: depends-on
     handle: T-0105
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYG09AYKC45B6VTXV1E
+    rel: input
+    handle: TICKET-0080
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -30,16 +60,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0143: 3
-    TICKET-0142: 3
-    TICKET-0080: 1
-  matches:
-    - TICKET-0143
-    - TICKET-0142
-    - TICKET-0080
+  policy: v1
 ---
 Deliverable 7 of the phase file (input `phase`), [Drafts and Consult Levels](roadmap/ticket/TICKET-0080-drafts-and-consult-levels.md) item 16 (input `drafts`): `at-task blocker resolve` takes `--answer` optionally. Without one, History says "resolved" and nothing of the Blocker goes into the next Prompt; with one, as today.
 
@@ -60,3 +83,4 @@ Tests: both forms, the refused blank answer, the History lines, the next Prompt 
 - 2026-12-08T08:40:21.920371100Z agent:coder log lifecycle — Tests written (BlockerAnswerCliTest, BlockerPromptCliTest); blocker resolve takes --answer optionally, blank refused, answer-less resolved Blockers left out of task.blockers in the Prompt data; contract, CONTEXT.md and README updated
 - 2026-12-08T08:53:38.436266400Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: blocker resolve takes --answer optionally (History 'resolved', no answer field), a blank answer is exit 2, and ReadModel.stagePrompt leaves answer-less resolved Blockers out of task.blockers; reviewers should also look at Transitions.resolveBlocker, BlockerAnswerCliTest, BlockerPromptCliTest (a scratch template needs index . "answer", since an open Blocker has no answer key and the engine refuses missing keys), CONTEXT.md's Blocker and README's Tools table.; waiting for review
 - 2026-12-08T09:11:10.109033300Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0104
+- 2026-12-09T13:30:20.727575200Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs
