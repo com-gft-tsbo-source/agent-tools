@@ -4,14 +4,98 @@ handle: T-0073
 type: task
 title: Let a Task wait on a ticket that concerns it
 status: done
-revision: 12
+revision: 13
 created: 2026-12-01T15:44:16.088632400Z
-updated: 2026-12-03T08:47:59.821945400Z
+updated: 2026-12-09T13:30:20.062556600Z
 author: agent:meta
 refs:
   - id: T-01M8S4E95854PZPNZSMTSR8ARG
     rel: depends-on
     handle: T-0072
+  - id: TICKET-01M8S45RKQ6PNEH39H1F1JJQRH
+    rel: input
+    handle: TICKET-0122
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8RFVY276DMGAE0M21N6MGQG
+    rel: input
+    handle: TICKET-0116
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8RQ6HJ51173NXFXFV0P1C3X
+    rel: input
+    handle: TICKET-0117
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VFED6GV3QYFKPX4RN6T65F
+    rel: input
+    handle: TICKET-0127
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VHZ0DH385B7BBTTJ9BJKZP
+    rel: input
+    handle: TICKET-0128
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VM5J7HD1YW3AGV4VTZHJ6V
+    rel: input
+    handle: TICKET-0129
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: ADR-01M8TWYB8VP65FGSC8XR83F7G9
+    rel: input
+    handle: ADR-0010
+    via:
+      - id
+    pins:
+      preflight:
+        revision: 4
+  - id: ADR-01M8TWYME05G6FZ66X4Z7HG8Q9
+    rel: input
+    handle: ADR-0011
+    via:
+      - id
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8VHZ0DH385B7BBTTJ9BJKZP
+    rel: detailed-by
+    handle: TICKET-0128
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VM5J7HD1YW3AGV4VTZHJ6V
+    rel: detailed-by
+    handle: TICKET-0129
+    pins:
+      preflight:
+        revision: 3
 group: p3
 role: coder
 template: work-on-task
@@ -43,27 +127,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-stage: execute
-preflight-pin:
+preflight-validation:
   revision: 8
-  refs:
-    ADR-0010: 4
-    ADR-0011: 4
-    TICKET-0122: 3
-    TICKET-0120: 3
-    TICKET-0116: 3
-    TICKET-0117: 3
-    TICKET-0127: 3
-    TICKET-0128: 3
-    TICKET-0129: 3
-  matches:
-    - TICKET-0122
-    - TICKET-0120
-    - TICKET-0116
-    - TICKET-0117
-    - TICKET-0127
-    - TICKET-0128
-    - TICKET-0129
+  policy: v1
 ---
 Build the ticket wait of [Enforcing Preflight and ticket waits in at-task](roadmap/ticket/TICKET-0120-enforcing-preflight-and-ticket-waits-in.md) items 8 and 9 and the two-phase stop of [An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md) item 8, within ADR-0011 (the successor of ADR 0009) and ADR-0010 (the successor of ADR 0003), which T-0066 wrote: `at-task` reads a ticket's status, never writes it or draws a blocking edge.
 
@@ -101,3 +167,4 @@ Tests: CLI tests in a scratch Workspace with a roadmap store: each of the three 
 - 2026-12-03T08:29:28.056976800Z agent:coder log lifecycle — Built the ticket wait (TicketWaits in readiness, awaits via update and refine, Pin refs, blocked and awaits entries of waiting-for-human), the preflight-task step and tools/CLAUDE.md; mvn verify green
 - 2026-12-03T08:29:58.327084200Z r11 agent:coder [in-progress → in-review] finish lifecycle — finished: Built the ticket wait (TicketWaits: awaits, input globs, Blocker-named tickets; awaits via update and refine, a precondition and pinned) with the blocked and awaits entries of waiting-for-human and the preflight-task step; for review beyond the outputs: show's md prints awaits as a table row per ticket rather than the text 'TICKET-NNNN (resolved, decided)', PreflightPinCliTest now pins decided tickets and covers ticket changes by hand edits since an open matched ticket holds its Task back, the Blocker stop no longer emits blockers, and preflight-task now lists at-roadmap list as an Agent Command; waiting for review
 - 2026-12-03T08:47:59.821945400Z r12 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0073
+- 2026-12-09T13:30:20.062556600Z r13 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

@@ -4,14 +4,60 @@ handle: T-0091
 type: task
 title: Extend the Preflight Pin by Detail tickets and the Task's own Runs
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:38:43.973108900Z
-updated: 2026-12-04T13:51:18.396425600Z
+updated: 2026-12-09T13:30:20.388367700Z
 author: agent:meta
 refs:
   - id: T-01M906Q3HWEZHBYWCKTNHA1QTW
     rel: depends-on
     handle: T-0090
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XX5TRRK1G0XNH8A7847R5S
+    rel: input
+    handle: TICKET-0134
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M902NHVQPGNPR7HS5NX0W1M2
+    rel: input
+    handle: TICKET-0137
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VM5J7HD1YW3AGV4VTZHJ6V
+    rel: input
+    handle: TICKET-0129
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -36,20 +82,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0139: 3
-    TICKET-0134: 3
-    TICKET-0137: 3
-    TICKET-0120: 3
-    TICKET-0129: 4
-  matches:
-    - TICKET-0139
-    - TICKET-0134
-    - TICKET-0137
-    - TICKET-0120
-    - TICKET-0129
+  policy: v1
 ---
 Build two amendments of [Enforcing Preflight and ticket waits in at-task](roadmap/ticket/TICKET-0120-enforcing-preflight-and-ticket-waits-in.md) item 4 (input `pin`; the Pin's form is in input `pin-detail`):
 
@@ -72,3 +107,4 @@ Tests: an open Task gets a new Detail ticket naming it and goes to `draft` on `n
 - 2026-12-04T13:49:47.065435800Z agent:coder log lifecycle — Built: Detail tickets in the Pin (port Tickets.details, one at-roadmap list per invocation), own-Run content lines ignored, Execute finish advancing own-run tickets (PreflightPins.advanced), --run on at-roadmap ticket create/update, preflight-task step dropped; mvn verify green
 - 2026-12-04T13:49:52.806325800Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: The Preflight Pin now holds the Detail tickets naming the Task and ignores ticket changes by its own Runs (at-roadmap ticket create/update take --run, the Execute finish advances them); reviewer: ticket withdraw is a content line, so contrary to the description's parenthesis a withdrawal sends the Task to one more Preflight (tested as such), and stale() now makes one at-roadmap list call per invocation.; waiting for review
 - 2026-12-04T13:51:18.396425600Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0089
+- 2026-12-09T13:30:20.388367700Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

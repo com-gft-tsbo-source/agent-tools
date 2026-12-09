@@ -4,14 +4,36 @@ handle: T-0090
 type: task
 title: Add and remove one input with refine and update
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:38:40.339936900Z
-updated: 2026-12-04T13:05:22.372651400Z
+updated: 2026-12-09T13:30:20.372654800Z
 author: agent:meta
 refs:
   - id: T-01M906PZSA1QBF80ADPMESMTN8
     rel: depends-on
     handle: T-0089
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XX5SS5AK7V3Q4X7XG958AT
+    rel: input
+    handle: TICKET-0133
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -29,14 +51,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0139: 3
-    TICKET-0133: 3
-  matches:
-    - TICKET-0139
-    - TICKET-0133
+  policy: v1
 ---
 Build [Adding one input with refine](roadmap/ticket/TICKET-0133-adding-one-input-with-refine.md) (input `ticket`): a repeatable `--input <name>=<value>` on `at-task refine` and `at-task update` adds an input or replaces the one of the same name (a value with `*`, `?` or `/` is a glob, any other a Handle or Document ID); a repeatable `--remove-input <name>` removes one, an unknown name is refused (exit 5); `inputs` in `--body` still replaces the list, and the flags apply after it.
 
@@ -66,3 +83,4 @@ Tests: add, replace and remove on both commands; a Handle input resolved as `id`
 - 2026-12-04T13:03:50.884532900Z agent:coder log lifecycle — InputFlagsCliTest green (35 tests on update and refine); md output and --help checked; at-template lint --dir prompts clean; mvn verify green
 - 2026-12-04T13:03:54.033593700Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: refine and update take repeatable --input <name>=<glob|Handle> and --remove-input <name>, applied after the body by usecase.InputFlags (Planning.withInputs checks id values against at-doc); step 3 of prompts/preflight-task.md uses --input; tests in InputFlagsCliTest; beyond the outputs look at InputFlags, Planning.update/refine (refine now applies the flags after its state and revision checks) and the line added to tools/CLAUDE.md.; waiting for review
 - 2026-12-04T13:05:22.372651400Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0088
+- 2026-12-09T13:30:20.372342100Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

@@ -4,14 +4,96 @@ handle: T-0102
 type: task
 title: Add the human command at-task quality-check
 status: done
-revision: 8
+revision: 9
 created: 2026-12-06T20:39:25.799124091Z
-updated: 2026-12-06T22:02:52.442142874Z
+updated: 2026-12-09T13:30:20.643650700Z
 author: agent:meta
 refs:
   - id: T-01M96HAATK0GBSCF7MQB73AY4T
     rel: depends-on
     handle: T-0101
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPY9MJTFNGB1TJADWJX5
+    rel: input
+    handle: TICKET-0033
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S45QKDXVXCCJXP4VT5YXMB
+    rel: input
+    handle: TICKET-0121
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPY494CJE1VR8FC21Y8F
+    rel: input
+    handle: TICKET-0019
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M96J643WQBANTT8QCCA2E343
+    rel: input
+    handle: TICKET-0144
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96KSBZZV8090M47J2BXSMGM
+    rel: input
+    handle: TICKET-0145
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96J643WQBANTT8QCCA2E343
+    rel: detailed-by
+    handle: TICKET-0144
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96KSBZZV8090M47J2BXSMGM
+    rel: detailed-by
+    handle: TICKET-0145
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -40,26 +122,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0143: 3
-    TICKET-0142: 3
-    TICKET-0033: 1
-    TICKET-0132: 3
-    TICKET-0121: 3
-    TICKET-0019: 1
-    TICKET-0144: 3
-    TICKET-0145: 3
-  matches:
-    - TICKET-0143
-    - TICKET-0142
-    - TICKET-0033
-    - TICKET-0132
-    - TICKET-0121
-    - TICKET-0019
-    - TICKET-0144
-    - TICKET-0145
+  policy: v1
 ---
 Deliverable 3 of the phase file (input `phase`): the human command `at-task quality-check <task> --revision n [--reason]` of [Preflight and Quality check](roadmap/ticket/TICKET-0033-preflight-and-quality-check.md) item 7 (input `stages`), as [Stages and Dialogues in the one value](roadmap/ticket/TICKET-0142-stages-and-dialogues-in-the-one-value.md) (input `decision`) item 4 decides. Builds on the Quality-check block (T-0100, input `detailing-block`) and Stage (T-0101, input `detailing-stage`). Only a human runs it (an Agent is refused, exit 5), and only for a Task with a Quality-check block. Not an Agent Command.
 
@@ -89,3 +154,4 @@ Tests: the command on `open`, `in-review` and `done`, with notes and with errors
 - 2026-12-06T22:01:51.782167715Z agent:coder log lifecycle — CONTEXT.md (Quality check), README Tools table, tools/CLAUDE.md updated; mvn verify green; md output of quality-check, list and --help checked
 - 2026-12-06T22:01:55.804850103Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Built the human command at-task quality-check (open after a successful Execute, in-review/done kept with stage quality-check, check-return while it runs, notes back there, errors as rework, a release back to the pending check); a reviewer should look at PlannedOrder.isDone counting a running check of a done Task as done so dependants stay ready during the Run too, the open case read from History (TaskHistory.lastChangeFinished), the refusals placed in review request/submit and preflight, and the changed StoredStages expectations (done with stage quality-check is now on the rule).; waiting for review
 - 2026-12-06T22:02:52.441533784Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0100
+- 2026-12-09T13:30:20.643650700Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

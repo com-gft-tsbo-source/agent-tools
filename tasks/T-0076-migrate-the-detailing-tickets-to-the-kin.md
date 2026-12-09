@@ -4,9 +4,9 @@ handle: T-0076
 type: task
 title: Migrate the Detailing tickets to the kind detail
 status: done
-revision: 21
+revision: 22
 created: 2026-12-01T15:44:23.954865800Z
-updated: 2026-12-03T13:26:27.508474800Z
+updated: 2026-12-09T13:30:20.124971400Z
 author: agent:meta
 refs:
   - id: T-01M8S4EHEAHHVYXX662WJ4597S
@@ -15,6 +15,52 @@ refs:
   - id: T-01M8XYZRG31MHVVDAPC38FWT34
     rel: depends-on
     handle: T-0083
+  - id: TICKET-01M8S45RKQ6PNEH39H1F1JJQRH
+    rel: input
+    handle: TICKET-0122
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8RFVY276DMGAE0M21N6MGQG
+    rel: input
+    handle: TICKET-0116
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VDB1WR1DS06G7W62E55S3J
+    rel: input
+    handle: TICKET-0126
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VFED6GV3QYFKPX4RN6T65F
+    rel: input
+    handle: TICKET-0127
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XZ02R85S1MYVEN836NK10P
+    rel: input
+    handle: TICKET-0135
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XZ02R85S1MYVEN836NK10P
+    rel: detailed-by
+    handle: TICKET-0135
+    pins:
+      preflight:
+        revision: 3
 group: p3
 role: meta
 template: work-on-task
@@ -48,21 +94,9 @@ blockers:
     answer: Leave TICKET-0126 as grilling (TICKET-0136).
     resolved-by: human:tsbo
     resolved: 2026-12-03T13:24:20.683052100Z
-stage: execute
-preflight-pin:
+preflight-validation:
   revision: 18
-  refs:
-    TICKET-0122: 3
-    TICKET-0116: 3
-    TICKET-0126: 3
-    TICKET-0127: 3
-    TICKET-0135: 3
-  matches:
-    - TICKET-0122
-    - TICKET-0116
-    - TICKET-0126
-    - TICKET-0127
-    - TICKET-0135
+  policy: v1
 ---
 Migrate the Detailing tickets as [An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md) item 11 decides, now that the Tools and skills handle `detail`, with the `ticket update --kind detail` that T-0083 builds for resolved `grilling` tickets ([Detailing T-0076](roadmap/ticket/TICKET-0135-detailing-t-0076-migrating-resolved-tick.md)):
 
@@ -149,3 +183,4 @@ Write the list of checked tickets with the outcome and the reason for each into 
 - 2026-12-03T13:25:14.678408600Z agent:meta log lifecycle — Reclassify TICKET-0126: stays grilling, as the human decided in TICKET-0136 (TICKET-0135 details it); its migration is undone (file restored to r3, at-roadmap reindex)
 - 2026-12-03T13:25:28.189276800Z r20 agent:meta [in-progress → in-review] finish lifecycle — finished: Migrated to detail (implementation only, tasks from the Resolution and input globs, amends->details): 0081 (T-0036; 0058), 0092 (T-0055; 0039, 0040), 0100 (T-0058/0059/0063; 0099), 0110 (T-0060; 0109), 0112 (T-0062; 0109), 0125 (T-0067/0071), 0128 (T-0070..0073, T-0082), 0129 (T-0071/0073), 0131 (T-0072/0073). Stay grilling: no Task resolves: 0079, 0095, 0096; target of a decision's amends: 0114 (0115), 0127 (0132), 0126 (detailed by 0135, TICKET-0136); CONTEXT.md term or ADR: 0077, 0080, 0082, 0083, 0084, 0085; change what a decision says or a new user-facing concept: 0078, 0087, 0089, 0090, 0091, 0093, 0097, 0098, 0099, 0101, 0104, 0106, 0107, 0109, 0113; beyond the Task List: 0118, 0122; in doubt: 0086, 0088, 0108, 0111. Reasons per ticket are in the History. at-roadmap lint clean, show MAP-0001 lists the nine under Details. Reviewer: the doubtful calls, the strict no-Task rule (6 of 0077-0114 migrated vs. the first count of 15), and the reindex after restoring 0126.; waiting for review
 - 2026-12-03T13:26:27.507450800Z r21 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0077
+- 2026-12-09T13:30:20.124971400Z r22 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

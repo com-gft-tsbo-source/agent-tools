@@ -4,14 +4,44 @@ handle: T-0107
 type: task
 title: Guard plain angle brackets in JSON output
 status: done
-revision: 6
+revision: 7
 created: 2026-12-06T20:39:40.154885056Z
-updated: 2026-12-08T09:24:24.650513500Z
+updated: 2026-12-09T13:30:20.767418200Z
 author: agent:meta
 refs:
   - id: T-01M96HASCEGN9S7Z4WCW8V7HPB
     rel: depends-on
     handle: T-0106
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M907P58DDFX8K9P7WMDC19VT
+    rel: input
+    handle: TICKET-0140
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -30,16 +60,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 3
-  refs:
-    TICKET-0143: 3
-    TICKET-0142: 3
-    TICKET-0140: 3
-  matches:
-    - TICKET-0143
-    - TICKET-0142
-    - TICKET-0140
+  policy: v1
 ---
 Deliverable 8 of the phase file (input `phase`), as [Angle brackets escaped as HTML entities in JSON output](roadmap/ticket/TICKET-0140-angle-brackets-escaped-as-html-entities.md) (input `ticket`) decides: nothing to fix, a regression test guards it. `GsonJsonCodecTest` gets a test that writes a string with `<`, `>` and `&` through `GsonJsonCodec`, compact and pretty, and finds it unchanged, neither as `\u003c` nor as `&lt;`. No change to main code; if the test fails, raise a Blocker.
 
@@ -53,3 +76,4 @@ Deliverable 8 of the phase file (input `phase`), as [Angle brackets escaped as H
 - 2026-12-08T09:16:50.267884200Z agent:coder log lifecycle — Added GsonJsonCodecTest.writesAngleBracketsAndAmpersandsPlainly: '<', '>' and '&' written unchanged, compact and pretty
 - 2026-12-08T09:22:15.941469300Z r5 agent:coder [in-progress → in-review] finish lifecycle — finished: GsonJsonCodecTest guards TICKET-0140: '<', '>' and '&' come out of GsonJsonCodec unchanged, compact and pretty; the test passed on first run, so no main code changed and mvn verify is green; nothing beyond the output to review.; waiting for review
 - 2026-12-08T09:24:24.650513500Z r6 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0105
+- 2026-12-09T13:30:20.767418200Z r7 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

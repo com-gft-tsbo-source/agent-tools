@@ -4,14 +4,28 @@ handle: T-0089
 type: task
 title: Give at-task lint counts and name glob waits as such
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:38:36.489809800Z
-updated: 2026-12-04T12:19:26.563592100Z
+updated: 2026-12-09T13:30:20.354331900Z
 author: agent:meta
 refs:
   - id: T-01M906PR3001WTR4YHVZD1WZ6G
     rel: depends-on
     handle: T-0088
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -30,12 +44,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0139: 3
-  matches:
-    - TICKET-0139
+  policy: v1
 ---
 Two deferred review findings of `at-task`:
 
@@ -59,3 +70,4 @@ Tests: lint's counts on a scratch Workspace with one error and one warning; `nex
 - 2026-12-04T12:16:13.970614400Z agent:coder log lifecycle — next's glob wait reason now TicketWaits.Wait.cause(): input <glob> matches TICKET-NNNN (<status>), no period; contract and test added; mvn verify green
 - 2026-12-04T12:16:18.354171300Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: at-task lint now returns the shared LintReport and next names a glob wait by its input glob; beyond openapi.yaml a reviewer should look at ReadModel.lint (documents also counts Groups, so one Task gives 2), the new TicketWaits.Wait.cause() and the changed lint tests in TaskCliTest (rows keyed document, md now a counts table plus an issues section).; waiting for review
 - 2026-12-04T12:19:26.563592100Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0087
+- 2026-12-09T13:30:20.354331900Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

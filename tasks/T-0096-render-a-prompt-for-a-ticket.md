@@ -4,14 +4,44 @@ handle: T-0096
 type: task
 title: Render a Prompt for a ticket
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:39:10.503904700Z
-updated: 2026-12-05T19:05:19.574777720Z
+updated: 2026-12-09T13:30:20.497205200Z
 author: agent:meta
 refs:
   - id: T-01M906QVMN3E91PEKN7VJJEEYH
     rel: depends-on
     handle: T-0095
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYF8PBAKM6BPHWPWM4Y
+    rel: input
+    handle: TICKET-0061
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -33,16 +63,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0139: 3
-    TICKET-0061: 4
-    TICKET-0120: 3
-  matches:
-    - TICKET-0139
-    - TICKET-0061
-    - TICKET-0120
+  policy: v1
 ---
 Build [Re-scoping P3 and P5 to the Roadmap](roadmap/ticket/TICKET-0061-re-scoping-p3-and-p5-to-the-roadmap.md) item 7 (input `rescope`), the Tool side: the ticket gets an optional field `template` (`at-roadmap ticket create` and `ticket update` set it; `types/ticket.schema.json`); `at-template render --ticket <Handle>` reads the ticket through at-roadmap's contract, never its file, and renders its `template`, else the default of its kind `ticket/<kind>` (`research`, `grilling`, `prototype`, `errand`; a Detail ticket has none and is refused, exit 5), through the usual search path. The ticket's fields, Question and Map are the template's data under `.ticket`; `which` and `lint` take `--ticket` too. The templates themselves come with P9.
 
@@ -75,3 +98,4 @@ Tests: render with a template from the test, by field and by kind default; the r
 - 2026-12-05T15:12:13.677131509Z agent:coder log lifecycle — at-template: --ticket on render, which and lint through port Tickets (AtRoadmapTickets: ticket show + show), usecase TicketPrompts (template or ticket/<kind>, Detail refused, .ticket with driver, question, map); README Tools table and tools/CLAUDE.md updated; mvn verify green
 - 2026-12-05T15:12:16.767867940Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Ticket field template in at-roadmap (create, update open-only, import-batch, refused on Detail tickets) and at-template render/which/lint --ticket via at-roadmap's contract; reviewer: look also at template's new port/adapter/usecase (TicketPrompts.question parses ## Question outside fences), the Detail rule added to RoadmapPolicy.detailProblems (so lint flags it too), README and tools/CLAUDE.md, and note the new test files TicketPromptCliTest and TicketPromptsTest are hidden by the machine-wide /etc/gitexclude 'test/' and need git add -f.; waiting for review
 - 2026-12-05T19:05:19.574000010Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0094
+- 2026-12-09T13:30:20.497205200Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

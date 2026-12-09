@@ -4,14 +4,60 @@ handle: T-0103
 type: task
 title: Add Consult Levels
 status: done
-revision: 8
+revision: 9
 created: 2026-12-06T20:39:28.797842818Z
-updated: 2026-12-06T23:28:23.447648391Z
+updated: 2026-12-09T13:30:20.668227000Z
 author: agent:meta
 refs:
   - id: T-01M96HADV336YMR3CB0XZDKDS0
     rel: depends-on
     handle: T-0102
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYG09AYKC45B6VTXV1E
+    rel: input
+    handle: TICKET-0080
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYF49SB59CX1QFG9WJP
+    rel: input
+    handle: TICKET-0057
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -35,20 +81,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0143: 3
-    TICKET-0142: 3
-    TICKET-0080: 1
-    TICKET-0057: 1
-    TICKET-0132: 3
-  matches:
-    - TICKET-0143
-    - TICKET-0142
-    - TICKET-0080
-    - TICKET-0057
-    - TICKET-0132
+  policy: v1
 ---
 Deliverable 4 of the phase file (input `phase`): the Task field `consult: {preflight: {level, when}, execute: {level, when}}` of [Drafts and Consult Levels](roadmap/ticket/TICKET-0080-drafts-and-consult-levels.md) item 7 (input `drafts`), levels `forbidden | tentative | allowed | required`, defaults `tentative` for the Preflight and `forbidden` for Execute; `when` a list of sentences. `preflight-task` and `work-on-task` stay unchanged ([Detailing P5](roadmap/ticket/TICKET-0143-detailing-p5.md) (input `detailing`)). No `consult` command yet. Settled in this Task's Preflight:
 
@@ -76,3 +111,4 @@ Tests (end to end through CliHarness): the built-in values; Group defaults and T
 - 2026-12-06T22:13:06.216130640Z agent:coder log lifecycle — Built domain.Consult, consult in create/update/refine/Group defaults/Loops, when rendered, show and task.consult; contract, type schemas, CONTEXT and README updated; tests ConsultLevelsCliTest and ConsultPromptCliTest written
 - 2026-12-06T22:22:47.131403143Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Consult Levels built (domain.Consult; create, update, refine, Group defaults, Loops, when rendered, show and task.consult; contract, type schemas, CONTEXT, README; ConsultLevelsCliTest, ConsultPromptCliTest); beyond the outputs a reviewer should look at: a consult that is not an object on create or update is exit 2 from the request check (as for quality-check), only a Group default gets exit 5; refine's contract lists consult only to refuse it with exit 5; a group update whose vars change a rendered when re-renders the Task like any rendered field.; waiting for review
 - 2026-12-06T23:28:23.446986556Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0101
+- 2026-12-09T13:30:20.668227000Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

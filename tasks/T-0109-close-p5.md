@@ -4,9 +4,9 @@ handle: T-0109
 type: task
 title: Close P5
 status: done
-revision: 15
+revision: 16
 created: 2026-12-06T20:39:46.747580159Z
-updated: 2026-12-09T08:19:18.733703600Z
+updated: 2026-12-09T13:30:20.815106000Z
 author: agent:meta
 refs:
   - id: T-01M96HAYQMS2YNEMNNKERDQFRS
@@ -15,6 +15,36 @@ refs:
   - id: T-01M9AHQCA7ZBHQM7FTZJKNT831
     rel: depends-on
     handle: T-0111
+  - id: TICKET-01M8EGSPYGYR7CQT38WEVJJ6WQ
+    rel: input
+    handle: TICKET-0070
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYGQRKESWS4SEEJ6HS0
+    rel: input
+    handle: TICKET-0073
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: meta
 template: work-on-task
@@ -54,16 +84,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 11
-  refs:
-    TICKET-0070: 1
-    TICKET-0073: 1
-    TICKET-0143: 3
-  matches:
-    - TICKET-0070
-    - TICKET-0073
-    - TICKET-0143
+  policy: v1
 ---
 Close P5 as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides (input `method`), after the human's Review Report on the P5 review Task decided each finding of `architecture/roadmap/reviews/phase-5-review.md` (input `review`):
 
@@ -106,3 +129,4 @@ Close P5 as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md)
 - 2026-12-09T08:10:38.579870200Z agent:meta log lifecycle — TICKET-0146 widened to the Dialogue's Decisions and moved to P6; TICKET-0147 (grilling, finding 6) and TICKET-0148 (errand, finding 16) opened; all three named in P6's To add detail; Decision lines rewritten; P5 Status line; mvn verify exit 0, at-roadmap lint clean, at-task lint 0 errors (the 5 old warnings)
 - 2026-12-09T08:10:45.445605100Z r14 agent:meta [in-progress → in-review] finish lifecycle — finished: P5 closed: docs fixes of findings 3, 4, 7 and 8, TICKET-0146 widened and moved to P6 with the new TICKET-0147 and TICKET-0148, Decision lines and the P5 Status line written, P5 done in CLAUDE.md and VISION; beyond the outputs a reviewer should look at the new tickets TICKET-0147 and TICKET-0148 and the reworded Question of TICKET-0146.; waiting for review
 - 2026-12-09T08:19:18.733703600Z r15 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0108
+- 2026-12-09T13:30:20.815106000Z r16 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

@@ -4,14 +4,44 @@ handle: T-0095
 type: task
 title: Record a Research Note's sources after create
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:39:05.013681300Z
-updated: 2026-12-04T23:07:27.970389144Z
+updated: 2026-12-09T13:30:20.473701900Z
 author: agent:meta
 refs:
   - id: T-01M906QR8ZMQTXJ3PT8N0MNB1C
     rel: depends-on
     handle: T-0094
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYGMFDSE91HB1QH1WZV
+    rel: input
+    handle: TICKET-0102
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYGQ5GRX99VKD9YCDSX
+    rel: input
+    handle: TICKET-0101
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -41,16 +71,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0139: 3
-    TICKET-0102: 3
-    TICKET-0101: 1
-  matches:
-    - TICKET-0139
-    - TICKET-0102
-    - TICKET-0101
+  policy: v1
 ---
 Build [Sources after create](roadmap/ticket/TICKET-0102-sources-after-create.md) (input `ticket`) as resolved: a research subagent creates its Research Note before it knows a source and records each source as it finds it. It amends [Detailing the Research Note](roadmap/ticket/TICKET-0101-detailing-the-research-note.md) (input `note`) items 3 to 5. Settled in the Preflight with the human on 2026-12-04:
 
@@ -82,3 +105,4 @@ Build [Sources after create](roadmap/ticket/TICKET-0102-sources-after-create.md)
 - 2026-12-04T23:06:06.870503881Z agent:coder log lifecycle — Deviation: the contract checks require an object or array request body, so item works on lists of objects only; a list of scalars is refused (exit 5)
 - 2026-12-04T23:06:15.869335253Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Built TICKET-0102: x-required-from in common's validator, at-doc item add|replace, a generated ## Sources for research-note and the research skill's new flow; reviewers should look at the new StorePolicy body hook in DocumentStore.prepared, the restriction of item to lists of objects (the contract checks require an object body), the 4-arg Schema/StorePolicy overloads kept for compatibility, and that scripts/skills/check.sh already reports domain-modeling, prototype and setup patches stale on this Linux machine on a clean main.; waiting for review
 - 2026-12-04T23:07:27.969580532Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0093
+- 2026-12-09T13:30:20.473701900Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

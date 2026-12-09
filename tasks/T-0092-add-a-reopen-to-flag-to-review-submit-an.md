@@ -4,14 +4,36 @@ handle: T-0092
 type: task
 title: Add a --reopen-to flag to review submit and at-review create
 status: done
-revision: 8
+revision: 9
 created: 2026-12-04T09:38:51.786256400Z
-updated: 2026-12-04T21:49:51.361422173Z
+updated: 2026-12-09T13:30:20.405333600Z
 author: agent:meta
 refs:
   - id: T-01M906Q73DDHANT4KRBYER2YB7
     rel: depends-on
     handle: T-0091
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYG09AYKC45B6VTXV1E
+    rel: input
+    handle: TICKET-0080
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: coder
 template: work-on-task
@@ -31,14 +53,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0139: 3
-    TICKET-0080: 1
-  matches:
-    - TICKET-0139
-    - TICKET-0080
+  policy: v1
 ---
 P3 review finding 6 (input `review-p3`): `at-task review submit` and `at-review create` get a flag `--reopen-to <draft|open>` beside the field `reopen-to` of the Review Report ([Drafts and Consult Levels](roadmap/ticket/TICKET-0080-drafts-and-consult-levels.md) item 6, input `drafts`); the default stays `open`.
 
@@ -63,3 +80,4 @@ Tests (through CliHarness): both commands with `--reopen-to draft` send the Task
 - 2026-12-04T21:48:23.354435183Z agent:coder log lifecycle — Built --reopen-to: override on at-task review submit, field on at-review create; refusals and tests; mvn verify green
 - 2026-12-04T21:48:26.308712945Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Added --reopen-to <draft|open> to at-task review submit (override for the call, Report untouched) and at-review create (writes the field), refused with verdict approved and beside --field reopen-to=; contracts, help and tests updated, mvn verify green.; waiting for review
 - 2026-12-04T21:49:51.360789765Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0090
+- 2026-12-09T13:30:20.405333600Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

@@ -4,14 +4,46 @@ handle: T-0079
 type: task
 title: Detail P3b
 status: done
-revision: 10
+revision: 11
 created: 2026-12-01T15:44:31.588864100Z
-updated: 2026-12-04T09:48:44.398512300Z
+updated: 2026-12-09T13:30:20.192319400Z
 author: agent:meta
 refs:
   - id: T-01M8S4ERR8QJQJK7T6JJ1E59R6
     rel: depends-on
     handle: T-0078
+  - id: TICKET-01M8EGSPYF8PBAKM6BPHWPWM4Y
+    rel: input
+    handle: TICKET-0061
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8RFVY276DMGAE0M21N6MGQG
+    rel: input
+    handle: TICKET-0116
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: PLAN-01M7WAYG70TPV492HHEM4C59AX
+    rel: input
+    handle: PLAN-0001
+    via:
+      - id
+    pins:
+      preflight:
+        revision: 4
 group: p3b
 role: meta
 template: work-on-task
@@ -38,17 +70,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 6
-  refs:
-    PLAN-0001: 4
-    TICKET-0061: 4
-    TICKET-0120: 3
-    TICKET-0116: 3
-  matches:
-    - TICKET-0061
-    - TICKET-0120
-    - TICKET-0116
+  policy: v1
 ---
 Derive the next Task List, as [An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md) item 1 puts it at the end of the list: create Group `p3b` and its Tasks from the phase file of P3b (input `phase`) and the tickets it links, with Deliverables and a 'done when' list in the phase file, and record the Detailing as the Detail step of `CLAUDE.md` says (a Detail ticket, a decision ticket where a decision changes). It builds on [Re-scoping P3 and P5 to the Roadmap](roadmap/ticket/TICKET-0061-re-scoping-p3-and-p5-to-the-roadmap.md) (input `rescope`), resolved, which updated the phase file's outline; the deferred findings come from the P2b and P3 reviews (inputs `reviews` and `reviews-p3`).
 
@@ -85,3 +109,4 @@ The new Tasks, the Detail ticket and the decision ticket have no Handles yet: th
 - 2026-12-04T09:44:14.891157300Z agent:meta log lifecycle — Recorded: TICKET-0138 (decision, amends 0120, 0061, 0010) and TICKET-0139 (Detailing P4); resolved TICKET-0094, 0103, 0119, 0133, 0134, 0137; Group p4 (G-0005) with T-0087 to T-0099; phase files P4 to P13, redirect stubs at the old P3b, P4, P5, P6 and P7 paths (P4 to P6 too, since the frozen PLAN-0001 links them); VISION, README, tools/CLAUDE.md and the Map Destination and fog renumbered
 - 2026-12-04T09:44:20.698493000Z r9 agent:meta [in-progress → in-review] finish lifecycle — finished: Detailed P3b as Tools first: TICKET-0138 renumbers the phases (P4-P13, mapping table) and TICKET-0139 details P4 as Group p4 (G-0005) with T-0087 to T-0099; resolved TICKET-0094, 0103, 0119, 0133, 0134, 0137, while 0102 stays open and T-0095 waits on it by input glob. Reviewer: check the Tasks against 0138, 0139 and the resolved tickets, the new phase files (P4 Deliverables and Done when), the five redirect stubs (three more than agreed, since the approved PLAN-0001 links the old P4-P6 files), the Map Destination and fog edits; after review move T-0079 to p3 and delete Group p3b. Aside: at-task approve printed angle brackets as HTML entities in its JSON output.; waiting for review
 - 2026-12-04T09:48:44.398512300Z r10 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0084
+- 2026-12-09T13:30:20.186200600Z r11 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

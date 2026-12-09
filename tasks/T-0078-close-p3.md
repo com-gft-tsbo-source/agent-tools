@@ -4,9 +4,9 @@ handle: T-0078
 type: task
 title: Close P3
 status: done
-revision: 9
+revision: 10
 created: 2026-12-01T15:44:28.951486300Z
-updated: 2026-12-04T08:31:54.194192300Z
+updated: 2026-12-09T13:30:20.172099000Z
 author: agent:meta
 refs:
   - id: T-01M8S4EP5B25EPNHTNS1NMJ1H9
@@ -21,6 +21,30 @@ refs:
   - id: T-01M8Y59YJ9TMWPWXSS6RM8RN39
     rel: depends-on
     handle: T-0086
+  - id: TICKET-01M8EGSPYGYR7CQT38WEVJJ6WQ
+    rel: input
+    handle: TICKET-0070
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8RTY3EQWYAS6S44TQTE21HD
+    rel: input
+    handle: TICKET-0118
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: REVIEW-01M8Y4FG4TQA1JQPPSH35ADS0H
+    rel: input
+    handle: REVIEW-0079
+    via:
+      - id
+    pins:
+      preflight:
+        revision: 3
 group: p3
 role: meta
 template: work-on-task
@@ -49,15 +73,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 5
-  refs:
-    REVIEW-0079: 3
-    TICKET-0070: 1
-    TICKET-0118: 3
-  matches:
-    - TICKET-0070
-    - TICKET-0118
+  policy: v1
 ---
 Close P3 after the human's decision on the [P3 review](architecture/roadmap/reviews/phase-3-review.md) (input `review`): [Review of T-0077](docs/review-report/REVIEW-0079-review-of-t-0077.md) (REVIEW-0079, approved 2026-12-03) accepts all 24 findings as proposed. Follow [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md) item 7 and the closing of P2b ([Detailing the P2b closing](roadmap/ticket/TICKET-0118-detailing-the-p2b-closing.md), input `example`). Act as `agent:meta`; change no code. Branch `p3/close-p3`, one commit.
 
@@ -94,3 +112,4 @@ MAP-0001 and the new ticket are not among the outputs: a Task's outputs reach no
 - 2026-12-04T08:29:53.009996900Z agent:meta log lifecycle — Logged the closing on MAP-0001; at-doc lint and at-roadmap lint clean; all relative links resolve
 - 2026-12-04T08:29:57.145921100Z r8 agent:meta [in-progress → in-review] finish lifecycle — finished: P3 closed as REVIEW-0079 decides: Decision lines, Status line, P3b scope and deferrals, VISION, CLAUDE.md and the Map entry; beyond the outputs a reviewer should look at the new TICKET-0137 and the MAP-0001 log entry; waiting for review
 - 2026-12-04T08:31:54.194192300Z r9 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0083
+- 2026-12-09T13:30:20.167962300Z r10 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

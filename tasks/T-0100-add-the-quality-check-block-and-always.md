@@ -4,14 +4,74 @@ handle: T-0100
 type: task
 title: Add the Quality-check block and always
 status: done
-revision: 8
+revision: 9
 created: 2026-12-06T20:39:19.741842224Z
-updated: 2026-12-06T21:18:09.403586996Z
+updated: 2026-12-09T13:30:20.612400600Z
 author: agent:meta
 refs:
   - id: T-01M906RVNNB1G2QM67SB03HD0V
     rel: depends-on
     handle: T-0099
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPY9MJTFNGB1TJADWJX5
+    rel: input
+    handle: TICKET-0033
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S45QKDXVXCCJXP4VT5YXMB
+    rel: input
+    handle: TICKET-0121
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96J643WQBANTT8QCCA2E343
+    rel: input
+    handle: TICKET-0144
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96J643WQBANTT8QCCA2E343
+    rel: detailed-by
+    handle: TICKET-0144
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -38,22 +98,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0143: 3
-    TICKET-0142: 3
-    TICKET-0033: 1
-    TICKET-0132: 3
-    TICKET-0121: 3
-    TICKET-0144: 3
-  matches:
-    - TICKET-0143
-    - TICKET-0142
-    - TICKET-0033
-    - TICKET-0132
-    - TICKET-0121
-    - TICKET-0144
+  policy: v1
 ---
 Deliverable 1 of the phase file (input `phase`), as [Detailing P5](roadmap/ticket/TICKET-0143-detailing-p5.md) (input `detailing`) pins down [Preflight and Quality check](roadmap/ticket/TICKET-0033-preflight-and-quality-check.md) item 2 (input `stages`): a Task gets an optional block `quality-check: {template, role, always}`; a Group sets it for its Tasks through `defaults`, a Task's own fields over its Group's; Command, Update, callable Tasks and Sets refuse it on create (exit 5), Instance Tasks take their Loop's. Both blocks get `always`, default `false` ([The Preflight in P3](roadmap/ticket/TICKET-0121-the-preflight-in-p3-existing-tasks-and-t.md) item 2, input `preflight-p3`); this Task only stores and shows it, the next one acts on it. `list` and `find --format md` show `Q` and `PQ` in the column `stages`. The Finding Kind `quality-check` gets its schema `types/finding.kind-quality-check.schema.json`: one item per issue with `severity: error | note`. No Stage logic yet.
 
@@ -85,3 +132,4 @@ Tests (through CliHarness): create and update with the block, from a Group's def
 - 2026-12-06T21:14:45.723142843Z agent:coder log lifecycle — Tests: QualityCheckBlockCliTest (task), QualityCheckFindingCliTest (doc); Preflight tests now expect always false; mvn verify green
 - 2026-12-06T21:14:49.356754125Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Built the quality-check block (Group defaults, Loop inheritance, refusals, template required, null removes it on update), always on both blocks, Q/PQ in list's stages column and the Finding Kind quality-check; reviewers should look at: update takes the block only through --body since its anyOf with null derives no nested flags, an unknown severity is refused by lint/approve (item add does not check Finding Kinds), and the resolved Preflight block now always shows always: false.; waiting for review
 - 2026-12-06T21:18:09.402824715Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0098
+- 2026-12-09T13:30:20.612400600Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

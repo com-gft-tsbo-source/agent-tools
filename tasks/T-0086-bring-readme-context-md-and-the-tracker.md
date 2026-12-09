@@ -4,14 +4,158 @@ handle: T-0086
 type: task
 title: Bring README, CONTEXT.md and the tracker doc up to P3
 status: done
-revision: 8
+revision: 9
 created: 2026-12-03T14:35:31.815753300Z
-updated: 2026-12-04T08:13:38.507984900Z
+updated: 2026-12-09T13:30:20.293609400Z
 author: agent:meta
 refs:
   - id: T-01M8S4EP5B25EPNHTNS1NMJ1H9
     rel: depends-on
     handle: T-0077
+  - id: REVIEW-01M8Y4FG4TQA1JQPPSH35ADS0H
+    rel: input
+    handle: REVIEW-0079
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYG09AYKC45B6VTXV1E
+    rel: input
+    handle: TICKET-0080
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8RFVY276DMGAE0M21N6MGQG
+    rel: input
+    handle: TICKET-0116
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S45QKDXVXCCJXP4VT5YXMB
+    rel: input
+    handle: TICKET-0121
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S45RKQ6PNEH39H1F1JJQRH
+    rel: input
+    handle: TICKET-0122
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8V0PQ676876YTC28W9EB2EA
+    rel: input
+    handle: TICKET-0123
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VA9EMYT3VP2V8Q7FQGCX7D
+    rel: input
+    handle: TICKET-0124
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VAA38WWN8HVR4JSZ4MMC0P
+    rel: input
+    handle: TICKET-0125
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8VDB1WR1DS06G7W62E55S3J
+    rel: input
+    handle: TICKET-0126
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VFED6GV3QYFKPX4RN6T65F
+    rel: input
+    handle: TICKET-0127
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VHZ0DH385B7BBTTJ9BJKZP
+    rel: input
+    handle: TICKET-0128
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8VM5J7HD1YW3AGV4VTZHJ6V
+    rel: input
+    handle: TICKET-0129
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8VPMYZP3PT3N4DHJEAHSDPJ
+    rel: input
+    handle: TICKET-0130
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VPN4MQR3FE67KPW9H3ZMQH
+    rel: input
+    handle: TICKET-0131
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XZ02R85S1MYVEN836NK10P
+    rel: input
+    handle: TICKET-0135
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: ADR-01M8TWYB8VP65FGSC8XR83F7G9
+    rel: input
+    handle: ADR-0010
+    via:
+      - id
+    pins:
+      preflight:
+        revision: 4
 group: p3
 role: meta
 template: work-on-task
@@ -36,45 +180,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    ADR-0010: 4
-    REVIEW-0079: 3
-    TICKET-0080: 1
-    TICKET-0116: 3
-    TICKET-0120: 3
-    TICKET-0121: 3
-    TICKET-0122: 3
-    TICKET-0123: 3
-    TICKET-0124: 3
-    TICKET-0125: 4
-    TICKET-0126: 3
-    TICKET-0127: 3
-    TICKET-0128: 4
-    TICKET-0129: 4
-    TICKET-0130: 3
-    TICKET-0131: 4
-    TICKET-0132: 3
-    TICKET-0135: 3
-  matches:
-    - REVIEW-0079
-    - TICKET-0080
-    - TICKET-0116
-    - TICKET-0120
-    - TICKET-0121
-    - TICKET-0122
-    - TICKET-0123
-    - TICKET-0124
-    - TICKET-0125
-    - TICKET-0126
-    - TICKET-0127
-    - TICKET-0128
-    - TICKET-0129
-    - TICKET-0130
-    - TICKET-0131
-    - TICKET-0132
-    - TICKET-0135
+  policy: v1
 ---
 Fix findings 1, 2 and 11 of the P3 review (input `review`), decided as proposed in REVIEW-0079 (input `decisions`). Change no code; read the commands from `dist/bin/at-<tool> --help` after `mvn verify`.
 
@@ -106,3 +214,4 @@ Findings 7, 10, 12 and 16 (`VISION.md`, `CLAUDE.md`, the phase file, the open ti
 - 2026-12-04T08:08:27.596671900Z agent:meta log lifecycle — CONTEXT.md: eight entries updated (Pin, Detailing, Draft, History, Blocker, Agent Command, Ready Task, Preflight), six added (Ticket wait, Two-phase stop, Awaiting Approval, Preflight Pin, Preflight Run, Execute Run); lints clean, README commands checked against --help
 - 2026-12-04T08:08:31.521192800Z r7 agent:meta [in-progress → in-review] finish lifecycle — finished: Brought README's task, review and roadmap rows, CONTEXT.md (eight entries updated, six added) and the tracker doc's ticket update line up to P3; a reviewer should check the wording of the six new CONTEXT.md entries against their tickets and the length of README's task row.; waiting for review
 - 2026-12-04T08:13:38.505480600Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0082
+- 2026-12-09T13:30:20.293609400Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

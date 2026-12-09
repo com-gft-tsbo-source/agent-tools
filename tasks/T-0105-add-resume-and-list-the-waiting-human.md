@@ -4,14 +4,68 @@ handle: T-0105
 type: task
 title: Add resume and list the waiting human
 status: done
-revision: 8
+revision: 9
 created: 2026-12-06T20:39:34.753477264Z
-updated: 2026-12-08T08:16:03.072732000Z
+updated: 2026-12-09T13:30:20.702088000Z
 author: agent:meta
 refs:
   - id: T-01M96HAKMT1BC2DA8YQ3EB22E1
     rel: depends-on
     handle: T-0104
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYG09AYKC45B6VTXV1E
+    rel: input
+    handle: TICKET-0080
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYF49SB59CX1QFG9WJP
+    rel: input
+    handle: TICKET-0057
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -38,22 +92,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0143: 3
-    TICKET-0142: 3
-    TICKET-0080: 1
-    TICKET-0057: 1
-    TICKET-0132: 3
-    TICKET-0120: 3
-  matches:
-    - TICKET-0143
-    - TICKET-0142
-    - TICKET-0080
-    - TICKET-0057
-    - TICKET-0132
-    - TICKET-0120
+  policy: v1
 ---
 Deliverable 6 of the phase file (input `phase`), [Drafts and Consult Levels](roadmap/ticket/TICKET-0080-drafts-and-consult-levels.md) items 10, 11, 13, 14, 15 and 17 (input `drafts`):
 
@@ -94,3 +135,4 @@ Tests: `resume` with and without Decisions and `--reason` (by an Agent and by a 
 - 2026-12-08T08:13:11.136229100Z agent:coder log lifecycle — Built resume (TaskStatus.resume, Transitions.resume), Abandoned/Resumed parts in Dialogue, cancel and redo through TaskListContext.leaving, awaiting-human in next's waiting-for-human, dialogue/consult with PromptData.consulted; entersStage excludes only resume; mvn verify green, at-template lint clean
 - 2026-12-08T08:13:16.439206500Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: Added at-task resume, cancel/redo abandoning an open Dialogue, awaiting-human in next's waiting-for-human and the built-in dialogue/consult; reviewer: TaskHistory.entersStage now counts a redo from awaiting-human as a Stage entry, TaskPrompts.PromptData in common gained a consulted component (TemplateModule renders it first), redo also reopens awaiting-human dependants, ConsultDialogueCliTest's helper now uses a real resume; observed beyond the Task: the human's approve printed <task> as &lt;task&gt; in JSON (T-0107/TICKET-0140) and the Preflight finish message repeats '; waiting for approval'; waiting for review
 - 2026-12-08T08:16:03.071730100Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0103
+- 2026-12-09T13:30:20.702088000Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

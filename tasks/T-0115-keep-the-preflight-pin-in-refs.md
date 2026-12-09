@@ -4,14 +4,84 @@ handle: T-0115
 type: task
 title: Keep the Preflight Pin in refs
 status: done
-revision: 8
+revision: 9
 created: 2026-12-09T10:03:52.000532200Z
-updated: 2026-12-09T12:14:31.227853600Z
+updated: 2026-12-09T13:30:20.912181700Z
 author: agent:meta
 refs:
   - id: T-01M9D44D0NHDB2AG5K5R0VD3HG
     rel: depends-on
     handle: T-0114
+  - id: TICKET-01M9D471K4Q61CT1AFZA9CX5TH
+    rel: input
+    handle: TICKET-0151
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M9D0F32B1B71VQCPPBYDTHF9
+    rel: input
+    handle: TICKET-0149
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M9D419A2X2DXR1RZ3E3ECY9J
+    rel: input
+    handle: TICKET-0150
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8S10AKQ4X70KABSW5C5P8NY
+    rel: input
+    handle: TICKET-0120
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8VM5J7HD1YW3AGV4VTZHJ6V
+    rel: input
+    handle: TICKET-0129
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8XX5TRRK1G0XNH8A7847R5S
+    rel: input
+    handle: TICKET-0134
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M902NHVQPGNPR7HS5NX0W1M2
+    rel: input
+    handle: TICKET-0137
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M9D9808ZCFKPS68WB822EKAH
+    rel: input
+    handle: TICKET-0153
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M9D471K4Q61CT1AFZA9CX5TH
+    rel: detailed-by
+    handle: TICKET-0151
+    pins:
+      preflight:
+        revision: 3
 group: p5b
 role: coder
 template: work-on-task
@@ -44,26 +114,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0151: 3
-    TICKET-0149: 3
-    TICKET-0150: 3
-    TICKET-0120: 3
-    TICKET-0129: 4
-    TICKET-0134: 3
-    TICKET-0137: 3
-    TICKET-0153: 3
-  matches:
-    - TICKET-0151
-    - TICKET-0149
-    - TICKET-0150
-    - TICKET-0120
-    - TICKET-0129
-    - TICKET-0134
-    - TICKET-0137
-    - TICKET-0153
+  policy: v1
 ---
 Deliverable 3 of the phase file (input `phase`): `at-task` keeps its Preflight Pin on the new model, [Reference-native Preflight Pins](roadmap/ticket/TICKET-0149-reference-native-preflight-pins.md) (input `decision`) items 7 to 10 and 12, as [Detailing P5b](roadmap/ticket/TICKET-0151-detailing-p5b.md) (input `detailing`) pins down. What makes a Pin stale stays as [Enforcing Preflight and ticket waits in at-task](roadmap/ticket/TICKET-0120-enforcing-preflight-and-ticket-waits-in.md), [Detailing T-0071: the Preflight Pin](roadmap/ticket/TICKET-0129-detailing-t-0071-the-preflight-pin.md), [A Detail ticket naming a Task as a precondition](roadmap/ticket/TICKET-0134-a-detail-ticket-naming-a-task-as-a-preco.md) and [A Task's own writes and its Preflight Pin](roadmap/ticket/TICKET-0137-a-task-s-own-writes-and-its-preflight-pi.md) (inputs `waits`, `pin`, `detail-precondition`, `own-writes`) decide; only where it is kept changes (0149 item 2).
 
@@ -90,3 +143,4 @@ Tests: port `PreflightPinCliTest` and `TicketWaitsCliTest` to the new form, one 
 - 2026-12-09T11:47:25.069243900Z agent:coder log lifecycle — PreflightPins on the new model (refs with pins.preflight, input/detailed-by, preflight-validation), LegacyPreflightPins kept, store stamps no ordinary Pin on tool-owned rels and keeps a context Pin whose target vanished; tests ported and added; contract and tools/CLAUDE.md updated; running mvn verify
 - 2026-12-09T11:54:03.848610700Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: at-task keeps its Preflight Pin in refs (pins.preflight on awaits, input with via id/glob and detailed-by refs, preflight-validation) and no longer reads preflight-pin (old check kept in LegacyPreflightPins); tests ported and extended, mvn verify green. Reviewer: two common changes beyond the outputs - TICKET-0153 (no ordinary Pin on tool-owned rels) and a write now keeps a pins.<context> whose target vanished after the ref was written, else a vanished match made the Task unwritable (0149 item 2); finish also removes a legacy preflight-pin; via is restricted to id/glob in document.schema.json and T-0114's fixtures were adapted; show prints refs as stored.; waiting for review
 - 2026-12-09T12:14:31.227853600Z r8 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0112
+- 2026-12-09T13:30:20.912181700Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

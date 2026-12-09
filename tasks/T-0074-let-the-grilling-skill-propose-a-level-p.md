@@ -4,9 +4,9 @@ handle: T-0074
 type: task
 title: Let the grilling skill propose a level per question
 status: done
-revision: 9
+revision: 10
 created: 2026-12-01T15:44:18.826464300Z
-updated: 2026-12-03T10:25:10.729163200Z
+updated: 2026-12-09T13:30:20.092083600Z
 author: agent:meta
 refs:
   - id: T-01M8S4B9QFQ1GC0YPSYYN1EGG0
@@ -15,6 +15,30 @@ refs:
   - id: T-01M8S4EC68G3V6A631ZHPH4V18
     rel: depends-on
     handle: T-0073
+  - id: TICKET-01M8S45RKQ6PNEH39H1F1JJQRH
+    rel: input
+    handle: TICKET-0122
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8RFVY276DMGAE0M21N6MGQG
+    rel: input
+    handle: TICKET-0116
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYF70MR71NS0GKYFP4Q
+    rel: input
+    handle: TICKET-0062
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
 group: p3
 role: meta
 template: work-on-task
@@ -36,17 +60,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-stage: execute
-preflight-pin:
+preflight-validation:
   revision: 5
-  refs:
-    TICKET-0122: 3
-    TICKET-0116: 3
-    TICKET-0062: 1
-  matches:
-    - TICKET-0122
-    - TICKET-0116
-    - TICKET-0062
+  policy: v1
 ---
 Adapt `plugins/core/skills/grilling/SKILL.md` as [An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md) item 9 decides: the skill proposes a level per question (Task, detail or decision, by 0116 item 3) with the recommended answer, e.g. `➡️ … [detail]`, and the human confirms or corrects it. It still creates no ticket: at the end it hands the decisions grouped by level to its caller (the Detail step, the Preflight, wayfinder), which creates at most one Detail ticket (all affected Tasks in `tasks`) and at most one decision ticket (`grilling`) per session, split only when the human asks.
 
@@ -77,3 +93,4 @@ Record why in `ADAPTATIONS.md` and run `scripts/skills/refresh.sh` to regenerate
 - 2026-12-03T10:23:22.636935400Z agent:meta log lifecycle — Added sections Levels and Handing over to grilling, the level in Recording's log entry, the ADAPTATIONS entry; regenerated patches/grilling.patch, check.sh consistent
 - 2026-12-03T10:23:25.715509200Z r8 agent:meta [in-progress → in-review] finish lifecycle — finished: grilling proposes a level per question in a new section Levels, records it in each round's log entry and hands the decisions over grouped by level with the caller's one-Detail-one-decision-ticket rule; beyond the outputs, review patches/grilling.patch; waiting for review
 - 2026-12-03T10:25:10.729163200Z r9 human:tsbo [in-review → done] review submit lifecycle — approved in REVIEW-0074
+- 2026-12-09T13:30:20.092083600Z r10 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

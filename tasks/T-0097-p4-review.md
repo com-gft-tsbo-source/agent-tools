@@ -4,14 +4,124 @@ handle: T-0097
 type: task
 title: P4 review
 status: done
-revision: 11
+revision: 12
 created: 2026-12-04T09:39:16.915811400Z
-updated: 2026-12-06T19:58:26.358656699Z
+updated: 2026-12-09T13:30:20.526783700Z
 author: agent:meta
 refs:
   - id: T-01M906R10DA2KASEYKGKBGGAC3
     rel: depends-on
     handle: T-0096
+  - id: TICKET-01M8EGSPYGYR7CQT38WEVJJ6WQ
+    rel: input
+    handle: TICKET-0070
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYGQRKESWS4SEEJ6HS0
+    rel: input
+    handle: TICKET-0073
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: input
+    handle: TICKET-0139
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906GFE3NZGBP5YR2H7QBKSP
+    rel: input
+    handle: TICKET-0138
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYF8PBAKM6BPHWPWM4Y
+    rel: input
+    handle: TICKET-0061
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 4
+  - id: TICKET-01M8EGSPYGVMVSNAJQ745XZ0J7
+    rel: input
+    handle: TICKET-0094
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYGMFDSE91HB1QH1WZV
+    rel: input
+    handle: TICKET-0102
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8RYNS45R8J9HE0V2YZCAA8K
+    rel: input
+    handle: TICKET-0119
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XX5SS5AK7V3Q4X7XG958AT
+    rel: input
+    handle: TICKET-0133
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8XX5TRRK1G0XNH8A7847R5S
+    rel: input
+    handle: TICKET-0134
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M902NHVQPGNPR7HS5NX0W1M2
+    rel: input
+    handle: TICKET-0137
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
+    rel: input
+    handle: MAP-0001
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 5
+  - id: PLAN-01M907TJDXFAB382AHFJ4BFS91
+    rel: input
+    handle: PLAN-0002
+    via:
+      - id
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M906V39HH12SPYGEXTP69KQV
+    rel: detailed-by
+    handle: TICKET-0139
+    pins:
+      preflight:
+        revision: 3
 group: p4
 role: reviewer
 template: work-on-task
@@ -49,35 +159,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 8
-  refs:
-    PLAN-0002: 3
-    TICKET-0070: 1
-    TICKET-0073: 1
-    TICKET-0139: 3
-    TICKET-0138: 3
-    TICKET-0061: 4
-    TICKET-0094: 3
-    TICKET-0102: 3
-    TICKET-0119: 3
-    TICKET-0133: 3
-    TICKET-0134: 3
-    TICKET-0137: 3
-    MAP-0001: 5
-  matches:
-    - TICKET-0070
-    - TICKET-0073
-    - TICKET-0139
-    - TICKET-0138
-    - TICKET-0061
-    - TICKET-0094
-    - TICKET-0102
-    - TICKET-0119
-    - TICKET-0133
-    - TICKET-0134
-    - TICKET-0137
-    - MAP-0001
+  policy: v1
 ---
 Review P4 as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides (input `method`): check every 'done when' item of the phase file (input `phase`) with evidence (tests or a scratch-Workspace transcript) and the drift between the P4 Tasks and the docs: the phase file against its Detail and decision tickets (inputs `detailing`, `decision`, `decisions`), README's Tools table, `CONTEXT.md` and the `CLAUDE.md` files against the code (inputs `readme`, `context`, `claude`), and every open ticket on the Map (input `map`) assigned to a later phase. The review covers every Task of Group p4, including Tasks added after the Detailing. Write `architecture/roadmap/reviews/phase-4-review.md` with one proposed outcome per finding (fix in P4, defer, accept), in the form of the P3 review (input `example`). Change nothing else; create no Tasks.
 
@@ -101,3 +185,4 @@ Review P4 as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md
 - 2026-12-05T19:48:22.539860991Z agent:reviewer log lifecycle — Evidence gathered: mvn verify 1468 tests green, three lints read-only, surefire test names per Done when item, scratch transcript for at-review create --reopen-to draft; review file written with 11 Done when rows, 14 drift rows, 13 findings
 - 2026-12-05T19:48:27.022636060Z r10 agent:reviewer [in-progress → in-review] finish lifecycle — finished: Wrote phase-4-review.md: Done when 1 not met (PLAN-0002 still in review, the human approves it), 5 and 11 partly (own Runs ignored for tickets only, TICKET-0141; README table, CONTEXT Preflight Pin and tools/CLAUDE.md lag P4), 13 findings with proposals; reviewers should also look at the open tickets 0140 and 0141, which no phase names (finding 6), and the Windows-only environment section of CLAUDE.md (finding 13).; waiting for review
 - 2026-12-06T19:58:26.358153273Z r11 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0095
+- 2026-12-09T13:30:20.526783700Z r12 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs

@@ -4,14 +4,60 @@ handle: T-0104
 type: task
 title: Add consult and dialogue
 status: done
-revision: 8
+revision: 9
 created: 2026-12-06T20:39:31.741611316Z
-updated: 2026-12-07T00:13:26.514998419Z
+updated: 2026-12-09T13:30:20.685464200Z
 author: agent:meta
 refs:
   - id: T-01M96HAGRTJH4KYG3TPCNZAY94
     rel: depends-on
     handle: T-0103
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: input
+    handle: TICKET-0143
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96H7PXKPS768QN82KAMNM8J
+    rel: input
+    handle: TICKET-0142
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M8EGSPYG09AYKC45B6VTXV1E
+    rel: input
+    handle: TICKET-0080
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8EGSPYF49SB59CX1QFG9WJP
+    rel: input
+    handle: TICKET-0057
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 1
+  - id: TICKET-01M8XR0XEZQ8FSJNR4J1D6T85A
+    rel: input
+    handle: TICKET-0132
+    via:
+      - glob
+    pins:
+      preflight:
+        revision: 3
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: detailed-by
+    handle: TICKET-0143
+    pins:
+      preflight:
+        revision: 3
 group: p5
 role: coder
 template: work-on-task
@@ -37,20 +83,9 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
-preflight-pin:
+preflight-validation:
   revision: 4
-  refs:
-    TICKET-0143: 3
-    TICKET-0142: 3
-    TICKET-0080: 1
-    TICKET-0057: 1
-    TICKET-0132: 3
-  matches:
-    - TICKET-0143
-    - TICKET-0142
-    - TICKET-0080
-    - TICKET-0057
-    - TICKET-0132
+  policy: v1
 ---
 Deliverable 5 of the phase file (input `phase`): status `awaiting-human` and the Agent Commands `consult` and `dialogue` of [Drafts and Consult Levels](roadmap/ticket/TICKET-0080-drafts-and-consult-levels.md) items 8 and 9 (input `drafts`) on [Planned dialogues with the human](roadmap/ticket/TICKET-0057-planned-dialogues-with-the-human.md) item 5 (input `dialogues`), as [Stages and Dialogues in the one value](roadmap/ticket/TICKET-0142-stages-and-dialogues-in-the-one-value.md) (input `decision`) items 3 and 5 decide.
 
@@ -93,3 +128,4 @@ Settled in the Preflight (2026-12-07):
 - 2026-12-07T00:11:25.703869162Z agent:coder log lifecycle — mvn verify green; md output of consult, dialogue and list checked
 - 2026-12-07T00:11:29.667901869Z r7 agent:coder [in-progress → in-review] finish lifecycle — finished: consult, dialogue, awaiting-human with its Stage, the Dialogue section, the consult limit and required built and tested; beyond the outputs a reviewer should look at the common Renderer change (multi-line text out of section headings), next exiting 10 with an empty waiting-for-human list while only an awaiting-human Task is left and render --task giving it its Stage's Prompt until T-0105, and update staying ungated on awaiting-human; waiting for review
 - 2026-12-07T00:13:26.514084534Z r8 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0102
+- 2026-12-09T13:30:20.685464200Z r9 human:tsbo migrate lifecycle — moved the Preflight Pin into the refs
