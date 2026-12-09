@@ -4,15 +4,15 @@ handle: T-0110
 type: task
 title: Detail P6
 status: draft
-revision: 1
+revision: 3
 created: 2026-12-06T20:39:49.433967621Z
-updated: 2026-12-06T20:39:49.433967621Z
+updated: 2026-12-09T10:04:44.419950200Z
 author: agent:meta
 refs:
-  - id: T-01M96HB29Q1YN5GFGRHFXPMH88
+  - id: T-01M9D461SHN8ME3Z9RQEZ8SS1H
     rel: depends-on
-    handle: T-0109
-group: p5
+    handle: T-0119
+group: p5b
 role: meta
 template: work-on-task
 review: human
@@ -36,3 +36,5 @@ Derive the next Task List, as [An uninterrupted Task List](roadmap/ticket/TICKET
 ## History
 
 - 2026-12-06T20:39:49.396743915Z r1 agent:meta create content — created
+- 2026-12-09T09:39:00.673794500Z r2 agent:meta update content {group, depends-on} — updated
+- 2026-12-09T10:04:44.419950200Z r3 agent:meta update content {depends-on} — updated
