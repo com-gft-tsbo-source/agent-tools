@@ -30,6 +30,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -92,8 +93,16 @@ public final class DocumentStore {
      *
      * @param edited     whether the file changed at all
      * @param toolFields each Tool field that changed, with its recorded value ({@code null} when it had none)
+     * @param toolRefs   each ref of a tool-owned rel that was added, removed or changed, as {@code <rel>=<id>}
      */
-    public record HandEdit(boolean edited, Map<String, Object> toolFields) {
+    public record HandEdit(boolean edited, Map<String, Object> toolFields, List<String> toolRefs) {
+        public HandEdit {
+            toolRefs = List.copyOf(toolRefs);
+        }
+
+        public HandEdit(boolean edited, Map<String, Object> toolFields) {
+            this(edited, toolFields, List.of());
+        }
     }
 
     /** A file in the store's directories that could not be indexed, and why. */
@@ -437,6 +446,7 @@ public final class DocumentStore {
 
     private Stored amendLocked(String idOrHandle, UnaryOperator<Document> change) {
         var stored = read(idOrHandle);
+        refuseToolRefEdits(stored);
         var changed = change.apply(stored.document());
         var fm = new LinkedHashMap<>(changed.frontmatter());
         fm.put("id", stored.entry().id().toString());
@@ -654,6 +664,7 @@ public final class DocumentStore {
     private Stored updateLocked(String idOrHandle, long expectedRevision, UnaryOperator<Document> change) {
         var stored = read(idOrHandle);
         Revisions.require(stored.entry().handle(), stored.revision(), expectedRevision);
+        refuseToolRefEdits(stored);
         var changed = change.apply(stored.document());
         var fm = new LinkedHashMap<>(changed.frontmatter());
         fm.put("id", stored.entry().id().toString());
@@ -704,6 +715,41 @@ public final class DocumentStore {
             }
         });
         return out;
+    }
+
+    /**
+     * Refuses a write over a hand edit of a ref of a tool-owned rel (Reference-native Preflight Pins): only the
+     * type's owner writes those refs, so the file is restored first.
+     *
+     * @throws ToolException rejected (exit 5)
+     */
+    private void refuseToolRefEdits(Stored stored) {
+        var edited = handEdit(stored).map(HandEdit::toolRefs).orElse(List.of());
+        if (!edited.isEmpty()) {
+            throw new ToolException(Problem.rejected(stored.entry().handle() + " has refs of tool-owned rels "
+                    + "changed by hand: " + String.join(", ", edited) + ". Only " + typeOwner(stored)
+                    + " writes them; restore them in the file.").with("refs", edited));
+        }
+    }
+
+    private String typeOwner(Stored stored) {
+        return types.type(stored.entry().type()).map(DocumentType::owner).orElse("its Tool");
+    }
+
+    /** The Document's refs of tool-owned rels, as written. */
+    private List<Map<String, Object>> toolRefs(Map<String, Object> fm) {
+        var type = types.type(String.valueOf(fm.get("type"))).orElse(null);
+        if (type == null) {
+            return List.of();
+        }
+        return maps(fm.get("refs")).stream().filter(r -> type.toolOwned(String.valueOf(r.get("rel")))).toList();
+    }
+
+    /** The refs of {@code from} that {@code to} lacks, as {@code <rel>=<id>}. */
+    private static List<String> missingFrom(List<Map<String, Object>> from, List<Map<String, Object>> to) {
+        var present = to.stream().map(DocumentStore::plain).toList();
+        return from.stream().filter(r -> !present.contains(plain(r))).map(r -> r.get("rel") + "=" + r.get("id"))
+                .toList();
     }
 
     /** The refs the Document's last Tool write left, as {@code <rel> <id>}; {@code null} when unknown. */
@@ -776,7 +822,7 @@ public final class DocumentStore {
         policy.toolFields().stream().filter(fm::containsKey).forEach(f -> toolFields.put(f, fm.get(f)));
         var entry = new Entry(id, handle, String.valueOf(fm.get("type")), workspace.relativize(path), fm,
                 stamp.map(TextFiles.Stamp::size).orElse(-1L), stamp.map(s -> Timestamps.format(s.modified())).orElse(null),
-                new Written(hash(text), toolFields, refKeys(maps(fm.get("refs")))));
+                new Written(hash(text), toolFields, refKeys(maps(fm.get("refs"))), toolRefs(fm)));
         index().put(entry);
         return new Stored(entry, document);
     }
@@ -802,7 +848,13 @@ public final class DocumentStore {
                 changed.put(field, recorded);
             }
         }
-        return Optional.of(new HandEdit(true, changed));
+        var toolRefs = new LinkedHashSet<String>();
+        if (written.toolRefs() != null) {
+            var current = toolRefs(fm);
+            toolRefs.addAll(missingFrom(written.toolRefs(), current));
+            toolRefs.addAll(missingFrom(current, written.toolRefs()));
+        }
+        return Optional.of(new HandEdit(true, changed, List.copyOf(toolRefs)));
     }
 
     private static String hash(String text) {
@@ -887,6 +939,7 @@ public final class DocumentStore {
             var answer = answers.get(id);
             var pin = Pins.pinOf(ref);
             pin.flatMap(p -> pinProblem(ref, answer, p, batch)).ifPresent(violations::add);
+            violations.addAll(contextPinProblems(ref, answer, batch));
             if (answer == null || !answer.isFound()) {
                 out.add(item);
                 continue;
@@ -923,6 +976,37 @@ public final class DocumentStore {
             return Optional.empty();
         }
         return Pins.invalid(label, rel, pinned, answer.revision(), answer.contentRevision());
+    }
+
+    /**
+     * Why the Pins of other Pin Contexts on a ref ({@code pins.<context>.revision}) are invalid (Reference-native
+     * Preflight Pins): checked only for their target and range, from 1 to the target's revision. Which contexts exist
+     * and the shape are the schema's; the Tool of the context writes, renews and compares them, the store never.
+     */
+    private static List<String> contextPinProblems(Map<?, ?> ref, Resolution answer, Set<String> batch) {
+        var out = new ArrayList<String>();
+        if (!(ref.get(Pins.CONTEXTS) instanceof Map<?, ?> pins)) {
+            return out;
+        }
+        String rel = String.valueOf(ref.get("rel"));
+        pins.forEach((context, value) -> {
+            if (!(value instanceof Map<?, ?> pin) || Pins.pinOf(pin).isEmpty()) {
+                return;
+            }
+            long pinned = Pins.pinOf(pin).get();
+            String label = Pins.label(rel, String.valueOf(ref.get("id")), pinned) + " in pins." + context;
+            if (answer == null || answer.isMissing()) {
+                out.add("refs pins " + label + ", but its target is no Document.");
+            } else if (answer.stub()) {
+                out.add("refs pins " + label + ", but its target is answered by a Stub Owner, which keeps no "
+                        + "revision.");
+            } else if (batch.contains(answer.id())) {
+                out.add("refs pins " + label + ", but the same import writes the target; nobody read it.");
+            } else if (answer.revision() != null) {
+                Pins.outOfRange(label, pinned, answer.revision()).ifPresent(out::add);
+            }
+        });
+        return out;
     }
 
     /**
@@ -1104,6 +1188,9 @@ public final class DocumentStore {
                 issues.add(DocumentIssue.warning(handle, "refs names " + id + " with the handle " + named
                         + ", but its Handle is " + answer.handle() + "."));
             }
+            if (answer != null && !answer.isMissing()) {
+                contextPinProblems(ref, answer, Set.of()).forEach(p -> issues.add(DocumentIssue.error(handle, p)));
+            }
             var pin = Pins.pinOf(ref);
             if (pin.isPresent() && answer != null && !answer.isMissing()) {
                 var problem = pinProblem(ref, answer, pin.get(), Set.of());
@@ -1120,6 +1207,11 @@ public final class DocumentStore {
                 }
             }
         }
+        issues.addAll(duplicateRefs(handle, fm, refs, answers));
+        handEdit(stored).map(HandEdit::toolRefs).filter(r -> !r.isEmpty()).ifPresent(r -> issues.add(
+                DocumentIssue.error(handle, "refs of tool-owned rels were changed by hand: " + String.join(", ", r)
+                        + "; only " + typeOwner(stored) + " writes them, and every write is refused until they "
+                        + "are restored.")));
         issues.addAll(policy.lint().apply(stored, frozen));
         var documentPaths = new HashSet<String>();
         index().entries().forEach(e -> documentPaths.add(e.path()));
@@ -1150,6 +1242,33 @@ public final class DocumentStore {
             }
         }
         return issues;
+    }
+
+    /**
+     * The refs of a type with {@code x-unique-refs} that name one target by different ids, a Handle and its Document
+     * ID: a second ref per {@code (rel, id)} with the id canonical. Refs written alike are the schema check's.
+     */
+    private List<DocumentIssue> duplicateRefs(String handle, Map<String, Object> fm, List<Map<String, Object>> refs,
+            Map<String, Resolution> answers) {
+        var out = new ArrayList<DocumentIssue>();
+        var type = types.type(String.valueOf(fm.get("type"))).orElse(null);
+        if (type == null || !type.uniqueRefs()) {
+            return out;
+        }
+        var seen = new HashMap<String, String>();
+        for (var ref : refs) {
+            if (!(ref.get("id") instanceof String id)) {
+                continue;
+            }
+            var answer = answers.get(id);
+            String canonical = answer != null && answer.isFound() ? answer.id() : id;
+            var first = seen.putIfAbsent(ref.get("rel") + " " + canonical, id);
+            if (first != null && !first.equals(id)) {
+                out.add(DocumentIssue.error(handle, "refs names " + id + " as " + ref.get("rel") + " again, already "
+                        + "named as " + first + "; a " + type.name() + " has at most one ref per rel and target."));
+            }
+        }
+        return out;
     }
 
     /** A Markdown file with a Document ID in its frontmatter, wherever it lies (another Tool's Documents too). */

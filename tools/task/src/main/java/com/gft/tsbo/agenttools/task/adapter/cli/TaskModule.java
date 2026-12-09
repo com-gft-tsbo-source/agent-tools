@@ -44,11 +44,12 @@ public final class TaskModule implements ToolModule, TaskPrompts {
 
     /**
      * The Task List's {@link StorePolicy} (Detailing the neutral store): the fields the store writes and the
-     * Preflight Pin, and every Task frozen in {@code lint}, since a Task never is a draft; it keeps the types
-     * {@code at-task} owns.
+     * Preflight Pin with its Validation Record, and every Task frozen in {@code lint}, since a Task never is a
+     * draft; it keeps the types {@code at-task} owns.
      */
     private static final StorePolicy POLICY = new StorePolicy(
-            Stream.concat(StorePolicy.STORE_FIELDS.stream(), Stream.of(Preflight.PIN)).toList(), fm -> true,
+            Stream.concat(StorePolicy.STORE_FIELDS.stream(), Stream.of(Preflight.PIN, Preflight.VALIDATION))
+                    .toList(), fm -> true,
             (stored, frozen) -> List.of(), Set.of(EXECUTABLE));
 
     private final GsonJsonCodec json = new GsonJsonCodec();

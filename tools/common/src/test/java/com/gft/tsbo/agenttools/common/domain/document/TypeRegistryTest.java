@@ -247,6 +247,101 @@ class TypeRegistryTest {
         }
     }
 
+    /** Owners, tool-owned rels, {@code via} and {@code x-unique-refs} (Reference-native Preflight Pins). */
+    @Nested
+    class RefRules {
+
+        private static final Map<String, Object> CHORE = Map.of(
+                "x-prefix", "CHORE",
+                "x-owner", "at-task",
+                "x-unique-refs", true,
+                "x-rels", Map.of(
+                        "input", Map.of("description", "selected", "owners", List.of("at-doc"), "tool-owned", true,
+                                "via", true),
+                        "awaited", Map.of("description", "awaited", "targets", List.of("spec"))));
+
+        private static List<SchemaFile> withChore() {
+            var files = builtIns();
+            files.add(new SchemaFile("chore.schema.json", true, CHORE));
+            return files;
+        }
+
+        private final TypeRegistry registry = TypeRegistry.build(withChore(), INSTALLED);
+
+        private static Map<String, Object> chore(Object... refs) {
+            var fm = new LinkedHashMap<String, Object>();
+            fm.put("id", "CHORE-01JDXK3R5Q8MZ7T2V9W4C6B0NA");
+            fm.put("type", "chore");
+            fm.put("title", "t");
+            fm.put("refs", List.of(refs));
+            return fm;
+        }
+
+        @Test
+        void aRelDeclaresOwnersToolOwnershipAndViaAndTheTypeUniqueRefs() {
+            var chore = registry.type("chore").orElseThrow();
+            var input = chore.rels().get("input");
+            assertEquals(List.of("at-doc"), input.owners());
+            assertTrue(input.toolOwned() && input.via());
+            assertTrue(chore.toolOwned("input"));
+            assertTrue(!chore.toolOwned("awaited") && !chore.toolOwned("depends-on"));
+            assertTrue(chore.uniqueRefs());
+            assertTrue(!registry.type("note").orElseThrow().uniqueRefs());
+            assertEquals(Map.of("description", "selected", "owners", List.of("at-doc"), "tool-owned", true,
+                    "via", true), ((Map<?, ?>) chore.schemaTree().get("x-rels")).get("input"));
+            assertEquals(true, chore.schemaTree().get("x-unique-refs"));
+        }
+
+        @Test
+        void anOwnerThatIsNotInstalledOrAFlagThatIsNoBooleanIsRefused() {
+            var errors = loadErrors(new SchemaFile("memo.schema.json", false, Map.of("x-prefix", "MEMO",
+                    "x-unique-refs", "yes", "x-rels", Map.of("cites", Map.of("description", "c",
+                            "owners", List.of("at-nowhere"), "tool-owned", "yes")))));
+            assertEquals(List.of(
+                    "memo.schema.json: x-unique-refs must be true or false, not 'yes'.",
+                    "memo.schema.json: rel 'cites': tool-owned must be true or false, not 'yes'.",
+                    "type 'memo': rel 'cites' names the owner 'at-nowhere', which is not installed."), errors);
+        }
+
+        @Test
+        void anExtensionMayNotSetUniqueRefs() {
+            var errors = loadErrors(new SchemaFile("note.ext-x.schema.json", false, Map.of("x-unique-refs", true)));
+            assertEquals(List.of("note.ext-x.schema.json: a Type Extension may not set x-unique-refs."), errors);
+        }
+
+        @Test
+        void aRelWithOwnersPointsOnlyAtTheirTypes() {
+            var violations = registry.check(chore(Map.of("id", "SPEC-0001", "rel", "input"),
+                    Map.of("id", "CHORE-0002", "rel", "input")));
+            assertEquals(List.of("frontmatter.refs[1]: rel 'input' may only point to a type of [at-doc], not to "
+                    + "'chore' (at-task)."), violations);
+        }
+
+        @Test
+        void viaIsAllowedOnlyOnARelThatDeclaresIt() {
+            assertEquals(List.of(), registry.check(chore(Map.of("id", "SPEC-0001", "rel", "input",
+                    "via", List.of("SPEC-0001", "docs/**")))));
+            var violations = registry.check(chore(Map.of("id", "SPEC-0001", "rel", "awaited", "via", List.of("x"))));
+            assertEquals(List.of("frontmatter.refs[0].via is allowed only on a ref whose rel declares via, not on "
+                    + "'awaited'."), violations);
+        }
+
+        @Test
+        void aTypeWithUniqueRefsHasOneRefPerRelAndTarget() {
+            var violations = registry.check(chore(Map.of("id", "SPEC-0001", "rel", "input"),
+                    Map.of("id", "SPEC-0001", "rel", "awaited"),
+                    Map.of("id", "SPEC-0001@2", "rel", "input")));
+            assertEquals(List.of("frontmatter.refs[2] repeats the ref input=SPEC-0001 of refs[0]; a chore has at most "
+                    + "one ref per rel and target."), violations);
+        }
+
+        @Test
+        void otherTypesTakeARefTwice() {
+            assertEquals(List.of(), registry.check(note("refs", List.of(Map.of("id", "SPEC-0001", "rel", "explains"),
+                    Map.of("id", "SPEC-0001", "rel", "explains")))));
+        }
+    }
+
     @Nested
     class Prefixes {
 

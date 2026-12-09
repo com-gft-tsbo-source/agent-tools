@@ -274,4 +274,100 @@ class PinsCliTest {
             assertTrue(run.stderr().contains("the same import writes the target"), run.stderr());
         }
     }
+
+    /**
+     * Pins of other Pin Contexts and {@code via} (Reference-native Preflight Pins): kept by every write of
+     * {@code at-doc}, never stamped or reported; the tool-owned rels of a Task are refused.
+     */
+    @Nested
+    class PinsInRefs {
+
+        private static final String PINNED = """
+                refs:
+                  - id: SPEC-0001
+                    rel: selects
+                    via:
+                      - SPEC-0001
+                      - docs/spec/**
+                    pins:
+                      preflight:
+                        revision: 1
+                """;
+
+        @Test
+        void everyWriteKeepsPinsAndViaAndNeverReportsThem() throws IOException {
+            Files.writeString(Files.createDirectories(ws.resolve(".agent-tools/types"))
+                    .resolve("analysis.ext-selection.schema.json"), """
+                    {"x-rels": {"selects": {"description": "selected", "via": true}}}
+                    """);
+            create("spec", "Parser");
+            create("analysis", "Selection");
+            var path = file("ANALYSIS-0001");
+            var text = Files.readString(path);
+            assertTrue(text.contains("refs: []\n"), text);
+            Files.writeString(path, text.replace("refs: []\n", PINNED));
+
+            var revised = ok("revise", "ANALYSIS-0001", "--revision", "1");
+            ok("submit", "ANALYSIS-0001", "--revision", "2");
+            ok("approve", "ANALYSIS-0001", "--revision", "3");
+
+            assertFalse(revised.containsKey("stale-pins"), revised.toString());
+            var ref = refs("ANALYSIS-0001").get(0);
+            assertEquals(Map.of("preflight", Map.of("revision", 1L)), ref.get("pins"));
+            assertEquals(List.of("SPEC-0001", "docs/spec/**"), ref.get("via"));
+            assertEquals("SPEC-0001", ref.get("handle"));
+            // the ordinary Pin, stamped on the new ref to a draft, stands beside them
+            assertEquals(1L, ref.get("revision"), ref.toString());
+            assertTrue(Files.readString(path).contains("        revision: 1\n"), Files.readString(path));
+        }
+
+        @Test
+        void aContextPinAboveTheTargetsRevisionIsRefusedWithExit5() throws IOException {
+            Files.writeString(Files.createDirectories(ws.resolve(".agent-tools/types"))
+                    .resolve("analysis.ext-selection.schema.json"), """
+                    {"x-rels": {"selects": {"description": "selected", "via": true}}}
+                    """);
+            create("spec", "Parser");
+            create("analysis", "Selection");
+            var path = file("ANALYSIS-0001");
+            Files.writeString(path, Files.readString(path).replace("refs: []\n",
+                    PINNED.replace("revision: 1", "revision: 5")));
+
+            var run = run("revise", "ANALYSIS-0001", "--revision", "1");
+
+            assertEquals(5, run.exit(), run.stderr() + run.stdout());
+            assertTrue(String.valueOf(run.problem()).contains("in pins.preflight, above the target's revision 1"),
+                    run.stderr());
+            var lint = run("lint", "ANALYSIS-0001");
+            assertEquals(5, lint.exit(), lint.stdout());
+            assertTrue(lint.stdout().contains("in pins.preflight, above the target's revision 1"), lint.stdout());
+        }
+
+        @Test
+        void theToolOwnedRelsOfATaskAreRefused() {
+            create("spec", "Parser");
+            for (var rel : List.of("input", "detailed-by")) {
+                var run = run("create", "--type", "analysis", "--title", "Own", "--ref", rel + "=SPEC-0001");
+                assertEquals(5, run.exit(), run.stderr() + run.stdout());
+                assertTrue(String.valueOf(run.problem()).contains("rel '" + rel + "' is neither built in nor "
+                        + "declared for type 'analysis'"), run.stderr());
+            }
+        }
+
+        @Test
+        void validateReportsViaOnARelWithoutItAndAContextOutsidePreflight() throws IOException {
+            create("spec", "Parser");
+            create("analysis", "Selection");
+            var path = file("ANALYSIS-0001");
+            Files.writeString(path, Files.readString(path).replace("refs: []\n",
+                    PINNED.replace("rel: selects", "rel: derives-from").replace("preflight:", "review:")));
+
+            var run = run("validate", "ANALYSIS-0001", "--format", "md");
+
+            assertEquals(5, run.exit(), run.stdout());
+            assertTrue(run.stdout().contains("via is allowed only on a ref whose rel declares via, not on "
+                    + "'derives-from'"), run.stdout());
+            assertTrue(run.stdout().contains("pins has no [review]; it takes [preflight]"), run.stdout());
+        }
+    }
 }

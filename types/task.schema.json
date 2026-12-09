@@ -4,8 +4,11 @@
   "x-prefix": "T",
   "x-owner": "at-task",
   "x-rels": {
-    "awaits": {"description": "A ticket the Task waits on while it is unresolved (not resolved, out of scope or withdrawn): next skips the Task, start refuses it. Set by the human with update or by the Preflight through refine; kept as a record once the ticket is decided.", "targets": ["ticket"]}
+    "awaits": {"description": "A ticket the Task waits on while it is unresolved (not resolved, out of scope or withdrawn): next skips the Task, start refuses it. Set by the human with update or by the Preflight through refine; kept as a record once the ticket is decided.", "targets": ["ticket"]},
+    "input": {"description": "A Materialized Reference: a Document or ticket an id input or an input glob selected when the Preflight finished, with the selections in via. Written only by at-task.", "owners": ["at-doc", "at-roadmap"], "tool-owned": true, "via": true},
+    "detailed-by": {"description": "A Materialized Reference: a Detail ticket that named the Task in tasks when the Preflight finished; the ticket's tasks stay the authority, and it is no wait. Written only by at-task.", "targets": ["ticket"], "tool-owned": true}
   },
+  "x-unique-refs": true,
   "properties": {
     "status": {
       "type": "string",
@@ -34,9 +37,20 @@
       "$ref": "#/$defs/consult",
       "description": "The Consult Levels as set on create (the Task's own Stages and fields over a copy of its Group's or its Loop's block), read over tentative for the Preflight and forbidden for Execute. Changed by update only while open or a draft, removed with null; never by refine. Command, Update and callable Tasks have none."
     },
+    "preflight-validation": {
+      "type": "object",
+      "description": "Tool field, the Preflight Validation Record, written by the finish of a Preflight Run together with the Pins of the Pin Context preflight on the Task's refs.",
+      "properties": {
+        "revision": {"type": "integer", "description": "The Task's revision the Preflight checked."},
+        "policy": {"type": "string", "enum": ["v1"], "description": "The comparison rules of the Pins: v1 compares an at-doc target's content revision, an at-roadmap target's revision and content History lines written by none of the Task's own Runs."},
+        "run": {"type": "string", "description": "The Preflight Run, where finish had one."}
+      },
+      "required": ["revision", "policy"],
+      "additionalProperties": false
+    },
     "preflight-pin": {
       "type": "object",
-      "description": "Tool field, written by the finish of a Preflight Run: what the Preflight checked. next and start send an open Task back to draft for a new Preflight when it is stale: a precondition line of the Task's History since revision, a content change of a pinned Document or ticket, a new or vanished glob match.",
+      "description": "Legacy Tool field, replaced by preflight-validation and the Pins on the refs; kept until no Workspace needs its migration. Written by the finish of a Preflight Run before that: what the Preflight checked. next and start send an open Task back to draft for a new Preflight when it is stale: a precondition line of the Task's History since revision, a content change of a pinned Document or ticket, a new or vanished glob match.",
       "properties": {
         "revision": {"type": "integer", "description": "The Task's revision the finish wrote."},
         "refs": {

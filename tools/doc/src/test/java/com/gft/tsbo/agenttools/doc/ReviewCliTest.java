@@ -693,4 +693,46 @@ class ReviewCliTest {
             assertEquals(List.of(), lint("at-doc", open));
         }
     }
+
+    /** {@code at-review}'s writes keep the Pins of other Pin Contexts and {@code via} (Reference-native Preflight Pins). */
+    @Nested
+    class PinsInRefs {
+
+        @Test
+        void submitKeepsPinsAndViaOnTheRefs() throws IOException {
+            Files.writeString(Files.createDirectories(ws.resolve(".agent-tools/types"))
+                    .resolve("review-report.ext-selection.schema.json"), """
+                    {"x-rels": {"selects": {"description": "selected", "via": true}}}
+                    """);
+            ok("at-doc", "create", "--type", "spec", "--title", "Parser");
+            var report = report("changes-requested");
+            edit(report, "    rel: reviews\n", """
+                        rel: reviews
+                        pins:
+                          preflight:
+                            revision: 1
+                    """);
+            edit(report, "refs:\n", """
+                    refs:
+                      - id: SPEC-0001
+                        rel: selects
+                        via:
+                          - docs/spec/**
+                        pins:
+                          preflight:
+                            revision: 1
+                    """);
+
+            ok("at-review", "submit", report, "--revision", "1");
+
+            assertEquals("review", fm(report).get("status"));
+            @SuppressWarnings("unchecked")
+            var refs = (List<Map<String, Object>>) fm(report).get("refs");
+            assertEquals("selects", refs.get(0).get("rel"));
+            assertEquals(Map.of("preflight", Map.of("revision", 1L)), refs.get(0).get("pins"));
+            assertEquals(List.of("docs/spec/**"), refs.get(0).get("via"));
+            assertEquals("reviews", refs.get(1).get("rel"));
+            assertEquals(Map.of("preflight", Map.of("revision", 1L)), refs.get(1).get("pins"));
+        }
+    }
 }
