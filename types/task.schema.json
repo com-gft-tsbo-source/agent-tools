@@ -5,7 +5,7 @@
   "x-owner": "at-task",
   "x-rels": {
     "awaits": {"description": "A ticket the Task waits on while it is unresolved (not resolved, out of scope or withdrawn): next skips the Task, start refuses it. Set by the human with update or by the Preflight through refine; kept as a record once the ticket is decided.", "targets": ["ticket"]},
-    "input": {"description": "A Materialized Reference: a Document or ticket an id input or an input glob selected when the Preflight finished, with the selections in via. Written only by at-task.", "owners": ["at-doc", "at-roadmap"], "tool-owned": true, "via": true},
+    "input": {"description": "A Materialized Reference: a Document or ticket an id input or an input glob selected when the Preflight finished, with the kinds of selection in via (id, glob). Written only by at-task.", "owners": ["at-doc", "at-roadmap"], "tool-owned": true, "via": true},
     "detailed-by": {"description": "A Materialized Reference: a Detail ticket that named the Task in tasks when the Preflight finished; the ticket's tasks stay the authority, and it is no wait. Written only by at-task.", "targets": ["ticket"], "tool-owned": true}
   },
   "x-unique-refs": true,

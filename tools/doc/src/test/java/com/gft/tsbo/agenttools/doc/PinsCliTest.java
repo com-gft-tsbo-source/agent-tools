@@ -287,8 +287,8 @@ class PinsCliTest {
                   - id: SPEC-0001
                     rel: selects
                     via:
-                      - SPEC-0001
-                      - docs/spec/**
+                      - id
+                      - glob
                     pins:
                       preflight:
                         revision: 1
@@ -314,7 +314,7 @@ class PinsCliTest {
             assertFalse(revised.containsKey("stale-pins"), revised.toString());
             var ref = refs("ANALYSIS-0001").get(0);
             assertEquals(Map.of("preflight", Map.of("revision", 1L)), ref.get("pins"));
-            assertEquals(List.of("SPEC-0001", "docs/spec/**"), ref.get("via"));
+            assertEquals(List.of("id", "glob"), ref.get("via"));
             assertEquals("SPEC-0001", ref.get("handle"));
             // the ordinary Pin, stamped on the new ref to a draft, stands beside them
             assertEquals(1L, ref.get("revision"), ref.toString());

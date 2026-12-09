@@ -18,7 +18,10 @@ public final class Preflight {
     public static final String HUMAN = "human";
     public static final String STAGE = "preflight";
     public static final String EXECUTE = "execute";
-    /** The Preflight Pin {@code {revision, refs, matches}}, written by the end of a Preflight Run. */
+    /**
+     * The legacy Preflight Pin {@code {revision, refs, matches}}, which the end of a Preflight Run wrote before the
+     * Pin moved into the refs; still a Tool field, read only for its migration.
+     */
     public static final String PIN = "preflight-pin";
     /** The Preflight Validation Record {@code {revision, policy, run?}}, the Tool field beside the Pins in refs. */
     public static final String VALIDATION = "preflight-validation";

@@ -717,7 +717,7 @@ class ReviewCliTest {
                       - id: SPEC-0001
                         rel: selects
                         via:
-                          - docs/spec/**
+                          - glob
                         pins:
                           preflight:
                             revision: 1
@@ -730,7 +730,7 @@ class ReviewCliTest {
             var refs = (List<Map<String, Object>>) fm(report).get("refs");
             assertEquals("selects", refs.get(0).get("rel"));
             assertEquals(Map.of("preflight", Map.of("revision", 1L)), refs.get(0).get("pins"));
-            assertEquals(List.of("docs/spec/**"), refs.get(0).get("via"));
+            assertEquals(List.of("glob"), refs.get(0).get("via"));
             assertEquals("reviews", refs.get(1).get("rel"));
             assertEquals(Map.of("preflight", Map.of("revision", 1L)), refs.get(1).get("pins"));
         }

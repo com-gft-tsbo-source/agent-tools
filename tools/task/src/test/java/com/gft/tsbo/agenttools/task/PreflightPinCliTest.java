@@ -4,25 +4,41 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gft.tsbo.agenttools.common.adapter.cli.Cli;
+import com.gft.tsbo.agenttools.common.adapter.cli.Launcher;
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
+import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
 import com.gft.tsbo.agenttools.roadmap.adapter.cli.RoadmapModule;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4):
- * written by the end of a Preflight Run, checked by {@code next} and {@code start}, and the moves
- * to {@code draft} by {@code update} and {@code group update}; with a real doc store and roadmap store.
+ * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4), kept
+ * in the Task's refs (Reference-native Preflight Pins): written by the end of a Preflight Run, checked by
+ * {@code next} and {@code start}, and the moves to {@code draft} by {@code update} and {@code group update}; with a
+ * real doc store and roadmap store.
  */
 class PreflightPinCliTest {
 
@@ -123,8 +139,36 @@ class PreflightPinCliTest {
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> pin(Map<String, Object> view) {
-        return (Map<String, Object>) view.get("preflight-pin");
+    private Map<String, Object> validation(Map<String, Object> view) {
+        return (Map<String, Object>) view.get("preflight-validation");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> refs(Map<String, Object> view) {
+        return (List<Map<String, Object>>) view.getOrDefault("refs", List.of());
+    }
+
+    /** The Preflight Pins on the refs, as {@code <rel> <Handle>} to the pinned revision. */
+    private Map<String, Long> pins(Map<String, Object> view) {
+        var pins = new LinkedHashMap<String, Long>();
+        for (var ref : refs(view)) {
+            if (ref.get("pins") instanceof Map<?, ?> contexts && contexts.get("preflight") instanceof Map<?, ?> pin) {
+                pins.put(ref.get("rel") + " " + ref.get("handle"), ((Number) pin.get("revision")).longValue());
+            }
+        }
+        return pins;
+    }
+
+    /** The {@code via} of the {@code input} ref to {@code handle}. */
+    private Object via(Map<String, Object> view, String handle) {
+        return refs(view).stream().filter(r -> "input".equals(r.get("rel")) && handle.equals(r.get("handle")))
+                .findFirst().orElseThrow().get("via");
+    }
+
+    /** The union of the glob matches: the {@code input} refs with {@code glob} in {@code via}. */
+    private List<Object> matches(Map<String, Object> view) {
+        return refs(view).stream().filter(r -> "input".equals(r.get("rel"))
+                && ((List<?>) r.get("via")).contains("glob")).map(r -> r.get("handle")).toList();
     }
 
     @SuppressWarnings("unchecked")
@@ -140,11 +184,16 @@ class PreflightPinCliTest {
             var done = preflighted(TASK);
 
             assertEquals("open", done.get("status"));
-            assertEquals(Map.of("revision", 3L, "refs", Map.of(ticket, 3L, analysis, 1L),
-                    "matches", List.of(ticket, analysis)), pin(done));
+            assertEquals(Map.of("revision", 3L, "policy", "v1"), validation(done));
+            assertEquals(Map.of("input " + ticket, 3L, "input " + analysis, 1L), pins(done));
+            assertEquals(List.of(ticket, analysis), matches(done));
+            assertEquals(List.of("glob"), via(done, analysis));
             assertEquals(3L, done.get("revision"));
-            assertEquals(pin(done), pin(task("show", "T-0001")));
-            assertTrue(Files.readString(fileOf(done)).contains("preflight-pin:"), Files.readString(fileOf(done)));
+            var shown = task("show", "T-0001");
+            assertEquals(validation(done), validation(shown));
+            assertEquals(refs(done), refs(shown));
+            var text = Files.readString(fileOf(done));
+            assertTrue(text.contains("preflight-validation:") && !text.contains("preflight-pin:"), text);
         }
 
         @Test
@@ -152,7 +201,10 @@ class PreflightPinCliTest {
             var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, \"inputs\": "
                     + "[{\"id\": \"" + analysis + "\", \"min-status\": \"draft\"}]}");
 
-            assertEquals(Map.of("revision", 3L, "refs", Map.of(analysis, 1L), "matches", List.of()), pin(done));
+            assertEquals(Map.of("revision", 3L, "policy", "v1"), validation(done));
+            assertEquals(Map.of("input " + analysis, 1L), pins(done));
+            assertEquals(List.of("id"), via(done, analysis));
+            assertEquals(List.of(), matches(done));
         }
 
         @Test
@@ -163,7 +215,7 @@ class PreflightPinCliTest {
             var done = task("finish", "T-0001");
 
             assertEquals("awaiting-approval", done.get("status"));
-            assertEquals(done.get("revision"), pin(done).get("revision"));
+            assertEquals(done.get("revision"), validation(done).get("revision"));
             task("approve", "T-0001", "--revision", revision(done));
             var next = task("next");
             assertEquals("open", next.get("status"));
@@ -172,10 +224,12 @@ class PreflightPinCliTest {
 
         @Test
         void updateAndRefineRefuseThePin() {
+            var record = "{\"preflight-validation\": {\"revision\": 1, \"policy\": \"v1\"}}";
             task("create", "--body", TASK);
+            refused(2, "update", "T-0001", "--revision", "1", "--body", record);
             refused(2, "update", "T-0001", "--revision", "1", "--body", "{\"preflight-pin\": {\"revision\": 1}}");
             task("start", "T-0001", "--revision", "1");
-            refused(2, "refine", "T-0001", "--revision", "2", "--body", "{\"preflight-pin\": {\"revision\": 1}}");
+            refused(2, "refine", "T-0001", "--revision", "2", "--body", record);
         }
     }
 
@@ -312,7 +366,7 @@ class PreflightPinCliTest {
             var md = cli.run("at-task", "next", "--format", "md").stdout();
 
             assertTrue(md.contains(analysis + " r1→r2"), md);
-            assertTrue(md.contains("preflight-pin"), md);
+            assertTrue(md.contains("preflight-validation"), md);
         }
     }
 
@@ -339,8 +393,8 @@ class PreflightPinCliTest {
 
             var done = task("finish", "T-0001");
 
-            assertEquals(Map.of(analysis, 1L, named, 1L), pin(done).get("refs"));
-            assertEquals(List.of(analysis), pin(done).get("matches"));
+            assertEquals(Map.of("input " + analysis, 1L, "detailed-by " + named, 1L), pins(done));
+            assertEquals(List.of(analysis), matches(done));
         }
 
         @Test
@@ -371,7 +425,7 @@ class PreflightPinCliTest {
             assertEquals(List.of(named + " r2→r3"), stale(task("next")));
             var done = preflightAgain();
 
-            assertEquals(3L, ((Map<?, ?>) pin(done).get("refs")).get(named));
+            assertEquals(3L, pins(done).get("detailed-by " + named));
             assertEquals(List.of(), stale(task("next")));
         }
 
@@ -430,7 +484,7 @@ class PreflightPinCliTest {
 
             var done = task("finish", "T-0001");
 
-            assertEquals(Map.of(ticket, 4L, analysis, 1L), pin(done).get("refs"));
+            assertEquals(Map.of("input " + ticket, 4L, "input " + analysis, 1L), pins(done));
         }
 
         @Test
@@ -441,7 +495,239 @@ class PreflightPinCliTest {
 
             var done = task("finish", "T-0001");
 
-            assertEquals(Map.of(ticket, 3L, analysis, 1L), pin(done).get("refs"));
+            assertEquals(Map.of("input " + ticket, 3L, "input " + analysis, 1L), pins(done));
+        }
+    }
+
+    /** Where the Pin is kept: one ref per target, its selections in {@code via} (Reference-native Preflight Pins). */
+    @Nested
+    class InRefs {
+
+        private Map<String, Object> preflightAgain() {
+            task("start", "T-0001", "--revision", revision(task("show", "T-0001")));
+            return task("finish", "T-0001");
+        }
+
+        @Test
+        void anIdInputAGlobAlsoMatchesHasOneRefWithBothSelections() {
+            var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, \"inputs\": "
+                    + "[{\"name\": \"parser\", \"id\": \"" + analysis + "\", \"min-status\": \"draft\"}, "
+                    + "{\"name\": \"analyses\", \"glob\": \"docs/analysis/*.md\"}]}");
+
+            assertEquals(Map.of("input " + analysis, 1L), pins(done));
+            assertEquals(List.of("id", "glob"), via(done, analysis));
+            assertEquals(List.of(analysis), matches(done));
+        }
+
+        @Test
+        void twoOverlappingGlobsShareOneRefAndItsTargetVanishesFromTheUnion() throws IOException {
+            // A second analysis keeps the globs matching once the first is gone.
+            var lexer = (String) ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Lexer").get("handle");
+            var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, \"inputs\": "
+                    + "[{\"name\": \"analyses\", \"glob\": \"docs/analysis/*.md\"}, "
+                    + "{\"name\": \"docs\", \"glob\": \"docs/*/*.md\"}]}");
+
+            assertEquals(Map.of("input " + analysis, 1L, "input " + lexer, 1L), pins(done));
+            assertEquals(2, refs(done).size(), String.valueOf(refs(done)));
+            assertEquals(List.of("glob"), via(done, analysis));
+            Files.delete(fileOf(ok(doc, "at-doc", "show", analysis)));
+            assertEquals(List.of("vanished match " + analysis), stale(task("next")));
+        }
+
+        @Test
+        void anAwaitedTicketAGlobMatchesHasTwoRefsEachWithItsPin() {
+            task("create", "--body", TASK);
+            task("update", "T-0001", "--revision", "1", "--awaits", ticket);
+            task("start", "T-0001", "--revision", "2");
+
+            var done = task("finish", "T-0001");
+
+            assertEquals(Map.of("awaits " + ticket, 3L, "input " + ticket, 3L, "input " + analysis, 1L), pins(done));
+            assertEquals(List.of(ticket, analysis), matches(done));
+        }
+
+        @Test
+        void aNewPreflightReplacesTheMaterializedReferencesAndAnAwaitsRefThatStaysKeepsItsPin() {
+            task("create", "--body", "{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, \"inputs\": "
+                    + "[{\"name\": \"parser\", \"id\": \"" + analysis + "\", \"min-status\": \"draft\"}]}");
+            task("update", "T-0001", "--revision", "1", "--awaits", ticket);
+            task("start", "T-0001", "--revision", "2");
+            var done = task("finish", "T-0001");
+            var other = decided("Which lexer");
+
+            var updated = task("update", "T-0001", "--revision", revision(done), "--body",
+                    "{\"inputs\": [], \"awaits\": [\"" + ticket + "\", \"" + other + "\"]}");
+            assertEquals("draft", updated.get("status"));
+            assertEquals(Map.of("awaits " + ticket, 3L, "input " + analysis, 1L), pins(updated));
+
+            var again = preflightAgain();
+            assertEquals(Map.of("awaits " + ticket, 3L, "awaits " + other, 3L), pins(again));
+        }
+
+        @Test
+        void aPinnedRefWhoseTargetVanishedIsStale() throws IOException {
+            // A vanished input holds the Task back by itself; a vanished Detail ticket only through the Pin.
+            task("create", "--body", "{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}}");
+            var named = (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind",
+                    "detail", "--title", "Detailing T-0001", "--question", "How?", "--tasks", "T-0001")
+                    .get("handle");
+            task("start", "T-0001", "--revision", "1");
+            assertEquals(Map.of("detailed-by " + named, 1L), pins(task("finish", "T-0001")));
+            Files.delete(fileOf(ok(roadmap, "at-roadmap", "ticket", "show", named)));
+
+            assertEquals(List.of("vanished " + named), stale(task("next")));
+        }
+
+        @Test
+        void aTaskWithOnlyTheLegacyPinHasNoValidationRecordAndTakesAPreflightAgain() throws IOException {
+            var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}}");
+            var file = fileOf(done);
+            var text = Files.readString(file);
+            assertTrue(text.contains("preflight-validation:\n  revision: 3\n  policy: v1\n"), text);
+            Files.writeString(file, text.replace("preflight-validation:\n  revision: 3\n  policy: v1\n",
+                    "preflight-pin:\n  revision: 3\n  refs: {}\n  matches: []\n"));
+
+            var next = task("next");
+
+            assertEquals("draft", next.get("status"));
+            assertEquals(List.of("no Pin"), stale(next));
+        }
+
+        @Test
+        void aPreflightPinAndAnOrdinaryPinOnOneTargetDoNotOverwriteEachOther() throws IOException {
+            var created = task("create", "--body", TASK);
+            var file = fileOf(created);
+            var text = Files.readString(file);
+            assertTrue(text.contains("refs: []\n"), text);
+            Files.writeString(file, text.replace("refs: []\n", "refs:\n  - id: " + analysis + "@1\n"
+                    + "    rel: derives-from\n"));
+            task("reindex");
+            task("start", "T-0001", "--revision", "1");
+            var done = task("finish", "T-0001");
+            var derived = refs(done).stream().filter(r -> "derives-from".equals(r.get("rel"))).findFirst()
+                    .orElseThrow();
+            var input = refs(done).stream().filter(r -> "input".equals(r.get("rel"))
+                    && analysis.equals(r.get("handle"))).findFirst().orElseThrow();
+            assertEquals(1L, derived.get("revision"));
+            assertFalse(derived.containsKey("pins"), String.valueOf(derived));
+            assertFalse(input.containsKey("revision"), String.valueOf(input));
+
+            reviseAnalysis();
+            assertEquals(List.of(analysis + " r1→r2"), stale(task("next")));
+            var again = preflightAgain();
+
+            assertEquals(2L, pins(again).get("input " + analysis));
+            assertEquals(1L, refs(again).stream().filter(r -> "derives-from".equals(r.get("rel"))).findFirst()
+                    .orElseThrow().get("revision"));
+        }
+
+        @Test
+        void aRunOfThePreflightIsNamedInTheValidationRecord() {
+            task("create", "--body", TASK);
+            task("start", "T-0001", "--revision", "1", "--run", "RUN-0001");
+
+            var done = task("finish", "T-0001");
+
+            assertEquals(Map.of("revision", 3L, "policy", "v1", "run", "RUN-0001"), validation(done));
+        }
+
+        @Test
+        void aConcurrentWriteOfTheTaskAtFinishFailsAndWritesNoPin() throws IOException {
+            task("create", "--body", TASK);
+            task("start", "T-0001", "--revision", "1");
+            var file = fileOf(task("show", "T-0001"));
+            var analysisFile = fileOf(ok(doc, "at-doc", "show", analysis));
+            // Another process writes the Task while finish reads the inputs it pins.
+            var files = new ForeignWrite(analysisFile, () -> {
+                try {
+                    Files.writeString(file, Files.readString(file).replaceFirst("revision: 2\n", "revision: 3\n"));
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+
+            var run = launch(files, "finish", "T-0001");
+
+            assertEquals(4, run, Files.readString(file));
+            assertTrue(files.fired());
+            var text = Files.readString(file);
+            assertFalse(text.contains("preflight-validation") || text.contains("rel: input"), text);
+        }
+    }
+
+    /** {@code at-task} launched over {@code files}, as {@link CliHarness} launches it; the exit code. */
+    private int launch(TextFiles files, String... args) {
+        var services = new Cli.Services(cli.environment(), files, new SnakeYamlCodec(), new GsonJsonCodec(),
+                new ByteArrayInputStream(new byte[0]), new PrintStream(new ByteArrayOutputStream(), true,
+                StandardCharsets.UTF_8), new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
+                Clock.fixed(CliHarness.NOW, ZoneOffset.UTC));
+        return Launcher.launch("at-task", List.of(args), List.of(new TaskModule()), services);
+    }
+
+    /** The files, with {@code write} run once on the first read of {@code trigger}. */
+    private static final class ForeignWrite implements TextFiles {
+
+        private final TextFiles files = new NioTextFiles();
+        private final Path trigger;
+        private final Runnable write;
+        private boolean fired;
+
+        ForeignWrite(Path trigger, Runnable write) {
+            this.trigger = trigger.toAbsolutePath().normalize();
+            this.write = write;
+        }
+
+        boolean fired() {
+            return fired;
+        }
+
+        @Override
+        public Optional<String> read(Path path) {
+            if (!fired && path.toAbsolutePath().normalize().equals(trigger)) {
+                fired = true;
+                write.run();
+            }
+            return files.read(path);
+        }
+
+        @Override
+        public boolean isDirectory(Path path) {
+            return files.isDirectory(path);
+        }
+
+        @Override
+        public List<Path> list(Path dir) {
+            return files.list(dir);
+        }
+
+        @Override
+        public void write(Path path, String text) {
+            files.write(path, text);
+        }
+
+        @Override
+        public List<Path> glob(Path root, String glob) {
+            return files.glob(root, glob);
+        }
+
+        @Override
+        public void delete(Path path) {
+            files.delete(path);
+        }
+
+        @Override
+        public Optional<Instant> modified(Path path) {
+            return files.modified(path);
+        }
+
+        @Override
+        public Optional<Stamp> stamp(Path path) {
+            return files.stamp(path);
+        }
+
+        @Override
+        public Lock lock(Path path) {
+            return files.lock(path);
         }
     }
 

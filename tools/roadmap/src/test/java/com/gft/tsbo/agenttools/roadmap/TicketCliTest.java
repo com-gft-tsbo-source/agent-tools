@@ -428,7 +428,7 @@ class TicketCliTest extends RoadmapFixture {
                       - id: %s
                         rel: selects
                         via:
-                          - roadmap/ticket/*.md
+                          - glob
                         pins:
                           preflight:
                             revision: 1
@@ -443,7 +443,7 @@ class TicketCliTest extends RoadmapFixture {
             refs.forEach(r -> byRel.put(r.get("rel"), r));
             assertEquals(pinned, byRel.get("part-of").get("pins"));
             assertEquals(pinned, byRel.get("selects").get("pins"));
-            assertEquals(List.of("roadmap/ticket/*.md"), byRel.get("selects").get("via"));
+            assertEquals(List.of("glob"), byRel.get("selects").get("via"));
             assertEquals(lexer, byRel.get("selects").get("handle"));
         }
     }

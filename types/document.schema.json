@@ -55,8 +55,8 @@
           },
           "via": {
             "type": "array",
-            "description": "The input ids and globs that selected the target; only on a ref whose rel declares via.",
-            "items": {"type": "string"}
+            "description": "The kinds of selection that chose the target, id for an id input and glob for an input glob, in this order; only on a ref whose rel declares via.",
+            "items": {"type": "string", "enum": ["id", "glob"]}
           }
         },
         "required": ["id", "rel"]
