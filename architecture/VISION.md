@@ -82,6 +82,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | [P3](roadmap/phase-3-preflight-and-waits.md) | Preflight for every Task, re-run when its preconditions change; machine-readable History; a Task waits on its own while a ticket that concerns it is undecided | done (reviewed 2026-12-03); tracked as Tasks (Group `p3`) |
 | [P4](roadmap/phase-4-tool-fixes-and-ticket-prompts.md) | Tool fixes from the P2b and P3 reviews and small tickets; `at-template render --ticket`; the Transformation Plan superseded for the new phase list | done (reviewed 2026-12-06); tracked as Tasks (Group `p4`) |
 | [P5](roadmap/phase-5-stages-and-dialogues.md) | Quality check and Dialogues in `at-task` | done (reviewed 2026-12-08); tracked as Tasks (Group `p5`) |
+| [P5b](roadmap/phase-5b-reference-native-preflight-pins.md) | The Preflight Pin moved into `refs` (Pin Context `preflight`, Materialized References, Preflight Validation Record) without a change of behaviour; `at-migrate preflight-pins` converts the existing Tasks | outline |
 | [P6](roadmap/phase-6-the-new-tools.md) | `at-prompt-runner` (adapters, Run records, `run --ticket`, `next` over both stores), `at-workspace`, `facts` Tool as `at-source-inventory` | outline |
 | [P7](roadmap/phase-7-orchestration-tools.md) | Orchestrator loop, stop conditions, Parallel Mode | outline |
 | [P8](roadmap/phase-8-analysis-at-scale-tools.md) | Analysis-at-scale Tools: Extractors and `at-facts`, `at-reflexion`, model and mapping Document Types, merging Findings, repeating Loops | outline |
@@ -91,7 +92,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | [P12](roadmap/phase-12-analysis-at-scale.md) | Analysis at scale: evidence-backed technical and business models for large legacy codebases, review at scale, second Test Project | outline |
 | [P13](roadmap/phase-13-api-and-mcp.md) | HTTP API and MCP adapters from the same contracts | outline |
 
-Tools first: P4 to P8 build the CLI Tools with their features, P9 on the prompts and real Agent Runs; the phases after P3 were renumbered by [Tools first: renumbering the phases after P3](../roadmap/ticket/TICKET-0138-tools-first-renumbering-the-phases-after.md), which maps the old numbers to the new. Phases P4–P13 are detailed as their turn comes, from the open areas listed in the map's "Not yet specified" section.
+Tools first: P4 to P8 build the CLI Tools with their features, P9 on the prompts and real Agent Runs; the phases after P3 were renumbered by [Tools first: renumbering the phases after P3](../roadmap/ticket/TICKET-0138-tools-first-renumbering-the-phases-after.md), which maps the old numbers to the new. P5b was inserted after P5 by [Reference-native Preflight Pins](../roadmap/ticket/TICKET-0149-reference-native-preflight-pins.md), as P2b was, without renumbering. Phases P4–P13 are detailed as their turn comes, from the open areas listed in the map's "Not yet specified" section.
 
 ## Test Project
 
