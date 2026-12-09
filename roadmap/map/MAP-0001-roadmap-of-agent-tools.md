@@ -4,9 +4,9 @@ handle: MAP-0001
 type: map
 title: Roadmap of agent-tools
 status: active
-revision: 5
+revision: 6
 created: 2026-11-27T12:48:31.679379300Z
-updated: 2026-12-04T09:43:50.725906100Z
+updated: 2026-12-09T09:30:23.002006500Z
 author: agent:author
 refs: []
 ---
@@ -50,6 +50,7 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 - **Analysis at scale (P8, P12)**: Extractors beyond build units and the `at-facts` operations (on the format from [Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)), reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](../ticket/TICKET-0017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
 - **Prompt Templates instead of the wayfinder skill**: whether the skill's procedures (chart, work through) become `roadmap/*` Prompt Templates driven by prompt-runner, once 060 shows where its vocabulary fits.
 - **Frontends of `at-roadmap`** (`at-map`, `at-ticket`, …), by the criterion of 054 and the outcome of 056.
+- **Impact handling (proposal I1–I7)**: the rest of the proposal in [architecture/impact-handling/](../../architecture/impact-handling/README.md) after its I0, which became P5b ([Reference-native Preflight Pins](../ticket/TICKET-0149-reference-native-preflight-pins.md)): validated architecture decisions and a post-migration baseline (I1), a shared Relationship Graph with distinct dependency, precondition and impact views (I2), the Ticket/Task work model (I3), Shockwave calculation (I4), Impact management (I5), skills and remediation (I6), orchestration and hardening (I7). Charted after P5b is accepted. Includes the point parked by P5b: normalizing the remaining relation fields (a Detail ticket's `tasks`, `blocked-by`, …) into refs, and a uniform Pin Context for the ordinary Pin.
 
 ## Out of scope
 
@@ -111,3 +112,4 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 - 2026-12-04T08:29:30.031771000Z agent:meta log lifecycle — **2026-12-04** P3 is closed: done and reviewed ([P3 review](../../architecture/roadmap/reviews/phase-3-review.md)); the open tickets [Adding one input with refine](../ticket/TICKET-0133-adding-one-input-with-refine.md), [A Detail ticket naming a Task as a precondition](../ticket/TICKET-0134-a-detail-ticket-naming-a-task-as-a-preco.md) and the new [A Task's own writes and its Preflight Pin](../ticket/TICKET-0137-a-task-s-own-writes-and-its-preflight-pi.md) went to P3b ([Close P3](../../tasks/T-0078-close-p3.md)).
 - 2026-12-04T09:43:50.720394600Z r5 agent:meta update content {destination, not-yet-specified} — updated
 - 2026-12-06T20:06:16.660045739Z agent:meta log lifecycle — **2026-12-06** P4 is closed: done and reviewed ([P4 review](../../architecture/roadmap/reviews/phase-4-review.md)); PLAN-0002 approved for the new phase list; the open tickets [Angle brackets escaped as HTML entities in JSON output](../ticket/TICKET-0140-angle-brackets-escaped-as-html-entities.md) went to P5, [A Run on at-doc writes](../ticket/TICKET-0141-a-run-on-at-doc-writes.md) to P6 ([Close P4](../../tasks/T-0098-close-p4.md)).
+- 2026-12-09T09:30:22.988220200Z r6 agent:meta update content {not-yet-specified} — updated

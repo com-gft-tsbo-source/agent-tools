@@ -120,8 +120,16 @@ A pointer from a Document to a location in source code that is not a Document (a
 _Avoid_: source link, citation
 
 **Pin**:
-The revision of a ref's target that the ref's writer read, kept on the ref so that a later change of the target shows as a stale Pin; carried by `reviews` refs and refs to a draft Document, renewed only deliberately. The Preflight Pin is the one kept in a frontmatter field of its own instead of on refs.
-_Avoid_: version lock, snapshot ref
+The revision of a ref's target that the ref's writer read, kept on the ref so that a later change of the target shows as a stale Pin; carried by `reviews` refs and refs to a draft Document, renewed only deliberately. Every Pin belongs to a Pin Context: the ordinary Pin is the ref's `revision`, a Pin of another context sits beside it under `pins.<context>`.
+_Avoid_: version lock, snapshot ref, Reference Pin
+
+**Pin Context**:
+What a Pin on a ref was taken for, so that renewing the Pin of one context never certifies another: the ordinary context of the ref's writer, and `preflight` for the Preflight Pin. Several contexts may pin the same ref, each with its own revision.
+_Avoid_: pin type, pin scope
+
+**Materialized Reference**:
+A ref that a Tool writes from a precondition it resolved, in a relation kind only that Tool writes (a Task's `input` and `detailed-by`), so it is never written by hand and never overwrites a manual ref.
+_Avoid_: generated link, derived ref
 
 **Content revision**:
 The revision of a Document's last content write (create, revise, folded hand edits), kept beside `revision`; transitions raise `revision` but not the content revision, so a Pin on the Document is stale only when its content revision is above it.
@@ -287,8 +295,12 @@ The Stage before Execute that checks whether a Task is described well enough for
 _Avoid_: refinement, pre-review, review
 
 **Preflight Pin**:
-The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked, written at that Run's end into the frontmatter field `preflight-pin`. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote.
+The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked, written at that Run's end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input` and `detailed-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote.
 _Avoid_: preflight snapshot, precondition hash
+
+**Preflight Validation Record**:
+A Task's checkpoint of its last successful Preflight: the Task revision it checked, the comparison rules its Preflight Pins are read by, and its Preflight Run. It holds no revisions of other Documents; without it the Task counts as never preflighted.
+_Avoid_: preflight checkpoint, pin map
 
 **Quality check**:
 The optional Stage after Execute that checks the result in the context of its own Task, independently of the Agent that executed it; unlike a Review, it does not judge the result against the project's state and direction. A Task has one only through its `quality-check` block (`template`, `role`, `always`), set on the Task, its Group's `defaults` or its Loop; its result is a Finding of the Finding Kind `quality-check`, one item per issue with a `severity` of `error` or `note`. It is due after the first successful Execute `finish` (`always: true`: after every one) and waits as `open` with `stage: quality-check`; an `error` sends the Task back to Execute as rework with the Finding as its input, notes let it go on to review or done. A human asks for one again with `at-task quality-check`, e.g. after a manual improvement: an `in-review` or `done` Task keeps its status with `stage: quality-check`, so its dependants do not wait again, keeps that status in `check-return` while the check runs and returns there with notes.
