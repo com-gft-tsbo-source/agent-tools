@@ -81,7 +81,7 @@ An **Agent** is one AI-CLI invocation on a rendered Prompt. A **Tool** is a dete
 | [P2b](roadmap/phase-2b-roadmap.md) | `roadmap` Tool with `at-roadmap` (Maps and decision tickets in their own store), `at-wayfinder` import, shared machinery in `common`, the adapted upstream skills in `agent-tools-core`; this repository's Roadmap migrated into the store | done (reviewed 2026-12-01); tracked as Tasks (Group `p2b`) |
 | [P3](roadmap/phase-3-preflight-and-waits.md) | Preflight for every Task, re-run when its preconditions change; machine-readable History; a Task waits on its own while a ticket that concerns it is undecided | done (reviewed 2026-12-03); tracked as Tasks (Group `p3`) |
 | [P4](roadmap/phase-4-tool-fixes-and-ticket-prompts.md) | Tool fixes from the P2b and P3 reviews and small tickets; `at-template render --ticket`; the Transformation Plan superseded for the new phase list | done (reviewed 2026-12-06); tracked as Tasks (Group `p4`) |
-| [P5](roadmap/phase-5-stages-and-dialogues.md) | Quality check and Dialogues in `at-task` | outline |
+| [P5](roadmap/phase-5-stages-and-dialogues.md) | Quality check and Dialogues in `at-task` | done (reviewed 2026-12-08); tracked as Tasks (Group `p5`) |
 | [P6](roadmap/phase-6-the-new-tools.md) | `at-prompt-runner` (adapters, Run records, `run --ticket`, `next` over both stores), `at-workspace`, `facts` Tool as `at-source-inventory` | outline |
 | [P7](roadmap/phase-7-orchestration-tools.md) | Orchestrator loop, stop conditions, Parallel Mode | outline |
 | [P8](roadmap/phase-8-analysis-at-scale-tools.md) | Analysis-at-scale Tools: Extractors and `at-facts`, `at-reflexion`, model and mapping Document Types, merging Findings, repeating Loops | outline |

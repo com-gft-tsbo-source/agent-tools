@@ -129,7 +129,8 @@ components:
         template of the Task's current Stage: its Preflight block's template while a Preflight is due (a draft or
         a running Preflight, or an open Task whose Preflight Pin is missing or stale), with the Task's own
         Prompt included as execute; its Quality-check block's template while a Quality check is pending or
-        running; else the Task's template.
+        running; the built-in dialogue/consult while the Task is awaiting-human, with the consulting Stage's
+        Prompt included as consulted.prompt; else the Task's template.
       schema: {type: string}
     Ticket:
       name: ticket

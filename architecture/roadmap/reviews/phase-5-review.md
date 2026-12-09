@@ -76,38 +76,38 @@ The tickets resolved during P5 are TICKET-0140, 0142, 0143, 0144 and 0145. Each 
 ## Findings
 
 1. **`update` can leave a pending Quality check without a block.** Source: Done when 2, Drift row 1. `update --body '{"quality-check": null}'` on `open · quality-check` keeps the Stage. The Task is then handed out, cannot render its Prompt and ends in a Failed Run, and `lint` does not report it. Proposed: **fix in P5**, in a fix Task: drop the stored Stage in the same write, or refuse the update; and `lint` reports `stage: quality-check` without a block. Add the missing tests of Done when 1 for the Preflight's `always` inherited from a Group and a Loop to the same Task. Reason: one human command breaks a Task, and TICKET-0145 item 3 says such an update leaves the Task in a Stage it can run.
-   Decision: As you proposed, in P5.
+   Decision: fix in P5, done in T-0111 (REVIEW-0107): `update` refuses the removal, `lint` reports the stage without a block as an error, and the tests of the Preflight's `always` from a Group and a Loop were added.
 2. **The Dialogue's Decisions reach the Prompt data, not the Prompt.** Source: Done when 6, Drift row 3. An Agent that is resumed after a Dialogue renders `work-on-task` or `preflight-task` without the human's Decisions. `dialogue/consult.md` and the `resume` contract say the next Run reads them. Proposed: **defer**. Open a ticket like TICKET-0146 for `task.dialogue`, or widen TICKET-0146 to both; the human picks. Schedule it no later than the phase where a headless Run first consults: P6, whose prompt-runner records the `consult` outcome (TICKET-0143 item 6), or P9 with the template rework. Reason: rendering the data is template work that TICKET-0143 item 5 keeps out of P5, but the gap loses decisions silently once Runs consult without a human present.
-   Decision: As you proposed.
+   Decision: defer to P6 ([its phase file](../phase-6-the-new-tools.md)), through [Answered Blockers and Dialogue Decisions in the Task Prompts](../../../roadmap/ticket/TICKET-0146-answered-blockers-in-the-task-prompts.md): TICKET-0146 widened in T-0109 to the Dialogue's Decisions instead of a second ticket.
 3. **The template contract, README's `template` row and `tools/CLAUDE.md`'s template line predate P5.** Source: Done when 6 and 9, Drift row 4. Proposed: **fix in P5**, in T-0109 or a docs Task before it: name the `awaiting-human` case and `consulted` in the `--task` description of `tools/template/src/main/resources/openapi.yaml`, and the Quality-check pick, `--stage` and `dialogue/consult` in the README row and in `tools/CLAUDE.md:56`. Reason: Done when 9 names the contracts and the Tools table.
-   Decision: As you proposed.
+   Decision: fix in P5, done in T-0109.
 4. **`CONTEXT.md`'s Ready Task leaves out a pending manual Quality check.** Source: Done when 9, Drift row 5. Proposed: **fix in P5**, with finding 3. Reason: `next` hands such a Task out, and `CONTEXT.md` is the vocabulary Agents read.
-   Decision: As you proposed.
+   Decision: fix in P5, done in T-0109.
 5. **TICKET-0146 belongs to no phase.** Source: Drift row 20. Proposed: **fix in P5**, in T-0109: name it under "To add detail" in the P9 phase file, as its question expects, or in the phase finding 2 picks. Reason: [Closing P2](../../../roadmap/ticket/TICKET-0073-closing-p2.md) decides that open tickets must not fall between phases.
-   Decision: As you proposed.
+   Decision: fix in P5, done in T-0109: TICKET-0146 named in P6's phase file, the phase finding 2 picked, not P9.
 6. **A Group's defaults do not reach a Loop or its Instance Tasks.** Source: Done when 1, Drift row 7. Proposed: **defer**: an open decision ticket asks whether a Loop takes its Group's defaults. Its phase is the human's pick; P6 is the next one to touch `at-task`. Reason: TICKET-0033 item 2 does not say, and the behaviour has held for the Preflight since P3. Instance Tasks are not refused; they just run without the blocks.
-   Decision: As you proposed, in P5.
+   Decision: defer to P6 ([its phase file](../phase-6-the-new-tools.md)), through [A Loop and its Group's defaults](../../../roadmap/ticket/TICKET-0147-a-loop-and-its-group-s-defaults.md); ticket opened in T-0109.
 7. **`CLAUDE.md` names neither the new Agent Commands, `awaiting-human` nor the Quality check.** Source: Drift row 16. Proposed: **fix in P5**, in T-0109, which rewrites the State line anyway: add `consult`, `dialogue` and `resume` to the Agent Commands, and say that "Work on" renders `dialogue/consult` for an `awaiting-human` Task. Reason: `CLAUDE.md` is what every session reads first. The alternative is to defer it to P9, since Agents use consult only through the P9 Prompts.
-   Decision: As you proposed.
+   Decision: fix in P5, done in T-0109.
 8. **README's layout line `prompts/[<role>/]<name>.md` does not fit `prompts/dialogue/consult.md`.** Source: Drift row 17. Proposed: **fix in P5**, with finding 3 (`prompts/[<dir>/]<name>.md`). Reason: a one-word change.
-   Decision: As you proposed.
+   Decision: fix in P5, done in T-0109.
 9. **Only the last Quality-check Finding with errors becomes an input.** Source: Drift row 9. Proposed: **accept**, and let P9's `quality-check-*` templates ask for one Finding per Run. Reason: the Run writes one Finding as TICKET-0143 item 3 describes it. The others stay linked to the Task.
-   Decision: As you proposed.
+   Decision: accept.
 10. **`at-task quality-check` on `open` is reachable only by a hand edit.** Source: Done when 3, Drift row 10. Proposed: **accept**. Reason: it is what TICKET-0142 item 4 says, and it does no harm as a repair path. A later cleanup can drop it.
-    Decision: As you proposed.
+    Decision: accept.
 11. **Group defaults are checked only when a Task is created in the Group.** Source: Drift row 8. Proposed: **accept**. Reason: the error comes on the first create, with exit 5 and the field named. The Preflight default has behaved the same since P3.
-    Decision: As you proposed.
+    Decision: accept.
 12. **Only the Quality check's start names its Stage.** Source: Done when 2, Drift row 2. Proposed: **accept**. Reason: T-0101's Preflight narrowed TICKET-0142 item 2 so, and the transition `[draft → …]` or `[open → …]` tells the other two apart.
-    Decision: As you proposed.
+    Decision: accept.
 13. **A Blocker's answer reaches only the Prompt data.** Source: Done when 7, Drift row 6. Proposed: **defer to the phase of TICKET-0146** (finding 5), and reword `CONTEXT.md`'s Blocker and the `blocker resolve` help there. Reason: Done when 7's own clause is met, and TICKET-0146 holds the question.
-    Decision: As you proposed.
+    Decision: defer to P6 ([its phase file](../phase-6-the-new-tools.md)), with finding 2 through [Answered Blockers and Dialogue Decisions in the Task Prompts](../../../roadmap/ticket/TICKET-0146-answered-blockers-in-the-task-prompts.md).
 14. **The guard of Done when 8 is a codec test, not a CLI test.** Source: Done when 8. Proposed: **accept**. Reason: every Tool writes JSON through that one codec, and TICKET-0140 item 2 asks for exactly this test.
-    Decision: As you proposed.
+    Decision: accept.
 15. **Approved deferrals and narrowings** need no action: the self-check and `when` lists in the Prompts (to P9, TICKET-0143 item 5), the grilling Skill named instead of its path (T-0105's Preflight), `consult --run` optional as on the other Run commands, and `update` on `awaiting-human` (REVIEW-0102). Source: Drift rows 11–14. Proposed: **accept**. Reason: each was decided or approved during P5.
-    Decision: As you proposed.
+    Decision: accept.
 16. **Replacement characters in tickets and Tasks written from another clone.** Source: Drift row 19. Proposed: **defer**: an open errand ticket finds out how a `·` or a `—` became U+FFFD on that machine (the terminal's or the launcher's encoding) and whether the damaged lines are repaired. TICKET-0142 item 4 and TICKET-0145 item 3 are resolved decision texts. Reason: the Tools store both characters correctly on this machine, so the cause lies with that machine, and P5 code is not involved. The damage makes two decision lines harder to read but does not change what they decide.
-    Decision: As you proposed.
+    Decision: defer to P6 ([its phase file](../phase-6-the-new-tools.md)), through the errand [Replacement characters from another clone](../../../roadmap/ticket/TICKET-0148-replacement-characters-from-another-clon.md); ticket opened in T-0109.
 17. **`at-doc lint` reports PLAN-0001 and PLAN-0002 as hand-edited in this clone.** Source: the lint line at the top. Both files are at the revisions commit aada4ee (another clone, 2026-12-06) wrote. The gitignored local index still records the older ones. Proposed: **accept**, and the human runs `at-doc reindex` in this clone. Reason: a stale local index, not a defect. The review ran only read-only commands on the repo.
-    Decision: As you proposed.
+    Decision: accept; the human's `at-doc reindex` on 2026-12-08 left `at-doc lint` with 0 errors.
 18. **"Decisions" and "Dialogue session" are used as terms without an entry in `CONTEXT.md`; `find --format md` in TICKET-0033 and 0132 does not exist.** Source: Drift row 15. Proposed: **accept**. Reason: the Dialogue entry explains Decisions inline, and the `find` wording predates P5.
-    Decision: As you proposed.
+    Decision: accept.
