@@ -579,7 +579,7 @@ class PreflightPinCliTest {
         }
 
         @Test
-        void aTaskWithOnlyTheLegacyPinHasNoValidationRecordAndTakesAPreflightAgain() throws IOException {
+        void aTaskThatStillHasTheLegacyPinIsALintErrorThatNextAndStartRefuse() throws IOException {
             var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}}");
             var file = fileOf(done);
             var text = Files.readString(file);
@@ -587,10 +587,17 @@ class PreflightPinCliTest {
             Files.writeString(file, text.replace("preflight-validation:\n  revision: 3\n  policy: v1\n",
                     "preflight-pin:\n  revision: 3\n  refs: {}\n  matches: []\n"));
 
-            var next = task("next");
+            var next = refused(5, "next");
+            var start = refused(5, "start", "T-0001", "--revision", "3");
+            var lint = refused(5, "lint");
 
-            assertEquals("draft", next.get("status"));
-            assertEquals(List.of("no Pin"), stale(next));
+            for (var run : List.of(next, start)) {
+                assertTrue(run.stderr().contains("T-0001 still has the legacy preflight-pin; a human converts it "
+                        + "with at-migrate preflight-pins."), run.stderr());
+            }
+            assertTrue(lint.stdout().contains("still has the legacy preflight-pin, which only at-migrate reads; next "
+                    + "and start refuse it until a human runs at-migrate preflight-pins."), lint.stdout());
+            assertEquals("open", task("show", "T-0001").get("status"));
         }
 
         @Test

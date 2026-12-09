@@ -80,6 +80,7 @@ final class Transitions {
         var byId = context.byIdOrHandle(entries);
         for (var t : order.tasks()) {
             if (selectable(t) && readiness.ready(t, byId, order)) {
+                refuseLegacyPin(t);
                 // Only the Task handed out is checked; a stale one goes out for its Preflight. The Pin protects
                 // Execute only, so a pending Quality check goes out as it is.
                 var stale = t.taskStatus().isQualityCheck() ? List.<String>of() : pins.stale(t);
@@ -93,6 +94,19 @@ final class Transitions {
             }
         }
         return stopped(false).orElseGet(() -> nothingReady(order));
+    }
+
+    /**
+     * A Task that still has the legacy {@code preflight-pin} is refused until {@code at-migrate preflight-pins} has
+     * converted it (The legacy Preflight Pin while P5b is built item 1).
+     *
+     * @throws ToolException rejected (exit 5)
+     */
+    private static void refuseLegacyPin(Entry t) {
+        if (t.fm().containsKey(Preflight.PIN)) {
+            throw new ToolException(Problem.rejected(t.handle() + " still has the legacy " + Preflight.PIN
+                    + "; a human converts it with at-migrate preflight-pins.").with("task", t.handle().toString()));
+        }
     }
 
     /**
@@ -277,6 +291,7 @@ final class Transitions {
         recovery.releaseExpired();
         var t = context.task(ref);
         Revisions.require(t.handle(), t.revision(), revision);
+        refuseLegacyPin(t);
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         List<String> reasons;

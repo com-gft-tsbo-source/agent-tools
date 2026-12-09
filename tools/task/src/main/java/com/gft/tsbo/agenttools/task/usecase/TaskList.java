@@ -50,6 +50,7 @@ public final class TaskList {
     private final Recovery recovery;
     private final Redo redo;
     private final TaskGraph graph;
+    private final PinMigration migration;
 
     public TaskList(Workspace workspace, DocumentStore tasks, Documents documents, Tickets tickets, TextFiles files,
             Clock clock, Settings settings, TemplateSearchPath searchPath, DocumentCodec codec, JsonCodec json,
@@ -64,6 +65,12 @@ public final class TaskList {
         this.graph = new TaskGraph(context, read);
         var iteration = new Iteration(context, readiness);
         this.transitions = new Transitions(context, readiness, read, recovery, iteration);
+        this.migration = new PinMigration(context);
+    }
+
+    /** What {@code at-migrate preflight-pins} reads and writes of the Task List. */
+    public PinMigration pinMigration() {
+        return migration;
     }
 
     public static Path directory(Workspace workspace) {

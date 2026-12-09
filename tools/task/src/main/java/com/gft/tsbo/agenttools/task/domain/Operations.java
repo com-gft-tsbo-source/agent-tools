@@ -47,6 +47,11 @@ public final class Operations {
     public static final Operation PRODUCE = Operation.content("produce");
     /** A snapshot appended to a Set. */
     public static final Operation SNAPSHOT = Operation.content("snapshot");
+    /**
+     * A legacy Preflight Pin moved into the refs by {@code at-migrate preflight-pins}; changes no precondition
+     * (Reference-native Preflight Pins item 16).
+     */
+    public static final Operation MIGRATE = Operation.lifecycle("migrate");
 
     private Operations() {
     }

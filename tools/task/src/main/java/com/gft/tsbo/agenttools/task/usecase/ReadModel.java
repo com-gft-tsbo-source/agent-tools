@@ -556,6 +556,10 @@ final class ReadModel {
                             + "so its Quality check has no Prompt; give it a block with update, or remove the stage "
                             + "by hand to make it an Execute Task."));
                 }
+                if (fm.containsKey(Preflight.PIN)) {
+                    issues.add(DocumentIssue.error(h, "still has the legacy " + Preflight.PIN + ", which only "
+                            + "at-migrate reads; next and start refuse it until a human runs at-migrate preflight-pins."));
+                }
             }
             if (e.state() == TaskState.OPEN) {
                 try {
