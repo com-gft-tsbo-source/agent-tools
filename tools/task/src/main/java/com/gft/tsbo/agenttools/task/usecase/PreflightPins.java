@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.task.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.History;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
@@ -17,14 +18,28 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7, Detailing P3 item 4):
- * {@code {revision, refs, matches}}, written by the end of a Preflight Run, and what changed since.
- * It pins the Task's revision, the {@code id} inputs (Documents), the Documents and tickets the input globs match,
- * the tickets the Task {@code awaits} and the Detail tickets naming it (A Detail ticket naming a Task as a
- * precondition), all read through the shared ref resolution; plain files and other types a glob matches are ignored.
- * A ticket's change written by one of the Task's own Runs is none (A Task's own writes and its Preflight Pin).
+ * The Preflight Pin (Enforcing Preflight and ticket waits in at-task items 4, 5 and 7), kept in the Task's refs
+ * (Reference-native Preflight Pins items 6 to 10): written by the end of a Preflight Run as Pins of the Pin Context
+ * {@code preflight} on the refs and the Preflight Validation Record {@code preflight-validation}, and what changed
+ * since. It pins the {@code id} inputs (Documents) and the Documents and tickets the input globs match on the
+ * Materialized References {@code input}, the Detail tickets naming the Task on {@code detailed-by} (A Detail ticket
+ * naming a Task as a precondition) and the tickets the Task {@code awaits} on their {@code awaits} refs, all read
+ * through the shared ref resolution; plain files and other types a glob matches are ignored. A ticket's change written
+ * by one of the Task's own Runs is none (A Task's own writes and its Preflight Pin).
  */
 final class PreflightPins {
+
+    /** The Materialized Reference of a target an {@code id} input or an input glob selects. */
+    static final String INPUT = "input";
+    /** The Materialized Reference of a Detail ticket naming the Task. */
+    static final String DETAILED_BY = "detailed-by";
+    /** The Pin Context of the Preflight. */
+    static final String CONTEXT = "preflight";
+    /** The comparison rules the Pins were written for. */
+    static final String POLICY = "v1";
+    /** The selections in {@code via}, in this order. */
+    private static final String VIA_ID = "id";
+    private static final String VIA_GLOB = "glob";
 
     /** The executables whose types a Pin holds: Documents and tickets. */
     private static final Set<String> PINNED_OWNERS = Set.of("at-doc", "at-roadmap");
@@ -37,86 +52,141 @@ final class PreflightPins {
         this.context = context;
     }
 
+    /**
+     * What the end of a Preflight Run writes in one write of the Task.
+     *
+     * @param refs       the Task's refs: the manual ones as they are, a Pin on each {@code awaits} ref, the
+     *                   Materialized References of the last Preflight replaced by the ones of this one
+     * @param validation the Preflight Validation Record
+     */
+    record Written(List<Object> refs, Map<String, Object> validation) {
+    }
+
     /** The Pin of a Task whose Preflight ends now; {@code revision} is the one its {@code finish} writes. */
-    Map<String, Object> pin(Entry t, long revision) {
+    Written pin(Entry t, long revision) {
         var read = inputs(t);
-        var refs = new LinkedHashMap<String, Object>();
-        read.refs().forEach((handle, r) -> refs.put(handle, r.revision()));
+        var refs = new ArrayList<Object>();
         // The awaited tickets too, so their resolution makes the Pin stale.
         var awaited = context.tasks().references().resolve(t.awaits());
-        for (var ticket : t.awaits()) {
-            var r = awaited.get(ticket);
-            if (r != null && r.isFound()) {
-                refs.putIfAbsent(r.handle(), r.revision());
+        for (var ref : Entry.maps(t.fm().get("refs"))) {
+            String rel = String.valueOf(ref.get("rel"));
+            if (INPUT.equals(rel) || DETAILED_BY.equals(rel)) {
+                continue;
             }
+            var kept = new LinkedHashMap<String, Object>(ref);
+            var r = Entry.AWAITS.equals(rel) ? awaited.get(target(ref)) : null;
+            if (r != null && r.isFound() && r.revision() != null) {
+                kept.put(Pins.CONTEXTS, Map.of(CONTEXT, Map.of("revision", r.revision())));
+            }
+            refs.add(kept);
         }
+        var selected = new LinkedHashMap<String, List<String>>();
+        read.named().forEach(h -> selected.computeIfAbsent(h, k -> new ArrayList<>()).add(VIA_ID));
+        read.matches().forEach(h -> selected.computeIfAbsent(h, k -> new ArrayList<>()).add(VIA_GLOB));
+        selected.forEach((handle, via) -> {
+            var r = read.refs().get(handle);
+            refs.add(materialized(r, INPUT, via));
+        });
         var details = context.tickets().details(t.handle().toString());
         var detailing = context.tasks().references().resolve(details);
         for (var ticket : details) {
             var r = detailing.get(ticket);
-            if (r != null && r.isFound()) {
-                refs.putIfAbsent(r.handle(), r.revision());
+            if (r != null && r.isFound() && r.revision() != null) {
+                refs.add(materialized(r, DETAILED_BY, null));
             }
         }
-        return Entry.ordered("revision", revision, "refs", refs, "matches", read.matches());
+        var validation = Entry.ordered("revision", revision, "policy", POLICY);
+        t.string("run").ifPresent(run -> validation.put("run", run));
+        return new Written(refs, validation);
+    }
+
+    private static Map<String, Object> materialized(Resolution r, String rel, List<String> via) {
+        var ref = Entry.ordered("id", r.id(), "rel", rel, "handle", r.handle());
+        if (via != null) {
+            ref.put("via", via);
+        }
+        ref.put(Pins.CONTEXTS, Map.of(CONTEXT, Map.of("revision", r.revision())));
+        return ref;
     }
 
     /**
-     * The Pin an Execute {@code finish} writes: each pinned ticket whose changes since the Pin all come from the
-     * Task's own Runs at its current revision, the rest as pinned; empty when the Task has no Pin or nothing moved.
+     * The refs an Execute {@code finish} writes: the Pin of each pinned ticket whose changes since the Pin all come
+     * from the Task's own Runs moved to its current revision, the rest as pinned; empty when the Task has no Pin or
+     * nothing moved.
      */
-    Optional<Map<String, Object>> advanced(Entry t) {
-        var pin = Entry.map(t.fm().get(Preflight.PIN));
-        if (!(pin.get("revision") instanceof Number)) {
+    Optional<List<Object>> advanced(Entry t) {
+        if (!(Entry.map(t.fm().get(Preflight.VALIDATION)).get("revision") instanceof Number)) {
             return Optional.empty();
         }
-        var pinnedRefs = Entry.map(pin.get("refs"));
-        var tickets = pinnedRefs.keySet().stream().filter(h -> AT_ROADMAP.equals(owner(h))).toList();
-        var resolved = context.tasks().references().resolve(tickets);
-        var own = ownRuns(t);
-        var refs = new LinkedHashMap<String, Object>(pinnedRefs);
-        boolean moved = false;
-        for (var handle : tickets) {
-            long pinned = pinnedRefs.get(handle) instanceof Number n ? n.longValue() : 0;
-            var r = resolved.get(handle);
-            if (r != null && r.isFound() && r.revision() != null && r.revision() > pinned
-                    && !changed(handle, r, pinned, own)) {
-                refs.put(handle, r.revision());
-                moved = true;
+        var refs = Entry.maps(t.fm().get("refs"));
+        var tickets = new LinkedHashSet<String>();
+        for (var ref : refs) {
+            if (pinned(ref).isPresent() && AT_ROADMAP.equals(owner(target(ref)))) {
+                tickets.add(target(ref));
             }
         }
-        if (!moved) {
-            return Optional.empty();
+        var resolved = context.tasks().references().resolve(List.copyOf(tickets));
+        var own = ownRuns(t);
+        var out = new ArrayList<Object>();
+        boolean moved = false;
+        for (var ref : refs) {
+            var pinned = pinned(ref);
+            var r = resolved.get(target(ref));
+            if (pinned.isPresent() && r != null && r.isFound() && r.revision() != null && r.revision() > pinned.get()
+                    && !changed(target(ref), r, pinned.get(), own)) {
+                var advanced = new LinkedHashMap<String, Object>(ref);
+                advanced.put(Pins.CONTEXTS, withPin(ref, r.revision()));
+                out.add(advanced);
+                moved = true;
+            } else {
+                out.add(ref);
+            }
         }
-        var advanced = new LinkedHashMap<String, Object>(pin);
-        advanced.put("refs", refs);
-        return Optional.of(advanced);
+        return moved ? Optional.of(out) : Optional.empty();
+    }
+
+    /** The ref's Pins with the Preflight's moved to {@code revision}, the other contexts kept. */
+    private static Map<String, Object> withPin(Map<String, Object> ref, long revision) {
+        var pins = new LinkedHashMap<String, Object>(Entry.map(ref.get(Pins.CONTEXTS)));
+        pins.put(CONTEXT, Map.of("revision", revision));
+        return pins;
     }
 
     /**
      * What makes the Pin of an open Task with a Preflight stale, each change as one line ({@code T-0071 r5→r7
      * {inputs}}, {@code TICKET-0122 r3→r5}, {@code new match …}, {@code vanished match …}, {@code no Pin});
-     * empty for any other Task and while the Pin holds.
+     * empty for any other Task and while the Pin holds. A Task without a Preflight Validation Record has no Pin; the
+     * union of the glob matches is the set of {@code input} refs with {@code glob} in {@code via}.
      */
     List<String> stale(Entry t) {
         if (t.state() != TaskState.OPEN || !t.hasPreflight()) {
             return List.of();
         }
-        var pin = Entry.map(t.fm().get(Preflight.PIN));
-        if (!(pin.get("revision") instanceof Number pinnedRevision)) {
+        if (!(Entry.map(t.fm().get(Preflight.VALIDATION)).get("revision") instanceof Number pinnedRevision)) {
             return List.of("no Pin");
         }
         var changes = new ArrayList<String>();
         taskChange(t, pinnedRevision.longValue()).ifPresent(changes::add);
 
         var now = inputs(t);
-        var pinnedMatches = pin.get("matches") instanceof List<?> l ? l.stream().map(String::valueOf).toList()
-                : List.<String>of();
+        var pinnedRefs = new LinkedHashMap<String, Long>();
+        var pinnedMatches = new ArrayList<String>();
+        for (var ref : Entry.maps(t.fm().get("refs"))) {
+            var pin = pinned(ref);
+            if (pin.isEmpty()) {
+                continue;
+            }
+            String handle = target(ref);
+            pinnedRefs.merge(handle, pin.get(), Math::min);
+            if (INPUT.equals(ref.get("rel")) && ref.get("via") instanceof List<?> via && via.contains(VIA_GLOB)
+                    && !pinnedMatches.contains(handle)) {
+                pinnedMatches.add(handle);
+            }
+        }
         now.matches().stream().filter(m -> !pinnedMatches.contains(m)).forEach(m -> changes.add("new match " + m));
         var vanished = pinnedMatches.stream().filter(m -> !now.matches().contains(m)).toList();
         vanished.forEach(m -> changes.add("vanished match " + m));
 
-        var pinnedRefs = Entry.map(pin.get("refs"));
         context.tickets().details(t.handle().toString()).stream()
                 .filter(d -> !pinnedRefs.containsKey(d) && !now.matches().contains(d))
                 .forEach(d -> changes.add("new Detail ticket " + d));
@@ -124,7 +194,7 @@ final class PreflightPins {
         var resolved = context.tasks().references().resolve(asked);
         var own = ownRuns(t);
         for (var handle : asked) {
-            long pinned = pinnedRefs.get(handle) instanceof Number n ? n.longValue() : 0;
+            long pinned = pinnedRefs.get(handle);
             var r = resolved.get(handle);
             if (r == null || !r.isFound()) {
                 changes.add("vanished " + handle);
@@ -133,6 +203,17 @@ final class PreflightPins {
             }
         }
         return changes;
+    }
+
+    /** The ref's Preflight Pin, empty when it has none. */
+    private static Optional<Long> pinned(Map<String, Object> ref) {
+        return Entry.map(Entry.map(ref.get(Pins.CONTEXTS)).get(CONTEXT)).get("revision") instanceof Number n
+                ? Optional.of(n.longValue()) : Optional.empty();
+    }
+
+    /** The ref's target by Handle, by ID where no Handle was written. */
+    private static String target(Map<String, Object> ref) {
+        return String.valueOf(ref.get("handle") != null ? ref.get("handle") : ref.get("id"));
     }
 
     /** The Runs named in the Task's History: its own Runs, Preflight and Execute. */
@@ -177,10 +258,11 @@ final class PreflightPins {
     }
 
     /**
-     * @param refs    every pinned Document and ticket by Handle, as resolved now
+     * @param refs    every Document and ticket an input selects by Handle, as resolved now
+     * @param named   the Handles the {@code id} inputs name, in input order
      * @param matches the Handles the input globs match, in glob order
      */
-    private record Read(Map<String, Resolution> refs, List<String> matches) {
+    private record Read(Map<String, Resolution> refs, List<String> named, List<String> matches) {
     }
 
     /** The Task's rendered inputs (its stored ones when it no longer renders), resolved. */
@@ -192,34 +274,37 @@ final class PreflightPins {
         } catch (RenderException e) {
             inputs = Entry.maps(stored.frontmatter().get("inputs"));
         }
-        var named = new ArrayList<String>();
+        var ids = new ArrayList<String>();
         var candidates = new LinkedHashSet<String>();
         for (var input : inputs) {
             if (input.get("id") instanceof String id) {
-                named.add(id);
+                ids.add(id);
             } else if (input.get("glob") instanceof String glob) {
                 candidates.addAll(context.handlesMatching(glob));
             }
         }
-        var asked = new ArrayList<String>(named);
+        var asked = new ArrayList<String>(ids);
         asked.addAll(candidates);
         var resolved = context.tasks().references().resolve(asked);
         var refs = new LinkedHashMap<String, Resolution>();
-        for (var id : named) {
+        var named = new ArrayList<String>();
+        for (var id : ids) {
             var r = resolved.get(id);
-            if (r != null && r.isFound() && AT_DOC.equals(owner(r.handle()))) {
+            if (r != null && r.isFound() && r.revision() != null && AT_DOC.equals(owner(r.handle()))
+                    && !named.contains(r.handle())) {
                 refs.put(r.handle(), r);
+                named.add(r.handle());
             }
         }
         var matches = new ArrayList<String>();
         for (var candidate : candidates) {
             var r = resolved.get(candidate);
-            if (r != null && r.isFound() && PINNED_OWNERS.contains(owner(r.handle()))) {
+            if (r != null && r.isFound() && r.revision() != null && PINNED_OWNERS.contains(owner(r.handle()))) {
                 refs.putIfAbsent(r.handle(), r);
                 matches.add(r.handle());
             }
         }
-        return new Read(refs, matches);
+        return new Read(refs, named, matches);
     }
 
     private String owner(String ref) {

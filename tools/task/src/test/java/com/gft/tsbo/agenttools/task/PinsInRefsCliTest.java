@@ -20,7 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Pins in refs on a Task (Reference-native Preflight Pins items 6 to 9 and 11): the tool-owned rels {@code input}
  * and {@code detailed-by}, one ref per {@code (rel, id)}, and {@code pins} and {@code via} kept by
- * {@code at-task}'s writes; with a real doc store and roadmap store. Nothing writes a Preflight Pin in refs yet.
+ * {@code at-task}'s writes; with a real doc store and roadmap store.
  */
 class PinsInRefsCliTest {
 
@@ -89,12 +89,12 @@ class PinsInRefsCliTest {
                   - id: %s
                     rel: input
                     via:
-                      - %s
-                      - docs/analysis/*.md
+                      - id
+                      - glob
                     pins:
                       preflight:
                         revision: %d
-                """.formatted(analysis, analysis, pinned);
+                """.formatted(analysis, pinned);
     }
 
     private String awaitsRef() {
@@ -121,7 +121,7 @@ class PinsInRefsCliTest {
 
             var text = Files.readString(file());
             assertTrue(text.contains("    rel: input\n    handle: " + analysis + "\n    via:\n"), text);
-            assertTrue(text.contains("      - docs/analysis/*.md\n    pins:\n      preflight:\n        revision: 1\n"),
+            assertTrue(text.contains("      - glob\n    pins:\n      preflight:\n        revision: 1\n"),
                     text);
             assertTrue(text.contains("    rel: awaits\n    handle: " + ticket + "\n    pins:\n      preflight:\n"
                     + "        revision: 1\n"), text);

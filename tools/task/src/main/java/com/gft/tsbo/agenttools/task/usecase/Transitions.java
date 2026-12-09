@@ -383,7 +383,7 @@ final class Transitions {
             }
             TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
-            pin.ifPresent(p -> fm.put(Preflight.PIN, p));
+            pin.ifPresent(refs -> fm.put("refs", refs));
         });
     }
 
@@ -572,7 +572,7 @@ final class Transitions {
                         TaskStatus.move(fm, s -> s.passQualityCheck(review));
                         fm.put("attempts", 0L);
                         TaskListContext.LEASE.end(fm);
-                        pin.ifPresent(p -> fm.put(Preflight.PIN, p));
+                        pin.ifPresent(refs -> fm.put("refs", refs));
                     });
         }
         long rework = t.counter("rework") + 1;
@@ -584,7 +584,7 @@ final class Transitions {
                     "The Quality check found errors " + rework + " times; decide how to go on.");
             fm.put("attempts", 0L);
             TaskListContext.LEASE.end(fm);
-            pin.ifPresent(p -> fm.put(Preflight.PIN, p));
+            pin.ifPresent(refs -> fm.put("refs", refs));
         });
     }
 
@@ -614,10 +614,11 @@ final class Transitions {
      * The end of a Preflight Run checks no outputs: the Task goes to {@code awaiting-approval} when a {@code refine}
      * changed it since the Run's start under {@code approve: human}, otherwise to {@code open} for Execute; a
      * successful Stage resets {@code attempts} (Detailing P3 item 5). Either way it writes the Preflight
-     * Pin at the revision of this write, so the Run's own {@code refine} lies within it.
+     * Pin at the revision of this write, so the Run's own {@code refine} lies within it: the Pins in the refs and the
+     * Preflight Validation Record, which replaces a legacy {@code preflight-pin} (Reference-native Preflight Pins).
      */
     private Map<String, Object> finishPreflight(Entry t, String summary) {
-        var pin = pins.pin(t, t.revision() + 1);
+        var written = pins.pin(t, t.revision() + 1);
         var entries = History.parsed(context.tasks().read(t.id()).document().body());
         int start = 0;
         for (int i = 0; i < entries.size(); i++) {
@@ -633,7 +634,9 @@ final class Transitions {
         return change(t, t.revision(), Operations.FINISH, history, fm -> {
             TaskStatus.move(fm, s -> s.endPreflight(approval));
             fm.put("attempts", 0L);
-            fm.put(Preflight.PIN, pin);
+            fm.put("refs", written.refs());
+            fm.put(Preflight.VALIDATION, written.validation());
+            fm.remove(Preflight.PIN);
             TaskListContext.LEASE.end(fm);
         });
     }

@@ -73,6 +73,11 @@ class TicketWaitsCliTest {
                 .get("revision"));
     }
 
+    private String ticketId() {
+        return String.valueOf(((Map<?, ?>) ok(roadmap, "at-roadmap", "ticket", "show", ticket).get("frontmatter"))
+                .get("id"));
+    }
+
     /** Claims and resolves the ticket: r1 → r3 when it was open. */
     private void resolveTicket() {
         if (!"claimed".equals(((Map<?, ?>) ok(roadmap, "at-roadmap", "ticket", "show", ticket).get("frontmatter"))
@@ -249,7 +254,8 @@ class TicketWaitsCliTest {
             task("refine", "T-0001", "--revision", "2", "--awaits", ticket);
             var done = task("finish", "T-0001");
             assertEquals("awaiting-approval", done.get("status"));
-            assertEquals(Map.of(ticket, 1L), ((Map<?, ?>) done.get("preflight-pin")).get("refs"));
+            assertEquals(List.of(Map.of("id", ticketId(), "rel", "awaits", "handle", ticket,
+                    "pins", Map.of("preflight", Map.of("revision", 1L)))), done.get("refs"));
             task("approve", "T-0001", "--revision", String.valueOf(done.get("revision")));
 
             assertEquals(Map.of("waiting-for-human", List.of(awaitsEntry("T-0001"))), waiting("next"));

@@ -191,8 +191,13 @@ final class ReadModel {
             }
             e.string("run").ifPresent(r -> view.put("run", r));
             e.string("started").ifPresent(s -> view.put("started", s));
-            if (fm.get(Preflight.PIN) != null) {
-                view.put(Preflight.PIN, fm.get(Preflight.PIN));
+            // The Preflight Pin: the Validation Record and the refs that carry the Pins (Reference-native Preflight
+            // Pins item 12).
+            if (fm.get(Preflight.VALIDATION) != null) {
+                view.put(Preflight.VALIDATION, fm.get(Preflight.VALIDATION));
+            }
+            if (!Entry.maps(fm.get("refs")).isEmpty()) {
+                view.put("refs", fm.get("refs"));
             }
             view.put("history", History.entries(stored.document().body()));
         }

@@ -1048,6 +1048,21 @@ class DocumentStoreTest {
         }
 
         @Test
+        void aWriteKeepsAContextPinWhoseTargetVanishedSince() throws IOException {
+            var store = store();
+            var target = createNote(store, "Target");
+            // approved, so the store stamps no ordinary Pin beside the context Pin
+            store.update("NOTE-0001", 1, doc -> withField(doc, "status", "approved"));
+            var written = noteWithRefs(store, List.of(preflight("NOTE-0001", "derives-from", 2)));
+            Files.delete(workspace.root().resolve(target.entry().path()));
+
+            var updated = store().update("NOTE-0002", 1, doc -> withField(doc, "summary", "edited"));
+
+            assertEquals(Map.of("preflight", Map.of("revision", 2L)), refsOf(updated).get(0).get("pins"));
+            assertEquals(refsOf(written).get(0).get("id"), refsOf(updated).get(0).get("id"));
+        }
+
+        @Test
         void lintReportsAContextPinAboveTheTargetsRevisionAsAnError() throws IOException {
             var store = store();
             var written = noteWithRefs(store, List.of(preflight("MEMO-0001", "derives-from", 1)));
@@ -1063,13 +1078,31 @@ class DocumentStoreTest {
         void viaAndPinsAreKeptOnAToolOwnedRefByEveryWrite() {
             var store = store();
             var input = new LinkedHashMap<String, Object>(preflight("MEMO-0001", "input", 3));
-            input.put("via", List.of("MEMO-0001", "memos/**"));
+            input.put("via", List.of("id", "glob"));
             chore(store, List.of(input));
             store.amend("CHORE-0001", doc -> withField(doc, "summary", "amended"));
             var updated = store.update("CHORE-0001", 1, doc -> withField(doc, "summary", "updated"));
             assertEquals(List.of(Map.of("id", MEMO_ID, "rel", "input", "handle", "MEMO-0001",
-                    "pins", Map.of("preflight", Map.of("revision", 3L)), "via", List.of("MEMO-0001", "memos/**"))),
+                    "pins", Map.of("preflight", Map.of("revision", 3L)), "via", List.of("id", "glob"))),
                     refsOf(updated));
+        }
+
+        @Test
+        void aNewToolOwnedRefToADraftIsNotStampedAManualRefToTheSameTargetIs() throws IOException {
+            Files.writeString(installation.resolve("types/errand.schema.json"), """
+                    {"x-prefix": "ERRAND", "x-owner": "at-notes",
+                     "x-rels": {"input": {"description": "selected", "owners": ["at-notes"], "tool-owned": true}},
+                     "properties": {"status": {"type": "string", "enum": ["open", "done"]}}}
+                    """);
+            var store = store();
+            createNote(store, "Draft");
+            var errand = store.create(new NewDocument("errand", "Run", "open", "human:tester", null,
+                    List.of(preflight("NOTE-0001", "input", 1), Map.of("id", "NOTE-0001", "rel", "derives-from")),
+                    Map.of(), "Body.\n", workspace.root().resolve("notes")));
+            var refs = refsOf(errand);
+            assertFalse(refs.get(0).containsKey("revision"), refs.toString());
+            assertEquals(Map.of("preflight", Map.of("revision", 1L)), refs.get(0).get("pins"));
+            assertEquals(1L, refs.get(1).get("revision"), refs.toString());
         }
 
         @Test

@@ -786,7 +786,8 @@ public final class DocumentStore {
             Set<String> previousRefs, Set<String> batch) {
         var fm = new LinkedHashMap<>(document.frontmatter());
         String relative = workspace.relativize(path);
-        fm.put("refs", normalisedRefs(fm.get("refs"), previousRefs, batch, violations));
+        var type = types.type(String.valueOf(fm.get("type"))).orElse(null);
+        fm.put("refs", normalisedRefs(fm.get("refs"), type, previousRefs, batch, violations));
         if (fm.get("evidence") instanceof List<?> evidence) {
             fm.put("evidence", hashedEvidence(evidence, violations));
         }
@@ -921,9 +922,10 @@ public final class DocumentStore {
      * Refs as they are written: each one that resolves as {@code id} (its Document ID), {@code rel},
      * {@code handle}, then the rest; one that does not, or that a Stub Owner echoes, as given. A pin given as
      * {@code id: <Handle>@<n>} moves into {@code revision}; a ref new to the Document is stamped with its target's
-     * revision when {@link Pins#stamps} says so; an invalid pin goes to {@code violations}.
+     * revision when {@link Pins#stamps} says so, unless {@code type} declares its rel tool-owned; an invalid pin goes
+     * to {@code violations}.
      */
-    private List<Object> normalisedRefs(Object raw, Set<String> previousRefs, Set<String> batch,
+    private List<Object> normalisedRefs(Object raw, DocumentType type, Set<String> previousRefs, Set<String> batch,
             List<String> violations) {
         var out = new ArrayList<Object>();
         if (!(raw instanceof List<?> given)) {
@@ -939,15 +941,18 @@ public final class DocumentStore {
             var answer = answers.get(id);
             var pin = Pins.pinOf(ref);
             pin.flatMap(p -> pinProblem(ref, answer, p, batch)).ifPresent(violations::add);
-            violations.addAll(contextPinProblems(ref, answer, batch));
+            violations.addAll(contextPinProblems(ref, answer, batch, previousRefs));
             if (answer == null || !answer.isFound()) {
                 out.add(item);
                 continue;
             }
             var written = withHandle(ref, answer);
             String rel = String.valueOf(ref.get("rel"));
+            // A ref of a tool-owned rel holds its owner's observation, never an ordinary Pin (No ordinary Pin on a
+            // Materialized Reference).
             if (pin.isEmpty() && previousRefs != null && !previousRefs.contains(rel + " " + answer.id())
-                    && answer.revision() != null && Pins.stamps(rel, answer.status(), answer.contentRevision())) {
+                    && (type == null || !type.toolOwned(rel)) && answer.revision() != null
+                    && Pins.stamps(rel, answer.status(), answer.contentRevision())) {
                 written.put(Pins.FIELD, answer.revision());
             }
             out.add(written);
@@ -981,14 +986,19 @@ public final class DocumentStore {
     /**
      * Why the Pins of other Pin Contexts on a ref ({@code pins.<context>.revision}) are invalid (Reference-native
      * Preflight Pins): checked only for their target and range, from 1 to the target's revision. Which contexts exist
-     * and the shape are the schema's; the Tool of the context writes, renews and compares them, the store never.
+     * and the shape are the schema's; the Tool of the context writes, renews and compares them, the store never. A
+     * write keeps a Pin whose target vanished since an earlier write of the ref, as {@code previousRefs} tells; a
+     * new one on a missing target, and every one in {@code lint} ({@code previousRefs} null), is refused.
      */
-    private static List<String> contextPinProblems(Map<?, ?> ref, Resolution answer, Set<String> batch) {
+    private static List<String> contextPinProblems(Map<?, ?> ref, Resolution answer, Set<String> batch,
+            Set<String> previousRefs) {
         var out = new ArrayList<String>();
         if (!(ref.get(Pins.CONTEXTS) instanceof Map<?, ?> pins)) {
             return out;
         }
         String rel = String.valueOf(ref.get("rel"));
+        // A target that vanished after the Pin was written leaves the Pin as it was observed; a write keeps it.
+        boolean kept = previousRefs != null && previousRefs.contains(rel + " " + ref.get("id"));
         pins.forEach((context, value) -> {
             if (!(value instanceof Map<?, ?> pin) || Pins.pinOf(pin).isEmpty()) {
                 return;
@@ -996,7 +1006,9 @@ public final class DocumentStore {
             long pinned = Pins.pinOf(pin).get();
             String label = Pins.label(rel, String.valueOf(ref.get("id")), pinned) + " in pins." + context;
             if (answer == null || answer.isMissing()) {
-                out.add("refs pins " + label + ", but its target is no Document.");
+                if (!kept) {
+                    out.add("refs pins " + label + ", but its target is no Document.");
+                }
             } else if (answer.stub()) {
                 out.add("refs pins " + label + ", but its target is answered by a Stub Owner, which keeps no "
                         + "revision.");
@@ -1189,7 +1201,7 @@ public final class DocumentStore {
                         + ", but its Handle is " + answer.handle() + "."));
             }
             if (answer != null && !answer.isMissing()) {
-                contextPinProblems(ref, answer, Set.of()).forEach(p -> issues.add(DocumentIssue.error(handle, p)));
+                contextPinProblems(ref, answer, Set.of(), null).forEach(p -> issues.add(DocumentIssue.error(handle, p)));
             }
             var pin = Pins.pinOf(ref);
             if (pin.isPresent() && answer != null && !answer.isMissing()) {

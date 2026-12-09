@@ -76,7 +76,7 @@ paths:
         PQ for both and nothing for neither, and status/state appends the
         Stage of the Task's current or next Run while it is not Execute: draft/ready · preflight for a draft
         waiting for its Preflight Run, in-progress · preflight while it runs, open/ready · preflight for an open
-        Task bound for Execute whose preflight-pin is stale or missing, which next and start send to its
+        Task bound for Execute whose Preflight Pin is stale or missing, which next and start send to its
         Preflight, open/ready · quality-check for a pending Quality check, in-review · quality-check and
         done · quality-check for one a human asked for with quality-check, and in-progress · quality-check
         while it runs.
@@ -114,6 +114,7 @@ paths:
       description: |
         A Task with a prompt carries consult, its Consult Levels in effect: both Stages with level and when, the
         built-in values where it sets none, and the when sentences rendered. A Loop shows its consult as set.
+        A Task shows its refs as stored, with the Preflight Pins on them, and its preflight-validation.
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -137,7 +138,8 @@ paths:
         A change of description, inputs, outputs, depends-on, awaits or vars sends an open or awaiting-approval
         Task with a Preflight to draft in the same write; a pending Quality check stays. preflight-pin,
         preflight-validation and refs are at-task's (exit 2). awaits replaces the tickets the Task waits on; each
-        must exist (exit 5). --input and --remove-input change one input each, after the inputs of the body.
+        must exist (exit 5), and a ticket it keeps keeps the Preflight Pin on its ref. --input and --remove-input
+        change one input each, after the inputs of the body.
       parameters:
         - $ref: '#/components/parameters/Revision'
         - $ref: '#/components/parameters/Input'
@@ -203,7 +205,7 @@ paths:
       description: |
         Stop the line and busy apply to next and ready, which pick the Task; start claims the Task it is
         given (Parallel Mode starts the Tasks that ready returns).
-        An open Task with a Preflight whose preflight-pin is stale (or that has none) is sent to draft for its
+        An open Task with a Preflight whose Preflight Pin is stale (or that has none) is sent to draft for its
         Preflight instead, and start is refused (exit 4) with stale: [<change>…] and the new revision;
         render its Prompt again, which is now the Preflight's. A pending Quality check (open, stage quality-check)
         checks no Pin: start begins its Quality-check Run, the History message 'started the Quality check'.
@@ -326,15 +328,18 @@ paths:
         A Task with a Quality check that is due (always true: after every Execute; false: after the first
         successful finish only) goes to open with stage quality-check instead, attempts reset, the History
         message ending '; Quality check due'.
-        A pinned ticket whose changes since the preflight-pin were all written by the Task's own Runs (the runs in
-        its History) is moved to its current revision in the Pin; the rest stay as pinned.
+        A pinned ticket whose changes since its Preflight Pin were all written by the Task's own Runs (the runs in
+        its History) has that Pin moved to its current revision on each of its refs; the rest stay as pinned.
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
         changed it under approve human, otherwise to open for Execute; attempts is reset. Either way it
-        writes preflight-pin {revision, refs, matches}: the revision it writes, the revisions of the input
-        Documents, of the Documents and tickets the input globs match, of the tickets it awaits and of the Detail
-        tickets naming it in any status, by Handle, and the matches. A
+        writes the Preflight Pin in the same write: preflight-validation {revision, policy: v1, run} (the
+        revision it writes, run where the Run has one) and a Pin pins.preflight {revision} with the target's
+        revision on refs: on each awaits ref, on an input ref per Document an id input names and per Document or
+        ticket the input globs match, its via the kinds of selection (id, glob), and on a detailed-by ref per
+        Detail ticket naming the Task in any status. The input and detailed-by refs of the last Preflight are
+        replaced, the other refs kept, and a legacy preflight-pin is removed. A
         Preflight Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
         A Quality-check Run (stage quality-check) checks its own output: the finding Documents of kind
         quality-check with a derives-from reference to the Task written since the Run's start, drafts and
@@ -661,11 +666,13 @@ paths:
         its dependants wait. disabled-groups names the disabled Groups.
         A Task is skipped while a ticket that concerns it is unresolved: one it awaits, one an input glob
         matches, one an open Blocker names; its dependants wait through depends-on.
-        The Task to hand out, when open with a Preflight and bound for Execute, has its preflight-pin checked: stale (or missing), it
+        The Task to hand out, when open with a Preflight and bound for Execute, has its Preflight Pin checked: stale (or missing), it
         goes to draft and is handed out for its Preflight, with stale: [<change>…]. A
         change is a precondition line of the Task's History since the Pin, a content change of a pinned Document
-        or ticket, a new or vanished glob match, a new Detail ticket naming the Task, or no Pin; a status change is
-        none, and so is a ticket's content line written by one of the Task's own Runs (a run of its History).
+        or ticket, a new or vanished glob match (the input refs with glob in via against the matches now), a new
+        Detail ticket naming the Task, a vanished pinned target, or no Pin (no preflight-validation; a legacy
+        preflight-pin is not read); a status change is none, and so is a ticket's content line written by one of
+        the Task's own Runs (a run of its History).
       parameters:
         - name: claim
           in: query

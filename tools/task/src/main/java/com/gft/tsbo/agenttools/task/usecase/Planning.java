@@ -9,6 +9,7 @@ import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.document.History.Operation;
+import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.domain.document.Revisions;
 import com.gft.tsbo.agenttools.common.domain.template.PromptTemplate;
 import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
@@ -35,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -393,9 +395,16 @@ final class Planning {
 
     /** Replaces the Task's refs of one rel, keeping the others. */
     private static void replaceRefs(Map<String, Object> fm, String rel, List<Map<String, Object>> refs) {
-        var kept = new ArrayList<Object>(Entry.maps(fm.get("refs")).stream()
-                .filter(r -> !rel.equals(r.get("rel"))).toList());
-        kept.addAll(refs);
+        var old = Entry.maps(fm.get("refs"));
+        var kept = new ArrayList<Object>(old.stream().filter(r -> !rel.equals(r.get("rel"))).toList());
+        // A ref that stays keeps its Pins of other contexts (Reference-native Preflight Pins item 9).
+        for (var ref : refs) {
+            var replaced = new LinkedHashMap<String, Object>(ref);
+            old.stream().filter(r -> rel.equals(r.get("rel")) && Objects.equals(r.get("id"), ref.get("id"))
+                    && r.get(Pins.CONTEXTS) != null).findFirst().ifPresent(r -> replaced.put(Pins.CONTEXTS,
+                    r.get(Pins.CONTEXTS)));
+            kept.add(replaced);
+        }
         fm.put("refs", kept);
     }
 
