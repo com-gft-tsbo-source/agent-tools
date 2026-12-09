@@ -954,6 +954,190 @@ class DocumentStoreTest {
         }
     }
 
+    /**
+     * Pins of other Pin Contexts, tool-owned rels and one ref per {@code (rel, id)} (Reference-native Preflight
+     * Pins). The type {@code chore} stands in for a Task.
+     */
+    @Nested
+    class PinsInRefs {
+
+        private static final String CHORE_TYPE = """
+                {"x-prefix": "CHORE", "x-owner": "at-notes", "x-unique-refs": true,
+                 "x-rels": {"input": {"description": "selected", "owners": ["at-memos"], "tool-owned": true,
+                                      "via": true}},
+                 "properties": {"status": {"type": "string", "enum": ["open", "done"]},
+                                "summary": {"type": "string"}}}
+                """;
+        private static final String MEMO_ID = "MEMO-01M7MR02CTYGYD04HCNCK2QAZX";
+
+        @BeforeEach
+        void addChore() throws IOException {
+            Files.writeString(installation.resolve("types/chore.schema.json"), CHORE_TYPE);
+        }
+
+        private static Map<String, Object> preflight(String id, String rel, long revision) {
+            return Map.of("id", id, "rel", rel, "pins", Map.of("preflight", Map.of("revision", revision)));
+        }
+
+        private DocumentStore.Stored chore(DocumentStore store, List<Map<String, Object>> refs) {
+            return store.create(new NewDocument("chore", "Sweep", "open", "human:tester", null, refs, Map.of(),
+                    "Body.\n", workspace.root().resolve("notes")));
+        }
+
+        private DocumentStore.Stored noteWithRefs(DocumentStore store, List<Map<String, Object>> refs) {
+            return store.create(note("Refs", refs, Map.of(), "Body.\n", workspace.root().resolve("notes")));
+        }
+
+        @SuppressWarnings("unchecked")
+        private static List<Map<String, Object>> refsOf(DocumentStore.Stored stored) {
+            return (List<Map<String, Object>>) stored.document().frontmatter().get("refs");
+        }
+
+        private static List<String> violations(Runnable write) {
+            var e = assertThrows(ToolException.class, write::run);
+            assertEquals(ExitCode.REJECTED, e.problem().exit());
+            return ((List<?>) e.problem().extensions().get("violations")).stream().map(String::valueOf).toList();
+        }
+
+        private void handEdit(DocumentStore.Stored stored, List<Map<String, Object>> refs) throws IOException {
+            Files.writeString(workspace.root().resolve(stored.entry().path()),
+                    codec.format(withField(stored.document(), "refs", refs)));
+        }
+
+        @Test
+        void aWriteKeepsAContextPinUnstampedAndUnreportedAndTheOrdinaryRuleDoesNotApply() {
+            var store = store();
+            var written = noteWithRefs(store, List.of(preflight("MEMO-0001", "derives-from", 2)));
+            assertEquals(List.of(Map.of("id", MEMO_ID, "rel", "derives-from", "handle", "MEMO-0001",
+                    "pins", Map.of("preflight", Map.of("revision", 2L)))), refsOf(written));
+            var updated = store.update("NOTE-0001", 1, doc -> withField(doc, "summary", "edited"));
+            assertEquals(refsOf(written), refsOf(updated));
+            assertEquals(List.of(), store.stalePins(updated));
+        }
+
+        @Test
+        void aContextPinOutsideOneToTheTargetsRevisionIsRefused() {
+            var store = store();
+            assertEquals(List.of("refs pins derives-from=MEMO-0001@4 in pins.preflight, above the target's "
+                    + "revision 3."), violations(() -> noteWithRefs(store,
+                    List.of(preflight("MEMO-0001", "derives-from", 4)))));
+            assertEquals(List.of("refs pins derives-from=MEMO-0001@0 in pins.preflight, but revisions start at 1."),
+                    violations(() -> noteWithRefs(store, List.of(preflight("MEMO-0001", "derives-from", 0)))));
+        }
+
+        @Test
+        void aContextPinOnAMissingTargetOrAStubOwnersIsRefused() {
+            var store = store();
+            var found = violations(() -> noteWithRefs(store, List.of(preflight("NOTE-0009", "derives-from", 1),
+                    preflight("MEMO-0002", "derives-from", 1))));
+            assertTrue(found.contains("refs pins derives-from=NOTE-0009@1 in pins.preflight, but its target is no "
+                    + "Document."), found.toString());
+            assertTrue(found.contains("refs pins derives-from=MEMO-0002@1 in pins.preflight, but its target is "
+                    + "answered by a Stub Owner, which keeps no revision."), found.toString());
+        }
+
+        @Test
+        void anUnknownContextOrAMalformedPinBreaksTheSchema() {
+            var store = store();
+            var unknown = violations(() -> noteWithRefs(store, List.of(Map.of("id", "MEMO-0001",
+                    "rel", "derives-from", "pins", Map.of("review", Map.of("revision", 1L))))));
+            assertEquals(List.of("frontmatter.refs[0].pins has no [review]; it takes [preflight]."), unknown);
+            var malformed = violations(() -> noteWithRefs(store, List.of(Map.of("id", "MEMO-0001",
+                    "rel", "derives-from", "pins", Map.of("preflight", Map.of("revision", "two", "at", 1L))))));
+            assertEquals(2, malformed.size(), malformed.toString());
+        }
+
+        @Test
+        void lintReportsAContextPinAboveTheTargetsRevisionAsAnError() throws IOException {
+            var store = store();
+            var written = noteWithRefs(store, List.of(preflight("MEMO-0001", "derives-from", 1)));
+            handEdit(written, List.of(preflight(MEMO_ID, "derives-from", 7)));
+            var issues = store().lint(store().read("NOTE-0001"));
+            assertEquals(1, issues.size(), issues.toString());
+            assertEquals(Severity.ERROR, issues.get(0).severity());
+            assertTrue(issues.get(0).message().contains("@7 in pins.preflight, above the target's revision 3"),
+                    issues.toString());
+        }
+
+        @Test
+        void viaAndPinsAreKeptOnAToolOwnedRefByEveryWrite() {
+            var store = store();
+            var input = new LinkedHashMap<String, Object>(preflight("MEMO-0001", "input", 3));
+            input.put("via", List.of("MEMO-0001", "memos/**"));
+            chore(store, List.of(input));
+            store.amend("CHORE-0001", doc -> withField(doc, "summary", "amended"));
+            var updated = store.update("CHORE-0001", 1, doc -> withField(doc, "summary", "updated"));
+            assertEquals(List.of(Map.of("id", MEMO_ID, "rel", "input", "handle", "MEMO-0001",
+                    "pins", Map.of("preflight", Map.of("revision", 3L)), "via", List.of("MEMO-0001", "memos/**"))),
+                    refsOf(updated));
+        }
+
+        @Test
+        void aSecondRefPerRelAndTargetIsRefusedOnceTheIdsAreCanonicalAndAnotherRelIsNot() {
+            var store = store();
+            var refused = violations(() -> chore(store, List.of(Map.of("id", "MEMO-0001", "rel", "depends-on"),
+                    Map.of("id", MEMO_ID, "rel", "depends-on"))));
+            assertEquals(1, refused.size(), refused.toString());
+            assertTrue(refused.get(0).contains("repeats the ref depends-on=" + MEMO_ID), refused.toString());
+            assertEquals(2, refsOf(chore(store, List.of(Map.of("id", "MEMO-0001", "rel", "depends-on"),
+                    Map.of("id", "MEMO-0001", "rel", "input")))).size());
+            assertEquals(2, refsOf(noteWithRefs(store, List.of(Map.of("id", "MEMO-0001", "rel", "depends-on"),
+                    Map.of("id", MEMO_ID, "rel", "depends-on")))).size());
+        }
+
+        @Test
+        void lintReportsARefNamedTwiceByHandleAndIdAsAnError() throws IOException {
+            var store = store();
+            var written = chore(store, List.of(Map.of("id", "MEMO-0001", "rel", "depends-on")));
+            handEdit(written, List.of(Map.of("id", MEMO_ID, "rel", "depends-on"),
+                    Map.of("id", "MEMO-0001", "rel", "depends-on")));
+            var issues = store().lint(store().read("CHORE-0001"));
+            assertEquals(List.of("refs names MEMO-0001 as depends-on again, already named as " + MEMO_ID
+                    + "; a chore has at most one ref per rel and target."),
+                    issues.stream().filter(i -> i.severity() == Severity.ERROR).map(DocumentIssue::message).toList());
+        }
+
+        @Test
+        void aHandEditOfAToolOwnedRefRefusesTheNextWriteAndLintReportsIt() throws IOException {
+            var store = store();
+            var written = chore(store, List.of(preflight("MEMO-0001", "input", 3)));
+            var changed = new LinkedHashMap<>(refsOf(written).get(0));
+            changed.put("pins", Map.of("preflight", Map.of("revision", 1L)));
+            handEdit(written, List.of(changed));
+
+            var e = assertThrows(ToolException.class, () -> store().update("CHORE-0001", 1,
+                    doc -> withField(doc, "summary", "x")));
+            assertEquals(ExitCode.REJECTED, e.problem().exit());
+            assertEquals(List.of("input=" + MEMO_ID), e.problem().extensions().get("refs"));
+            assertTrue(e.problem().detail().contains("Only at-notes writes them; restore them in the file."),
+                    e.problem().detail());
+            assertThrows(ToolException.class, () -> store().amend("CHORE-0001", doc -> doc));
+            var issues = store().lint(store().read("CHORE-0001"));
+            assertEquals(1, issues.size(), issues.toString());
+            assertTrue(issues.get(0).message().startsWith("refs of tool-owned rels were changed by hand: input="
+                    + MEMO_ID), issues.toString());
+
+            handEdit(written, List.of(Map.of("id", MEMO_ID, "rel", "input")));
+            assertThrows(ToolException.class, () -> store().update("CHORE-0001", 1, doc -> doc));
+            handEdit(written, List.of());
+            assertThrows(ToolException.class, () -> store().update("CHORE-0001", 1, doc -> doc));
+            handEdit(written, refsOf(written));
+            assertEquals(2L, store().update("CHORE-0001", 1, doc -> doc).revision());
+        }
+
+        @Test
+        void aHandEditBesideTheToolOwnedRefsIsFoldedIn() throws IOException {
+            var store = store();
+            var written = chore(store, List.of(preflight("MEMO-0001", "input", 3)));
+            var refs = new ArrayList<>(refsOf(written));
+            refs.add(Map.of("id", "MEMO-0001", "rel", "depends-on"));
+            handEdit(written, refs);
+            var updated = store().update("CHORE-0001", 1, doc -> doc);
+            assertEquals(2, refsOf(updated).size());
+            assertEquals(List.of(), store().lint(store().read("CHORE-0001")));
+        }
+    }
+
     private static Document withField(Document doc, String key, Object value) {
         var fm = new LinkedHashMap<>(doc.frontmatter());
         fm.put(key, value);

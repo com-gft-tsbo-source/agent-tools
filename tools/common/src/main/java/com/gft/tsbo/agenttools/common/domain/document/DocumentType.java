@@ -41,6 +41,20 @@ public record DocumentType(String name, String prefix, String owner, String desc
                 || Pins.LIFECYCLE.equals(Set.copyOf(status.enumValues()));
     }
 
+    /**
+     * Its Documents have at most one ref per {@code (rel, id)} ({@code x-unique-refs}; Reference-native Preflight
+     * Pins).
+     */
+    public boolean uniqueRefs() {
+        return Boolean.TRUE.equals(schemaTree.get(TypeRegistry.UNIQUE_REFS));
+    }
+
+    /** Whether refs of the rel are written only by the type's owner. */
+    public boolean toolOwned(String rel) {
+        var definition = rels.get(rel);
+        return definition != null && definition.toolOwned();
+    }
+
     /** A built-in rel, or one this type declares. */
     public boolean allowsRel(String rel) {
         return RelDefinition.BUILT_IN.contains(rel) || rels.containsKey(rel);

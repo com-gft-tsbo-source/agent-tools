@@ -397,4 +397,54 @@ class TicketCliTest extends RoadmapFixture {
             assertTrue(md.stdout().contains("r1 agent:meta ticket create content — created"), md.stdout());
         }
     }
+
+    /** {@code at-roadmap}'s writes keep the Pins of other Pin Contexts and {@code via} (Reference-native Preflight Pins). */
+    @Nested
+    class PinsInRefs {
+
+        private void edit(String handle, String from, String to) throws IOException {
+            var path = file(handle);
+            var text = Files.readString(path);
+            assertTrue(text.contains(from), text);
+            Files.writeString(path, text.replace(from, to));
+        }
+
+        @Test
+        void updateAndLogKeepPinsAndVia() throws IOException {
+            Files.writeString(Files.createDirectories(ws.resolve(".agent-tools/types"))
+                    .resolve("ticket.ext-selection.schema.json"), """
+                    {"x-rels": {"selects": {"description": "selected", "via": true}}}
+                    """);
+            var lexer = ticket(map, "research", "Lexer");
+            var parser = ticket(map, "research", "Parser");
+            edit(parser, "    rel: part-of\n", """
+                        rel: part-of
+                        pins:
+                          preflight:
+                            revision: 1
+                    """);
+            edit(parser, "refs:\n", """
+                    refs:
+                      - id: %s
+                        rel: selects
+                        via:
+                          - roadmap/ticket/*.md
+                        pins:
+                          preflight:
+                            revision: 1
+                    """.formatted(lexer));
+
+            ok("ticket", "update", parser, "--revision", "1", "--question", "Which parser?");
+            ok("log", parser, "--message", "Round 1: a PEG.");
+
+            var refs = refs(parser);
+            var pinned = Map.of("preflight", Map.of("revision", 1L));
+            var byRel = new java.util.HashMap<Object, Map<String, Object>>();
+            refs.forEach(r -> byRel.put(r.get("rel"), r));
+            assertEquals(pinned, byRel.get("part-of").get("pins"));
+            assertEquals(pinned, byRel.get("selects").get("pins"));
+            assertEquals(List.of("roadmap/ticket/*.md"), byRel.get("selects").get("via"));
+            assertEquals(lexer, byRel.get("selects").get("handle"));
+        }
+    }
 }

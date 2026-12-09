@@ -17,6 +17,12 @@ public final class Pins {
     /** The ref field holding the pin. */
     public static final String FIELD = "revision";
 
+    /**
+     * The ref field holding the Pins of other Pin Contexts, {@code pins.<context>.revision} (Reference-native
+     * Preflight Pins); the store checks their range only.
+     */
+    public static final String CONTEXTS = "pins";
+
     /** The Document field holding the revision of the last content write. */
     public static final String CONTENT_REVISION = "content-revision";
 
@@ -99,6 +105,11 @@ public final class Pins {
             return Optional.of("refs pins " + label + ", but only a reviews ref pins a target without a content "
                     + "revision; drop the pin.");
         }
+        return outOfRange(label, pinned, revision);
+    }
+
+    /** Why a pin outside 1 to the target's revision is invalid, or empty when it lies within. */
+    public static Optional<String> outOfRange(String label, long pinned, long revision) {
         if (pinned < 1) {
             return Optional.of("refs pins " + label + ", but revisions start at 1.");
         }

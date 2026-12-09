@@ -182,8 +182,12 @@ paths:
         target is an error, a handle that no longer names it a warning, a ref a Stub Owner answers an info),
         Pins (stale-pin, a warning on a draft or reviewed Document whose pinned target moved since: a Document's
         content revision, a Task's revision above the pin; none on a frozen one; an error for a pin above the
-        target's revision, on a Stub Owner's ref, or on a ref other than reviews to a Task),
-        declared rels, body link names, Evidence Anchors (stale-evidence; an error on drafts, a warning
+        target's revision, on a Stub Owner's ref, or on a ref other than reviews to a Task), the Pins of other
+        Pin Contexts under pins (an error outside 1 to the target's revision, on a missing target or a Stub
+        Owner's ref; never stale here), declared rels and their targets, via only on a rel that declares it,
+        one ref per rel and target where the type asks for it (also a Handle and the Document ID of one target),
+        refs of a tool-owned rel changed by hand (an error; every write is refused until they are restored),
+        body link names, Evidence Anchors (stale-evidence; an error on drafts, a warning
         otherwise), evidence pointing at Documents and Finding Kinds (kind-mismatch, the same severities as
         stale-evidence). A Review Report has exactly one reviews ref, to a Task, and a Task
         has one open Review Report (an error on the newer of two in draft or review, by created, then Handle;

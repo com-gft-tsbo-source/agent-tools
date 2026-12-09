@@ -36,7 +36,28 @@
           "rel": {"type": "string", "description": "derives-from, implements, supersedes, reviews, depends-on, or one the type declares in x-rels."},
           "handle": {"type": "string", "description": "The target's Handle, written by the Tool when the ref resolves; informational."},
           "name": {"type": "string"},
-          "revision": {"type": "integer", "description": "The Pin: the target's revision its writer read. Stamped by the Tool on a new reviews ref or ref to a draft; given as <Handle>@<n>; renewed only by editing it."}
+          "revision": {"type": "integer", "description": "The Pin: the target's revision its writer read. Stamped by the Tool on a new reviews ref or ref to a draft; given as <Handle>@<n>; renewed only by editing it."},
+          "pins": {
+            "type": "object",
+            "description": "Pins of other Pin Contexts, by context: the target's revision as the Tool of that context observed it. Only that Tool writes and renews one; every write keeps it and checks that it lies from 1 to the target's revision.",
+            "properties": {
+              "preflight": {
+                "type": "object",
+                "description": "The Preflight Pin: the target's revision the Task's Preflight checked.",
+                "properties": {
+                  "revision": {"type": "integer"}
+                },
+                "required": ["revision"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "via": {
+            "type": "array",
+            "description": "The input ids and globs that selected the target; only on a ref whose rel declares via.",
+            "items": {"type": "string"}
+          }
         },
         "required": ["id", "rel"]
       }

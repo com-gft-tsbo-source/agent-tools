@@ -135,9 +135,9 @@ paths:
         It changes only while the Task is open or a draft (exit 5), and only on a Task with a prompt (exit 5);
         an open Task stays open.
         A change of description, inputs, outputs, depends-on, awaits or vars sends an open or awaiting-approval
-        Task with a Preflight to draft in the same write; a pending Quality check stays. preflight-pin is at-task's
-        (exit 2). awaits replaces the tickets the Task waits on; each must exist (exit 5). --input and
-        --remove-input change one input each, after the inputs of the body.
+        Task with a Preflight to draft in the same write; a pending Quality check stays. preflight-pin,
+        preflight-validation and refs are at-task's (exit 2). awaits replaces the tickets the Task waits on; each
+        must exist (exit 5). --input and --remove-input change one input each, after the inputs of the body.
       parameters:
         - $ref: '#/components/parameters/Revision'
         - $ref: '#/components/parameters/Input'
@@ -903,7 +903,7 @@ paths:
       operationId: lint
       tags: [at-task]
       summary: Check entries of the Task List; errors exit 5 with the report.
-      description: Without arguments, every entry. A stage stored outside in-progress and a pending Quality check, or missing on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the next write repairs it. A stage quality-check without a quality-check block is an error that no write repairs; give the Task a block with update, or remove the stage by hand. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
+      description: Without arguments, every entry. The rules of at-doc lint for refs are errors here too, among them a Pin of the Pin Context preflight outside 1 to its target's revision, a second ref per rel and target, an input ref to a type of neither at-doc nor at-roadmap or a detailed-by ref to anything but a ticket, via on a rel other than input, and refs of the rels input and detailed-by changed by hand, which only at-task writes (every write is refused until they are restored). A stage stored outside in-progress and a pending Quality check, or missing on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the next write repairs it. A stage quality-check without a quality-check block is an error that no write repairs; give the Task a block with update, or remove the stage by hand. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
       parameters:
         - name: entries
           in: query

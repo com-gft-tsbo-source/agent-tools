@@ -35,6 +35,8 @@ public final class TypeRegistry {
     /** The owner of a Workspace type: the only Executable that stores Workspace types. */
     public static final String WORKSPACE_OWNER = "at-doc";
     public static final String DEFS_FILE = "defs.schema.json";
+    /** The type key saying that a Document has at most one ref per {@code (rel, id)}. */
+    public static final String UNIQUE_REFS = "x-unique-refs";
     private static final Pattern TYPE_FILE = Pattern.compile("([a-z][a-z0-9-]*)\\.schema\\.json");
     private static final Pattern EXT_FILE = Pattern.compile("([a-z][a-z0-9-]*)\\.ext-([a-z0-9-]+)\\.schema\\.json");
     private static final Pattern KIND_FILE = Pattern.compile("([a-z][a-z0-9-]*)\\.kind-([a-z0-9-]+)\\.schema\\.json");
@@ -165,7 +167,7 @@ public final class TypeRegistry {
             builder.extend(resolve(file.tree(), defs, file.fileName(), violations), file.fileName(),
                     extensionFields);
         }
-        builders.values().forEach(b -> b.checkTargets(builders.keySet()));
+        builders.values().forEach(b -> b.checkTargets(builders.keySet(), installed));
         builders.values().forEach(Builder::checkRequiredFrom);
         var finding = builders.get("finding");
         var commonItem = finding == null ? Map.<String, Object>of()
@@ -222,6 +224,7 @@ public final class TypeRegistry {
         /** The type file's {@code if} and {@code then}: a rule across its fields. */
         final Map<String, Object> condition = new LinkedHashMap<>();
         final Map<String, RelDefinition> rels = new LinkedHashMap<>();
+        final boolean uniqueRefs;
         final List<String> sources = new ArrayList<>();
         final Set<String> ownFields;
         final List<String> violations;
@@ -242,6 +245,11 @@ public final class TypeRegistry {
                 condition.put("then", tree.get("then"));
             }
             ownFields = Set.copyOf(properties.keySet());
+            Object rawUnique = tree.get(UNIQUE_REFS);
+            if (rawUnique != null && !(rawUnique instanceof Boolean)) {
+                violations.add(file + ": " + UNIQUE_REFS + " must be true or false, not '" + rawUnique + "'.");
+            }
+            uniqueRefs = Boolean.TRUE.equals(rawUnique);
             Object rawPrefix = tree.get("x-prefix");
             if (rawPrefix instanceof String p && Handle.isPrefix(p)) {
                 prefix = p;
@@ -279,6 +287,9 @@ public final class TypeRegistry {
                 violations.add(file + ": a Type Extension may not set x-owner; it takes the owner of '" + name
                         + "'.");
             }
+            if (tree.containsKey(UNIQUE_REFS)) {
+                violations.add(file + ": a Type Extension may not set " + UNIQUE_REFS + ".");
+            }
             map(tree.get("properties")).forEach((field, schema) -> {
                 if (ownFields.contains(field)) {
                     violations.add(file + ": field '" + field + "' belongs to type '" + name
@@ -303,15 +314,29 @@ public final class TypeRegistry {
                     return;
                 }
                 var targets = list(definition.get("targets")).stream().map(String::valueOf).toList();
+                var owners = list(definition.get("owners")).stream().map(String::valueOf).toList();
                 rels.put(rel, new RelDefinition(rel, definition.get("description") instanceof String d ? d : null,
-                        targets));
+                        targets, owners, flag(definition, "tool-owned", rel, file),
+                        flag(definition, "via", rel, file)));
             });
         }
 
-        void checkTargets(Set<String> typeNames) {
+        private boolean flag(Map<String, Object> definition, String key, String rel, String file) {
+            var value = definition.get(key);
+            if (value != null && !(value instanceof Boolean)) {
+                violations.add(file + ": rel '" + rel + "': " + key + " must be true or false, not '" + value
+                        + "'.");
+            }
+            return Boolean.TRUE.equals(value);
+        }
+
+        void checkTargets(Set<String> typeNames, Set<String> installed) {
             rels.values().forEach(rel -> rel.targets().stream().filter(t -> !typeNames.contains(t))
                     .forEach(t -> violations.add("type '" + name + "': rel '" + rel.name()
                             + "' targets the unknown type '" + t + "'.")));
+            rels.values().forEach(rel -> rel.owners().stream().filter(o -> !installed.contains(o))
+                    .forEach(o -> violations.add("type '" + name + "': rel '" + rel.name()
+                            + "' names the owner '" + o + "', which is not installed.")));
         }
 
         /** Every {@code x-required-from} names a value of the type's {@code status} enum. */
@@ -343,10 +368,27 @@ public final class TypeRegistry {
             tree.put("additionalProperties", false);
             if (!rels.isEmpty()) {
                 var relTree = new LinkedHashMap<String, Object>();
-                rels.forEach((n, r) -> relTree.put(n, r.targets().isEmpty()
-                        ? Map.of("description", String.valueOf(r.description()))
-                        : Map.of("description", String.valueOf(r.description()), "targets", r.targets())));
+                rels.forEach((n, r) -> {
+                    var definition = new LinkedHashMap<String, Object>();
+                    definition.put("description", String.valueOf(r.description()));
+                    if (!r.targets().isEmpty()) {
+                        definition.put("targets", r.targets());
+                    }
+                    if (!r.owners().isEmpty()) {
+                        definition.put("owners", r.owners());
+                    }
+                    if (r.toolOwned()) {
+                        definition.put("tool-owned", true);
+                    }
+                    if (r.via()) {
+                        definition.put("via", true);
+                    }
+                    relTree.put(n, definition);
+                });
                 tree.put("x-rels", relTree);
+            }
+            if (uniqueRefs) {
+                tree.put(UNIQUE_REFS, true);
             }
             // check names undeclared fields with the schemas consulted, so the checked schema stays open
             var open = new LinkedHashMap<>(tree);
@@ -377,6 +419,7 @@ public final class TypeRegistry {
             }
         }
         var names = new HashSet<String>();
+        var keys = new HashMap<String, Integer>();
         var refs = list(frontmatter.get("refs"));
         for (int i = 0; i < refs.size(); i++) {
             var ref = map(refs.get(i));
@@ -384,6 +427,17 @@ public final class TypeRegistry {
             checkName(ref.get("name"), at, names, violations);
             if (ref.get("rel") instanceof String rel) {
                 checkRel(type, rel, ref.get("id"), at, violations);
+                if (ref.containsKey("via") && !(type.rels().get(rel) instanceof RelDefinition d && d.via())) {
+                    violations.add(at + ".via is allowed only on a ref whose rel declares via, not on '" + rel
+                            + "'.");
+                }
+                if (type.uniqueRefs() && Pins.split(ref).get("id") instanceof String id) {
+                    var first = keys.putIfAbsent(rel + " " + id, i);
+                    if (first != null) {
+                        violations.add(at + " repeats the ref " + rel + "=" + id + " of refs[" + first
+                                + "]; a " + type.name() + " has at most one ref per rel and target.");
+                    }
+                }
             }
         }
         var evidence = list(frontmatter.get("evidence"));
@@ -406,13 +460,20 @@ public final class TypeRegistry {
             return;
         }
         var definition = type.rels().get(rel);
-        if (definition == null || definition.targets().isEmpty() || !(id instanceof String text)) {
+        if (definition == null || !(id instanceof String text)) {
             return;
         }
         var target = typeOf(text).orElse(null);
-        if (target != null && !definition.targets().contains(target.name())) {
+        if (target == null) {
+            return;
+        }
+        if (!definition.targets().isEmpty() && !definition.targets().contains(target.name())) {
             violations.add(at + ": rel '" + rel + "' may only point to " + definition.targets() + ", not to '"
                     + target.name() + "'.");
+        }
+        if (!definition.owners().isEmpty() && !definition.owners().contains(target.owner())) {
+            violations.add(at + ": rel '" + rel + "' may only point to a type of " + definition.owners()
+                    + ", not to '" + target.name() + "' (" + target.owner() + ").");
         }
     }
 

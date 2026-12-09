@@ -20,6 +20,8 @@ public final class Preflight {
     public static final String EXECUTE = "execute";
     /** The Preflight Pin {@code {revision, refs, matches}}, written by the end of a Preflight Run. */
     public static final String PIN = "preflight-pin";
+    /** The Preflight Validation Record {@code {revision, policy, run?}}, the Tool field beside the Pins in refs. */
+    public static final String VALIDATION = "preflight-validation";
     /**
      * The Task's own fields that are preconditions (Enforcing Preflight and ticket waits in at-task item 4); its
      * Group's {@code vars} and {@code defaults} count through {@code group update}. {@code awaits} counts, so the

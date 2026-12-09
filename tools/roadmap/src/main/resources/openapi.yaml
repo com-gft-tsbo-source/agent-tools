@@ -298,7 +298,8 @@ paths:
         Without arguments, the whole store, including files that could not be indexed. The rules of at-doc lint:
         the effective schema, refs resolved through the owner of their type (a missing target an error, a stale
         handle a warning, a Stub Owner's answer an info), Pins (stale-pin, a warning on an open or claimed ticket
-        and an active Map whose pinned target moved since), body link names, and hand edits of Tool fields or of a
+        and an active Map whose pinned target moved since; the Pins of other Pin Contexts an error outside 1 to the
+        target's revision), body link names, and hand edits of Tool fields or of a
         frozen Map or ticket (errors). Errors: no gist from resolved on, no reason for out-of-scope and withdrawn,
         driver missing on an errand or given on another kind, a first ref that is not the only part-of ref, a
         depends-on target that is no ticket or Map; a Detail ticket without tasks or with amends, tasks on another

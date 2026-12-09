@@ -53,15 +53,23 @@ public final class DocumentIndex {
      * @param fields the Tool fields present in the frontmatter, by name
      * @param refs   the refs written, each as {@code <rel> <Document ID>}, so a later write tells the refs it adds
      *               (Detailing pins in common); {@code null} when unknown, in an index written before
+     * @param toolRefs the refs of tool-owned rels written, as they were written, so a later write tells a hand edit
+     *                 of one (Reference-native Preflight Pins); {@code null} when unknown, in an index written before
      */
-    public record Written(String hash, Map<String, Object> fields, List<String> refs) {
+    public record Written(String hash, Map<String, Object> fields, List<String> refs,
+                          List<Map<String, Object>> toolRefs) {
         public Written {
             fields = Collections.unmodifiableMap(new LinkedHashMap<>(fields));
             refs = refs == null ? null : List.copyOf(refs);
+            toolRefs = toolRefs == null ? null : List.copyOf(toolRefs);
+        }
+
+        public Written(String hash, Map<String, Object> fields, List<String> refs) {
+            this(hash, fields, refs, null);
         }
 
         public Written(String hash, Map<String, Object> fields) {
-            this(hash, fields, null);
+            this(hash, fields, null, null);
         }
     }
 
@@ -146,6 +154,9 @@ public final class DocumentIndex {
                 if (e.written().refs() != null) {
                     written.put("refs", e.written().refs());
                 }
+                if (e.written().toolRefs() != null) {
+                    written.put("tool-refs", e.written().toolRefs());
+                }
                 tree.put("written", written);
             }
             documents.add(tree);
@@ -177,7 +188,10 @@ public final class DocumentIndex {
                     tree.get("written") instanceof Map<?, ?> w && w.get("hash") instanceof String hash
                             ? new Written(hash, w.get("fields") instanceof Map<?, ?> f ? (Map<String, Object>) f
                                     : Map.of(), w.get("refs") instanceof List<?> r
-                                    ? r.stream().map(String::valueOf).toList() : null) : null));
+                                    ? r.stream().map(String::valueOf).toList() : null,
+                                    w.get("tool-refs") instanceof List<?> t ? t.stream()
+                                            .filter(Map.class::isInstance).map(m -> (Map<String, Object>) m)
+                                            .toList() : null) : null));
         }
         return index;
     }
