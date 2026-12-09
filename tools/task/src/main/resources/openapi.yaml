@@ -211,6 +211,7 @@ paths:
         checks no Pin: start begins its Quality-check Run, the History message 'started the Quality check'.
         One a human asked for on an in-review or done Task (quality-check) is handed out the same way; start
         keeps the status it came from in check-return.
+        A Task that still has the legacy preflight-pin is refused (exit 5), naming at-migrate preflight-pins.
         A Task that is not ready is refused (exit 5)
         with reasons, among them each unresolved ticket that concerns it: one it awaits, one an input glob
         matches, one an open Blocker names.
@@ -650,6 +651,8 @@ paths:
       x-agent: true
       summary: The first Ready Task in Planned Order.
       description: |
+        The Task it would hand out is refused (exit 5) while it still has the legacy preflight-pin, naming
+        at-migrate preflight-pins.
         Stops instead (one 'stopped' line): exit 10 when a Blocker is open or only human work remains,
         exit 11 when nothing is left (no draft, no Task awaiting approval or the human, in review or open), exit 14
         while a
@@ -910,7 +913,7 @@ paths:
       operationId: lint
       tags: [at-task]
       summary: Check entries of the Task List; errors exit 5 with the report.
-      description: Without arguments, every entry. The rules of at-doc lint for refs are errors here too, among them a Pin of the Pin Context preflight outside 1 to its target's revision, a second ref per rel and target, an input ref to a type of neither at-doc nor at-roadmap or a detailed-by ref to anything but a ticket, via on a rel other than input, and refs of the rels input and detailed-by changed by hand, which only at-task writes (every write is refused until they are restored). A stage stored outside in-progress and a pending Quality check, or missing on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the next write repairs it. A stage quality-check without a quality-check block is an error that no write repairs; give the Task a block with update, or remove the stage by hand. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
+      description: Without arguments, every entry. The rules of at-doc lint for refs are errors here too, among them a Pin of the Pin Context preflight outside 1 to its target's revision, a second ref per rel and target, an input ref to a type of neither at-doc nor at-roadmap or a detailed-by ref to anything but a ticket, via on a rel other than input, and refs of the rels input and detailed-by changed by hand, which only at-task writes (every write is refused until they are restored). A stage stored outside in-progress and a pending Quality check, or missing on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the next write repairs it. A stage quality-check without a quality-check block is an error that no write repairs; give the Task a block with update, or remove the stage by hand. A Task that still has the legacy preflight-pin is an error, naming at-migrate preflight-pins, which alone reads the field. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
       parameters:
         - name: entries
           in: query

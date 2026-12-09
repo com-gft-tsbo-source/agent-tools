@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: Migrations
+  version: 1.0.0
+  x-tool: migrate
+  description: |
+    Converting a Workspace's Documents to a new model through their owners' code. Each command is a human
+    command and is dropped once no Workspace needs it.
+tags:
+  - name: at-migrate
+    description: Migrations of a Workspace to a new model.
+paths:
+  /preflight-pins:
+    post:
+      operationId: preflight-pins
+      tags: [at-migrate]
+      x-cli-text: report
+      summary: Move every Task's legacy preflight-pin into Preflight Pins on its refs and a Preflight Validation Record.
+      description: |
+        A human command (exit 5 for an Agent). Every Task that still has preflight-pin, in any status, is
+        written through at-task's write: its revision check, its History line (operation migrate, class
+        lifecycle, so it changes no precondition) and its normalisation of a stage or check-return the
+        status does not carry, which the report lists per Task. The legacy revision becomes
+        preflight-validation {revision, policy: v1}, without run; each Handle in matches becomes an input ref
+        with via [glob], and each Handle in refs is classified by the Task's current declarations: an id input
+        (input, via [id] or [id, glob]), an awaits ref (its Pin) or a Detail ticket naming the Task
+        (detailed-by); every Pin keeps the legacy revision, none is raised to a current one. A Handle that does
+        not resolve or fits no class is a conservative case: the other entries are kept, the Task gets no
+        preflight-validation and so takes a Preflight again.
+        A dry run by default; --apply writes. The report is Markdown, printed as the response and written to
+        --report <file> (relative to the working directory) before the first write: each Task's legacy block
+        verbatim (the backup), its verdict before (legacy check) and after (new check) on the same Workspace
+        state, the mapping, the conservative cases, the normalisation and why a Task was refused; the Tasks
+        with a pending Quality check, exempt from the check, and the Task files with U+FFFD. Only an open Task
+        with a Preflight and no pending Quality check gets a verdict, stale or valid; any other shows
+        'not checked (<why>)'. --apply without --report is exit 2, with a report file that exists exit 5; a dry
+        run overwrites it.
+        A guard compares each Task as it would be written with the Task as stored, leaving out preflight-pin,
+        preflight-validation, the refs it adds or pins, the store's revision, updated and content-revision, the
+        History line and the normalisation: any other difference, in a field or the body, refuses the Task, and
+        so do verdicts that differ outside a conservative case. A refused Task stays unwritten, the run goes on
+        with the rest and ends with exit 5, the report printed as the response; a dry run lists the same Tasks
+        and exits 5 too. --apply re-checks every migrated Task (a different verdict is exit 5) and reindexes the
+        Task List. A Task without preflight-pin is left alone, so a second run completes an interrupted one
+        without duplicate refs, and a repeated run changes nothing.
+      parameters:
+        - name: apply
+          in: query
+          description: Write the Tasks; without it a dry run.
+          schema: {type: boolean}
+        - name: report
+          in: query
+          description: The report file, written before the first write; required with --apply, a new file.
+          schema: {type: string}
+      responses:
+        '200':
+          description: The counts and the report; --format text and md print the report alone. The response also with exit 5 when a Task was refused.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  apply: {type: boolean}
+                  tasks: {type: integer, description: The Tasks with preflight-pin.}
+                  planned: {type: integer, description: The Tasks a dry run would migrate.}
+                  migrated: {type: integer, description: The Tasks --apply migrated.}
+                  refused: {type: integer}
+                  conservative: {type: integer, description: The Tasks left without preflight-validation.}
+                  report-file: {type: string, description: The report file, relative to the working directory.}
+                  report: {type: string, description: The report as Markdown.}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus the exit code.
+      required: [type, title, status, exit]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

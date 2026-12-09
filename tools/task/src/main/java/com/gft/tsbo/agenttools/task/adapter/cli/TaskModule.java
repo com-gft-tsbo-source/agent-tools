@@ -25,6 +25,7 @@ import com.gft.tsbo.agenttools.task.adapter.roadmap.AtRoadmapTickets;
 import com.gft.tsbo.agenttools.task.adapter.system.ProcessShell;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
+import com.gft.tsbo.agenttools.task.usecase.PinMigration;
 import com.gft.tsbo.agenttools.task.usecase.TaskList;
 import java.security.SecureRandom;
 import java.util.LinkedHashMap;
@@ -157,6 +158,14 @@ public final class TaskModule implements ToolModule, TaskPrompts {
             case "group-filter" -> TaskList.filterHelp(loadTypes(context), true);
             default -> List.of();
         };
+    }
+
+    /**
+     * The Task List's part for {@code at-migrate preflight-pins}, wired as {@code at-task}'s own commands are, with
+     * the caller's context (Reference-native Preflight Pins item 13).
+     */
+    public PinMigration pinMigration(InvocationContext context) {
+        return taskList(context).pinMigration();
     }
 
     /** The Task List of the context's Workspace. */
