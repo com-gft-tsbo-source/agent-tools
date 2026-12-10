@@ -42,7 +42,7 @@ Grilled with the human on 2026-12-06 in the Preflight of T-0101. Pins down the i
 
 1. **The Quality-check Run's output**: `finish` in the Stage counts every Finding of the Kind `quality-check` with a `derives-from` reference to the Task written since the start of this Quality-check Run, draft or approved. None, or an error of `at-doc lint` on one, is a Failed Run (`attempts` + 1, a Blocker above the attempts limit, back to the Stage's entry). The counted Findings are approved on `finish`, as Execute's are; an `error` item in any of them counts.
 2. **The Finding as an input of the next Execute**: errors add the input `{name: quality-check, id: <Finding>}`, replacing an earlier input of that name, as a Review's changes requested add `review`; the Finding is approved, so no `min-status`. Notes only add no input.
-3. **The Preflight Pin protects Execute only**: a start of a pending Quality check (`open �� quality-check`) checks no Pin, `list` shows no `�� preflight` for it, and an `update` of a precondition leaves it in the Stage. The next Execute after errors checks the Pin as usual.
+3. **The Preflight Pin protects Execute only**: a start of a pending Quality check (`open · quality-check`) checks no Pin, `list` shows no `· preflight` for it, and an `update` of a precondition leaves it in the Stage. The next Execute after errors checks the Pin as usual.
 
 ## History
 

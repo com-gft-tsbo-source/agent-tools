@@ -31,6 +31,22 @@ class LauncherTest {
     }
 
     @Test
+    void anArgumentWithAReplacementCharacterIsRefusedBeforeAnyCommandRuns() {
+        var run = new CliHarness(new SampleModule(), dir, dir).run("at-sample", "item", "add", "open \uFFFD\uFFFD done");
+
+        assertEquals(2, run.exit());
+        assertEquals("", run.stdout());
+        var detail = run.problem().get("detail").toString();
+        assertTrue(detail.contains("[3]") && detail.contains("U+FFFD") && detail.contains("UTF-8 locale"), detail);
+    }
+
+    @Test
+    void argumentsWithOtherNonAsciiCharactersPass() {
+        assertEquals(List.of(), Launcher.damagedArguments(List.of("open · quality-check", "a — b", "→")));
+        assertEquals(List.of(2), Launcher.damagedArguments(List.of("ok", "x\uFFFDy")));
+    }
+
+    @Test
     void handlersMustMatchTheContract() {
         var incomplete = new SampleModule() {
             @Override
