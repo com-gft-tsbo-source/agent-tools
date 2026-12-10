@@ -77,6 +77,6 @@ public record FileText(List<Block> blocks, String body) {
 
     /** Whether the text holds a U+FFFD replacement character. */
     public static boolean hasReplacementCharacter(String text) {
-        return text.indexOf('�') >= 0;
+        return text.indexOf('\uFFFD') >= 0;
     }
 }

@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -149,6 +150,34 @@ class PinsInRefsCliTest {
 
             Files.writeString(file(), Files.readString(file()).replace("refs:\n" + inputRef(1), "refs: []\n"));
             task("update", "T-0001", "--revision", "1", "--body", "{\"title\": \"X\"}");
+        }
+
+        @Test
+        void anInputRefRemovedByHandAfterThePreflightIsALintErrorThatNextAndStartRefuse() throws IOException {
+            task("update", "T-0001", "--revision", "1", "--body",
+                    "{\"inputs\": [{\"name\": \"analyses\", \"glob\": \"docs/analysis/*.md\"}]}");
+            task("start", "T-0001", "--revision", "2");
+            task("finish", "T-0001");
+            var text = Files.readString(file());
+            var ref = Pattern.compile("(?m)^  - id: (\\S+)\\n    rel: input\\n(?:    .*\\n)*").matcher(text);
+            assertTrue(ref.find(), text);
+            Files.writeString(file(), text.replace(ref.group(), "").replace("refs:\n", "refs: []\n"));
+
+            var lint = refused(5, "lint", "T-0001");
+            assertTrue(lint.stdout().contains("refs of tool-owned rels were changed by hand: input=" + ref.group(1)),
+                    lint.stdout());
+            refused(5, "next");
+            refused(5, "start", "T-0001", "--revision", "4");
+        }
+
+        @Test
+        void createTakesNoRefsAndNoValidationRecord() {
+            var create = refused(2, "create", "--body", "{\"title\": \"Build\", \"role\": \"coder\", "
+                    + "\"refs\": [{\"id\": \"" + analysis + "\", \"rel\": \"input\"}]}");
+            assertTrue(create.stderr().contains("A task has no [refs]."), create.stderr());
+            var record = refused(2, "create", "--body", "{\"title\": \"Build\", \"role\": \"coder\", "
+                    + "\"preflight-validation\": {\"revision\": 1, \"policy\": \"v1\"}}");
+            assertTrue(record.stderr().contains("A task has no [preflight-validation]."), record.stderr());
         }
 
         @Test

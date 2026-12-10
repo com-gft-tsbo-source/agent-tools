@@ -50,7 +50,7 @@
     },
     "preflight-pin": {
       "type": "object",
-      "description": "Legacy Tool field, replaced by preflight-validation and the Pins on the refs; kept until no Workspace needs its migration. Written by the finish of a Preflight Run before that: what the Preflight checked. next and start send an open Task back to draft for a new Preflight when it is stale: a precondition line of the Task's History since revision, a content change of a pinned Document or ticket, a new or vanished glob match.",
+      "description": "Legacy Tool field, replaced by preflight-validation and the Pins on the refs; kept until no Workspace needs its migration. Only at-migrate preflight-pins reads it, and converts it. lint reports a Task that still has it as an error, and next and start refuse the Task (exit 5) until a human has run the migration.",
       "properties": {
         "revision": {"type": "integer", "description": "The Task's revision the finish wrote."},
         "refs": {

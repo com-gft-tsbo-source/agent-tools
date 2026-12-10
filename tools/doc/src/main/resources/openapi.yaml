@@ -874,7 +874,7 @@ components:
         ref:
           type: array
           items: {type: string}
-          description: '<rel>=<Handle>[@<revision>][:<name>], e.g. derives-from=SPEC-0003@2:spec; @<revision> pins the revision you read, a name lets the body cite it as [text][name].'
+          description: '<rel>=<Handle>[@<revision>][:<name>], e.g. derives-from=SPEC-0003@2:spec; @<revision> pins the revision you read, a name lets the body cite it as [text][name]. The tool-owned rels of a Task, input and detailed-by, are refused (exit 5): only at-task writes them.'
         refs:
           type: array
           description: 'References as {id, rel, name, revision}, besides --ref; revision is a Pin.'
@@ -900,7 +900,7 @@ components:
         ref:
           type: array
           items: {type: string}
-          description: '<rel>=<Handle>[@<revision>][:<name>], refs besides reviews, e.g. depends-on=SPEC-0003@2.'
+          description: '<rel>=<Handle>[@<revision>][:<name>], refs besides reviews, e.g. depends-on=SPEC-0003@2. The tool-owned rels of a Task, input and detailed-by, are refused (exit 5): only at-task writes them.'
         refs:
           type: array
           description: 'References as {id, rel, name, revision}, besides --ref; revision is a Pin.'
