@@ -286,8 +286,31 @@ class PreflightPinsCliTest {
             Files.writeString(file, Files.readString(file) + "\nMore findings.\n");
             ok(doc, "at-doc", "revise", analysis, "--revision", "1");
             String lexer = decided("Which lexer");
+            // A pinned ticket changed by the Task's own Run, a glob match and a Detail ticket that vanished.
+            String owned = decided("Which grammar");
+            String ownRun = (String) task("create", "--body", body(glob("roadmap/ticket/" + owned + "-*.md"), ""))
+                    .get("handle");
+            task("start", ownRun, "--revision", "1");
+            task("finish", ownRun);
+            task("start", ownRun, "--revision", revision(ownRun), "--run", "RUN-0001");
+            ok(roadmap, "at-roadmap", "ticket", "update", owned, "--revision", "3", "--kind", "detail", "--tasks",
+                    done, "--run", "RUN-0001");
+            task("release", ownRun, "--outcome", "aborted");
+            toLegacy(ownRun);
+            String scratch = (String) ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Scratch")
+                    .get("handle");
+            // A second match keeps the glob matching once the first is gone.
+            ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Sketch");
+            String vanishedMatch = legacyTask(body(glob("docs/analysis/*-s*.md"), ""));
+            Files.delete(ws.resolve(String.valueOf(ok(doc, "at-doc", "show", scratch).get("path"))));
+            String vanishedTarget = (String) task("create", "--body", body("[]", "")).get("handle");
+            String gone = detail(vanishedTarget);
+            task("start", vanishedTarget, "--revision", "1");
+            task("finish", vanishedTarget);
+            toLegacy(vanishedTarget);
+            Files.delete(ws.resolve(String.valueOf(ok(roadmap, "at-roadmap", "ticket", "show", gone).get("path"))));
             var legacyPins = new LinkedHashMap<String, String>();
-            for (var h : List.of(valid, revised, matching, detailed, done)) {
+            for (var h : List.of(valid, revised, matching, detailed, done, ownRun)) {
                 legacyPins.put(h, FileText.of(Files.readString(fileOf(h))).block("preflight-pin").orElseThrow()
                         .text());
             }
@@ -295,24 +318,37 @@ class PreflightPinsCliTest {
             var dry = migrated(0);
 
             String report = (String) dry.get("report");
-            for (var h : List.of(valid, revised, matching, detailed, done)) {
+            for (var h : List.of(valid, revised, matching, detailed, done, ownRun)) {
                 var s = section(report, h);
                 assertEquals(line(s, "Before (legacy)"), line(s, "After (new)"), s);
                 assertTrue(s.contains("```yaml\n" + legacyPins.get(h) + "```"), s);
             }
             assertEquals("valid", line(section(report, valid), "Before (legacy)"));
             assertEquals("stale: " + analysis + " r1→r2", line(section(report, revised), "Before (legacy)"));
-            assertEquals("stale: new match " + details + "; new match " + lexer,
+            assertEquals("stale: new match " + details + "; new match " + lexer + "; new match " + owned,
                     line(section(report, matching), "Before (legacy)"));
             assertEquals("valid", line(section(report, detailed), "Before (legacy)"));
             assertEquals("not checked (done)", line(section(report, done), "Before (legacy)"));
-            assertEquals(5L, dry.get("tasks"));
-            assertEquals(5L, dry.get("planned"));
+            assertEquals("valid", line(section(report, ownRun), "Before (legacy)"));
+            // A vanished target does not resolve: a conservative case, stale before and after.
+            var s = section(report, vanishedMatch);
+            assertEquals("stale: vanished match " + scratch, line(s, "Before (legacy)"));
+            assertEquals("stale: no Pin", line(s, "After (new)"));
+            assertTrue(s.contains("  - " + scratch + " does not resolve"), s);
+            s = section(report, vanishedTarget);
+            assertEquals("stale: vanished " + gone, line(s, "Before (legacy)"));
+            assertEquals("stale: no Pin", line(s, "After (new)"));
+            assertTrue(s.contains("  - " + gone + " does not resolve"), s);
+            assertEquals(8L, dry.get("tasks"));
+            assertEquals(8L, dry.get("planned"));
             assertEquals(0L, dry.get("refused"));
+            assertEquals(2L, dry.get("conservative"));
 
             var applied = migrated(0, "--apply", "--report", "report.md");
 
-            assertEquals(5L, applied.get("migrated"));
+            assertEquals(8L, applied.get("migrated"));
+            assertNull(validation(vanishedMatch));
+            assertNull(validation(vanishedTarget));
             assertEquals(Map.of("revision", 3L, "policy", "v1"), validation(valid));
             assertEquals(Map.of("input " + ticket, 3L), pins(valid));
             assertEquals(Map.of("input " + analysis, 1L), pins(revised));
@@ -324,6 +360,12 @@ class PreflightPinsCliTest {
             assertEquals("draft", task("show", revised).get("status"));
             assertEquals(4, task.run("at-task", "start", matching, "--revision", revision(matching)).exit());
             assertEquals(0, task.run("at-task", "start", detailed, "--revision", revision(detailed)).exit());
+            assertEquals(0, task.run("at-task", "start", ownRun, "--revision", revision(ownRun)).exit());
+            for (var h : List.of(vanishedMatch, vanishedTarget)) {
+                var run = task.run("at-task", "start", h, "--revision", revision(h));
+                assertEquals(4, run.exit(), () -> h + run.stderr());
+                assertEquals("draft", task("show", h).get("status"), h);
+            }
         }
 
         @Test

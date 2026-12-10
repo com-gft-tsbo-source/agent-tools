@@ -230,6 +230,7 @@ class PreflightPinCliTest {
             refused(2, "update", "T-0001", "--revision", "1", "--body", "{\"preflight-pin\": {\"revision\": 1}}");
             task("start", "T-0001", "--revision", "1");
             refused(2, "refine", "T-0001", "--revision", "2", "--body", record);
+            refused(2, "refine", "T-0001", "--revision", "2", "--body", "{\"preflight-pin\": {\"revision\": 1}}");
         }
     }
 
@@ -576,6 +577,17 @@ class PreflightPinCliTest {
             Files.delete(fileOf(ok(roadmap, "at-roadmap", "ticket", "show", named)));
 
             assertEquals(List.of("vanished " + named), stale(task("next")));
+        }
+
+        @Test
+        void anAwaitedTicketThatVanishedIsStale() throws IOException {
+            task("create", "--body", "{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}}");
+            task("update", "T-0001", "--revision", "1", "--awaits", ticket);
+            task("start", "T-0001", "--revision", "2");
+            assertEquals(Map.of("awaits " + ticket, 3L), pins(task("finish", "T-0001")));
+            Files.delete(fileOf(ok(roadmap, "at-roadmap", "ticket", "show", ticket)));
+
+            assertEquals(List.of("vanished " + ticket), stale(task("next")));
         }
 
         @Test
