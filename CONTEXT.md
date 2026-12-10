@@ -120,7 +120,7 @@ A pointer from a Document to a location in source code that is not a Document (a
 _Avoid_: source link, citation
 
 **Pin**:
-The revision of a ref's target that the ref's writer read, kept on the ref so that a later change of the target shows as a stale Pin; carried by `reviews` refs and refs to a draft Document, renewed only deliberately. Every Pin belongs to a Pin Context: the ordinary Pin is the ref's `revision`, a Pin of another context sits beside it under `pins.<context>`.
+The revision of a ref's target that the ref's writer read, kept on the ref so that a later change of the target shows as a stale Pin; carried by `reviews` refs and refs to a draft Document, except the refs of a tool-owned rel, renewed only deliberately. Every Pin belongs to a Pin Context: the ordinary Pin is the ref's `revision`, a Pin of another context sits beside it under `pins.<context>`.
 _Avoid_: version lock, snapshot ref, Reference Pin
 
 **Pin Context**:

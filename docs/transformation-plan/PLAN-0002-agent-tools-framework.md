@@ -3,11 +3,11 @@ id: PLAN-01M907TJDXFAB382AHFJ4BFS91
 handle: PLAN-0002
 type: transformation-plan
 title: agent-tools framework
-status: approved
-revision: 4
-content-revision: 4
+status: superseded
+revision: 5
+content-revision: 5
 created: 2026-12-04T09:58:02.460722600Z
-updated: 2026-12-06T19:53:15.556687300Z
+updated: 2026-12-10T10:16:56.174629700Z
 author: human:tsbo
 refs:
   - id: T-01M906PHD8PNWSZ7PP9SZK1A1N
@@ -28,6 +28,11 @@ approved:
   by: human:brunko
   at: 2026-12-06T19:53:15.556457837Z
   revision: 4
+superseded:
+  by: human:tsbo
+  at: 2026-12-10T10:16:56.174629700Z
+  revision: 5
+  successor: PLAN-01M9FPEEWF22D9T6ZF82RJBMQT
 ---
 
 ## Purpose
