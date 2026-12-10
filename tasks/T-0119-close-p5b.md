@@ -4,14 +4,17 @@ handle: T-0119
 type: task
 title: Close P5b
 status: draft
-revision: 1
+revision: 2
 created: 2026-12-09T10:04:31.949534600Z
-updated: 2026-12-09T10:04:31.949534600Z
+updated: 2026-12-10T08:19:29.740748100Z
 author: agent:meta
 refs:
   - id: T-01M9D45QFAV1M0FHKZFE62NH61
     rel: depends-on
     handle: T-0118
+  - id: T-01M9FGJ4XYH8N5WBRS8NNQBNKN
+    rel: depends-on
+    handle: T-0120
 group: p5b
 role: meta
 template: work-on-task
@@ -55,3 +58,4 @@ Close P5b as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md
 ## History
 
 - 2026-12-09T10:04:31.887575700Z r1 agent:meta create content — created
+- 2026-12-10T08:19:29.739747700Z r2 agent:meta update content {depends-on} — updated
