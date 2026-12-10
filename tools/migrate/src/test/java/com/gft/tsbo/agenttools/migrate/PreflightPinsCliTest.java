@@ -565,8 +565,8 @@ class PreflightPinsCliTest {
 
         @Test
         void theBodyAndEveryOtherFieldStayByteIdenticalWithAReplacementCharacter() throws IOException {
-            String t = legacyTask(body(glob("docs/analysis/*.md"), "").replace("\"Build\"", "\"Build �\"")
-                    .replace("\"role\"", "\"description\": \"Read the � notes.\", \"role\""));
+            String t = legacyTask(body(glob("docs/analysis/*.md"), "").replace("\"Build\"", "\"Build \uFFFD\"")
+                    .replace("\"role\"", "\"description\": \"Read the \uFFFD notes.\", \"role\""));
             var before = FileText.of(Files.readString(fileOf(t)));
 
             var applied = migrated(0, "--apply", "--report", "report.md");
@@ -578,7 +578,7 @@ class PreflightPinsCliTest {
             assertEquals(was.length + 1, now.length);
             assertTrue(after.body().contains(" migrate lifecycle — moved the Preflight Pin into the refs"),
                     after.body());
-            assertTrue(after.body().contains("Read the � notes."), after.body());
+            assertTrue(after.body().contains("Read the \uFFFD notes."), after.body());
             assertTrue(((String) applied.get("report")).contains("## Files with U+FFFD\n\nLeft as they are.\n\n- "
                     + ws.relativize(fileOf(t)).toString().replace('\\', '/') + "\n"), (String) applied.get("report"));
         }

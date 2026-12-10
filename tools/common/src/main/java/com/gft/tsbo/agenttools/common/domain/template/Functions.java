@@ -199,7 +199,7 @@ public final class Functions {
                 case '&' -> sb.append("&amp;");
                 case '<' -> sb.append("&lt;");
                 case '>' -> sb.append("&gt;");
-                case 0 -> sb.append('�');
+                case 0 -> sb.append('\uFFFD');
                 default -> sb.appendCodePoint(c);
             }
         });
