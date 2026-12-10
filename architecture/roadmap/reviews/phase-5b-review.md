@@ -75,7 +75,7 @@ No failures, errors or skips on either side. The run after took 5:36 min, finish
 | `tools/doc/…/openapi.yaml:877` (`--ref`) | The option takes `rel=target[@n]`. | It does not say that `input` and `detailed-by` are refused for a Task. |
 | `types/task.schema.json:53` (`preflight-pin`) | "Legacy Tool field … Written by the finish of a Preflight Run before that … next and start send an open Task back to draft for a new Preflight when it is stale …" | Since T-0115 and T-0116 only `at-migrate` reads it; `lint` reports it as an error, and `next` and `start` refuse the Task with exit 5 (TICKET-0150; `Transitions.java:100-108`, `ReadModel.java:560`). The sentence reads as today's behaviour. |
 | `docs/transformation-plan/PLAN-0002-agent-tools-framework.md:41-138` | Groups p2, p2b, p3, p4, p5, p6, …. "This Plan is superseded only when the Group list changes: a Group added …" | Group `p5b` (G-0007) was added on 2026-12-09, and the approved Plan (r4) was not superseded. |
-| `tools/migrate/…/domain/FileText.java:80` | `text.indexOf('�')`, a raw U+FFFD in the source. | A scan for U+FFFD, as for TICKET-0148, finds it in the code. `'�'` says the same unambiguously. |
+| `tools/migrate/…/domain/FileText.java:80` | `text.indexOf('�')`, a raw U+FFFD in the source. | A scan for U+FFFD, as for TICKET-0148, finds it in the code. `'\uFFFD'` says the same unambiguously. |
 
 `tools/CLAUDE.md` (l. 55, 60, 66) matches the code: `PreflightPins`, the legacy `lint` error and refusal, and `tools/migrate`'s classes and its dependency on `task`. `CLAUDE.md`'s State line and `architecture/VISION.md:85` (P5b "outline") wait for T-0119, as for every phase. `prompts/` and `docs/agents/` mention no `preflight-pin`.
 
@@ -122,7 +122,7 @@ The human decided every finding as proposed, in REVIEW-0115 on 2026-12-10.
 
    Source: Done when 2, 3 and 5. Proposed: **fix in P5b**, in one fix Task for `agent:coder` that adds these tests and the two texts of finding 4, plus finding 6. Reason: each is a few lines in existing test classes. The behaviour is right today, and the tests keep it right until `tools/migrate` is dropped.
    Decision: fix in P5b, done in T-0120 (REVIEW-0116): the five tests added, all green against the code as it was.
-6. **A raw U+FFFD in `FileText.java:80`.** Source: Drift row 8. Proposed: **fix in P5b**, in the fix Task of finding 5: write `'�'`. Reason: TICKET-0148's scans for damaged files would otherwise find the source of the Tool that detects them.
+6. **A raw U+FFFD in `FileText.java:80`.** Source: Drift row 8. Proposed: **fix in P5b**, in the fix Task of finding 5: write `'\uFFFD'`. Reason: TICKET-0148's scans for damaged files would otherwise find the source of the Tool that detects them.
    Decision: fix in P5b, done in T-0120 (REVIEW-0116): `FileText` writes the escape of U+FFFD.
 7. **`at-task reindex` takes a hand edit of a tool-owned ref as the Tool's own.** After `reindex` the hand-edit guard no longer refuses it, and an explicit `revision` on an `input` ref is kept (`DocumentStore.java:953`). In the scratch Workspace a removed `input` ref then made the Task stale ("new match") and sent it to `draft`. Source: Done when 4 and 5. Proposed: **accept**. Reason: `reindex` is the human's repair of the index and trusts the files by design. A removed ref ends in a new Preflight; only a deliberate hand edit plus `reindex` can raise a Pin.
    Decision: accept.

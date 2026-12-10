@@ -27,7 +27,7 @@ class FileTextTest {
 
     @Test
     void findsAReplacementCharacter() {
-        assertTrue(FileText.hasReplacementCharacter("a � b"));
+        assertTrue(FileText.hasReplacementCharacter("a \uFFFD b"));
         assertFalse(FileText.hasReplacementCharacter("a b"));
     }
 }
