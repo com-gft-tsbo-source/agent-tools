@@ -46,6 +46,15 @@ public final class Launcher {
 
     /** Runs {@code executable} with the Tool that declares it; a broken contract is an internal error. */
     public static int launch(String executable, List<String> args, List<ToolModule> modules, Cli.Services services) {
+        var damaged = damagedArguments(args);
+        if (!damaged.isEmpty()) {
+            var problem = Problem.usage("The arguments " + damaged + " contain the replacement character U+FFFD:"
+                    + " the JVM decoded them with a charset that lost characters (sun.jnu.encoding is "
+                    + System.getProperty("sun.jnu.encoding") + "). Run under a UTF-8 locale"
+                    + " (LC_ALL=C.UTF-8) or pass the text in a file.");
+            services.stderr().println(services.json().write(problem.toTree()));
+            return problem.exit().code();
+        }
         var loader = new LoadContract(services.yaml());
         var broken = new ArrayList<String>();
         var violations = new ArrayList<String>();
@@ -71,5 +80,20 @@ public final class Launcher {
         }
         services.stderr().println(services.json().write(problem.toTree()));
         return problem.exit().code();
+    }
+
+    /**
+     * The positions (from 1) of the arguments holding U+FFFD. Under a locale whose charset cannot
+     * decode them, the JVM turns every byte of a character such as {@code ·} or {@code —} into
+     * U+FFFD before {@code main} sees it, so no text with one is stored (TICKET-0148).
+     */
+    static List<Integer> damagedArguments(List<String> args) {
+        var damaged = new ArrayList<Integer>();
+        for (int i = 0; i < args.size(); i++) {
+            if (args.get(i).indexOf('\uFFFD') >= 0) {
+                damaged.add(i + 1);
+            }
+        }
+        return damaged;
     }
 }

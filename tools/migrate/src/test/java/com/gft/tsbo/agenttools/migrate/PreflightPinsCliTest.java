@@ -132,7 +132,9 @@ class PreflightPinsCliTest {
 
     /** {@link #legacyTask(String)} waiting on {@code awaits}, set before its Preflight. */
     private String legacyTask(String body, String awaits) throws IOException {
-        var created = task("create", "--body", body);
+        // From a file: the Launcher refuses an argument holding U+FFFD as damaged.
+        var bodyFile = Files.writeString(dir.resolve("body.json"), body);
+        var created = task("create", "--body", "@" + bodyFile);
         String handle = (String) created.get("handle");
         if (awaits != null) {
             task("update", handle, "--revision", "1", "--body", "{\"awaits\": [\"" + awaits + "\"]}");
