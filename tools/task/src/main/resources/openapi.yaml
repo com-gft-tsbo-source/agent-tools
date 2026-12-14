@@ -20,6 +20,9 @@ paths:
         group defaults to the Default Group; fields the Task leaves out are taken from its Group's defaults.
         Templated fields are test-rendered; a missing variable is a usage error (exit 2). A dependency on a
         later Group, an unknown Task or a cycle is rejected (exit 5).
+        A Loop takes its Group's defaults as a Task does, each block below its own fields over a copy of the
+        Group's, and its Instance Tasks inherit the merged block. It is stored when the Loop is created: Loops
+        created before keep the blocks they store.
         Every Task with a prompt has a Preflight by default, its preflight block's own fields over a copy of its
         Group's defaults.preflight over the built-in block (template preflight-task), and is created as a draft
         that next hands out for its Preflight Run; a Loop's block goes to its Instance Tasks. A Set, Command,
