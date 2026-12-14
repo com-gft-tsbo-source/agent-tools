@@ -10,6 +10,7 @@ Before {{ $task }} is worked on, its Preflight checks that it can be worked on a
 where it cannot: afterwards the Task's own Prompt needs nothing from the human's request. This session
 holds two Runs: first the Preflight Run, which checks the Task and settles with the human what it finds, then the
 Execute Run, which does the Task's work as the Task's own Prompt at the end says.
+{{- template "_partials/human-answers" . }}
 
 ## 1. Start the Preflight Run
 

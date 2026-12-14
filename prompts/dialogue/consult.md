@@ -16,6 +16,7 @@ hand the Task back to its {{ $stage }}. Do not work on the Task itself; its next
 Read the open Dialogue entry and the History below, the Prompt of the {{ $stage }} at the end, and the work the Run
 left in the Workspace: the files and Documents the History and the progress name. Look facts up yourself; ask the
 human only for decisions.
+{{- template "_partials/human-answers" . }}
 {{- with .consulted.entry }}
 
 ## The Dialogue {{ .entry }}
