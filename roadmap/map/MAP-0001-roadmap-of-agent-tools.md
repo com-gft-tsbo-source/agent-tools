@@ -4,9 +4,9 @@ handle: MAP-0001
 type: map
 title: Roadmap of agent-tools
 status: active
-revision: 6
+revision: 7
 created: 2026-11-27T12:48:31.679379300Z
-updated: 2026-12-09T09:30:23.002006500Z
+updated: 2026-12-14T13:09:54.339648400Z
 author: agent:author
 refs: []
 ---
@@ -38,8 +38,6 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 
 ## Not yet specified
 
-- **prompt-runner (P6)**: Run record format, how inputs are staged, timeouts, cost/token capture, how the AI-CLI adapter and the exec adapter for Command Tasks are configured.
-- **source-inventory (P6)**: Fact format, storage and P6 content are settled ([Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)). Still open: the built-in kind list and Extractor declaration format in detail, the manifest-file catalogue for build units; deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators. Size/token estimates for token-based batching were deferred by the human.
 - **Orchestrator (P7, P11)**: selection, stop conditions and retries are settled ([Task model](../ticket/TICKET-0007-task-model.md), [Recovering from aborted Runs](../ticket/TICKET-0013-recovering-from-aborted-runs.md)), as are its judgement calls and the Stop Summary ([Prompt inventory](../ticket/TICKET-0009-prompt-inventory.md)). Still open: the shape of the stop event and Stop Summary, and how a loop iteration hands a Task to prompt-runner.
 - **Review gates**: the mechanism is settled (per-Task `review` field, checklist partials per Document Type). Still open: the default `review` setting per role/Document Type, and the content of the built-in checklists.
 - **Group hierarchy and shared variables**: nested Groups, and inheriting or propagating variables across Groups, including shared secrets such as API keys (deferred by [Managing Groups](../ticket/TICKET-0024-managing-groups.md); today the Workspace config is the only layer above Groups).
@@ -47,7 +45,7 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 - **Test Project setup**: how the Test Project is provisioned as Workspaces (Migration; Documentation Transformation feeding a separate Creation) and what end-to-end checks each phase runs against them.
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).
 - **API/MCP (P13)**: order of adapters, hosting, auth for a local HTTP API.
-- **Analysis at scale (P8, P12)**: Extractors beyond build units and the `at-facts` operations (on the format from [Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)), reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](../ticket/TICKET-0017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
+- **Analysis at scale (P8, P12)**: Extractors beyond build units, deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators (left by [prompt-runner and source-inventory in P6](../ticket/TICKET-0155-prompt-runner-and-source-inventory-in-p6.md)) and the `at-facts` operations (on the format from [Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)), reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](../ticket/TICKET-0017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
 - **Prompt Templates instead of the wayfinder skill**: whether the skill's procedures (chart, work through) become `roadmap/*` Prompt Templates driven by prompt-runner, once 060 shows where its vocabulary fits.
 - **Frontends of `at-roadmap`** (`at-map`, `at-ticket`, …), by the criterion of 054 and the outcome of 056.
 - **Impact handling (proposal I1–I7)**: the rest of the proposal in [architecture/impact-handling/](../../architecture/impact-handling/README.md) after its I0, which became P5b ([Reference-native Preflight Pins](../ticket/TICKET-0149-reference-native-preflight-pins.md)): validated architecture decisions and a post-migration baseline (I1), a shared Relationship Graph with distinct dependency, precondition and impact views (I2), the Ticket/Task work model (I3), Shockwave calculation (I4), Impact management (I5), skills and remediation (I6), orchestration and hardening (I7). Charted after P5b is accepted. Includes the point parked by P5b: normalizing the remaining relation fields (a Detail ticket's `tasks`, `blocked-by`, …) into refs, and a uniform Pin Context for the ordinary Pin.
@@ -113,3 +111,4 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 - 2026-12-04T09:43:50.720394600Z r5 agent:meta update content {destination, not-yet-specified} — updated
 - 2026-12-06T20:06:16.660045739Z agent:meta log lifecycle — **2026-12-06** P4 is closed: done and reviewed ([P4 review](../../architecture/roadmap/reviews/phase-4-review.md)); PLAN-0002 approved for the new phase list; the open tickets [Angle brackets escaped as HTML entities in JSON output](../ticket/TICKET-0140-angle-brackets-escaped-as-html-entities.md) went to P5, [A Run on at-doc writes](../ticket/TICKET-0141-a-run-on-at-doc-writes.md) to P6 ([Close P4](../../tasks/T-0098-close-p4.md)).
 - 2026-12-09T09:30:22.988220200Z r6 agent:meta update content {not-yet-specified} — updated
+- 2026-12-14T13:09:54.332048500Z r7 agent:meta update content {not-yet-specified} — updated
