@@ -14,8 +14,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The Prompt data carries {@code task.blockers}; a Blocker resolved without an answer is left out of it (Drafts and
- * Consult Levels item 16), an open or answered one stays. The built-in templates render no Blockers, so a scratch
- * template reads them.
+ * Consult Levels item 16), an open or answered one stays. A scratch template reads them; the built-in ones render only
+ * the answered ones ({@link HumanAnswersPromptCliTest}).
  */
 class BlockerPromptCliTest {
 

@@ -189,7 +189,8 @@ public final class TemplateModule implements ToolModule {
             var stage = call.consulted();
             var stageInput = stage.execute() == null ? input : withExecute(input,
                     templates.render(stage.execute().name(), stage.execute().fields(), asExecute(input)).get("prompt"));
-            input = withConsulted(input, templates.render(stage.name(), stage.fields(), stageInput).get("prompt"));
+            input = withConsulted(input, templates.render(stage.name(), stage.fields(), embedded(stageInput))
+                    .get("prompt"));
         }
         if (call.execute() != null) {
             input = withExecute(input, templates.render(call.execute().name(), call.execute().fields(),
@@ -200,12 +201,22 @@ public final class TemplateModule implements ToolModule {
                 : templates.render(call.name(), call.fields(), input));
     }
 
-    /** The data as the Execute Prompt sees it: {@code task.stage} is {@code execute}. */
+    /** The data as the Execute Prompt sees it, embedded in a Preflight's: {@code task.stage} is {@code execute}. */
     private static Input asExecute(Input input) {
-        var data = new LinkedHashMap<String, Object>(input.data());
+        var data = new LinkedHashMap<String, Object>(embedded(input).data());
         var task = new LinkedHashMap<String, Object>(map(data.get("task")));
         task.put("stage", TaskPrompts.EXECUTE);
         data.put("task", task);
+        return new Input(data, input.sources(), input.overridden());
+    }
+
+    /**
+     * The data of a Prompt embedded in another: {@code embedded} is true, so that the answers of the human show only
+     * in the outermost Prompt (Answered Blockers and Dialogue Decisions in the Task Prompts).
+     */
+    private static Input embedded(Input input) {
+        var data = new LinkedHashMap<String, Object>(input.data());
+        data.put("embedded", true);
         return new Input(data, input.sources(), input.overridden());
     }
 

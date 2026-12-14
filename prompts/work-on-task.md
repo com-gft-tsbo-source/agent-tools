@@ -16,6 +16,7 @@ You work on one Task of the Group "{{ .group.title }}".
 
 {{ . }}
 {{- end }}
+{{- template "_partials/human-answers" . }}
 {{- with .inputs }}
 
 ## Inputs
