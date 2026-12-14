@@ -114,7 +114,8 @@ final class Planning {
         }
         var fields = new LinkedHashMap<String, Object>();
         fields.put("group", groupKey);
-        var defaults = Entry.TASK.equals(type) ? Entry.map(group.fm().get("defaults")) : Map.<String, Object>of();
+        // A Loop takes its Group's defaults as a Task does (A Loop and its Group's defaults); a Set takes none.
+        var defaults = Entry.SET.equals(type) ? Map.<String, Object>of() : Entry.map(group.fm().get("defaults"));
         for (var key : allowed) {
             Object value = body.containsKey(key) ? body.get(key) : defaults.get(key);
             if (value != null) {
@@ -156,8 +157,8 @@ final class Planning {
     }
 
     /**
-     * The Preflight block of a new Task or Loop: the Task's own fields over a copy of
-     * its Group's block; {@code omit} records {@code none} over both. A Command or Update Task refuses a block of its
+     * The Preflight block of a new Task or Loop: its own fields over a copy of its Group's block, which a Loop's
+     * Instance Tasks inherit; {@code omit} records {@code none} over both. A Command or Update Task refuses a block of its
      * own (exit 5) and takes none from its Group; {@code none} comes only from {@code omit}.
      */
     private static void preflightOnCreate(String type, Map<String, Object> body, Map<String, Object> defaults,
@@ -177,7 +178,7 @@ final class Planning {
             fields.put(Preflight.FIELD, Preflight.NONE);
         } else if (noPrompt) {
             fields.remove(Preflight.FIELD);
-        } else if (Entry.TASK.equals(type)) {
+        } else {
             fields.put(Preflight.FIELD, Preflight.merged(defaults.get(Preflight.FIELD), own));
         }
     }
