@@ -12,8 +12,12 @@ import com.gft.tsbo.agenttools.common.usecase.LoadContract;
 
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,6 +30,9 @@ import java.util.ServiceLoader;
  * executable is found among the {@link ToolModule}s on the class path.
  */
 public final class Launcher {
+
+    /** Names the file in which the launcher script hands the arguments over; {@code argv} then holds the executable only. */
+    public static final String ARGS_FILE = "AGENT_TOOLS_ARGS_FILE";
 
     private Launcher() {
     }
@@ -40,8 +47,38 @@ public final class Launcher {
                     "The launcher must pass the executable name as the first argument.").toTree()));
             System.exit(1);
         }
+        var arguments = Arrays.asList(args).subList(1, args.length);
+        var file = services.environment().variable(ARGS_FILE).filter(name -> !name.isEmpty());
+        if (file.isPresent()) {
+            try {
+                arguments = handedOver(Path.of(file.get()));
+            } catch (IOException | InvalidPathException e) {
+                stderr.println(services.json().write(Problem.internal("The arguments cannot be read from "
+                        + ARGS_FILE + " (" + file.get() + "): " + e).toTree()));
+                System.exit(1);
+            }
+        }
         var modules = ServiceLoader.load(ToolModule.class).stream().map(ServiceLoader.Provider::get).toList();
-        System.exit(launch(args[0], Arrays.asList(args).subList(1, args.length), modules, services));
+        System.exit(launch(args[0], arguments, modules, services));
+    }
+
+    /**
+     * The arguments the launcher script wrote into {@code file} as UTF-8, each ended by a NUL, so that no
+     * platform charset decodes them (TICKET-0154). Bytes that are not UTF-8 become U+FFFD, which
+     * {@link #launch} refuses.
+     */
+    static List<String> handedOver(Path file) throws IOException {
+        var text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        var arguments = new ArrayList<String>();
+        int start = 0;
+        for (int end = text.indexOf('\0'); end >= 0; end = text.indexOf('\0', start)) {
+            arguments.add(text.substring(start, end));
+            start = end + 1;
+        }
+        if (start < text.length()) {
+            arguments.add(text.substring(start));
+        }
+        return arguments;
     }
 
     /** Runs {@code executable} with the Tool that declares it; a broken contract is an internal error. */
