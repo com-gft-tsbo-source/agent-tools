@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.doc;
 
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -76,7 +77,7 @@ class ReviewCliTest {
 
     private String text(String handle) {
         try {
-            return Files.readString(ws.resolve((String) ok("at-doc", "show", handle).get("path")));
+            return History.description(Files.readString(ws.resolve((String) ok("at-doc", "show", handle).get("path"))));
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
@@ -113,7 +114,7 @@ class ReviewCliTest {
             assertEquals(List.of(Map.of("id", T13_ID, "rel", "reviews", "handle", T13, "revision", 1L)),
                     fm.get("refs"));
             assertEquals("approved", fm.get("verdict"));
-            var text = Files.readString(ws.resolve((String) result.get("path")));
+            var text = History.description(Files.readString(ws.resolve((String) result.get("path"))));
             assertTrue(text.endsWith(APPROVED), text);
             assertEquals(List.of(), lint("at-review", "REVIEW-0001"));
             assertEquals(List.of("show " + T13), FakeTaskModule.calls());
@@ -133,7 +134,7 @@ class ReviewCliTest {
         void requestingChangesLeavesTheSkeletonEmpty() throws IOException {
             var result = ok("at-review", "create", "--task", T13, "--verdict", "changes-requested");
 
-            var text = Files.readString(ws.resolve((String) result.get("path")));
+            var text = History.description(Files.readString(ws.resolve((String) result.get("path"))));
             assertTrue(text.endsWith(EMPTY), text);
         }
 
@@ -144,7 +145,7 @@ class ReviewCliTest {
                     "# {{.title}}\n\nLooks good.\n");
             var result = ok("at-review", "create", "--task", T13, "--verdict", "approved");
 
-            var text = Files.readString(ws.resolve((String) result.get("path")));
+            var text = History.description(Files.readString(ws.resolve((String) result.get("path"))));
             assertTrue(text.endsWith("---\n# Review of T-0013\n\nLooks good.\n"), text);
         }
 
@@ -202,7 +203,7 @@ class ReviewCliTest {
             report("changes-requested");
 
             assertEquals("Report: Review of T-0013 {{.verdict}}\n",
-                    ok("at-review", "show", "REVIEW-0001").get("body"));
+                    History.description(String.valueOf(ok("at-review", "show", "REVIEW-0001").get("body"))));
         }
 
         @Test

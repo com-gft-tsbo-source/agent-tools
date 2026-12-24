@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,8 +9,8 @@ import java.util.Map;
 /**
  * The {@code ## Sources} section of a Research Note, generated from its {@code sources} field on every write
  * (Sources after create): one line per source in the field's order, {@code N. <title>, <url>, `<path>`, accessed
- * <date>}. The section runs from its heading to the next {@code ##} heading or the end; a missing one is appended.
- * The citations in the body are never touched.
+ * <date>}. The section runs from its heading to the next {@code ##} heading or the end; a missing one is appended, before
+ * the {@code ## History}, which stays last. The citations in the body are never touched.
  */
 public final class SourcesSection {
 
@@ -29,8 +30,11 @@ public final class SourcesSection {
         int heading = lines.indexOf(HEADING);
         var section = section(frontmatter.get("sources"));
         if (heading < 0) {
-            var out = text.stripTrailing();
-            return (out.isEmpty() ? "" : out + "\n\n") + String.join("\n", section) + "\n";
+            // Before the History, which stays the last section (A History for at-doc's Documents).
+            int at = lines.indexOf(History.HEADING);
+            var out = String.join("\n", at < 0 ? lines : lines.subList(0, at)).stripTrailing();
+            var history = at < 0 ? "" : "\n" + String.join("\n", lines.subList(at, lines.size())).stripTrailing() + "\n";
+            return (out.isEmpty() ? "" : out + "\n\n") + String.join("\n", section) + "\n" + history;
         }
         int end = heading + 1;
         while (end < lines.size() && !lines.get(end).startsWith("## ")) {

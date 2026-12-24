@@ -1,5 +1,8 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore.HistoryLine;
+import com.gft.tsbo.agenttools.doc.domain.Operations;
+import java.time.Clock;
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
@@ -46,17 +49,23 @@ public final class Drafts {
     private final Path documents;
     private final BodySkeletons skeletons;
     private final String author;
+    private final String run;
+    private final Clock clock;
 
     /**
      * @param documents the store's root, {@code <ws>/docs}; a type's Documents go to {@code <documents>/<type>/}
      * @param skeletons the body skeletons a new Document starts from
      * @param author    who {@code create} records as the author
+     * @param run       the Run that writes, named in the History line, or {@code null}
      */
-    public Drafts(DocumentStore store, Path documents, BodySkeletons skeletons, String author) {
+    public Drafts(DocumentStore store, Path documents, BodySkeletons skeletons, String author, String run,
+            Clock clock) {
         this.store = store;
         this.documents = documents;
         this.skeletons = skeletons;
         this.author = author;
+        this.run = run;
+        this.clock = clock;
     }
 
     /**
@@ -113,7 +122,8 @@ public final class Drafts {
         DocumentStore.Stored created;
         try {
             created = store.create(new NewDocument(type.name(), draft.title(), "draft", author, null, refs, fields,
-                    skeletons.render(skeletonName(type.name(), fields), draft.title()),
+                    Writes.created(skeletons.render(skeletonName(type.name(), fields), draft.title()), clock, author,
+                            run, Operations.CREATE, "created"),
                     documents.resolve(type.name())));
         } catch (ToolException e) {
             if (!(e.problem().extensions().get("violations") instanceof List<?> violations)) {
@@ -193,7 +203,7 @@ public final class Drafts {
                 fm.put("evidence", evidence);
             }
             return new Document(fm, document.body());
-        });
+        }, new HistoryLine(author, run, Operations.REANCHOR, "reanchored"));
         var result = new LinkedHashMap<String, Object>();
         result.put("handle", handle);
         result.put("path", updated.entry().path());

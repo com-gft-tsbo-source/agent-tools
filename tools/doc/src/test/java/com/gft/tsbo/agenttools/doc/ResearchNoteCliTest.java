@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.doc;
 
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -130,7 +131,7 @@ class ResearchNoteCliTest {
         void startsFromTheBodySkeleton() throws IOException {
             create();
 
-            var body = String.valueOf(ok("show", "NOTE-0001").jsonObject().get("body"));
+            var body = History.description(String.valueOf(ok("show", "NOTE-0001").jsonObject().get("body")));
             assertTrue(body.startsWith("# Lookahead of the parser\n\n## Question\n"), body);
             assertTrue(body.contains("\n## Findings\n"), body);
             assertTrue(body.contains("(confidence: observed)"), body);
@@ -225,13 +226,33 @@ class ResearchNoteCliTest {
         }
 
         private String body() {
-            return String.valueOf(ok("show", "NOTE-0001").jsonObject().get("body"));
+            return History.description(String.valueOf(ok("show", "NOTE-0001").jsonObject().get("body")));
         }
 
         private long add(String source, long revision) throws IOException {
             Files.writeString(ws.resolve("source.json"), source);
             return (long) ok("item", "add", "NOTE-0001", "sources", "--body", "@source.json", "--revision",
                     String.valueOf(revision)).jsonObject().get("number");
+        }
+
+        @Test
+        void theSourcesStayBeforeTheHistory() throws IOException {
+            add(URL, 1);
+
+            var raw = String.valueOf(ok("show", "NOTE-0001").jsonObject().get("body"));
+            assertTrue(raw.indexOf("## Sources\n") < raw.indexOf("## History\n"), raw);
+            assertEquals(2, History.parsed(raw).size(), raw);
+        }
+
+        @Test
+        void aMissingHeadingGoesBeforeTheHistory() throws IOException {
+            var text = Files.readString(path);
+            Files.writeString(path, text.replace("## Sources\n", ""));
+            add(URL, 1);
+
+            var raw = String.valueOf(ok("show", "NOTE-0001").jsonObject().get("body"));
+            assertTrue(raw.contains("\n\n## Sources\n\n1. The spec, https://example.org/spec, accessed 2026-11-26\n\n"
+                    + "## History\n"), raw);
         }
 
         @Test

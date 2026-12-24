@@ -184,7 +184,7 @@ class PreflightPinCliTest {
             var done = preflighted(TASK);
 
             assertEquals("open", done.get("status"));
-            assertEquals(Map.of("revision", 3L, "policy", "v1"), validation(done));
+            assertEquals(Map.of("revision", 3L, "policy", "v2"), validation(done));
             assertEquals(Map.of("input " + ticket, 3L, "input " + analysis, 1L), pins(done));
             assertEquals(List.of(ticket, analysis), matches(done));
             assertEquals(List.of("glob"), via(done, analysis));
@@ -201,7 +201,7 @@ class PreflightPinCliTest {
             var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, \"inputs\": "
                     + "[{\"id\": \"" + analysis + "\", \"min-status\": \"draft\"}]}");
 
-            assertEquals(Map.of("revision", 3L, "policy", "v1"), validation(done));
+            assertEquals(Map.of("revision", 3L, "policy", "v2"), validation(done));
             assertEquals(Map.of("input " + analysis, 1L), pins(done));
             assertEquals(List.of("id"), via(done, analysis));
             assertEquals(List.of(), matches(done));
@@ -500,6 +500,106 @@ class PreflightPinCliTest {
         }
     }
 
+    /**
+     * A change of an input Document by one of the Task's own Runs (A Run on at-doc writes, A History for at-doc's
+     * Documents): read from its History under the policy {@code v2}, by its content revision under {@code v1}.
+     */
+    @Nested
+    class OwnDocumentRuns {
+
+        /** T-0001 through its Preflight, then started by RUN-0001. */
+        private void started() {
+            var done = preflighted(TASK);
+            task("start", "T-0001", "--revision", revision(done), "--run", "RUN-0001");
+        }
+
+        /** Revises the analysis by hand, then through {@code at-doc revise} with {@code run}. */
+        private void revise(String... run) throws IOException {
+            var shown = ok(doc, "at-doc", "show", analysis);
+            Files.writeString(fileOf(shown), Files.readString(fileOf(shown)).replace("\n## History\n",
+                    "\nMore findings.\n\n## History\n"));
+            var args = new ArrayList<>(List.of("revise", analysis, "--revision", docRevision(analysis)));
+            args.addAll(List.of(run));
+            ok(doc, "at-doc", args.toArray(String[]::new));
+        }
+
+        private String restart() {
+            task("release", "T-0001", "--outcome", "aborted");
+            var run = cli.run("at-task", "start", "T-0001", "--revision", revision(task("show", "T-0001")));
+            return run.exit() == 0 ? "started" : String.valueOf(run.problem().get("stale"));
+        }
+
+        @Test
+        void aChangeByTheTasksRunDoesNotMakeItsPinStaleAndFinishMovesThePin() throws IOException {
+            started();
+            revise("--run", "RUN-0001");
+            revise("--run", "RUN-0001");
+
+            assertEquals("started", restart());
+            assertEquals(Map.of("input " + ticket, 3L, "input " + analysis, 3L), pins(task("finish", "T-0001")));
+        }
+
+        @Test
+        void aMixedChangeMakesItStale() throws IOException {
+            started();
+            revise("--run", "RUN-0001");
+            revise("--run", "RUN-0009");
+
+            assertEquals("[" + analysis + " r1→r3]", restart());
+        }
+
+        @Test
+        void finishKeepsThePinOverAMixedChange() throws IOException {
+            started();
+            revise("--run", "RUN-0001");
+            revise("--run", "RUN-0009");
+
+            assertEquals(Map.of("input " + ticket, 3L, "input " + analysis, 1L), pins(task("finish", "T-0001")));
+        }
+
+        @Test
+        void aChangeWithoutARunMakesItStale() throws IOException {
+            started();
+            revise();
+
+            assertEquals("[" + analysis + " r1→r2]", restart());
+        }
+
+        @Test
+        void aRevisionWithoutAHistoryLineMakesItStale() throws IOException {
+            started();
+            revise("--run", "RUN-0001");
+            var file = fileOf(ok(doc, "at-doc", "show", analysis));
+            var text = Files.readString(file);
+            // A write before the Document had a History: r3 without its line.
+            Files.writeString(file, text.replace("revision: 2\n", "revision: 3\n")
+                    .replace("content-revision: 2\n", "content-revision: 3\n"));
+
+            assertEquals("[" + analysis + " r1→r3]", restart());
+        }
+
+        @Test
+        void aLifecycleChangeByAnotherRunIsNone() throws IOException {
+            started();
+            revise("--run", "RUN-0001");
+            ok(doc, "at-doc", "submit", analysis, "--revision", "2", "--run", "RUN-0009");
+
+            assertEquals("started", restart());
+        }
+
+        @Test
+        void aV1RecordStillComparesTheContentRevision() throws IOException {
+            started();
+            var file = ws.resolve("tasks").resolve(Files.list(ws.resolve("tasks"))
+                    .filter(p -> p.getFileName().toString().startsWith("T-0001")).findFirst().orElseThrow()
+                    .getFileName());
+            Files.writeString(file, Files.readString(file).replace("  policy: v2\n", "  policy: v1\n"));
+            revise("--run", "RUN-0001");
+
+            assertEquals("[" + analysis + " r1→r2]", restart());
+        }
+    }
+
     /** Where the Pin is kept: one ref per target, its selections in {@code via} (Reference-native Preflight Pins). */
     @Nested
     class InRefs {
@@ -595,8 +695,8 @@ class PreflightPinCliTest {
             var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}}");
             var file = fileOf(done);
             var text = Files.readString(file);
-            assertTrue(text.contains("preflight-validation:\n  revision: 3\n  policy: v1\n"), text);
-            Files.writeString(file, text.replace("preflight-validation:\n  revision: 3\n  policy: v1\n",
+            assertTrue(text.contains("preflight-validation:\n  revision: 3\n  policy: v2\n"), text);
+            Files.writeString(file, text.replace("preflight-validation:\n  revision: 3\n  policy: v2\n",
                     "preflight-pin:\n  revision: 3\n  refs: {}\n  matches: []\n"));
 
             var next = refused(5, "next");
@@ -647,7 +747,7 @@ class PreflightPinCliTest {
 
             var done = task("finish", "T-0001");
 
-            assertEquals(Map.of("revision", 3L, "policy", "v1", "run", "RUN-0001"), validation(done));
+            assertEquals(Map.of("revision", 3L, "policy", "v2", "run", "RUN-0001"), validation(done));
         }
 
         @Test

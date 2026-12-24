@@ -192,7 +192,7 @@ What a Task promises: a named file, a Document deriving from it, or an extended 
 _Avoid_: deliverable, artifact, write scope
 
 **History**:
-The append-only log at the end of a Task, Map or ticket, one line grammar for every store, written and parsed by the Tool: `<instant> [r<rev>] <author> [run <Run>] [[<from> → <to>]] <operation> <content|lifecycle> [{<field>, …}] — <message>`. A write that raises the revision records it, `r7`; a transition carries its status change, `[from → to]`; the class follows from the operation: `content` where it changes a precondition or decides a ticket's outcome, `lifecycle` for a mere status change. A log entry raises no revision and records none; an old line without a class counts as `content`.
+The append-only log at the end of a Task, Map, ticket or Document of `docs/`, one line grammar for every store, written and parsed by the Tool: `<instant> [r<rev>] <author> [run <Run>] [[<from> → <to>]] <operation> <content|lifecycle> [{<field>, …}] — <message>`. A write that raises the revision records it, `r7`; a transition carries its status change, `[from → to]`; the class follows from the operation: `content` where it changes a precondition or decides a ticket's outcome, `lifecycle` for a mere status change; a Document's line is `content` when its write changes more than Tool fields. A log entry raises no revision and records none; an old line without a class counts as `content`.
 _Avoid_: changelog, audit log
 
 **Blocker**:
@@ -295,7 +295,7 @@ The Stage before Execute that checks whether a Task is described well enough for
 _Avoid_: refinement, pre-review, review
 
 **Preflight Pin**:
-The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked, written at that Run's end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input` and `detailed-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote.
+The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked, written at that Run's end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input` and `detailed-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote; under the comparison rules `v2` a Document's change likewise, while a revision without a History line of its own counts.
 _Avoid_: preflight snapshot, precondition hash
 
 **Preflight Validation Record**:

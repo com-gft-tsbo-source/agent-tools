@@ -42,7 +42,7 @@
       "description": "Tool field, the Preflight Validation Record, written by the finish of a Preflight Run together with the Pins of the Pin Context preflight on the Task's refs.",
       "properties": {
         "revision": {"type": "integer", "description": "The Task's revision the Preflight checked."},
-        "policy": {"type": "string", "enum": ["v1"], "description": "The comparison rules of the Pins: v1 compares an at-doc target's content revision, an at-roadmap target's revision and content History lines written by none of the Task's own Runs."},
+        "policy": {"type": "string", "enum": ["v1", "v2"], "description": "The comparison rules of the Pins: v1 compares an at-doc target's content revision, an at-roadmap target's revision and content History lines written by none of the Task's own Runs; v2 compares an at-doc target as an at-roadmap one, a revision since the Pin without a History line of its own counting as a change."},
         "run": {"type": "string", "description": "The Preflight Run, where finish had one."}
       },
       "required": ["revision", "policy"],
