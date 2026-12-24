@@ -13,6 +13,13 @@ info:
     other Tools' and refused by every Executable here. Every call refreshes the index from the files that changed.
     Operations marked x-agent are Agent Commands; only at-doc has them. Documents are named by Handle (SPEC-0007)
     or Document ID.
+    Every write appends one line to the ## History section, the last of the Document's body:
+    '- <instant> r<revision> <author> [run <Run>] [[<from> → <to>]] <operation> <content|lifecycle> — <message>'.
+    Its class is content when the write changes more than Tool fields (it raises content-revision), else
+    lifecycle; a new Document's first line is content. at-doc's writes take --run, which the line names;
+    at-spec's and at-review's write their lines without one. A Document written before it had a History
+    gets its first line on its next write. The History is the Tool's: a hand edit of it is no change the
+    Tool reads.
 tags:
   - name: at-doc
     description: Read and write the Documents of a Transformation.
@@ -85,6 +92,8 @@ paths:
         (above the target's revision, on a Stub Owner's ref, on a ref other than reviews to a Task) or a break of
         the type's schema is rejected (exit 5) and nothing is written; at-doc schema <type> shows the fields.
         A Pin whose target moved since is reported in stale-pins and does not stop the write.
+      parameters:
+        - $ref: '#/components/parameters/Run'
       requestBody:
         required: true
         content:
@@ -259,6 +268,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
       responses:
         '200': {$ref: '#/components/responses/Reanchored'}
         default: {$ref: '#/components/responses/Problem'}
@@ -277,6 +287,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
       responses:
         '200': {$ref: '#/components/responses/Revised'}
         default: {$ref: '#/components/responses/Problem'}
@@ -298,6 +309,7 @@ paths:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Field'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
       requestBody:
         required: true
         content:
@@ -324,6 +336,7 @@ paths:
           description: The item's position in the list, counted from 1.
           schema: {type: integer}
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
       requestBody:
         required: true
         content:
@@ -344,6 +357,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
       responses:
         '200': {$ref: '#/components/responses/Transitioned'}
         default: {$ref: '#/components/responses/Problem'}
@@ -360,6 +374,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
       responses:
         '200': {$ref: '#/components/responses/Approved'}
         default: {$ref: '#/components/responses/Problem'}
@@ -373,6 +388,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
       responses:
         '200': {$ref: '#/components/responses/Transitioned'}
         default: {$ref: '#/components/responses/Problem'}
@@ -382,8 +398,8 @@ paths:
       tags: [at-doc]
       summary: Start a new draft that supersedes a draft, reviewed or approved Document.
       description: |
-        The new draft gets a new Handle and copies title, refs, evidence, the type's own fields and the body, plus
-        a supersedes ref; its author is the caller. The refs keep their Pins as they are and get no new ones. The
+        The new draft gets a new Handle and copies title, refs, evidence, the type's own fields and the body
+        without its History, plus a supersedes ref; its author is the caller, its History starts anew. The refs keep their Pins as they are and get no new ones. The
         old Document stays as it is, frozen, and becomes
         superseded only when the new one is approved. One open successor at a time: a second one is refused
         (exit 5, naming it). Evidence Anchors are copied with their hashes, so a stale one rejects the
@@ -391,6 +407,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Document'
         - $ref: '#/components/parameters/Revision'
+        - $ref: '#/components/parameters/Run'
       responses:
         '200': {$ref: '#/components/responses/Superseding'}
         default: {$ref: '#/components/responses/Problem'}
@@ -412,6 +429,7 @@ paths:
         revision or <Handle>@<n> is kept, since nobody read the target at import time.
       parameters:
         - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/Run'
       responses:
         '200': {$ref: '#/components/responses/Imported'}
         default: {$ref: '#/components/responses/Problem'}
@@ -799,6 +817,11 @@ components:
       required: true
       description: The revision you last read; a newer one is a conflict (exit 4).
       schema: {type: integer}
+    Run:
+      name: run
+      in: query
+      description: The Run writing, e.g. RUN-0001; named in the History line only, unchecked.
+      schema: {type: string}
     Type:
       name: type
       in: query

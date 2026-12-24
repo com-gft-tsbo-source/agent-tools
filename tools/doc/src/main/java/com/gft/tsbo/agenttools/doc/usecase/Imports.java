@@ -1,5 +1,7 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
+import com.gft.tsbo.agenttools.doc.domain.Operations;
+import java.time.Clock;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
@@ -50,19 +52,27 @@ public final class Imports {
     private final DocumentCodec codec;
     private final Path workingDirectory;
     private final Path documents;
+    private final String author;
+    private final String run;
+    private final Clock clock;
 
     /**
      * @param workingDirectory what the source is resolved against
      * @param documents        the store's root, {@code <ws>/docs}; a type's Documents go to
      *                         {@code <documents>/<type>/}
+     * @param author           who the History line names
+     * @param run              the Run that imports, named in the History line, or {@code null}
      */
     public Imports(DocumentStore store, TextFiles files, DocumentCodec codec, Path workingDirectory,
-            Path documents) {
+            Path documents, String author, String run, Clock clock) {
         this.store = store;
         this.files = files;
         this.codec = codec;
         this.workingDirectory = workingDirectory;
         this.documents = documents;
+        this.author = author;
+        this.run = run;
+        this.clock = clock;
     }
 
     /** A file of the source as read, and what it becomes. */
@@ -144,7 +154,8 @@ public final class Imports {
             });
             var document = new NewDocument(s.type.name(), text(s, "title", fields), text(s, "status", fields),
                     text(s, "author", fields), text(s, "run", fields), refs, fields,
-                    RelativeLinks.relocate(s.body, s.path.getParent(), target(s).getParent(), moved),
+                    Writes.created(RelativeLinks.relocate(s.body, s.path.getParent(), target(s).getParent(), moved),
+                            clock, author, run, Operations.IMPORT, "imported from " + s.name),
                     documents.resolve(s.type.name()), created(s.frontmatter.get("created")));
             batch.add(s);
             creations.add(new Creation(document, s.handle));

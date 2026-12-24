@@ -13,6 +13,7 @@ import com.gft.tsbo.agenttools.common.domain.document.DocumentIssue;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentType;
 import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions;
 import com.gft.tsbo.agenttools.common.domain.document.LinkDefinitions.Link;
 import com.gft.tsbo.agenttools.common.domain.document.Pins;
@@ -70,6 +71,17 @@ public final class DocumentStore {
                 List<Map<String, Object>> refs, Map<String, Object> fields, String body, Path directory) {
             this(type, title, status, author, run, refs, fields, body, directory, null);
         }
+    }
+
+    /**
+     * The History line an {@link #update} appends (A History for at-doc's Documents): the store adds the instant,
+     * the revision it writes, the status change and the class, {@code content} when the write changes content (as
+     * {@code content-revision} counts it), else {@code lifecycle}.
+     *
+     * @param operation the operation's name, one or more words
+     * @param run       the Run that writes, or {@code null}
+     */
+    public record HistoryLine(String author, String run, String operation, String text) {
     }
 
     /** One Document of {@link #createAll}, under a Handle the caller chose. */
@@ -658,10 +670,22 @@ public final class DocumentStore {
      * @throws ToolException conflict (exit 4) on a stale revision, rejected (exit 5) on broken rules
      */
     public Stored update(String idOrHandle, long expectedRevision, UnaryOperator<Document> change) {
-        return locked(() -> updateLocked(idOrHandle, expectedRevision, change));
+        return update(idOrHandle, expectedRevision, change, null);
     }
 
-    private Stored updateLocked(String idOrHandle, long expectedRevision, UnaryOperator<Document> change) {
+    /**
+     * Changes a Document in place and appends {@code line} to its History; {@code revision} must match the stored
+     * one.
+     *
+     * @param line {@code null} for none
+     * @throws ToolException conflict (exit 4) on a stale revision, rejected (exit 5) on broken rules
+     */
+    public Stored update(String idOrHandle, long expectedRevision, UnaryOperator<Document> change, HistoryLine line) {
+        return locked(() -> updateLocked(idOrHandle, expectedRevision, change, line));
+    }
+
+    private Stored updateLocked(String idOrHandle, long expectedRevision, UnaryOperator<Document> change,
+            HistoryLine line) {
         var stored = read(idOrHandle);
         Revisions.require(stored.entry().handle(), stored.revision(), expectedRevision);
         refuseToolRefEdits(stored);
@@ -670,16 +694,26 @@ public final class DocumentStore {
         fm.put("id", stored.entry().id().toString());
         fm.put("handle", stored.entry().handle().toString());
         fm.put("revision", stored.revision() + 1);
-        fm.put("updated", Timestamps.format(clock.instant()));
+        String now = Timestamps.format(clock.instant());
+        fm.put("updated", now);
+        boolean content = (line != null || hasContentRevision(fm))
+                && (handEdit(stored).map(HandEdit::edited).orElse(true) || changesContent(stored.document(), changed));
         if (hasContentRevision(fm)) {
-            boolean content = handEdit(stored).map(HandEdit::edited).orElse(true)
-                    || changesContent(stored.document(), changed);
             fm = withContentRevision(fm, content ? stored.revision() + 1
                     : Objects.requireNonNullElse(number(stored.document().frontmatter().get(Pins.CONTENT_REVISION)),
                             stored.revision()));
         }
+        String body = changed.body();
+        if (line != null) {
+            var before = stored.document().frontmatter().get("status");
+            var after = fm.get("status");
+            body = History.append(body, now, stored.revision() + 1, line.author(), line.run(),
+                    before == null ? null : String.valueOf(before), after == null ? null : String.valueOf(after),
+                    new History.Operation(line.operation(), content ? History.Kind.CONTENT : History.Kind.LIFECYCLE),
+                    List.of(), line.text());
+        }
         var path = workspace.root().resolve(stored.entry().path());
-        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, changed.body()),
+        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, body),
                 writtenRefs(stored));
     }
 

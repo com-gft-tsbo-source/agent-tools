@@ -1,12 +1,15 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.Timestamps;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex;
 import com.gft.tsbo.agenttools.common.domain.document.DocumentIndex.Entry;
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.document.Scope;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -24,6 +27,17 @@ import java.util.stream.Collectors;
 final class Writes {
 
     private Writes() {
+    }
+
+    /**
+     * The body of a new Document with the first line of its History (A History for at-doc's Documents): revision 1,
+     * a {@code content} line.
+     *
+     * @param run the Run that writes, or {@code null}
+     */
+    static String created(String body, Clock clock, String author, String run, History.Operation operation,
+            String text) {
+        return History.append(body, Timestamps.format(clock.instant()), 1L, author, run, operation, text);
     }
 
     /** The messages joined by {@code separator}, each without its closing period, so that a sentence can follow. */

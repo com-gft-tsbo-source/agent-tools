@@ -1,5 +1,8 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.document.History;
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore.HistoryLine;
+import com.gft.tsbo.agenttools.doc.domain.Operations;
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.Timestamps;
@@ -38,17 +41,20 @@ public final class Lifecycle {
     private final Checks checks;
     private final Path documents;
     private final String author;
+    private final String run;
     private final Clock clock;
 
     /**
      * @param documents the store's root, {@code <ws>/docs}; a successor goes to {@code <documents>/<type>/}
      * @param author    who the transitions and a successor record
+     * @param run       the Run that writes, named in the History lines, or {@code null}
      */
-    public Lifecycle(DocumentStore store, Checks checks, Path documents, String author, Clock clock) {
+    public Lifecycle(DocumentStore store, Checks checks, Path documents, String author, String run, Clock clock) {
         this.store = store;
         this.checks = checks;
         this.documents = documents;
         this.author = author;
+        this.run = run;
         this.clock = clock;
     }
 
@@ -66,7 +72,8 @@ public final class Lifecycle {
         if (store.handEdit(stored).filter(edit -> !edit.edited()).isPresent()) {
             return view(stored, "changed", false);
         }
-        return view(store.update(handle(stored), revision, document -> document), "changed", true);
+        return view(store.update(handle(stored), revision, document -> document,
+                line(Operations.REVISE, "revised")), "changed", true);
     }
 
     /**
@@ -79,7 +86,8 @@ public final class Lifecycle {
         Writes.requireStatus(stored, "submit", "draft");
         Revisions.require(stored.entry().handle(), stored.revision(), revision);
         requireClean(stored, "submitted");
-        return view(store.update(handle(stored), revision, transition("review", "submitted", revision + 1)));
+        return view(store.update(handle(stored), revision, transition("review", "submitted", revision + 1),
+                line(Operations.SUBMIT, "submitted")));
     }
 
     /**
@@ -99,7 +107,8 @@ public final class Lifecycle {
             Writes.refuseToolFieldEdits(store, flip.predecessor(), ", which " + handle(stored) + " supersedes,");
         }
         requireClean(stored, "approved");
-        var approved = store.update(handle(stored), revision, transition("approved", "approved", revision + 1));
+        var approved = store.update(handle(stored), revision, transition("approved", "approved", revision + 1),
+                line(Operations.APPROVE, "approved"));
         var superseded = new ArrayList<String>();
         for (var flip : flips) {
             var predecessor = flip.predecessor();
@@ -111,7 +120,7 @@ public final class Lifecycle {
                 fm.put("status", "superseded");
                 fm.put("superseded", record);
                 return new Document(fm, document.body());
-            });
+            }, line(Operations.SUPERSEDED, "superseded by " + handle(stored)));
             superseded.add(handle(predecessor));
         }
         return view(approved, "superseded", superseded);
@@ -126,7 +135,8 @@ public final class Lifecycle {
         var stored = Writes.writable(store, scope, idOrHandle, "rework");
         Writes.requireStatus(stored, "rework", "review");
         Revisions.require(stored.entry().handle(), stored.revision(), revision);
-        return view(store.update(handle(stored), revision, transition("draft", "reworked", revision + 1)));
+        return view(store.update(handle(stored), revision, transition("draft", "reworked", revision + 1),
+                line(Operations.REWORK, "reworked")));
     }
 
     /**
@@ -175,7 +185,9 @@ public final class Lifecycle {
         Stored created;
         try {
             created = store.createKeepingPins(new NewDocument(type, String.valueOf(fm.get("title")), "draft", author,
-                    null, refs, fields, stored.document().body(), documents.resolve(type)));
+                    null, refs, fields, Writes.created(History.description(stored.document().body()), clock, author, run,
+                            Operations.SUPERSEDE, "created as the successor of " + handle(stored)),
+                    documents.resolve(type)));
         } catch (ToolException e) {
             if (!(e.problem().extensions().get("violations") instanceof List<?> violations)) {
                 throw e;
@@ -221,6 +233,11 @@ public final class Lifecycle {
             throw new ToolException(Problem.rejected(handle(stored) + " cannot be " + done + "; lint reports: "
                     + Writes.joined(errors, "; ") + ". Nothing was written.").with("issues", errors));
         }
+    }
+
+    /** The History line of a write by this Run. */
+    private HistoryLine line(String operation, String text) {
+        return new HistoryLine(author, run, operation, text);
     }
 
     private UnaryOperator<Document> transition(String status, String field, long revision) {

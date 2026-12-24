@@ -1,5 +1,7 @@
 package com.gft.tsbo.agenttools.doc.usecase;
 
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore.HistoryLine;
+import com.gft.tsbo.agenttools.doc.domain.Operations;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.contract.Schema;
@@ -21,9 +23,14 @@ import java.util.Map;
 public final class Items {
 
     private final DocumentStore store;
+    private final String author;
+    private final String run;
 
-    public Items(DocumentStore store) {
+    /** @param run the Run that writes, named in the History line, or {@code null} */
+    public Items(DocumentStore store, String author, String run) {
         this.store = store;
+        this.author = author;
+        this.run = run;
     }
 
     /**
@@ -37,7 +44,7 @@ public final class Items {
         var stored = writable(scope, idOrHandle, field, revision, "item add");
         var items = items(stored, field);
         items.add(item);
-        return write(stored, field, revision, items, items.size());
+        return write(stored, field, revision, items, items.size(), Operations.ITEM_ADD);
     }
 
     /**
@@ -55,7 +62,7 @@ public final class Items {
                     + ". Nothing was written."));
         }
         items.set((int) number - 1, item);
-        return write(stored, field, revision, items, number);
+        return write(stored, field, revision, items, number, Operations.ITEM_REPLACE);
     }
 
     private Stored writable(Scope scope, String idOrHandle, String field, long revision, String command) {
@@ -85,14 +92,15 @@ public final class Items {
                 ? new ArrayList<>(given) : new ArrayList<>();
     }
 
-    private Map<String, Object> write(Stored stored, String field, long revision, List<Object> items, long number) {
+    private Map<String, Object> write(Stored stored, String field, long revision, List<Object> items, long number,
+            String operation) {
         Stored written;
         try {
             written = store.update(handle(stored), revision, document -> {
                 var fm = new LinkedHashMap<>(document.frontmatter());
                 fm.put(field, items);
                 return new Document(fm, document.body());
-            });
+            }, new HistoryLine(author, run, operation, field + " item " + number));
         } catch (ToolException e) {
             if (!(e.problem().extensions().get("violations") instanceof List<?> violations)) {
                 throw e;

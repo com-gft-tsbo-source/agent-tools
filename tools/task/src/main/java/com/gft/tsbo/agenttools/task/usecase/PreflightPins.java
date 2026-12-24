@@ -25,7 +25,8 @@ import java.util.Set;
  * Materialized References {@code input}, the Detail tickets naming the Task on {@code detailed-by} (A Detail ticket
  * naming a Task as a precondition) and the tickets the Task {@code awaits} on their {@code awaits} refs, all read
  * through the shared ref resolution; plain files and other types a glob matches are ignored. A ticket's change written
- * by one of the Task's own Runs is none (A Task's own writes and its Preflight Pin).
+ * by one of the Task's own Runs is none (A Task's own writes and its Preflight Pin), and under the policy {@code v2} a
+ * Document's too (A Run on at-doc writes, A History for at-doc's Documents).
  */
 final class PreflightPins {
 
@@ -35,8 +36,12 @@ final class PreflightPins {
     static final String DETAILED_BY = "detailed-by";
     /** The Pin Context of the Preflight. */
     static final String CONTEXT = "preflight";
-    /** The comparison rules the Pins were written for. */
-    static final String POLICY = "v1";
+    /**
+     * The comparison rules the Pins are written for: {@code v2} reads a Document's History as a ticket's (A History for
+     * at-doc's Documents); a {@code v1} record keeps comparing a Document by its content revision.
+     */
+    static final String POLICY = "v2";
+    static final String V1 = "v1";
     /** The selections in {@code via}, in this order. */
     private static final String VIA_ID = "id";
     private static final String VIA_GLOB = "glob";
@@ -119,21 +124,23 @@ final class PreflightPins {
             return Optional.empty();
         }
         var refs = Entry.maps(t.fm().get("refs"));
-        var tickets = new LinkedHashSet<String>();
+        boolean v1 = V1.equals(policy(t));
+        var targets = new LinkedHashSet<String>();
         for (var ref : refs) {
-            if (pinned(ref).isPresent() && AT_ROADMAP.equals(owner(target(ref)))) {
-                tickets.add(target(ref));
+            var owner = owner(target(ref));
+            if (pinned(ref).isPresent() && (AT_ROADMAP.equals(owner) || !v1 && AT_DOC.equals(owner))) {
+                targets.add(target(ref));
             }
         }
-        var resolved = context.tasks().references().resolve(List.copyOf(tickets));
+        var resolved = context.tasks().references().resolve(List.copyOf(targets));
         var own = ownRuns(t);
         var out = new ArrayList<Object>();
         boolean moved = false;
         for (var ref : refs) {
             var pinned = pinned(ref);
-            var r = resolved.get(target(ref));
+            var r = targets.contains(target(ref)) ? resolved.get(target(ref)) : null;
             if (pinned.isPresent() && r != null && r.isFound() && r.revision() != null && r.revision() > pinned.get()
-                    && !changed(target(ref), r, pinned.get(), own)) {
+                    && !changed(target(ref), r, pinned.get(), own, v1)) {
                 var advanced = new LinkedHashMap<String, Object>(ref);
                 advanced.put(Pins.CONTEXTS, withPin(ref, r.revision()));
                 out.add(advanced);
@@ -193,16 +200,22 @@ final class PreflightPins {
         var asked = pinnedRefs.keySet().stream().filter(h -> !vanished.contains(h)).toList();
         var resolved = context.tasks().references().resolve(asked);
         var own = ownRuns(t);
+        boolean v1 = V1.equals(policy(t));
         for (var handle : asked) {
             long pinned = pinnedRefs.get(handle);
             var r = resolved.get(handle);
             if (r == null || !r.isFound()) {
                 changes.add("vanished " + handle);
-            } else if (changed(handle, r, pinned, own)) {
+            } else if (changed(handle, r, pinned, own, v1)) {
                 changes.add(handle + " r" + pinned + "→r" + r.revision());
             }
         }
         return changes;
+    }
+
+    /** The policy of the Task's Preflight Validation Record; a record without one is {@code v1}. */
+    private static String policy(Entry t) {
+        return String.valueOf(Objects.requireNonNullElse(Entry.map(t.fm().get(Preflight.VALIDATION)).get("policy"), V1));
     }
 
     /** The ref's Preflight Pin, empty when it has none. */
@@ -239,11 +252,15 @@ final class PreflightPins {
     }
 
     /**
-     * A Document changed when its content revision passed the pinned revision; a ticket when its revision did and a
-     * {@code content} line of its History was written since (an unmarked one counts) by none of {@code own}, the
-     * Task's own Runs.
+     * A ticket changed when its revision passed the pinned revision and a {@code content} line of its History was
+     * written since (an unmarked one counts) by none of {@code own}, the Task's own Runs. A Document under {@code v2}
+     * likewise, and also when a revision since has no History line of its own, as a write before the Document had a
+     * History; under {@code v1} when its content revision passed the pinned revision.
      */
-    private boolean changed(String handle, Resolution r, long pinned, Set<String> own) {
+    private boolean changed(String handle, Resolution r, long pinned, Set<String> own, boolean v1) {
+        if (!v1 && AT_DOC.equals(owner(handle))) {
+            return documentChanged(handle, r, pinned, own);
+        }
         if (r.contentRevision() != null) {
             return r.contentRevision() > pinned;
         }
@@ -255,6 +272,24 @@ final class PreflightPins {
         }
         return History.since(context.tickets().body(handle), pinned).stream().map(History::parse)
                 .anyMatch(e -> e.isContent() && !own.contains(e.run()));
+    }
+
+    /** A Document's change since the Pin under {@code v2}: read from its History only when its content moved. */
+    private boolean documentChanged(String handle, Resolution r, long pinned, Set<String> own) {
+        if (r.revision() == null || r.revision() <= pinned
+                || r.contentRevision() != null && r.contentRevision() <= pinned) {
+            return false;
+        }
+        var lines = History.since(context.documents().read(handle).body(), pinned).stream().map(History::parse)
+                .toList();
+        var recorded = new LinkedHashSet<Long>();
+        lines.stream().map(History.Entry::revision).filter(Objects::nonNull).forEach(recorded::add);
+        for (long revision = pinned + 1; revision <= r.revision(); revision++) {
+            if (!recorded.contains(revision)) {
+                return true;
+            }
+        }
+        return lines.stream().anyMatch(e -> e.isContent() && !own.contains(e.run()));
     }
 
     /**

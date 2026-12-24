@@ -332,13 +332,14 @@ paths:
         A Task with a Quality check that is due (always true: after every Execute; false: after the first
         successful finish only) goes to open with stage quality-check instead, attempts reset, the History
         message ending '; Quality check due'.
-        A pinned ticket whose changes since its Preflight Pin were all written by the Task's own Runs (the runs in
+        A pinned ticket, and under policy v2 a pinned Document, whose changes since its Preflight Pin were all
+        written by the Task's own Runs (the runs in
         its History) has that Pin moved to its current revision on each of its refs; the rest stay as pinned.
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
         changed it under approve human, otherwise to open for Execute; attempts is reset. Either way it
-        writes the Preflight Pin in the same write: preflight-validation {revision, policy: v1, run} (the
+        writes the Preflight Pin in the same write: preflight-validation {revision, policy: v2, run} (the
         revision it writes, run where the Run has one) and a Pin pins.preflight {revision} with the target's
         revision on refs: on each awaits ref, on an input ref per Document an id input names and per Document or
         ticket the input globs match, its via the kinds of selection (id, glob), and on a detailed-by ref per
@@ -678,7 +679,9 @@ paths:
         or ticket, a new or vanished glob match (the input refs with glob in via against the matches now), a new
         Detail ticket naming the Task, a vanished pinned target, or no Pin (no preflight-validation; a legacy
         preflight-pin is not read); a status change is none, and so is a ticket's content line written by one of
-        the Task's own Runs (a run of its History).
+        the Task's own Runs (a run of its History). Under policy v2 a Document's History is read the same way,
+        a revision since the Pin without a History line of its own counting as a change; under v1 a Document
+        changes with its content-revision.
       parameters:
         - name: claim
           in: query

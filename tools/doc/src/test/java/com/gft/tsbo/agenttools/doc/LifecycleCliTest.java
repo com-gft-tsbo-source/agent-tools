@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.doc;
 
+import com.gft.tsbo.agenttools.common.domain.document.History;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -114,14 +115,14 @@ class LifecycleCliTest {
 
             assertEquals("ADR-0001", result.get("handle"));
             assertEquals("docs/adr/ADR-0001-use-records.md", result.get("path"));
-            var text = Files.readString(file("ADR-0001"));
+            var text = History.description(Files.readString(file("ADR-0001")));
             assertTrue(text.contains("---\n# Use records\n\n"), text);
             assertTrue(text.endsWith("## Considered Options\n\n## Consequences\n"), text);
             assertEquals("agent:coder", fm("ADR-0001").get("author"));
             passesLintAndValidate("ADR-0001");
 
             ok("at-spec", "create", "--type", "spec", "--title", "Parser");
-            assertTrue(Files.readString(file("SPEC-0001")).endsWith("---\n# Parser\n\n## Purpose\n\n## Scope\n\n"
+            assertTrue(History.description(Files.readString(file("SPEC-0001"))).endsWith("---\n# Parser\n\n## Purpose\n\n## Scope\n\n"
                     + "## Interface\n\n## Behaviour\n\n## Acceptance criteria\n"));
             passesLintAndValidate("SPEC-0001");
         }
