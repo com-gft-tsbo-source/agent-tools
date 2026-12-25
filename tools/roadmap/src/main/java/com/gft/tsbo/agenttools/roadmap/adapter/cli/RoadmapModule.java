@@ -76,11 +76,11 @@ public final class RoadmapModule implements ToolModule {
             return new Documents(store, context.clock(), RoadmapScope.HIDDEN).find(RoadmapScope.SCOPE, filters(r),
                     r.page(), rows);
         }));
-        h.put("ticket.create", (r, context) -> Result.ok(tickets(context).create(newTicket(r), run(r))));
+        h.put("ticket.create", (r, context) -> Result.ok(tickets(context).create(newTicket(r), run(r, context))));
         h.put("import-batch", (r, context) -> Result.ok(imports(context).importBatch(
                 Boolean.TRUE.equals(r.bodyObject().get("dry-run")), documents(r))));
         h.put("ticket.update", (r, context) -> Result.ok(tickets(context).update(r.string("ticket").orElseThrow(),
-                r.revision(), r.bodyObject(), run(r))));
+                r.revision(), r.bodyObject(), run(r, context))));
         h.put("ticket.show", found((context, r) -> tickets(context).show(documents(context),
                 r.string("ticket").orElseThrow())));
         h.put("reindex", (r, context) -> Result.ok(documents(context).reindex()));
@@ -96,7 +96,7 @@ public final class RoadmapModule implements ToolModule {
                     : Result.ok(frontier.body());
         });
         h.put("next", (r, context) -> {
-            var frontier = claims(context).next(oneMap(r), r.flag("claim"), run(r));
+            var frontier = claims(context).next(oneMap(r), r.flag("claim"), r.string("run").orElse(null));
             if (frontier.stop() != null) {
                 return Result.stopped(frontier.stop(), frontier.data());
             }
@@ -104,15 +104,16 @@ public final class RoadmapModule implements ToolModule {
             return Result.ok(frontier.withSkipped(found.body()), found.objects(), found.listing());
         });
         h.put("claim", (r, context) -> Result.ok(claims(context).claim(r.string("ticket").orElseThrow(),
-                r.revision(), run(r))));
-        h.put("ticket.resolve", (r, context) -> Result.ok(resolve(claims(context), r)));
+                r.revision(), run(r, context))));
+        h.put("ticket.resolve", (r, context) -> Result.ok(resolve(claims(context), r, run(r, context))));
         h.put("log", (r, context) -> Result.ok(claims(context).log(r.string("document").orElseThrow(),
-                r.string("message").orElse(null), run(r))));
-        h.put("release", (r, context) -> Result.ok(claims(context).release(r.string("ticket").orElseThrow(), run(r),
+                r.string("message").orElse(null), run(r, context))));
+        h.put("release", (r, context) -> Result.ok(claims(context).release(r.string("ticket").orElseThrow(),
+                r.string("run").orElse(null),
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
         h.put("recover", (r, context) -> Result.ok(claims(context).recover()));
         h.put("rule-out", (r, context) -> Result.ok(scoping(context).ruleOut(r.string("ticket").orElseThrow(),
-                r.revision(), r.string("reason").orElse(null), run(r))));
+                r.revision(), r.string("reason").orElse(null), run(r, context))));
         h.put("ticket.withdraw", (r, context) -> Result.ok(scoping(context).withdraw(r.string("ticket")
                 .orElseThrow(), r.revision(), r.string("reason").orElse(null))));
         h.put("reach", (r, context) -> Result.ok(scoping(context).reach(r.string("map").orElseThrow(), r.revision(),
@@ -248,16 +249,16 @@ public final class RoadmapModule implements ToolModule {
         return maps.isEmpty() ? null : maps.get(0);
     }
 
-    private static String run(OperationRequest r) {
-        return r.string("run").orElse(null);
+    private static String run(OperationRequest r, InvocationContext context) {
+        return context.run(r).orElse(null);
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> resolve(Claims claims, OperationRequest r) {
+    private static Map<String, Object> resolve(Claims claims, OperationRequest r, String run) {
         var body = r.bodyObject();
         var refs = body.get("ref") instanceof List<?> list ? (List<String>) list : List.<String>of();
         return claims.resolve(r.string("ticket").orElseThrow(), r.revision(), (String) body.get("resolution"),
-                (String) body.get("gist"), refs, run(r));
+                (String) body.get("gist"), refs, run);
     }
 
     private static Maps.NewMap newMap(OperationRequest r) {

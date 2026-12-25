@@ -222,6 +222,10 @@ paths:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
         - $ref: '#/components/parameters/Run'
+        - name: lease-minutes
+          in: query
+          description: How long the Lease lasts, the time limit of the Run plus a margin; default task.lease-minutes.
+          schema: {type: integer, minimum: 1}
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -388,7 +392,7 @@ paths:
         resume, cancel and redo take it out.
       parameters:
         - $ref: '#/components/parameters/Task'
-        - $ref: '#/components/parameters/Run'
+        - $ref: '#/components/parameters/OwnRun'
         - name: questions
           in: query
           required: true
@@ -973,6 +977,11 @@ components:
       name: run
       in: query
       description: The Run executing the Task, recorded in the Task and its History.
+      schema: {type: string}
+    OwnRun:
+      name: run
+      in: query
+      description: The Run executing the Task, recorded in its History; default common.run, which the prompt-runner sets for its Agent.
       schema: {type: string}
     Limit:
       name: limit

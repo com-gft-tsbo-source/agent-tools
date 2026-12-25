@@ -84,14 +84,14 @@ public final class DocModule implements ToolModule {
         h.put("lint", reported((checks, r) -> checks.lint(Scope.DOC, r.strings("documents"))));
         h.put("validate", reported((checks, r) -> checks.validate(r.strings("documents"))));
         h.put("schema", checked((checks, r) -> checks.schema(r.strings("types"), r.string("kind").orElse(null))));
-        h.put("create", (r, context) -> Result.ok(drafts(context, run(r)).create(Scope.DOC, newDraft(r))));
-        h.put("reanchor", (r, context) -> Result.ok(drafts(context, run(r)).reanchor(Scope.DOC, document(r),
+        h.put("create", (r, context) -> Result.ok(drafts(context, run(r, context)).create(Scope.DOC, newDraft(r))));
+        h.put("reanchor", (r, context) -> Result.ok(drafts(context, run(r, context)).reanchor(Scope.DOC, document(r),
                 r.revision())));
-        h.put("import", (r, context) -> Result.ok(imports(context, run(r)).importFrom(Scope.DOC, source(r))));
+        h.put("import", (r, context) -> Result.ok(imports(context, run(r, context)).importFrom(Scope.DOC, source(r))));
         lifecycle(h, "", Scope.DOC);
-        h.put("item.add", (r, c) -> Result.ok(new Items(store(c), c.author(), run(r)).add(Scope.DOC, document(r),
+        h.put("item.add", (r, c) -> Result.ok(new Items(store(c), c.author(), run(r, c)).add(Scope.DOC, document(r),
                 r.string("field").orElseThrow(), r.revision(), r.body())));
-        h.put("item.replace", (r, c) -> Result.ok(new Items(store(c), c.author(), run(r)).replace(Scope.DOC, document(r),
+        h.put("item.replace", (r, c) -> Result.ok(new Items(store(c), c.author(), run(r, c)).replace(Scope.DOC, document(r),
                 r.string("field").orElseThrow(), ((Number) r.parameter("number").orElseThrow()).longValue(),
                 r.revision(), r.body())));
         h.put("spec.list", found((docs, r) -> docs.find(Scope.SPEC, filters(r), r.page(), ROWS)));
@@ -116,18 +116,18 @@ public final class DocModule implements ToolModule {
 
     /** {@code revise}, {@code submit}, {@code approve}, {@code rework}, {@code supersede} within {@code scope}. */
     private void lifecycle(Map<String, OperationHandler> h, String prefix, Scope scope) {
-        h.put(prefix + "revise", (r, c) -> Result.ok(lifecycle(c, run(r)).revise(scope, document(r), r.revision())));
-        h.put(prefix + "submit", (r, c) -> Result.ok(lifecycle(c, run(r)).submit(scope, document(r), r.revision())));
-        h.put(prefix + "approve", (r, c) -> Result.ok(lifecycle(c, run(r)).approve(scope, document(r),
+        h.put(prefix + "revise", (r, c) -> Result.ok(lifecycle(c, run(r, c)).revise(scope, document(r), r.revision())));
+        h.put(prefix + "submit", (r, c) -> Result.ok(lifecycle(c, run(r, c)).submit(scope, document(r), r.revision())));
+        h.put(prefix + "approve", (r, c) -> Result.ok(lifecycle(c, run(r, c)).approve(scope, document(r),
                 r.revision())));
-        h.put(prefix + "rework", (r, c) -> Result.ok(lifecycle(c, run(r)).rework(scope, document(r), r.revision())));
-        h.put(prefix + "supersede", (r, c) -> Result.ok(lifecycle(c, run(r)).supersede(scope, document(r),
+        h.put(prefix + "rework", (r, c) -> Result.ok(lifecycle(c, run(r, c)).rework(scope, document(r), r.revision())));
+        h.put(prefix + "supersede", (r, c) -> Result.ok(lifecycle(c, run(r, c)).supersede(scope, document(r),
                 r.revision())));
     }
 
     /** The Run an at-doc write names in its History line; at-spec and at-review take none. */
-    private static String run(OperationRequest r) {
-        return r.string("run").orElse(null);
+    private static String run(OperationRequest r, InvocationContext context) {
+        return context.run(r).orElse(null);
     }
 
     private Lifecycle lifecycle(InvocationContext context, String run) {

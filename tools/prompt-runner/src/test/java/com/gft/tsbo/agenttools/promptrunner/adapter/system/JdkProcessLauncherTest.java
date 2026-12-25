@@ -1,10 +1,15 @@
 package com.gft.tsbo.agenttools.promptrunner.adapter.system;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
+import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult.End;
+import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -29,8 +34,37 @@ class JdkProcessLauncherTest {
         }
     }
 
+    /** Starts a child that would outlive it, names it on stdout and hangs, its stdin unread. */
+    public static final class Parent {
+        public static void main(String[] args) throws Exception {
+            var child = new ProcessBuilder(java(Hang.class)).inheritIO().start();
+            System.out.println(child.pid());
+            System.out.flush();
+            Thread.sleep(60_000);
+        }
+    }
+
+    public static final class Hang {
+        public static void main(String[] args) throws InterruptedException {
+            Thread.sleep(60_000);
+        }
+    }
+
+    private static final Duration MINUTE = Duration.ofMinutes(1);
+
     @TempDir
     Path dir;
+
+    private static JdkProcessLauncher launcher() {
+        return new JdkProcessLauncher(Interruption.none());
+    }
+
+    private static void assertKilledWithItsChild(End end, ProcessResult result) {
+        assertEquals(end, result.end());
+        assertTrue(result.duration().toSeconds() < 30, result.duration().toString());
+        long child = Long.parseLong(result.stdout().strip());
+        assertFalse(ProcessHandle.of(child).filter(ProcessHandle::isAlive).isPresent(), "the child is killed too");
+    }
 
     private static List<String> java(Class<?> main) {
         return List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp",
@@ -42,7 +76,7 @@ class JdkProcessLauncherTest {
         // Larger than the pipes, so that writing and reading must go on side by side.
         String prompt = "漢字 → ✓\n".repeat(20_000);
 
-        var result = new JdkProcessLauncher().run(java(Echo.class), dir, Map.of("AT_TEST", "set"), prompt);
+        var result = launcher().run(java(Echo.class), dir, Map.of("AT_TEST", "set"), prompt, MINUTE);
 
         assertEquals(3, result.exitCode());
         assertEquals(prompt, result.stdout());
@@ -52,16 +86,45 @@ class JdkProcessLauncherTest {
 
     @Test
     void aProcessThatNeverReadsItsStdinEndsWithItsOwnExitCode() {
-        var result = new JdkProcessLauncher().run(java(Deaf.class), dir, Map.of(), "x".repeat(1_000_000));
+        var result = launcher().run(java(Deaf.class), dir, Map.of(), "x".repeat(1_000_000), MINUTE);
 
         assertEquals(4, result.exitCode());
     }
 
     @Test
     void aCommandThatCannotStartIsExit127() {
-        var result = new JdkProcessLauncher().run(List.of("no-such-ai-cli"), dir, Map.of(), "");
+        var result = launcher().run(List.of("no-such-ai-cli"), dir, Map.of(), "", MINUTE);
 
         assertEquals(127, result.exitCode());
         assertTrue(result.stderr().startsWith("Cannot start 'no-such-ai-cli'"), result.stderr());
+    }
+
+    @Test
+    void atTheTimeoutTheProcessAndItsChildrenAreKilledAndTheirOutputIsKept() {
+        // More stdin than the pipe holds: writing it must not hold up the timeout.
+        var result = launcher().run(java(Parent.class), dir, Map.of(), "x".repeat(1_000_000), Duration.ofSeconds(4));
+
+        assertKilledWithItsChild(End.TIMED_OUT, result);
+    }
+
+    @Test
+    void anInterruptionKillsTheProcessAndItsChildren() throws Exception {
+        var interruption = new ShutdownInterruption();
+        var signal = new Thread(() -> {
+            try {
+                Thread.sleep(4_000);
+            } catch (InterruptedException e) {
+                return;
+            }
+            interruption.request();
+        });
+        signal.start();
+
+        var result = new JdkProcessLauncher(interruption).run(java(Parent.class), dir, Map.of(), "", MINUTE);
+        signal.join();
+
+        assertKilledWithItsChild(End.INTERRUPTED, result);
+        var next = new JdkProcessLauncher(interruption).run(java(Echo.class), dir, Map.of(), "", MINUTE);
+        assertEquals(End.INTERRUPTED, next.end(), "nothing starts any more");
     }
 }

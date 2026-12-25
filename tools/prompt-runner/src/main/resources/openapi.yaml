@@ -6,7 +6,7 @@ info:
   description: |
     Owns the Run records, Documents of the type run: runs/RUN-NNNN-<slug>.md, written once when a Run has
     ended, with the rendered Prompt in the body and the raw output of the AI CLI beside it in runs/RUN-NNNN/
-    (stdout.txt, stderr.txt). No command runs an Agent yet.
+    (stdout.txt, stderr.txt).
 
     The section prompt-runner of the configuration: adapter (claude or stub; default claude), timeout (the
     wall-clock limit of a Run, a number of seconds or like 30s, 10m, 1h; default 30m) and adapters.<name> with
@@ -15,8 +15,44 @@ info:
     edit-files).
 tags:
   - name: at-prompt-runner
-    description: The prompt runner; keeps the Run records.
+    description: The prompt runner; runs Agents and keeps the Run records.
 paths:
+  /runs:
+    post:
+      operationId: run
+      tags: [at-prompt-runner]
+      summary: Run an Agent on a Task, one Run in its current Stage.
+      description: |
+        Renders the Prompt of the Task's current Stage (Preflight, Execute or Quality check), starts the Task for a
+        new Run and gives the Prompt to the configured AI CLI, with the Workspace root as working directory and the
+        access level of the Stage's role. When its preconditions changed since its Preflight, the Run is a new
+        Preflight. The Task must be ready, as for at-task start; an open Blocker on another Task or another running
+        Task does not hold it up. A Command Task is refused (exit 5).
+
+        The Agent finds in its environment AGENT_TOOLS_COMMON_RUN (its Run, the default of --run),
+        AGENT_TOOLS_COMMON_AUTHOR (agent:<role>), AGENT_TOOLS_WORKSPACE and the launchers first on the PATH.
+
+        The outcome is what the Agent did: finished, blocked (blocker add) or consult; failed when the output checks
+        of its finish failed; aborted when somebody else ended the Run. How the AI CLI ended after that is only a
+        warning. A Task still running when the AI CLI has ended is released: failed, costing an attempt, after the
+        timeout (reason timeout), an error or an end without any of these commands; aborted when the AI CLI could not
+        be started, the API refused the call or the runner was interrupted (Ctrl-C).
+
+        The variable run-timeout in the vars of the Task or its Group overrides prompt-runner.timeout. The timeout
+        ends the AI CLI and all it started.
+
+        Exit 0 for finished, blocked and consult; 5 for failed and aborted, with the same output; 13 with one
+        'stopped' line holding it when the usage or credit limit ended the Run. When the Task cannot be started, the
+        exit code of at-task start, and no Run is recorded.
+      parameters:
+        - name: task
+          in: query
+          required: true
+          description: Handle or Document ID of the Task.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Problem'}
   /resolutions:
     get:
       operationId: resolve
@@ -55,6 +91,11 @@ components:
         detail: {type: string}
         exit: {type: integer}
   responses:
+    Run:
+      description: '{run, task, stage, outcome, reason, task-status, record, warnings}; reason only for failed and aborted, record the path of the Run record.'
+      content:
+        application/json:
+          schema: {type: object}
     Resolutions:
       description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, id, type, stub} | {ref, missing}]}, one per ref in the order given.'
       content:

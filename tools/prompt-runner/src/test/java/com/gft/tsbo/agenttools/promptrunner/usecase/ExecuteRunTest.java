@@ -26,6 +26,7 @@ import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunRequest;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig.AdapterConfig;
+import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -91,9 +92,10 @@ class ExecuteRunTest {
         var request = RunRequest.of(prompt, ws, AccessLevel.EDIT_FILES, Duration.ofMinutes(1))
                 .withModel(Optional.of("asked"));
         var records = records();
-        return new ExecuteRun(records, new JdkProcessLauncher(), CLOCK, "human:tester").run(records.reserve(),
+        return new ExecuteRun(records, new JdkProcessLauncher(Interruption.none()), CLOCK, "human:tester").run(records.reserve(),
                 subject, adapter, resume.map(request::resuming).orElse(request),
-                result -> RunOutcome.of(status)).record();
+                Optional.of("prompts/work-on-task.md"),
+                result -> new ExecuteRun.Verdict(RunOutcome.of(status), List.of())).record();
     }
 
     private Stored run(String script) throws IOException {
@@ -120,6 +122,7 @@ class ExecuteRunTest {
             expected.put("status", "finished");
             expected.put("task", TASK.id());
             expected.put("stage", "execute");
+            expected.put("template", "prompts/work-on-task.md");
             expected.put("adapter", "stub");
             expected.put("model", "stub-1");
             expected.put("session-id", "s-1");
@@ -228,6 +231,11 @@ class ExecuteRunTest {
                 @Override
                 public boolean create(Path directory) {
                     return taken.create(directory);
+                }
+
+                @Override
+                public void removeEmpty(Path directory) {
+                    taken.removeEmpty(directory);
                 }
             }, new NioTextFiles());
 

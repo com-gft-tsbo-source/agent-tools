@@ -88,7 +88,7 @@ final class Transitions {
                     t = backToPreflight(t, stale);
                 }
                 if (claim) {
-                    start(t.id(), t.revision(), run);
+                    start(t.id(), t.revision(), run, null);
                 }
                 return read.shown(t.id(), stale);
             }
@@ -287,7 +287,8 @@ final class Transitions {
         return entries.stream().map(e -> e.handle().toString()).toList();
     }
 
-    Map<String, Object> start(String ref, long revision, String run) {
+    /** @param leaseMinutes how long the Lease lasts; {@code null} for {@code task.lease-minutes} */
+    Map<String, Object> start(String ref, long revision, String run, Long leaseMinutes) {
         recovery.releaseExpired();
         var t = context.task(ref);
         Revisions.require(t.handle(), t.revision(), revision);
@@ -330,7 +331,8 @@ final class Transitions {
                 fm.put("enriched", enriched);
             }
             // The claim writes in-progress; edited settles it into the Stage the Task's status is the entry of.
-            TaskListContext.LEASE.claim(fm, run, now, Duration.ofMinutes(context.settings().leaseMinutes()));
+            TaskListContext.LEASE.claim(fm, run, now, Duration.ofMinutes(
+                    leaseMinutes != null ? leaseMinutes : context.settings().leaseMinutes()));
         });
     }
 

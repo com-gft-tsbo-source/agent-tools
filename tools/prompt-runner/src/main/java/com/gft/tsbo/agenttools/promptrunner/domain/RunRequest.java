@@ -45,6 +45,11 @@ public record RunRequest(String prompt, Path workingDirectory, List<Path> additi
                 maxTurns, maxBudgetUsd, timeout, environment);
     }
 
+    public RunRequest withEnvironment(Map<String, String> variables) {
+        return new RunRequest(prompt, workingDirectory, additionalDirectories, model, accessLevel, resumeSessionId,
+                maxTurns, maxBudgetUsd, timeout, variables);
+    }
+
     public RunRequest resuming(String sessionId) {
         return new RunRequest(prompt, workingDirectory, additionalDirectories, model, accessLevel,
                 Optional.of(sessionId), maxTurns, maxBudgetUsd, timeout, environment);

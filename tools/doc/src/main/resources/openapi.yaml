@@ -820,7 +820,7 @@ components:
     Run:
       name: run
       in: query
-      description: The Run writing, e.g. RUN-0001; named in the History line only, unchecked.
+      description: The Run writing, e.g. RUN-0001; named in the History line only, unchecked; default common.run, which the prompt-runner sets for its Agent.
       schema: {type: string}
     Type:
       name: type

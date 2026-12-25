@@ -1,0 +1,75 @@
+package com.gft.tsbo.agenttools.promptrunner.adapter.system;
+
+import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+
+/** {@link Interruption} on a shutdown hook of the JVM, which Ctrl-C and SIGTERM start. */
+public final class ShutdownInterruption implements Interruption {
+
+    /** How long the hook waits for the work to end, so that a stuck release does not keep the JVM alive. */
+    private static final Duration LIMIT = Duration.ofSeconds(60);
+
+    private final List<Runnable> actions = new ArrayList<>();
+    private boolean requested;
+
+    @Override
+    public <T> T guard(Supplier<T> work) {
+        var done = new CountDownLatch(1);
+        var hook = new Thread(() -> {
+            request();
+            await(done);
+        }, "interruption");
+        Runtime.getRuntime().addShutdownHook(hook);
+        try {
+            return work.get();
+        } finally {
+            done.countDown();
+            try {
+                Runtime.getRuntime().removeShutdownHook(hook);
+            } catch (IllegalStateException shuttingDown) {
+                // the hook is running or has run
+            }
+        }
+    }
+
+    private static void await(CountDownLatch done) {
+        try {
+            done.await(LIMIT.toSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** What the hook does; the tests call it in place of a signal. */
+    void request() {
+        List<Runnable> run;
+        synchronized (this) {
+            requested = true;
+            run = List.copyOf(actions);
+            actions.clear();
+        }
+        run.forEach(Runnable::run);
+    }
+
+    @Override
+    public synchronized boolean requested() {
+        return requested;
+    }
+
+    @Override
+    public void onRequest(Runnable action) {
+        synchronized (this) {
+            if (!requested) {
+                actions.add(action);
+                return;
+            }
+        }
+        action.run();
+    }
+}

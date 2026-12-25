@@ -11,4 +11,7 @@ public interface RunDirectories {
 
     /** Creates the directory atomically, its parents before it; {@code false} when it exists already. */
     boolean create(Path directory);
+
+    /** Removes the directory if it is empty; one that holds something stays. */
+    void removeEmpty(Path directory);
 }

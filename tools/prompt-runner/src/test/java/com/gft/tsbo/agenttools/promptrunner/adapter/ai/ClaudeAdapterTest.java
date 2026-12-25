@@ -100,6 +100,7 @@ class ClaudeAdapterTest {
 
             assertTrue(parse(1, output, "").error().orElseThrow().startsWith("Exit code 1: "));
             assertFalse(parse(0, output, "").succeeded(), "is_error alone is a failure");
+            assertEquals(Optional.of(404), parse(1, output, "").apiErrorStatus());
         }
 
         @Test
@@ -130,7 +131,7 @@ class ClaudeAdapterTest {
 
             assertEquals(new RunResult("done", Optional.of("s-1"), Optional.of("main"),
                     Optional.of(new TokenUsage(1, 2, 3, 4)), Optional.of(new BigDecimal("0.25")), Optional.empty(),
-                    result.process()), result);
+                    Optional.empty(), result.process()), result);
         }
 
         @Test

@@ -66,6 +66,23 @@ class TicketCliTest extends RoadmapFixture {
         }
 
         @Test
+        void takesTheRunOfTheEnvironmentUnlessGivenOne() throws IOException {
+            cli.environment().set("AGENT_TOOLS_COMMON_RUN", "RUN-0009");
+            var t = ticket(map, "research", "Lexer");
+            ok("ticket", "update", t, "--revision", "1", "--question", "Which?", "--run", "RUN-0007");
+            ok("claim", t, "--revision", "2");
+
+            assertEquals("RUN-0009", frontmatter(t).get("run"));
+            var text = Files.readString(file(t));
+            assertTrue(text.contains("r1 agent:meta run RUN-0009 ticket create content"), text);
+            assertTrue(text.contains("r2 agent:meta run RUN-0007 ticket update content"), text);
+
+            ok("release", t, "--outcome", "aborted");
+            ok("next", "--claim");
+            assertFalse(frontmatter(t).containsKey("run"), "next --claim starts a Run of its own");
+        }
+
+        @Test
         void keepsAPinGivenOnARef() {
             OtherOwnersModule.document(SPEC, SPEC_ID, "spec", "draft", 2);
 

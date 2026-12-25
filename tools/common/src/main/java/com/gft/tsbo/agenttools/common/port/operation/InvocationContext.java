@@ -49,6 +49,21 @@ public interface InvocationContext {
         return author().startsWith("agent:");
     }
 
+    /** The key naming the Run a command belongs to; the prompt-runner sets it in the Agent's environment. */
+    String RUN = "run";
+
+    /**
+     * The Run a write is made in: the operation's {@code --run}, else {@code common.run} (The Run in the Agent's
+     * environment). Empty for an operation that declares no {@code --run}. Not for a command that starts or releases
+     * a Run, which takes only what it is given.
+     */
+    default Optional<String> run(OperationRequest request) {
+        if (request.operation().parameters().stream().noneMatch(p -> p.name().equals(RUN))) {
+            return Optional.empty();
+        }
+        return request.string(RUN).or(() -> config().getString(Config.COMMON, RUN).filter(r -> !r.isBlank()));
+    }
+
     /**
      * The whole of stdin as text, read on the first call. Only for a parameter whose value is {@code -}; never read
      * implicitly.

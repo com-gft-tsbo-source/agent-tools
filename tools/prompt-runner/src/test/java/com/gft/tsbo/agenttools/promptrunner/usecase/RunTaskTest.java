@@ -1,0 +1,277 @@
+package com.gft.tsbo.agenttools.promptrunner.usecase;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
+import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
+import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.document.History;
+import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
+import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
+import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
+import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
+import com.gft.tsbo.agenttools.promptrunner.adapter.ai.ClaudeAdapter;
+import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
+import com.gft.tsbo.agenttools.promptrunner.domain.AccessLevel;
+import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
+import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult.End;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunTarget;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig.AdapterConfig;
+import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
+import com.gft.tsbo.agenttools.promptrunner.port.Prompts.Prompt;
+import com.gft.tsbo.agenttools.promptrunner.port.Tasks;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The order of the steps and what each end does to the Task, over a fake Task List and a fake process. */
+class RunTaskTest {
+
+    private static final String OK = "{\"is_error\": false, \"result\": \"done\"}";
+
+    @TempDir
+    Path ws;
+
+    private final List<String> calls = new ArrayList<>();
+    private Map<String, Object> vars = Map.of();
+    private boolean command;
+    private String history = "";
+    private boolean stale;
+    private RuntimeException startFails;
+    private RuntimeException releaseFails;
+    private RuntimeException renderFails;
+    private ProcessResult process = new ProcessResult(0, OK, "", Duration.ofSeconds(1));
+    private Runnable agent = () -> { };
+    private List<String> argv;
+    private Map<String, String> environment;
+    private String stdin;
+    private Duration timeout;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        Files.createDirectories(ws.resolve(".agent-tools"));
+    }
+
+    private void line(String text) {
+        history += "- 2026-12-25T10:00:00.000000000Z r3 agent:analyst run RUN-0001 " + text + "\n";
+    }
+
+    private final Tasks tasks = new Tasks() {
+        private String status = "open";
+
+        private RunTarget target() {
+            return new RunTarget("T-0001", "T-01M9TAMDF97WVEVWWW9ZBHNQX5", 4, status, Optional.of("execute"),
+                    Optional.of("analyst"), vars, command, History.parsed("## History\n\n" + history));
+        }
+
+        @Override
+        public RunTarget read(String task) {
+            calls.add("read");
+            return target();
+        }
+
+        @Override
+        public RunTarget start(String task, long revision, String run, long leaseMinutes) throws StalePreflight {
+            calls.add("start " + revision + " " + run + " " + leaseMinutes);
+            if (stale) {
+                stale = false;
+                throw new StalePreflight("stale", null);
+            }
+            if (startFails != null) {
+                throw startFails;
+            }
+            status = "in-progress";
+            return target();
+        }
+
+        @Override
+        public void release(String task, String run, String outcome, String reason) {
+            calls.add("release " + run + " " + outcome + ": " + reason);
+            if (releaseFails != null) {
+                throw releaseFails;
+            }
+            status = "open";
+        }
+    };
+
+    private RunTask.Held run() {
+        var workspace = new Workspace(ws);
+        var json = new GsonJsonCodec();
+        var types = new LoadTypes(new NioTextFiles(), json).require(Optional.of(FakeEnvironment.repositoryRoot()),
+                Optional.empty(), Set.of("at-doc", "at-task", "at-prompt-runner", "at-roadmap"));
+        var store = new DocumentStore(workspace, RunRecords.INDEX, List.of(RunRecords.directory(workspace)),
+                RunRecords.POLICY, new NioTextFiles(),
+                new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser()), json, types,
+                Clock.systemUTC(), new SecureRandom(), own -> own);
+        var records = new RunRecords(workspace, store, new NioRunDirectories(), new NioTextFiles());
+        var claude = new AdapterConfig(Optional.empty(), List.of(), Optional.of("opus"),
+                Map.of("analyst", AccessLevel.READ_ONLY));
+        var executor = new ExecuteRun(records, (cmd, dir, env, in, limit) -> {
+            calls.add("launch");
+            argv = cmd;
+            environment = env;
+            stdin = in;
+            timeout = limit;
+            agent.run();
+            return process;
+        }, Clock.systemUTC(), "human:tester");
+        return new RunTask(tasks, task -> {
+            calls.add("render");
+            if (renderFails != null) {
+                throw renderFails;
+            }
+            return new Prompt("Do it", "prompts/work-on-task.md");
+        }, records, executor, new ClaudeAdapter(claude, json), new RunnerConfig("claude", Map.of("claude", claude),
+                Duration.ofMinutes(30)), Interruption.none(), ws, Map.of("PATH", "/tools/bin")).run("T-0001");
+    }
+
+    private void assertNoRun() {
+        assertFalse(Files.exists(ws.resolve("runs/RUN-0001")), "the reserved directory is removed");
+    }
+
+    @Test
+    void rendersBeforeItStartsAndGivesTheAgentItsRunItsAuthorAndItsAccess() {
+        agent = () -> line("[in-progress → done] finish lifecycle — finished");
+
+        var held = run();
+
+        assertEquals(List.of("read", "render", "start 4 RUN-0001 40", "launch", "read", "read"), calls);
+        assertEquals(Map.of("PATH", "/tools/bin", "AGENT_TOOLS_COMMON_RUN", "RUN-0001", "AGENT_TOOLS_COMMON_AUTHOR",
+                "agent:analyst"), environment);
+        assertEquals("Do it", stdin);
+        assertEquals(Duration.ofMinutes(30), timeout);
+        assertTrue(argv.containsAll(List.of("dontAsk", "opus")), argv.toString());
+        assertEquals(Map.of("run", "RUN-0001", "task", "T-0001", "stage", "execute", "outcome", "finished",
+                "task-status", "in-progress", "record", "runs/RUN-0001-t-0001-execute.md", "warnings", List.of()),
+                held.toTree());
+        assertFalse(held.unsuccessful());
+    }
+
+    @Test
+    void theTimeoutOfTheVarsRulesTheRunAndTheLease() {
+        vars = Map.of("run-timeout", "90s");
+
+        run();
+
+        assertEquals(Duration.ofSeconds(90), timeout);
+        assertTrue(calls.contains("start 4 RUN-0001 12"), "rounded up: " + calls);
+    }
+
+    @Test
+    void aWrongTimeoutIsAUsageErrorBeforeAnythingHappens() {
+        vars = Map.of("run-timeout", "soon");
+
+        var e = assertThrows(ToolException.class, this::run);
+
+        assertEquals(2, e.problem().exit().code());
+        assertEquals(List.of("read"), calls);
+        assertNoRun();
+    }
+
+    @Test
+    void aPromptThatDoesNotRenderLeavesTheTaskAlone() {
+        renderFails = ToolException.usage("no variable");
+
+        assertThrows(ToolException.class, this::run);
+
+        assertEquals(List.of("read", "render"), calls);
+        assertNoRun();
+    }
+
+    @Test
+    void aRefusedStartKeepsItsExitCodeAndLeavesNoRun() {
+        startFails = new ToolException(Problem.rejected("not ready"));
+
+        assertEquals(5, assertThrows(ToolException.class, this::run).problem().exit().code());
+        assertFalse(calls.contains("launch"));
+        assertNoRun();
+    }
+
+    @Test
+    void aStalePinIsRenderedAndStartedOnceMore() {
+        stale = true;
+        agent = () -> line("[in-progress → open] finish lifecycle — finished the Preflight");
+
+        run();
+
+        assertEquals(List.of("read", "render", "start 4 RUN-0001 40", "read", "render", "start 4 RUN-0001 40",
+                "launch"), calls.subList(0, 7));
+    }
+
+    @Test
+    void anAgentThatEndedItsRunBeforeTheTimeoutFinished() {
+        agent = () -> line("[in-progress → in-review] finish lifecycle — finished");
+        process = new ProcessResult(143, "", "", Duration.ofMinutes(30), End.TIMED_OUT);
+
+        var held = run();
+
+        assertEquals("finished", held.outcome().status().key());
+        assertEquals(List.of("The Run had already ended when the AI CLI ended badly: timeout"), held.warnings());
+        assertTrue(calls.stream().noneMatch(c -> c.startsWith("release")), calls.toString());
+    }
+
+    @Test
+    void aRunSomebodyElseEndedIsAbortedAndNotReleased() {
+        agent = () -> line("[in-progress → cancelled] cancel lifecycle — cancelled");
+
+        var held = run();
+
+        assertEquals("aborted", held.outcome().status().key());
+        assertTrue(held.unsuccessful());
+        assertTrue(calls.stream().noneMatch(c -> c.startsWith("release")), calls.toString());
+    }
+
+    @Test
+    void aTaskLeftRunningIsReleased() {
+        process = new ProcessResult(143, "", "", Duration.ofMinutes(30), End.TIMED_OUT);
+
+        assertEquals("open", run().taskStatus());
+        assertTrue(calls.contains("release RUN-0001 failed: timeout"), calls.toString());
+    }
+
+    @Test
+    void theRecordIsWrittenEvenWhenTheReleaseFails() {
+        releaseFails = new ToolException(Problem.conflict("runs elsewhere"));
+
+        assertEquals(List.of("The Task was not released: runs elsewhere"), run().warnings());
+        assertTrue(Files.exists(ws.resolve("runs/RUN-0001-t-0001-execute.md")));
+    }
+
+    @Test
+    void aFailureOfTheRunnerItselfReleasesTheTask() {
+        agent = () -> {
+            throw new IllegalStateException("disk full");
+        };
+
+        assertThrows(IllegalStateException.class, this::run);
+
+        assertTrue(calls.contains("release RUN-0001 aborted: the prompt-runner failed: disk full"), calls.toString());
+    }
+
+    @Test
+    void aCommandTaskIsRefused() {
+        command = true;
+
+        assertEquals(5, assertThrows(ToolException.class, this::run).problem().exit().code());
+        assertNoRun();
+    }
+}

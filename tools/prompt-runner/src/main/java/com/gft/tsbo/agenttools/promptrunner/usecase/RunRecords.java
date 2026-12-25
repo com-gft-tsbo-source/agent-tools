@@ -66,11 +66,13 @@ public final class RunRecords {
      *
      * @param requestedModel the model asked for, recorded when the CLI names none
      * @param resumed        the session the Run went on with
+     * @param template       the Prompt Template file the Prompt comes from
+     * @param warnings       what the runner has to say about the Run
      * @param author         who runs the prompt-runner
      */
     public record Entry(RunSubject subject, String prompt, String adapter, Optional<String> requestedModel,
                         Optional<String> resumed, Instant started, Instant ended, RunResult result,
-                        RunOutcome outcome, String author) {
+                        RunOutcome outcome, Optional<String> template, List<String> warnings, String author) {
     }
 
     /** Takes the next free Handle, above every record and every Run directory, one a crashed Run left included. */
@@ -82,6 +84,11 @@ public final class RunRecords {
                 return handle;
             }
         }
+    }
+
+    /** Gives back a Handle whose Run never started; its directory goes unless something was put into it. */
+    public void giveBack(Handle handle) {
+        directories.removeEmpty(runs.resolve(handle.toString()));
     }
 
     /** Writes the raw streams and then the record of the Run {@code handle} was reserved for. */
@@ -111,7 +118,12 @@ public final class RunRecords {
             fields.put("tokens", tokens);
         });
         cost.usd().ifPresent(usd -> fields.put("cost-usd", usd.doubleValue()));
-        cost.warning().ifPresent(warning -> fields.put("warnings", List.of(warning)));
+        entry.template().ifPresent(template -> fields.put("template", template));
+        var warnings = new ArrayList<>(entry.warnings());
+        cost.warning().ifPresent(warnings::add);
+        if (!warnings.isEmpty()) {
+            fields.put("warnings", warnings);
+        }
         return store.create(new NewDocument(TYPE, entry.subject().title(), entry.outcome().status().key(),
                 entry.author(), null, List.of(), fields, entry.prompt(), runs), handle);
     }

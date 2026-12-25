@@ -186,6 +186,19 @@ class ConsultDialogueCliTest {
         }
 
         @Test
+        void aConsultWithoutARunTakesTheOneOfTheEnvironment() {
+            inExecute("--body", "{\"consult\": {\"execute\": {\"level\": \"allowed\"}}}");
+            String[] consult = {"consult", "T-0001", "--questions", "questions.md", "--progress", "progress.md"};
+
+            cli.environment().set("AGENT_TOOLS_COMMON_RUN", "RUN-2");
+            assertEquals(4, cli.run("at-task", consult).exit());
+            cli.environment().set("AGENT_TOOLS_COMMON_RUN", "RUN-1");
+            ok(consult);
+
+            assertEquals("awaiting-human", status());
+        }
+
+        @Test
         void aConsultOutsideARunOrInAnotherRunIsRefused() {
             ok("create", "--title", "Build", "--no-preflight", "--consult.execute.level", "allowed");
             assertEquals(5, consult().exit());

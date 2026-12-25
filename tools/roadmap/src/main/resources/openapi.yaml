@@ -367,7 +367,7 @@ paths:
           in: query
           description: Claim the ticket in the same step.
           schema: {type: boolean}
-        - $ref: '#/components/parameters/Run'
+        - $ref: '#/components/parameters/GivenRun'
       responses:
         '200':
           description: '{handle, path, driver, amended-by, detailed-by, frontmatter, body, skipped}.'
@@ -455,7 +455,7 @@ paths:
         (exit 4).
       parameters:
         - $ref: '#/components/parameters/Ticket'
-        - $ref: '#/components/parameters/Run'
+        - $ref: '#/components/parameters/GivenRun'
         - name: outcome
           in: query
           required: true
@@ -586,12 +586,17 @@ components:
     Run:
       name: run
       in: query
+      description: The Run working the ticket, e.g. RUN-0001; recorded in the ticket and its History; default common.run, which the prompt-runner sets for its Agent.
+      schema: {type: string}
+    GivenRun:
+      name: run
+      in: query
       description: The Run working the ticket, e.g. RUN-0001; recorded in the ticket and its History.
       schema: {type: string}
     WritingRun:
       name: run
       in: query
-      description: The Run writing the ticket, e.g. RUN-0001; named in its History line only, it claims nothing.
+      description: The Run writing the ticket, e.g. RUN-0001; named in its History line only, it claims nothing; default common.run, which the prompt-runner sets for its Agent.
       schema: {type: string}
     Map:
       name: map
