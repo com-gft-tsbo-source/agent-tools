@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Run record: one recorded execution, written once in <ws>/runs/ and never edited; the body keeps the rendered Prompt the Agent saw. The raw output lies beside it in runs/<Handle>/ (stdout.txt, stderr.txt). Exactly one of task and ticket is set.",
+  "description": "Run record: one recorded execution, written once in <ws>/runs/ and never edited; the body keeps the rendered Prompt the Agent saw, and is empty for a Command Task. The raw output lies beside it in runs/<Handle>/ (stdout.txt, stderr.txt). Exactly one of task and ticket is set.",
   "x-prefix": "RUN",
   "x-owner": "at-prompt-runner",
   "properties": {
@@ -16,12 +16,12 @@
       "description": "The Task's Stage the Run worked in; none for a ticket."
     },
     "ticket": {"type": "string", "description": "Document ID of the ticket the Run worked on, in place of task."},
-    "adapter": {"type": "string", "description": "The adapter that ran the AI CLI, e.g. claude."},
+    "adapter": {"type": "string", "description": "The adapter that ran the AI CLI, e.g. claude; exec for the command of a Command Task."},
     "model": {"type": "string", "description": "The model the AI CLI says it used, else the one asked for."},
     "session-id": {"type": "string", "description": "The AI CLI's session, to resume it."},
     "started": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
     "ended": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
-    "duration-ms": {"type": "integer", "description": "How long the AI CLI ran, measured by the runner."},
+    "duration-ms": {"type": "integer", "description": "How long the AI CLI or the command ran, measured by the runner."},
     "tokens": {
       "type": "object",
       "description": "The tokens used, as the AI CLI reports them; absent when it reports none.",

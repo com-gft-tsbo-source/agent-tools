@@ -20,6 +20,12 @@ public interface Tasks {
     /** Releases the Task from {@code run}, {@code aborted} or {@code failed}. */
     void release(String task, String run, String outcome, String reason);
 
+    /** Adds a line to the Task's History. */
+    void log(String task, String message);
+
+    /** Ends the Run of a Command Task; its outputs are checked, and a failed check ends the Run as failed. */
+    void finish(String task, String summary);
+
     /** The Preflight Pin was stale; the Task waits for its Preflight now. */
     final class StalePreflight extends Exception {
 

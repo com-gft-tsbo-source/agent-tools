@@ -67,12 +67,14 @@ public final class RunRecords {
      * @param requestedModel the model asked for, recorded when the CLI names none
      * @param resumed        the session the Run went on with
      * @param template       the Prompt Template file the Prompt comes from
+     * @param command        the command of a Command Task, which has no Prompt
      * @param warnings       what the runner has to say about the Run
      * @param author         who runs the prompt-runner
      */
     public record Entry(RunSubject subject, String prompt, String adapter, Optional<String> requestedModel,
                         Optional<String> resumed, Instant started, Instant ended, RunResult result,
-                        RunOutcome outcome, Optional<String> template, List<String> warnings, String author) {
+                        RunOutcome outcome, Optional<String> template, Optional<String> command,
+                        List<String> warnings, String author) {
     }
 
     /** Takes the next free Handle, above every record and every Run directory, one a crashed Run left included. */
@@ -108,6 +110,7 @@ public final class RunRecords {
         fields.put("started", Timestamps.format(entry.started()));
         fields.put("ended", Timestamps.format(entry.ended()));
         fields.put("duration-ms", process.duration().toMillis());
+        entry.command().ifPresent(command -> fields.put("command", command));
         fields.put("exit-code", (long) process.exitCode());
         result.tokens().ifPresent(t -> {
             var tokens = new LinkedHashMap<String, Object>();

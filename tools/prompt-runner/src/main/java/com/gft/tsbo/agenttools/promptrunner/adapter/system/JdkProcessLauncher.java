@@ -44,7 +44,7 @@ public final class JdkProcessLauncher implements ProcessLauncher {
             process = builder.start();
         } catch (IOException e) {
             return new ProcessResult(ProcessResult.NOT_STARTED, "", "Cannot start '" + command.get(0) + "': "
-                    + e.getMessage(), since(start));
+                    + e.getMessage(), since(start), End.NOT_STARTED);
         }
         // The process may print before it has read all of stdin, or never read it, so all three streams are served
         // beside the waiting.

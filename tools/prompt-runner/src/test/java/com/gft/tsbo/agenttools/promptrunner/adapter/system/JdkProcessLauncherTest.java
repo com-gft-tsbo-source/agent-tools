@@ -96,6 +96,7 @@ class JdkProcessLauncherTest {
         var result = launcher().run(List.of("no-such-ai-cli"), dir, Map.of(), "", MINUTE);
 
         assertEquals(127, result.exitCode());
+        assertEquals(End.NOT_STARTED, result.end());
         assertTrue(result.stderr().startsWith("Cannot start 'no-such-ai-cli'"), result.stderr());
     }
 

@@ -21,8 +21,9 @@ import java.util.function.Supplier;
  * <ol>
  *   <li>{@code vars}: Workspace config → Transformation Brief → Group {@code vars} → Task {@code vars}; each value
  *       sees the lower layers and the values above it in its own layer;</li>
- *   <li>{@code display}, {@code review}, {@code template}, {@code labels}, {@code inputs}, {@code outputs}, and of
- *       {@code consult} only the {@code when} sentences;</li>
+ *   <li>{@code display}, {@code review}, {@code template}, {@code labels}, {@code inputs}, {@code outputs}, the
+ *       {@code command} of a Command Task (The command of a Task as a template), and of {@code consult} only the
+ *       {@code when} sentences;</li>
  *   <li>the body (without its History), which also sees {@code task.display} and {@code inputs.*}.</li>
  * </ol>
  * Structural fields ({@code title}, {@code group}, {@code role}, {@code status}, …) are never rendered.
@@ -30,7 +31,7 @@ import java.util.function.Supplier;
 public final class RenderTask {
 
     public static final List<String> RENDERED = List.of("display", "review", "template", "labels", "inputs",
-            "outputs");
+            "outputs", "command");
     public static final List<String> REVIEWS = List.of("none", "agent", "human", "agent+human");
 
     /** A field failed to render, or rendered to an invalid value; a usage error (exit 2) wherever it escapes. */
@@ -43,8 +44,8 @@ public final class RenderTask {
     }
 
     /**
-     * @param fields  the rendered {@link #RENDERED} fields that are set, and {@code consult} with its {@code when}
-     *                rendered
+     * @param fields  the rendered {@link #RENDERED} fields that are set, the {@code command} of a callable Task as
+     *                it is, and {@code consult} with its {@code when} rendered
      * @param sources where each top-level {@code vars} key came from, e.g. {@code group orders}
      */
     public record Rendered(Map<String, Object> fields, String description, Map<String, Object> vars,
@@ -96,7 +97,9 @@ public final class RenderTask {
         var fields = new LinkedHashMap<String, Object>();
         for (var field : RENDERED) {
             if (task.containsKey(field)) {
-                fields.put(field, render ? renderTree(task.get(field), data, delims, where + " " + field)
+                // A callable Task's command is rendered in the scope of the Set that runs it, which may have more vars.
+                boolean own = !field.equals("command") || !Boolean.TRUE.equals(task.get("callable"));
+                fields.put(field, render && own ? renderTree(task.get(field), data, delims, where + " " + field)
                         : task.get(field));
             }
         }
@@ -110,6 +113,9 @@ public final class RenderTask {
         }
         if (fields.get("display") instanceof String display) {
             structural.put("display", display);
+        }
+        if (fields.get("command") instanceof String command) {
+            structural.put("command", command);
         }
         String description = Dialogue.description(body);
         if (!description.isBlank()) {

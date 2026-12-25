@@ -43,10 +43,11 @@ public final class ExecuteRun {
 
     /**
      * @param template the Prompt Template file the Prompt comes from
+     * @param command  the command of a Command Task, recorded in place of a Prompt
      * @param judge    the verdict on the Run, asked once the AI CLI has ended
      */
     public Executed run(Handle run, RunSubject subject, AiCliAdapter adapter, RunRequest request,
-            Optional<String> template, Function<RunResult, Verdict> judge) {
+            Optional<String> template, Optional<String> command, Function<RunResult, Verdict> judge) {
         var started = clock.instant();
         var process = launcher.run(adapter.command(request), request.workingDirectory(), request.environment(),
                 request.prompt(), request.timeout());
@@ -55,7 +56,7 @@ public final class ExecuteRun {
         var verdict = judge.apply(result);
         var record = records.write(run, new RunRecords.Entry(subject, request.prompt(), adapter.name(),
                 request.model(), request.resumeSessionId(), started, ended, result, verdict.outcome(), template,
-                verdict.warnings(), author));
+                command, verdict.warnings(), author));
         return new Executed(result, record);
     }
 }

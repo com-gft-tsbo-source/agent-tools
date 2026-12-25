@@ -169,7 +169,10 @@ final class ReadModel {
                 view.put("description", rendered.description());
             } catch (RenderException ex) {
                 view.put("render-error", ex.getMessage());
+                // The raw one: what kind of Task it is does not depend on whether it renders.
+                e.string("command").ifPresent(c -> view.put("command", c));
             }
+            e.string("update").ifPresent(set -> view.put("update", set));
             var dialogue = dialogue(stored.document().body());
             if (!dialogue.isEmpty()) {
                 view.put(Dialogue.FIELD, dialogue);

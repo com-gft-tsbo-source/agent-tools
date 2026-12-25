@@ -94,7 +94,7 @@ class ExecuteRunTest {
         var records = records();
         return new ExecuteRun(records, new JdkProcessLauncher(Interruption.none()), CLOCK, "human:tester").run(records.reserve(),
                 subject, adapter, resume.map(request::resuming).orElse(request),
-                Optional.of("prompts/work-on-task.md"),
+                Optional.of("prompts/work-on-task.md"), Optional.empty(),
                 result -> new ExecuteRun.Verdict(RunOutcome.of(status), List.of())).record();
     }
 

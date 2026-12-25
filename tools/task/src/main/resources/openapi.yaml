@@ -118,6 +118,9 @@ paths:
         A Task with a prompt carries consult, its Consult Levels in effect: both Stages with level and when, the
         built-in values where it sets none, and the when sentences rendered. A Loop shows its consult as set.
         A Task shows its refs as stored, with the Preflight Pins on them, and its preflight-validation.
+        A Command Task shows its command rendered; as it is when the Task is callable, since the Set that runs it
+        renders it, or when it does not render (render-error). An Update Task shows update, the Set it
+        recalculates.
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -1012,7 +1015,7 @@ components:
         vars: {type: object, x-cli-map: true, x-cli-name: var, description: Task layer of vars.*.}
         render: {type: boolean, description: false switches rendering off.}
         delims: {type: array, items: {type: string}, description: '[left, right] instead of {{ }}.'}
-        command: {type: string, description: Makes a Command Task (no role, no template).}
+        command: {type: string, description: 'Makes a Command Task (no role, no template); a shell command, templated like outputs, its values put in without quoting.'}
         callable: {type: boolean, description: A Command Task only a Set's task generator runs.}
         update: {type: string, description: Makes an Update Task that recalculates this Set when next reaches it.}
         preflight: {$ref: '#/components/schemas/PreflightBlock'}

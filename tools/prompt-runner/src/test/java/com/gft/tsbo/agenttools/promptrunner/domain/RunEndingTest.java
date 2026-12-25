@@ -58,6 +58,7 @@ class RunEndingTest {
         "INTERRUPTED, 143, killed, -,   ABORTED, interrupted",
         "TIMED_OUT,   143, killed, -,   FAILED,  timeout",
         "EXITED,      127, gone,   -,   ABORTED, gone",
+        "NOT_STARTED, 127, gone,   -,   ABORTED, gone",
         "EXITED,      1,   broken, -,   FAILED,  broken",
         "EXITED,      1,   refused, 404, ABORTED, refused",
         "EXITED,      1,   refused, 529, ABORTED, refused",
@@ -67,6 +68,19 @@ class RunEndingTest {
     void withoutSuchALineTheAiCliDecides(End end, int exit, String error, Integer status, Status expected,
             String reason) {
         assertEquals(new RunOutcome(expected, reason), RunEnding.unended(result(end, exit, error, status)));
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {
+        "INTERRUPTED, 143, ABORTED, interrupted",
+        "TIMED_OUT,   143, FAILED,  timeout",
+        "NOT_STARTED, 127, ABORTED, no shell",
+        "EXITED,      127, FAILED,  exit 127",
+        "EXITED,      3,   FAILED,  exit 3",
+        "EXITED,      0,   -,       -"})
+    void aCommandIsJudgedByItsExit(End end, int exit, Status expected, String reason) {
+        assertEquals(Optional.ofNullable(expected).map(s -> new RunOutcome(s, reason)), RunEnding.problemOfCommand(
+                new ProcessResult(exit, "", "no shell", Duration.ofSeconds(1), end)));
     }
 
     @ParameterizedTest

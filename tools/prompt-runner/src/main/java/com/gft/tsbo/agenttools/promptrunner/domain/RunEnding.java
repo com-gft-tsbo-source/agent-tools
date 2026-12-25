@@ -45,9 +45,23 @@ public final class RunEnding {
         return switch (result.process().end()) {
             case INTERRUPTED -> Optional.of(new RunOutcome(Status.ABORTED, "interrupted"));
             case TIMED_OUT -> Optional.of(new RunOutcome(Status.FAILED, "timeout"));
-            case EXITED -> result.error().map(error -> new RunOutcome(result.process().notStarted()
+            case EXITED, NOT_STARTED -> result.error().map(error -> new RunOutcome(result.process().notStarted()
                     || result.apiErrorStatus().filter(s -> !OF_THE_PROMPT.contains(s)).isPresent()
                     ? Status.ABORTED : Status.FAILED, error));
+        };
+    }
+
+    /**
+     * What went wrong with the command of a Command Task; empty when it exited 0. Unlike an AI CLI's, its exit 127 is
+     * its own: the shell ran and did not find what the command names.
+     */
+    public static Optional<RunOutcome> problemOfCommand(ProcessResult process) {
+        return switch (process.end()) {
+            case INTERRUPTED -> Optional.of(new RunOutcome(Status.ABORTED, "interrupted"));
+            case TIMED_OUT -> Optional.of(new RunOutcome(Status.FAILED, "timeout"));
+            case NOT_STARTED -> Optional.of(new RunOutcome(Status.ABORTED, process.stderr()));
+            case EXITED -> process.exitCode() == 0 ? Optional.empty()
+                    : Optional.of(new RunOutcome(Status.FAILED, "exit " + process.exitCode()));
         };
     }
 
