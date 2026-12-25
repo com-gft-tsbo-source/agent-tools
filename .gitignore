@@ -5,3 +5,6 @@ runs/
 .agent-tools/index/
 .agent-tools/logs/
 
+
+# Source, even where a global exclude ignores every test/
+!test/
