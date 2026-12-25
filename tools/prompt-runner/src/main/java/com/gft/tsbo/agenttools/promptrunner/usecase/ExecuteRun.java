@@ -10,6 +10,8 @@ import com.gft.tsbo.agenttools.promptrunner.port.AiCliAdapter;
 import com.gft.tsbo.agenttools.promptrunner.port.ProcessLauncher;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -35,16 +37,25 @@ public final class ExecuteRun {
     public record Executed(RunResult result, Stored record) {
     }
 
-    /** @param judge the outcome of the Run, asked once the AI CLI has ended */
+    /** The outcome of a Run and what there is to say about it. */
+    public record Verdict(RunOutcome outcome, List<String> warnings) {
+    }
+
+    /**
+     * @param template the Prompt Template file the Prompt comes from
+     * @param judge    the verdict on the Run, asked once the AI CLI has ended
+     */
     public Executed run(Handle run, RunSubject subject, AiCliAdapter adapter, RunRequest request,
-            Function<RunResult, RunOutcome> judge) {
+            Optional<String> template, Function<RunResult, Verdict> judge) {
         var started = clock.instant();
         var process = launcher.run(adapter.command(request), request.workingDirectory(), request.environment(),
-                request.prompt());
+                request.prompt(), request.timeout());
         var ended = clock.instant();
         var result = adapter.parse(process);
+        var verdict = judge.apply(result);
         var record = records.write(run, new RunRecords.Entry(subject, request.prompt(), adapter.name(),
-                request.model(), request.resumeSessionId(), started, ended, result, judge.apply(result), author));
+                request.model(), request.resumeSessionId(), started, ended, result, verdict.outcome(), template,
+                verdict.warnings(), author));
         return new Executed(result, record);
     }
 }

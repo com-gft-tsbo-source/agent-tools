@@ -153,8 +153,8 @@ public final class TaskList {
         return transitions.ready();
     }
 
-    public Map<String, Object> start(String ref, long revision, String run) {
-        return transitions.start(ref, revision, run);
+    public Map<String, Object> start(String ref, long revision, String run, Long leaseMinutes) {
+        return transitions.start(ref, revision, run, leaseMinutes);
     }
 
     public Map<String, Object> log(String ref, String message) {

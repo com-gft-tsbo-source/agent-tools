@@ -18,7 +18,7 @@ import java.util.Map;
  *
  * <pre>{@code
  * {"delay-ms": 0, "commands": [["at-task", "log", "T-0001", "--message", "half way"]],
- *  "answer": "done", "exit": 0, "is-error": false, "session-id": "s-1", "model": "stub-1",
+ *  "answer": "done", "exit": 0, "is-error": false, "api-error-status": 429, "session-id": "s-1", "model": "stub-1",
  *  "tokens": {"input": 1, "output": 2, "cache-read": 3, "cache-write": 4}, "cost-usd": 0.5}
  * }</pre>
  *
@@ -85,6 +85,9 @@ public final class StubAgent {
         out.put("subtype", "success");
         out.put("is_error", Boolean.TRUE.equals(script.get("is-error")));
         out.put("result", script.get("answer") instanceof String s ? s : "");
+        if (script.get("api-error-status") != null) {
+            out.put("api_error_status", number(script.get("api-error-status")));
+        }
         if (script.get("session-id") != null) {
             out.put("session_id", script.get("session-id"));
         }

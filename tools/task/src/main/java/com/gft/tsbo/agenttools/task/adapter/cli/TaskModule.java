@@ -90,10 +90,11 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("cancel", ok((list, r) -> list.cancel(task(r), r.revision(), r.string("reason").orElse(null))));
         h.put("reorder", ok((list, r) -> list.reorder(task(r), r.string("before").orElse(null),
                 r.string("after").orElse(null))));
-        h.put("start", ok((list, r) -> list.start(task(r), r.revision(), r.string("run").orElse(null))));
+        h.put("start", ok((list, r) -> list.start(task(r), r.revision(), r.string("run").orElse(null),
+                leaseMinutes(r))));
         h.put("log", ok((list, r) -> list.log(task(r), r.string("message").orElseThrow())));
         h.put("finish", ok((list, r) -> list.finish(task(r), r.string("summary").orElse(null))));
-        h.put("consult", (r, c) -> Result.ok(taskList(c).consult(task(r), r.string("run").orElse(null),
+        h.put("consult", (r, c) -> Result.ok(taskList(c).consult(task(r), c.run(r).orElse(null),
                 text(r, c, "questions"), text(r, c, "progress"), r.string("condition").orElse(null))));
         h.put("dialogue", (r, c) -> Result.ok(taskList(c).dialogue(task(r), text(r, c, "entry"),
                 r.flag("decisions"))));
@@ -223,6 +224,15 @@ public final class TaskModule implements ToolModule, TaskPrompts {
             throw ToolException.usage("--" + name + ": " + path + " is empty.");
         }
         return text;
+    }
+
+    /** {@code --lease-minutes}, {@code null} without one. */
+    private static Long leaseMinutes(OperationRequest request) {
+        Long minutes = request.parameter("lease-minutes").map(m -> ((Number) m).longValue()).orElse(null);
+        if (minutes != null && minutes < 1) {
+            throw ToolException.usage("--lease-minutes must be at least 1, not " + minutes + ".");
+        }
+        return minutes;
     }
 
     private static String task(OperationRequest request) {

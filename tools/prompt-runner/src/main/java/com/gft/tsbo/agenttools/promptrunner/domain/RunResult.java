@@ -11,10 +11,12 @@ import java.util.Optional;
  * @param model     the model the CLI says it used
  * @param costUsd   as reported: for a resumed session the cost of the whole session so far
  * @param error     why the call failed; empty when it succeeded
+ * @param apiErrorStatus the HTTP status of the API error it failed with; empty for any other failure
  * @param process   the exit code, the raw streams and the duration
  */
 public record RunResult(String text, Optional<String> sessionId, Optional<String> model, Optional<TokenUsage> tokens,
-                        Optional<BigDecimal> costUsd, Optional<String> error, ProcessResult process) {
+                        Optional<BigDecimal> costUsd, Optional<String> error,
+                        Optional<Integer> apiErrorStatus, ProcessResult process) {
 
     public boolean succeeded() {
         return error.isEmpty();

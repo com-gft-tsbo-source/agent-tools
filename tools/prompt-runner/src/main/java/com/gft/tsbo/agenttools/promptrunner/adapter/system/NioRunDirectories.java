@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.promptrunner.port.RunDirectories;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +35,17 @@ public final class NioRunDirectories implements RunDirectories {
             return false;
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot create " + directory, e);
+        }
+    }
+
+    @Override
+    public void removeEmpty(Path directory) {
+        try {
+            Files.deleteIfExists(directory);
+        } catch (DirectoryNotEmptyException e) {
+            // it holds something, so it stays
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot remove " + directory, e);
         }
     }
 }

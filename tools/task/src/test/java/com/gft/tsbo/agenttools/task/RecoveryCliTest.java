@@ -105,6 +105,25 @@ class RecoveryCliTest {
     }
 
     @Test
+    void startTakesTheLengthOfTheLease() throws IOException {
+        ok("create", "--title", "One");
+        assertEquals(2, cli.run("at-task", "start", "T-0001", "--revision", "1", "--lease-minutes", "0").exit());
+        ok("start", "T-0001", "--revision", "1", "--lease-minutes", "310");
+
+        var text = Files.readString(ws.resolve("tasks/T-0001-one.md"));
+        assertTrue(text.contains("lease-until: 2026-11-10T14:10:00.000000000Z\n"), text);
+    }
+
+    @Test
+    void startTakesNoRunFromTheEnvironment() {
+        cli.environment().set("AGENT_TOOLS_COMMON_RUN", "RUN-0009");
+        ok("create", "--title", "One");
+        ok("start", "T-0001", "--revision", "1");
+
+        assertEquals(null, json("show", "T-0001").get("run"));
+    }
+
+    @Test
     void aLeaseWrittenBeforeFixedWidthTimestampsIsStillRead() throws IOException {
         ok("create", "--title", "One");
         ok("start", "T-0001", "--revision", "1");

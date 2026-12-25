@@ -1,0 +1,59 @@
+package com.gft.tsbo.agenttools.promptrunner.domain;
+
+import com.gft.tsbo.agenttools.common.domain.document.History;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome.Status;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * How a Run ended: first by what the Task's History says about it, since only an Agent Command ends a Run well; else by
+ * how the AI CLI ended (Recovering from aborted Runs item 2).
+ */
+public final class RunEnding {
+
+    private static final String RUNNING = "in-progress";
+    /** API errors the Prompt causes: a bad or too large request. */
+    private static final Set<Integer> OF_THE_PROMPT = Set.of(400, 413);
+    /** The credits or the usage limit are used up. */
+    private static final Set<Integer> LIMIT = Set.of(402, 429);
+
+    private RunEnding() {
+    }
+
+    /** The outcome the History gives the Run; empty while the Task still runs in it. */
+    public static Optional<RunOutcome> recorded(List<History.Entry> history, String run) {
+        return history.stream().filter(e -> run.equals(e.run()) && RUNNING.equals(e.from())).findFirst()
+                .map(e -> switch (String.valueOf(e.operation())) {
+                    case "finish" -> RunOutcome.of(Status.FINISHED);
+                    case "blocker add" -> RunOutcome.of(Status.BLOCKED);
+                    case "consult" -> RunOutcome.of(Status.CONSULT);
+                    case "fail" -> new RunOutcome(Status.FAILED, e.text());
+                    default -> new RunOutcome(Status.ABORTED, e.operation() + ": " + e.text());
+                });
+    }
+
+    /** The outcome of a Run no Agent Command ended, for which the Task is released. */
+    public static RunOutcome unended(RunResult result) {
+        return problem(result).orElseGet(() -> new RunOutcome(Status.FAILED,
+                "the Agent ended without finish, blocker add or consult"));
+    }
+
+    /** What went wrong with the AI CLI itself; empty when it ended well. */
+    public static Optional<RunOutcome> problem(RunResult result) {
+        return switch (result.process().end()) {
+            case INTERRUPTED -> Optional.of(new RunOutcome(Status.ABORTED, "interrupted"));
+            case TIMED_OUT -> Optional.of(new RunOutcome(Status.FAILED, "timeout"));
+            case EXITED -> result.error().map(error -> new RunOutcome(result.process().notStarted()
+                    || result.apiErrorStatus().filter(s -> !OF_THE_PROMPT.contains(s)).isPresent()
+                    ? Status.ABORTED : Status.FAILED, error));
+        };
+    }
+
+    /** Whether the AI CLI stopped at the usage or credit limit, so that no other Run would get further. */
+    public static boolean atLimit(RunResult result) {
+        return result.process().end() == ProcessResult.End.EXITED && !result.succeeded()
+                && result.apiErrorStatus().filter(LIMIT::contains).isPresent();
+    }
+}

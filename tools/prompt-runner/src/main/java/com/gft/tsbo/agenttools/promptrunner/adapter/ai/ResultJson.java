@@ -32,13 +32,14 @@ final class ResultJson {
         if (tree == null) {
             return new RunResult("", Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.of(process.exitCode() == 0 ? "The AI CLI printed no JSON object."
-                            : "Exit code " + process.exitCode() + detail(process.stderr())), process);
+                            : "Exit code " + process.exitCode() + detail(process.stderr())), Optional.empty(), process);
         }
         String text = tree.get("result") instanceof String s ? s : "";
         return new RunResult(text, text(tree.get("session_id")), model(tree.get("modelUsage")),
                 tokens(tree.get("usage")), tree.get("total_cost_usd") instanceof Number n
                         ? Optional.of(new BigDecimal(n.toString())) : Optional.empty(),
-                error(tree, text, process), process);
+                error(tree, text, process), tree.get("api_error_status") instanceof Number n
+                        ? Optional.of(n.intValue()) : Optional.empty(), process);
     }
 
     private static Optional<String> error(Map<?, ?> tree, String text, ProcessResult process) {

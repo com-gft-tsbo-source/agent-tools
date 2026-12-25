@@ -83,6 +83,19 @@ class HistoryCliTest {
         }
 
         @Test
+        void aWriteWithoutARunNamesTheOneOfTheEnvironment() {
+            cli.environment().set("AGENT_TOOLS_COMMON_RUN", "RUN-0009");
+            ok("at-doc", "create", "--type", "adr", "--title", "Use records");
+            ok("at-doc", "submit", "ADR-0001", "--revision", "1", "--run", "RUN-0007");
+            ok("at-spec", "rework", "ADR-0001", "--revision", "2");
+
+            var lines = history("ADR-0001");
+            line(lines.get(0), 1, "RUN-0009", "create", History.Kind.CONTENT);
+            line(lines.get(1), 2, "RUN-0007", "submit", History.Kind.LIFECYCLE);
+            line(lines.get(2), 3, null, "rework", History.Kind.LIFECYCLE);
+        }
+
+        @Test
         void aHandEditFoldedInByReviseIsContentATransitionLifecycle() throws IOException {
             ok("at-doc", "create", "--type", "adr", "--title", "Use records");
             var path = file("ADR-0001");
