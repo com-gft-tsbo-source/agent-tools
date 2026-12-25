@@ -78,37 +78,6 @@ public final class RunTask {
         this.environment = Map.copyOf(environment);
     }
 
-    /**
-     * The Run that was held.
-     *
-     * @param taskStatus the Task's status afterwards
-     * @param record     the path of the Run record
-     * @param atLimit    the usage or credit limit ended it
-     */
-    public record Held(String run, String task, String stage, RunOutcome outcome, String taskStatus, String record,
-                       List<String> warnings, boolean atLimit) {
-
-        public Map<String, Object> toTree() {
-            var tree = new LinkedHashMap<String, Object>();
-            tree.put("run", run);
-            tree.put("task", task);
-            tree.put("stage", stage);
-            tree.put("outcome", outcome.status().key());
-            if (outcome.reason() != null) {
-                tree.put("reason", outcome.reason());
-            }
-            tree.put("task-status", taskStatus);
-            tree.put("record", record);
-            tree.put("warnings", warnings);
-            return tree;
-        }
-
-        /** Whether the Run ended without a success: released, or failed at its {@code finish}. */
-        public boolean unsuccessful() {
-            return outcome.status() == RunOutcome.Status.FAILED || outcome.status() == RunOutcome.Status.ABORTED;
-        }
-    }
-
     /** @param prompt empty for a Command Task */
     private record Started(RunTarget task, Optional<Prompts.Prompt> prompt) {
     }
@@ -141,9 +110,14 @@ public final class RunTask {
                         + value + "', must be a number of seconds, or like 30s, 10m, 1h, above 0."));
     }
 
+    /** The Lease of a Run with this timeout. */
+    static long leaseMinutes(Duration timeout) {
+        return timeout.plusSeconds(59).toMinutes() + LEASE_MARGIN_MINUTES;
+    }
+
     /** Renders, then starts; once more when the Preflight Pin was stale, for the Preflight that is now due. */
     private Started start(RunTarget task, Handle run, Duration timeout) {
-        long lease = timeout.plusSeconds(59).toMinutes() + LEASE_MARGIN_MINUTES;
+        long lease = leaseMinutes(timeout);
         try {
             return start(task, run, lease);
         } catch (StalePreflight stale) {
@@ -157,7 +131,7 @@ public final class RunTask {
 
     private Started start(RunTarget task, Handle run, long lease) throws StalePreflight {
         var prompt = task.command().isPresent() ? Optional.<Prompts.Prompt>empty()
-                : Optional.of(prompts.ofTask(task.handle()));
+                : Optional.of(prompts.of(task.handle()));
         return new Started(tasks.start(task.handle(), task.revision(), run.toString(), lease), prompt);
     }
 
@@ -173,12 +147,13 @@ public final class RunTask {
         var request = (command.isPresent() ? RunRequest.of("", root, AccessLevel.FULL_AUTO, timeout)
                 : RunRequest.of(started.prompt().get().text(), root, config.chosen().access(role), timeout)
                         .withModel(config.chosen().model())).withEnvironment(variables);
+        var subject = RunSubject.task(task.id(), task.handle(), stage);
         var verdict = new Verdict[1];
         var limit = new boolean[1];
         ExecuteRun.Executed executed;
         try {
             command.ifPresent(c -> tasks.log(task.handle(), "command: " + c));
-            executed = executor.run(run, RunSubject.task(task.id(), task.handle(), stage),
+            executed = executor.run(run, subject,
                     command.map(exec).orElse(adapter), request, started.prompt().map(Prompts.Prompt::template), command,
                     result -> {
                         verdict[0] = command.isPresent() ? judgeCommand(task.handle(), run.toString(), result)
@@ -193,10 +168,8 @@ public final class RunTask {
             }
             throw e;
         }
-        var warnings = executed.record().document().frontmatter().get("warnings") instanceof List<?> all
-                ? all.stream().map(String::valueOf).toList() : List.<String>of();
-        return new Held(run.toString(), task.handle(), stage, verdict[0].outcome(),
-                tasks.read(task.handle()).status(), executed.record().entry().path(), warnings, limit[0]);
+        return Held.of(run.toString(), subject, verdict[0].outcome(), tasks.read(task.handle()).status(), executed,
+                limit[0]);
     }
 
     /** The runner itself failed before it could judge the Run: the Task does not stay running. */
@@ -242,7 +215,7 @@ public final class RunTask {
                 : release(task, run, new RunOutcome(RunOutcome.Status.FAILED, refused));
     }
 
-    private static List<String> afterwards(String what, Optional<RunOutcome> problem) {
+    static List<String> afterwards(String what, Optional<RunOutcome> problem) {
         return problem.map(p -> "The Run had already ended when the " + what + " ended badly: " + p.reason()).stream()
                 .toList();
     }

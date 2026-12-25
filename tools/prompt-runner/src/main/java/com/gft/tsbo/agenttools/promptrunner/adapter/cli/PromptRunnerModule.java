@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
@@ -19,16 +20,19 @@ import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.Adapters;
 import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
+import com.gft.tsbo.agenttools.promptrunner.adapter.roadmap.AtRoadmapTickets;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.JdkProcessLauncher;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.ShutdownInterruption;
 import com.gft.tsbo.agenttools.promptrunner.adapter.task.AtTaskTasks;
 import com.gft.tsbo.agenttools.promptrunner.adapter.template.AtTemplatePrompts;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig;
 import com.gft.tsbo.agenttools.promptrunner.usecase.ExecuteRun;
 import com.gft.tsbo.agenttools.promptrunner.usecase.ResolveRuns;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunRecords;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunTask;
+import com.gft.tsbo.agenttools.promptrunner.usecase.RunTicket;
 
 import java.io.File;
 import java.security.SecureRandom;
@@ -69,6 +73,15 @@ public final class PromptRunnerModule implements ToolModule {
     }
 
     private Result run(OperationRequest request, InvocationContext context) {
+        var task = request.string("task");
+        var ticket = request.string("ticket");
+        boolean interactive = request.flag("interactive");
+        if (task.isPresent() == ticket.isPresent()) {
+            throw ToolException.usage("run takes one of --task and --ticket.");
+        }
+        if (task.isPresent() && interactive) {
+            throw ToolException.usage("--interactive runs a ticket; a Task runs headless.");
+        }
         var workspace = context.requireWorkspace();
         var installation = context.environment().installation();
         var types = new LoadTypes(context.files(), new GsonJsonCodec()).require(installation, context.workspace(),
@@ -77,11 +90,17 @@ public final class PromptRunnerModule implements ToolModule {
         String shell = context.config().getString("task", "shell").orElse(DEFAULT_SHELL);
         var records = records(workspace, types, context);
         var interruption = new ShutdownInterruption();
-        var held = new RunTask(new AtTaskTasks(context), new AtTemplatePrompts(context), records,
-                new ExecuteRun(records, new JdkProcessLauncher(interruption), context.clock(), context.author()),
-                Adapters.chosen(config, installation, new GsonJsonCodec()),
-                command -> new ExecAdapter(shell, command), config, interruption, workspace.root(),
-                environment(workspace, context)).run(request.string("task").orElseThrow());
+        var launcher = new JdkProcessLauncher(interruption);
+        var executor = new ExecuteRun(records, launcher, context.clock(), context.author());
+        var adapter = Adapters.chosen(config, installation, new GsonJsonCodec());
+        var environment = environment(workspace, context);
+        var held = task.isPresent()
+                ? new RunTask(new AtTaskTasks(context), new AtTemplatePrompts(context, RunSubject.Kind.TASK), records,
+                        executor, adapter, command -> new ExecAdapter(shell, command), config, interruption,
+                        workspace.root(), environment).run(task.get())
+                : new RunTicket(new AtRoadmapTickets(context), new AtTemplatePrompts(context, RunSubject.Kind.TICKET),
+                        records, executor, launcher, adapter, config, interruption, workspace.root(), environment)
+                        .run(ticket.get(), interactive);
         return held.atLimit() ? Result.stopped(StopReason.BUDGET_LIMIT, held.toTree())
                 : Result.report(held.toTree(), held.unsuccessful());
     }

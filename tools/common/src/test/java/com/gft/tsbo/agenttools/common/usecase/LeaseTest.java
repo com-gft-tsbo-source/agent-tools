@@ -216,6 +216,14 @@ class LeaseTest {
         }
 
         @Test
+        void keepsALeaseThatRunsLonger() {
+            var fm = running("RUN-0001", NOW.plus(HOUR).plusSeconds(60));
+            var until = fm.get("lease-until");
+            TASK.renew(fm, NOW, HOUR);
+            assertEquals(until, fm.get("lease-until"));
+        }
+
+        @Test
         void leavesANodeNotClaimedAlone() {
             var fm = fm("status", "open");
             TASK.renew(fm, NOW, HOUR);

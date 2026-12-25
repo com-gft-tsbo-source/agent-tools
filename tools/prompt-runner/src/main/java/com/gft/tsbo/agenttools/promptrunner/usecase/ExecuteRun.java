@@ -8,8 +8,10 @@ import com.gft.tsbo.agenttools.promptrunner.domain.RunResult;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
 import com.gft.tsbo.agenttools.promptrunner.port.AiCliAdapter;
 import com.gft.tsbo.agenttools.promptrunner.port.ProcessLauncher;
+import com.gft.tsbo.agenttools.promptrunner.port.Terminal;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -51,8 +53,31 @@ public final class ExecuteRun {
         var started = clock.instant();
         var process = launcher.run(adapter.command(request), request.workingDirectory(), request.environment(),
                 request.prompt(), request.timeout());
+        return record(run, subject, adapter, request, template, command, judge, started, adapter.parse(process));
+    }
+
+    /**
+     * A session with the human in {@code terminal}, which gets no time limit. The Prompt goes into a file the session's
+     * first message names; what the session prints is not kept.
+     */
+    public Executed attached(Handle run, RunSubject subject, AiCliAdapter adapter, RunRequest request,
+            Optional<String> template, Terminal terminal, Function<RunResult, Verdict> judge) {
+        var session = adapter.session(request, "Read the file " + records.writePrompt(run, request.prompt())
+                + " and follow it.");
+        var started = clock.instant();
+        var process = terminal.attach(session.command(), request.workingDirectory(), request.environment());
+        var error = process.notStarted() ? Optional.of(process.stderr())
+                : process.exitCode() == 0 ? Optional.<String>empty()
+                : Optional.of("Exit code " + process.exitCode() + ".");
+        var result = new RunResult("", session.sessionId(), Optional.empty(), Optional.empty(), Optional.empty(),
+                error, Optional.empty(), process);
+        return record(run, subject, adapter, request, template, Optional.empty(), judge, started, result);
+    }
+
+    private Executed record(Handle run, RunSubject subject, AiCliAdapter adapter, RunRequest request,
+            Optional<String> template, Optional<String> command, Function<RunResult, Verdict> judge, Instant started,
+            RunResult result) {
         var ended = clock.instant();
-        var result = adapter.parse(process);
         var verdict = judge.apply(result);
         var record = records.write(run, new RunRecords.Entry(subject, request.prompt(), adapter.name(),
                 request.model(), request.resumeSessionId(), started, ended, result, verdict.outcome(), template,

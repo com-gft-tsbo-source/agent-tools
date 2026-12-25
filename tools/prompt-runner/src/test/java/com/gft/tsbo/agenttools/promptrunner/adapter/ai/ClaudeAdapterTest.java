@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -66,6 +67,24 @@ class ClaudeAdapterTest {
             assertEquals("/opt/claude", argv.get(0));
             assertEquals(List.of("--model", "opus", "--resume", "s-1", "--add-dir", "lib", "--max-turns", "5",
                     "--max-budget-usd", "1.50", "--bare"), argv.subList(10, argv.size()));
+        }
+    }
+
+    @Nested
+    class Session {
+
+        @Test
+        void startsWithTheMessageAndKnowsItsId() {
+            var configured = new ClaudeAdapter(new AdapterConfig(Optional.empty(), List.of("--verbose"),
+                    Optional.empty(), Map.of()), new GsonJsonCodec());
+
+            var session = configured.session(request(AccessLevel.EDIT_FILES).withModel(Optional.of("opus")), "Read it.");
+
+            var id = session.sessionId().orElseThrow();
+            assertEquals(id, UUID.fromString(id).toString());
+            assertEquals(List.of("claude", "Read it.", "--session-id", id, "--permission-mode", "acceptEdits",
+                    "--allowedTools", ClaudeAdapter.AGENT_COMMANDS, "--model", "opus", "--verbose"),
+                    session.command());
         }
     }
 

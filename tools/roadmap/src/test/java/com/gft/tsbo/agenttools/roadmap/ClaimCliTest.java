@@ -640,6 +640,32 @@ class ClaimCliTest extends RoadmapFixture {
     class LeaseLengths {
 
         @Test
+        void claimTakesALongerOneWhichLogKeeps() {
+            var m = map("Parser");
+            var a = ticket(m, "research", "Libraries");
+            claim(a, "--lease-minutes", "200");
+            assertEquals(at(Duration.ofMinutes(200)), frontmatter(a).get("lease-until"));
+
+            cli.at(NOW.plus(Duration.ofMinutes(60)));
+            ok("log", a, "--message", "Half way.");
+            assertEquals(at(Duration.ofMinutes(200)), frontmatter(a).get("lease-until"));
+
+            cli.at(NOW.plus(Duration.ofMinutes(100)));
+            ok("log", a, "--message", "Nearly.");
+            assertEquals(at(Duration.ofMinutes(220)), frontmatter(a).get("lease-until"));
+        }
+
+        @Test
+        void claimNeverTakesAShorterOneThanTheKinds() {
+            var a = ticket(map("Parser"), "grilling", "Grammar");
+            assertEquals(2, fails("lease-minutes", "claim", a, "--revision", "1", "--lease-minutes", "0"));
+
+            claim(a, "--lease-minutes", "40");
+
+            assertEquals(at(Duration.ofMinutes(240)), frontmatter(a).get("lease-until"));
+        }
+
+        @Test
         void takesAnOverrideOfOneKind() {
             cli.environment().set("AGENT_TOOLS_ROADMAP_LEASE_MINUTES__GRILLING", "30");
             var m = map("Parser");

@@ -126,9 +126,12 @@ public final class Lease {
         fm.remove(LEASE_UNTIL);
     }
 
-    /** Renews the Lease of a claimed Document to {@code now} plus {@code length}, expired or not; else nothing. */
+    /**
+     * Renews the Lease of a claimed Document to {@code now} plus {@code length}, expired or not; else nothing. One that
+     * runs longer already stays (The Lease of a ticket Run).
+     */
     public void renew(Map<String, Object> fm, Instant now, Duration length) {
-        if (claimed(fm)) {
+        if (claimed(fm) && (!(fm.get(LEASE_UNTIL) instanceof String) || expired(fm, now.plus(length)))) {
             fm.put(LEASE_UNTIL, Timestamps.format(now.plus(length)));
         }
     }

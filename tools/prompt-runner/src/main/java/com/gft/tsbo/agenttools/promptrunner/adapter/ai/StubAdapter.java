@@ -52,6 +52,13 @@ public final class StubAdapter implements AiCliAdapter {
     }
 
     @Override
+    public Session session(RunRequest request, String message) {
+        var argv = new ArrayList<>(command(request));
+        argv.add(message);
+        return new Session(List.copyOf(argv), Optional.empty());
+    }
+
+    @Override
     public RunResult parse(ProcessResult process) {
         return results.parse(process);
     }

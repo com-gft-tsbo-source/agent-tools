@@ -12,7 +12,9 @@ import com.gft.tsbo.agenttools.promptrunner.port.AiCliAdapter;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Claude Code headless (Headless AI CLI invocation). Sessions are kept, so that one can be resumed. The Agent
@@ -49,6 +51,17 @@ public final class ClaudeAdapter implements AiCliAdapter {
         request.maxBudgetUsd().ifPresent(usd -> argv.addAll(List.of("--max-budget-usd", usd.toPlainString())));
         argv.addAll(config.args());
         return List.copyOf(argv);
+    }
+
+    /** The message comes first: after a list option such as {@code --allowedTools} it would be one of its values. */
+    @Override
+    public Session session(RunRequest request, String message) {
+        String id = UUID.randomUUID().toString();
+        var argv = new ArrayList<>(List.of(config.command().orElse("claude"), message, "--session-id", id,
+                "--permission-mode", permissionMode(request.accessLevel()), "--allowedTools", AGENT_COMMANDS));
+        request.model().ifPresent(model -> argv.addAll(List.of("--model", model)));
+        argv.addAll(config.args());
+        return new Session(List.copyOf(argv), Optional.of(id));
     }
 
     private static String permissionMode(AccessLevel level) {

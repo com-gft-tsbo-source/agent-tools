@@ -24,6 +24,9 @@ import java.util.Map;
  *
  * A command goes to its launcher in the installation's {@code bin/}, or to the {@code PATH} when there is none. What
  * it prints goes to stderr with its exit code; the script goes on after a command that failed, as an Agent may.
+ *
+ * <p>With a second argument, the first message of an interactive session, it leaves stdin alone and prints the message
+ * and the bare {@code answer}.
  */
 public final class StubAgent {
 
@@ -34,11 +37,16 @@ public final class StubAgent {
     }
 
     public static void main(String[] args) throws IOException, InterruptedException {
-        if (args.length != 1) {
+        if (args.length != 1 && args.length != 2) {
             System.err.println("The stub adapter takes one argument, the path of its script (adapters.stub.args).");
             System.exit(2);
         }
-        System.in.readAllBytes();
+        boolean interactive = args.length == 2;
+        if (interactive) {
+            System.out.println("> " + args[1]);
+        } else {
+            System.in.readAllBytes();
+        }
         Map<?, ?> script;
         try {
             script = (Map<?, ?>) new GsonJsonCodec().parse(Files.readString(Path.of(args[0])));
@@ -53,7 +61,8 @@ public final class StubAgent {
                 call(((List<?>) command).stream().map(String::valueOf).toList());
             }
         }
-        System.out.println(new GsonJsonCodec().write(answer(script)));
+        System.out.println(interactive ? String.valueOf(answer(script).get("result"))
+                : new GsonJsonCodec().write(answer(script)));
         System.out.flush();
         System.exit((int) number(script.get("exit")));
     }

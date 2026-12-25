@@ -387,11 +387,15 @@ paths:
         open, blocked and by which tickets, its Map reached). Given a Run, the Run holds one claimed ticket at a
         time, research tickets excepted: a second claim is a conflict (exit 4) naming the held ticket. The Lease
         runs until now plus roadmap.lease-minutes.<kind> (grilling, prototype and detail 240, research and errand
-        120). A Detail ticket is claimed like any other, though never on the frontier.
+        120), or longer with --lease-minutes. A Detail ticket is claimed like any other, though never on the frontier.
       parameters:
         - $ref: '#/components/parameters/Ticket'
         - $ref: '#/components/parameters/Revision'
         - $ref: '#/components/parameters/Run'
+        - name: lease-minutes
+          in: query
+          description: How long the Lease lasts at least, the time limit of the Run plus a margin; one below its kind's length changes nothing.
+          schema: {type: integer, minimum: 1}
       responses:
         '200': {$ref: '#/components/responses/Written'}
         default: {$ref: '#/components/responses/Problem'}
@@ -426,7 +430,7 @@ paths:
       summary: Append a log entry to a ticket's or Map's History, renewing a claimed ticket's Lease; no revision bump.
       description: |
         A claimed ticket's Lease is renewed to now plus its kind's length, even when it has expired, so a long
-        session keeps its claim by logging each round. A frozen ticket, a reached Map or one with hand edits of
+        session keeps its claim by logging each round; one that runs longer already stays. A frozen ticket, a reached Map or one with hand edits of
         Tool fields takes no entries (exit 5).
         The Run is not checked; without --run the entry names the ticket's own.
       parameters:
