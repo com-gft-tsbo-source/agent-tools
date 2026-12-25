@@ -144,7 +144,7 @@
         "required": ["id", "question", "raised-by", "raised"]
       }
     },
-    "command": {"type": "string", "description": "Command Task: a shell script run instead of an Agent (no role/template)."},
+    "command": {"type": "string", "description": "Command Task: a shell script run instead of an Agent (no role/template); a template, rendered like outputs."},
     "callable": {"type": "boolean", "default": false, "description": "A Command Task callable by a Set's task generator; never returned by next/ready."},
     "update": {"type": "string", "description": "Update Task: the Set to recalculate when next reaches this Task."},
     "iteration": {"type": "object", "description": "Instance Task: the frozen data of its Loop round."}

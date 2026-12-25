@@ -18,6 +18,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.Adapters;
+import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.JdkProcessLauncher;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.ShutdownInterruption;
@@ -38,6 +39,9 @@ import java.util.Set;
 
 /** Composition root of the prompt runner. */
 public final class PromptRunnerModule implements ToolModule {
+
+    /** As {@code at-task}'s default of {@code task.shell}, which only its own configuration carries. */
+    private static final String DEFAULT_SHELL = "bash";
 
     @Override
     public String name() {
@@ -70,11 +74,13 @@ public final class PromptRunnerModule implements ToolModule {
         var types = new LoadTypes(context.files(), new GsonJsonCodec()).require(installation, context.workspace(),
                 context.executables());
         var config = RunnerConfig.of(context.config(), Adapters.NAMES);
+        String shell = context.config().getString("task", "shell").orElse(DEFAULT_SHELL);
         var records = records(workspace, types, context);
         var interruption = new ShutdownInterruption();
         var held = new RunTask(new AtTaskTasks(context), new AtTemplatePrompts(context), records,
                 new ExecuteRun(records, new JdkProcessLauncher(interruption), context.clock(), context.author()),
-                Adapters.chosen(config, installation, new GsonJsonCodec()), config, interruption, workspace.root(),
+                Adapters.chosen(config, installation, new GsonJsonCodec()),
+                command -> new ExecAdapter(shell, command), config, interruption, workspace.root(),
                 environment(workspace, context)).run(request.string("task").orElseThrow());
         return held.atLimit() ? Result.stopped(StopReason.BUDGET_LIMIT, held.toTree())
                 : Result.report(held.toTree(), held.unsuccessful());

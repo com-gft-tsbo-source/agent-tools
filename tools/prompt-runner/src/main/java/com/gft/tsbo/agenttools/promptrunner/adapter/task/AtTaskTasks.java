@@ -48,6 +48,16 @@ public final class AtTaskTasks implements Tasks {
         call("release", Map.of("task", task, "run", run, "outcome", outcome, "reason", reason));
     }
 
+    @Override
+    public void log(String task, String message) {
+        call("log", Map.of("task", task, "message", message));
+    }
+
+    @Override
+    public void finish(String task, String summary) {
+        call("finish", Map.of("task", task, "summary", summary));
+    }
+
     private Map<?, ?> call(String operation, Map<String, Object> parameters) {
         return (Map<?, ?>) context.call(AT_TASK, operation, parameters, null);
     }
@@ -64,7 +74,8 @@ public final class AtTaskTasks implements Tasks {
         }
         return new RunTarget(String.valueOf(task.get("handle")), String.valueOf(task.get("id")),
                 ((Number) task.get("revision")).longValue(), String.valueOf(task.get("status")), stage,
-                stage.flatMap(s -> role(task, s)), vars, task.get("command") != null, history(task.get("history")));
+                stage.flatMap(s -> role(task, s)), vars, text(task.get("command")), task.get("update") != null,
+                history(task.get("history")));
     }
 
     /** The role of the Stage's block, for Execute and a block without one the Task's own. */

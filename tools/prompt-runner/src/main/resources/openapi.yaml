@@ -6,7 +6,7 @@ info:
   description: |
     Owns the Run records, Documents of the type run: runs/RUN-NNNN-<slug>.md, written once when a Run has
     ended, with the rendered Prompt in the body and the raw output of the AI CLI beside it in runs/RUN-NNNN/
-    (stdout.txt, stderr.txt).
+    (stdout.txt, stderr.txt). The Run of a Command Task has the command in place of a Prompt.
 
     The section prompt-runner of the configuration: adapter (claude or stub; default claude), timeout (the
     wall-clock limit of a Run, a number of seconds or like 30s, 10m, 1h; default 30m) and adapters.<name> with
@@ -15,19 +15,19 @@ info:
     edit-files).
 tags:
   - name: at-prompt-runner
-    description: The prompt runner; runs Agents and keeps the Run records.
+    description: The prompt runner; runs Agents and Command Tasks and keeps the Run records.
 paths:
   /runs:
     post:
       operationId: run
       tags: [at-prompt-runner]
-      summary: Run an Agent on a Task, one Run in its current Stage.
+      summary: Run a Task, one Run in its current Stage, by an Agent or, for a Command Task, its command.
       description: |
         Renders the Prompt of the Task's current Stage (Preflight, Execute or Quality check), starts the Task for a
         new Run and gives the Prompt to the configured AI CLI, with the Workspace root as working directory and the
         access level of the Stage's role. When its preconditions changed since its Preflight, the Run is a new
         Preflight. The Task must be ready, as for at-task start; an open Blocker on another Task or another running
-        Task does not hold it up. A Command Task is refused (exit 5).
+        Task does not hold it up. An Update Task is refused (exit 5): at-task next does its work.
 
         The Agent finds in its environment AGENT_TOOLS_COMMON_RUN (its Run, the default of --run),
         AGENT_TOOLS_COMMON_AUTHOR (agent:<role>), AGENT_TOOLS_WORKSPACE and the launchers first on the PATH.
@@ -38,8 +38,15 @@ paths:
         timeout (reason timeout), an error or an end without any of these commands; aborted when the AI CLI could not
         be started, the API refused the call or the runner was interrupted (Ctrl-C).
 
+        A Command Task has no Prompt and needs no AI CLI: its rendered command runs in the shell task.shell (default
+        bash) with an empty stdin, in the Workspace root and the environment above, its author agent:command. It is
+        logged in the Task's History when it starts. Exit 0 finishes the Task, whose outputs are then checked as
+        for an Agent's finish; any other exit is failed with the reason 'exit <n>'; a shell that cannot be started
+        is aborted. A command that ended the Run itself, e.g. with blocker add, is judged as an Agent is. The Run
+        record has the adapter exec, the command, its exit-code and an empty body.
+
         The variable run-timeout in the vars of the Task or its Group overrides prompt-runner.timeout. The timeout
-        ends the AI CLI and all it started.
+        ends the AI CLI or the command and all it started.
 
         Exit 0 for finished, blocked and consult; 5 for failed and aborted, with the same output; 13 with one
         'stopped' line holding it when the usage or credit limit ended the Run. When the Task cannot be started, the

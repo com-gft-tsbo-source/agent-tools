@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.domain.Durations;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.promptrunner.domain.AccessLevel;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunEnding;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunRequest;
@@ -25,11 +26,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * {@code run --task}: one Run of a Task in its current Stage (prompt-runner and source-inventory in P6 items 1 to 4).
  * The Prompt is rendered before the Task is started, so one that does not render leaves the Task alone. What the Agent
- * did decides the outcome; a Task it left running is released.
+ * did decides the outcome; a Task it left running is released. A Command Task (item 6) has no Prompt: its command runs
+ * in the shell, and the runner calls the {@code finish} an Agent would.
  */
 public final class RunTask {
 
@@ -41,27 +44,34 @@ public final class RunTask {
     static final String RUN_VARIABLE = "AGENT_TOOLS_COMMON_RUN";
     static final String AUTHOR_VARIABLE = "AGENT_TOOLS_COMMON_AUTHOR";
 
+    /** The author of what a command writes: no role, and never the human who started the runner. */
+    static final String COMMAND_AUTHOR = "agent:command";
+
     private final Tasks tasks;
     private final Prompts prompts;
     private final RunRecords records;
     private final ExecuteRun executor;
     private final AiCliAdapter adapter;
+    private final Function<String, AiCliAdapter> exec;
     private final RunnerConfig config;
     private final Interruption interruption;
     private final Path root;
     private final Map<String, String> environment;
 
     /**
+     * @param exec        the adapter that runs a given command
      * @param root        the Workspace root, the Agent's working directory
      * @param environment variables every Agent gets, beside its Run and its author
      */
     public RunTask(Tasks tasks, Prompts prompts, RunRecords records, ExecuteRun executor, AiCliAdapter adapter,
-            RunnerConfig config, Interruption interruption, Path root, Map<String, String> environment) {
+            Function<String, AiCliAdapter> exec, RunnerConfig config, Interruption interruption, Path root,
+            Map<String, String> environment) {
         this.tasks = tasks;
         this.prompts = prompts;
         this.records = records;
         this.executor = executor;
         this.adapter = adapter;
+        this.exec = exec;
         this.config = config;
         this.interruption = interruption;
         this.root = root;
@@ -99,15 +109,16 @@ public final class RunTask {
         }
     }
 
-    private record Started(RunTarget task, Prompts.Prompt prompt) {
+    /** @param prompt empty for a Command Task */
+    private record Started(RunTarget task, Optional<Prompts.Prompt> prompt) {
     }
 
     /** @throws ToolException when the Task cannot be started; no Run was held then and none is recorded */
     public Held run(String ref) {
         var task = tasks.read(ref);
-        if (task.command()) {
-            throw new ToolException(Problem.rejected(task.handle() + " is a Command Task; run takes only Tasks with a "
-                    + "Prompt."));
+        if (task.update()) {
+            throw new ToolException(Problem.rejected(task.handle() + " is an Update Task; at-task next does its work "
+                    + "when it reaches it."));
         }
         var timeout = timeout(task);
         return interruption.guard(() -> {
@@ -145,7 +156,8 @@ public final class RunTask {
     }
 
     private Started start(RunTarget task, Handle run, long lease) throws StalePreflight {
-        var prompt = prompts.ofTask(task.handle());
+        var prompt = task.command().isPresent() ? Optional.<Prompts.Prompt>empty()
+                : Optional.of(prompts.ofTask(task.handle()));
         return new Started(tasks.start(task.handle(), task.revision(), run.toString(), lease), prompt);
     }
 
@@ -155,16 +167,22 @@ public final class RunTask {
         String role = task.role().orElse(RunnerConfig.DEFAULT_ROLE);
         var variables = new LinkedHashMap<>(environment);
         variables.put(RUN_VARIABLE, run.toString());
-        variables.put(AUTHOR_VARIABLE, "agent:" + task.role().orElse("agent"));
-        var request = RunRequest.of(started.prompt().text(), root, config.chosen().access(role), timeout)
-                .withModel(config.chosen().model()).withEnvironment(variables);
+        var command = started.prompt().isPresent() ? Optional.<String>empty() : task.command();
+        variables.put(AUTHOR_VARIABLE, command.isPresent() ? COMMAND_AUTHOR : "agent:" + task.role().orElse("agent"));
+        // A command gets an empty stdin and does what it does; no access level holds it.
+        var request = (command.isPresent() ? RunRequest.of("", root, AccessLevel.FULL_AUTO, timeout)
+                : RunRequest.of(started.prompt().get().text(), root, config.chosen().access(role), timeout)
+                        .withModel(config.chosen().model())).withEnvironment(variables);
         var verdict = new Verdict[1];
         var limit = new boolean[1];
         ExecuteRun.Executed executed;
         try {
-            executed = executor.run(run, RunSubject.task(task.id(), task.handle(), stage), adapter, request,
-                    Optional.ofNullable(started.prompt().template()), result -> {
-                        verdict[0] = judge(task.handle(), run.toString(), result);
+            command.ifPresent(c -> tasks.log(task.handle(), "command: " + c));
+            executed = executor.run(run, RunSubject.task(task.id(), task.handle(), stage),
+                    command.map(exec).orElse(adapter), request, started.prompt().map(Prompts.Prompt::template), command,
+                    result -> {
+                        verdict[0] = command.isPresent() ? judgeCommand(task.handle(), run.toString(), result)
+                                : judge(task.handle(), run.toString(), result);
                         limit[0] = verdict[0].outcome().status() == RunOutcome.Status.ABORTED
                                 && RunEnding.atLimit(result);
                         return verdict[0];
@@ -197,10 +215,39 @@ public final class RunTask {
     private Verdict judge(String task, String run, RunResult result) {
         var recorded = RunEnding.recorded(tasks.read(task).history(), run);
         if (recorded.isPresent()) {
-            return new Verdict(recorded.get(), RunEnding.problem(result).map(p -> "The Run had already ended when the "
-                    + "AI CLI ended badly: " + p.reason()).stream().toList());
+            return new Verdict(recorded.get(), afterwards("AI CLI", RunEnding.problem(result)));
         }
-        var outcome = RunEnding.unended(result);
+        return release(task, run, RunEnding.unended(result));
+    }
+
+    /** As {@link #judge}, but a command that exited 0 and left the Task running finishes it. */
+    private Verdict judgeCommand(String task, String run, RunResult result) {
+        var problem = RunEnding.problemOfCommand(result.process());
+        var recorded = RunEnding.recorded(tasks.read(task).history(), run);
+        if (recorded.isPresent()) {
+            return new Verdict(recorded.get(), afterwards("command", problem));
+        }
+        if (problem.isPresent()) {
+            return release(task, run, problem.get());
+        }
+        String refused = "finish left the Task running";
+        try {
+            tasks.finish(task, "the command exited 0");
+        } catch (ToolException e) {
+            // Failed output checks have ended the Run already, which its History says.
+            refused = "finish was refused: " + e.problem().detail();
+        }
+        var finished = RunEnding.recorded(tasks.read(task).history(), run);
+        return finished.isPresent() ? new Verdict(finished.get(), List.of())
+                : release(task, run, new RunOutcome(RunOutcome.Status.FAILED, refused));
+    }
+
+    private static List<String> afterwards(String what, Optional<RunOutcome> problem) {
+        return problem.map(p -> "The Run had already ended when the " + what + " ended badly: " + p.reason()).stream()
+                .toList();
+    }
+
+    private Verdict release(String task, String run, RunOutcome outcome) {
         var warnings = new ArrayList<String>();
         try {
             tasks.release(task, run, outcome.status().key(), outcome.reason());

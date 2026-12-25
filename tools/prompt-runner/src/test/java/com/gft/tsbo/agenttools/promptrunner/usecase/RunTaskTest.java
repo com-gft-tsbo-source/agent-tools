@@ -18,6 +18,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.ClaudeAdapter;
+import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
 import com.gft.tsbo.agenttools.promptrunner.domain.AccessLevel;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
@@ -53,7 +54,9 @@ class RunTaskTest {
 
     private final List<String> calls = new ArrayList<>();
     private Map<String, Object> vars = Map.of();
-    private boolean command;
+    private Optional<String> command = Optional.empty();
+    private boolean update;
+    private RuntimeException finishFails;
     private String history = "";
     private boolean stale;
     private RuntimeException startFails;
@@ -80,7 +83,8 @@ class RunTaskTest {
 
         private RunTarget target() {
             return new RunTarget("T-0001", "T-01M9TAMDF97WVEVWWW9ZBHNQX5", 4, status, Optional.of("execute"),
-                    Optional.of("analyst"), vars, command, History.parsed("## History\n\n" + history));
+                    command.isPresent() ? Optional.empty() : Optional.of("analyst"), vars, command, update,
+                    History.parsed("## History\n\n" + history));
         }
 
         @Override
@@ -101,6 +105,21 @@ class RunTaskTest {
             }
             status = "in-progress";
             return target();
+        }
+
+        @Override
+        public void log(String task, String message) {
+            calls.add("log " + message);
+        }
+
+        @Override
+        public void finish(String task, String summary) {
+            calls.add("finish " + summary);
+            if (finishFails != null) {
+                throw finishFails;
+            }
+            line("[in-progress → done] finish lifecycle — finished");
+            status = "done";
         }
 
         @Override
@@ -140,8 +159,8 @@ class RunTaskTest {
                 throw renderFails;
             }
             return new Prompt("Do it", "prompts/work-on-task.md");
-        }, records, executor, new ClaudeAdapter(claude, json), new RunnerConfig("claude", Map.of("claude", claude),
-                Duration.ofMinutes(30)), Interruption.none(), ws, Map.of("PATH", "/tools/bin")).run("T-0001");
+        }, records, executor, new ClaudeAdapter(claude, json), c -> new ExecAdapter("sh", c), new RunnerConfig("claude",
+                Map.of("claude", claude), Duration.ofMinutes(30)), Interruption.none(), ws, Map.of("PATH", "/tools/bin")).run("T-0001");
     }
 
     private void assertNoRun() {
@@ -268,8 +287,56 @@ class RunTaskTest {
     }
 
     @Test
-    void aCommandTaskIsRefused() {
-        command = true;
+    void aCommandRunsInTheShellWithoutAPromptAndIsFinished() throws IOException {
+        command = Optional.of("make all\nmake test");
+
+        var held = run();
+
+        assertEquals(List.of("read", "start 4 RUN-0001 40", "log command: make all\nmake test", "launch", "read",
+                "finish the command exited 0", "read", "read"), calls);
+        assertEquals(List.of("sh", "-c", "make all\nmake test"), argv);
+        assertEquals("", stdin);
+        assertEquals("agent:command", environment.get("AGENT_TOOLS_COMMON_AUTHOR"));
+        assertEquals("RUN-0001", environment.get("AGENT_TOOLS_COMMON_RUN"));
+        assertEquals("finished", held.outcome().status().key());
+        assertTrue(Files.readString(ws.resolve(held.record())).contains("adapter: exec"));
+    }
+
+    @Test
+    void aCommandThatFailsIsReleasedAndNotFinished() {
+        command = Optional.of("nope");
+        process = new ProcessResult(127, "", "nope: not found", Duration.ofSeconds(1));
+
+        assertEquals("failed", run().outcome().status().key());
+        assertTrue(calls.contains("release RUN-0001 failed: exit 127"), calls.toString());
+        assertTrue(calls.stream().noneMatch(c -> c.startsWith("finish")), calls.toString());
+    }
+
+    @Test
+    void aCommandThatEndedItsRunIsNeitherFinishedNorReleased() {
+        command = Optional.of("ask; exit 2");
+        agent = () -> line("[in-progress → open] blocker add lifecycle — blocker raised: x");
+        process = new ProcessResult(2, "", "", Duration.ofSeconds(1));
+
+        var held = run();
+
+        assertEquals("blocked", held.outcome().status().key());
+        assertEquals(List.of("The Run had already ended when the command ended badly: exit 2"), held.warnings());
+        assertTrue(calls.stream().noneMatch(c -> c.startsWith("finish") || c.startsWith("release")), calls.toString());
+    }
+
+    @Test
+    void aRefusedFinishReleasesTheTask() {
+        command = Optional.of("true");
+        finishFails = new ToolException(Problem.conflict("locked"));
+
+        assertEquals("finish was refused: locked", run().outcome().reason());
+        assertTrue(calls.contains("release RUN-0001 failed: finish was refused: locked"), calls.toString());
+    }
+
+    @Test
+    void anUpdateTaskIsRefused() {
+        update = true;
 
         assertEquals(5, assertThrows(ToolException.class, this::run).problem().exit().code());
         assertNoRun();

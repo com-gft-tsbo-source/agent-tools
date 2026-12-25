@@ -11,20 +11,21 @@ import java.time.Duration;
  */
 public record ProcessResult(int exitCode, String stdout, String stderr, Duration duration, End end) {
 
-    /** The exit code of a command that cannot be started, as shells give it. */
+    /** The exit code of a command that cannot be started, as shells give it for one they do not find. */
     public static final int NOT_STARTED = 127;
 
-    /** Whether the process ended by itself or the runner killed it. */
+    /** Whether the process ended by itself, the runner killed it or it never ran. */
     public enum End {
-        EXITED, TIMED_OUT, INTERRUPTED
+        EXITED, TIMED_OUT, INTERRUPTED, NOT_STARTED
     }
 
-    /** A process that ended by itself, or was never started. */
+    /** A process that ended by itself. */
     public ProcessResult(int exitCode, String stdout, String stderr, Duration duration) {
         this(exitCode, stdout, stderr, duration, End.EXITED);
     }
 
+    /** Whether the program did not run: not started, or not found by a wrapper that was. */
     public boolean notStarted() {
-        return end == End.EXITED && exitCode == NOT_STARTED;
+        return end == End.NOT_STARTED || end == End.EXITED && exitCode == NOT_STARTED;
     }
 }
