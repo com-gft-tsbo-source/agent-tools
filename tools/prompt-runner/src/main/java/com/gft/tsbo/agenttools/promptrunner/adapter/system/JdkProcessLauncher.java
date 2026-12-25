@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult.End;
 import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
 import com.gft.tsbo.agenttools.promptrunner.port.ProcessLauncher;
+import com.gft.tsbo.agenttools.promptrunner.port.Terminal;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -17,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /** A {@link ProcessLauncher} on {@link ProcessBuilder}; stdout and stderr are read as UTF-8. */
-public final class JdkProcessLauncher implements ProcessLauncher {
+public final class JdkProcessLauncher implements ProcessLauncher, Terminal {
 
     /** How long a killed process may take to end by itself before it is killed forcibly. */
     private static final Duration GRACE = Duration.ofSeconds(5);
@@ -43,8 +44,7 @@ public final class JdkProcessLauncher implements ProcessLauncher {
         try {
             process = builder.start();
         } catch (IOException e) {
-            return new ProcessResult(ProcessResult.NOT_STARTED, "", "Cannot start '" + command.get(0) + "': "
-                    + e.getMessage(), since(start), End.NOT_STARTED);
+            return notStarted(command, e, start);
         }
         // The process may print before it has read all of stdin, or never read it, so all three streams are served
         // beside the waiting.
@@ -66,6 +66,37 @@ public final class JdkProcessLauncher implements ProcessLauncher {
         }
         var end = interruption.requested() ? End.INTERRUPTED : exited ? End.EXITED : End.TIMED_OUT;
         return new ProcessResult(process.exitValue(), stdout.text(), stderr.text(), since(start), end);
+    }
+
+    @Override
+    public ProcessResult attach(List<String> command, Path workingDirectory, Map<String, String> environment) {
+        long start = System.nanoTime();
+        if (interruption.requested()) {
+            return new ProcessResult(130, "", "", since(start), End.INTERRUPTED);
+        }
+        var builder = new ProcessBuilder(command).directory(workingDirectory.toFile()).inheritIO();
+        builder.environment().putAll(environment);
+        Process process;
+        try {
+            process = builder.start();
+        } catch (IOException e) {
+            return notStarted(command, e, start);
+        }
+        interruption.onRequest(() -> kill(process));
+        try {
+            process.waitFor();
+        } catch (InterruptedException e) {
+            kill(process);
+            Thread.currentThread().interrupt();
+            return new ProcessResult(130, "", "", since(start), End.INTERRUPTED);
+        }
+        return new ProcessResult(process.exitValue(), "", "", since(start),
+                interruption.requested() ? End.INTERRUPTED : End.EXITED);
+    }
+
+    private static ProcessResult notStarted(List<String> command, IOException cause, long start) {
+        return new ProcessResult(ProcessResult.NOT_STARTED, "", "Cannot start '" + command.get(0) + "': "
+                + cause.getMessage(), since(start), End.NOT_STARTED);
     }
 
     /** Ends the process and all it started: asks them first, then kills what is left. */

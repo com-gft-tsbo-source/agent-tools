@@ -132,7 +132,7 @@ class RunTaskTest {
         }
     };
 
-    private RunTask.Held run() {
+    private Held run() {
         var workspace = new Workspace(ws);
         var json = new GsonJsonCodec();
         var types = new LoadTypes(new NioTextFiles(), json).require(Optional.of(FakeEnvironment.repositoryRoot()),

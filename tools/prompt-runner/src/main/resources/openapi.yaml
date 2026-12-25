@@ -6,24 +6,27 @@ info:
   description: |
     Owns the Run records, Documents of the type run: runs/RUN-NNNN-<slug>.md, written once when a Run has
     ended, with the rendered Prompt in the body and the raw output of the AI CLI beside it in runs/RUN-NNNN/
-    (stdout.txt, stderr.txt). The Run of a Command Task has the command in place of a Prompt.
+    (stdout.txt, stderr.txt). The Run of a Command Task has the command in place of a Prompt. An interactive
+    session leaves both files empty and its Prompt beside them in prompt.md.
 
     The section prompt-runner of the configuration: adapter (claude or stub; default claude), timeout (the
     wall-clock limit of a Run, a number of seconds or like 30s, 10m, 1h; default 30m) and adapters.<name> with
     command, args (a list added to the command line), model (default: the AI CLI's own) and access, a mapping
     from role to read-only, edit-files or full-auto, whose key default covers every other role (default
-    edit-files).
+    edit-files). The role of a ticket's Run is the ticket's kind, e.g. research.
 tags:
   - name: at-prompt-runner
-    description: The prompt runner; runs Agents and Command Tasks and keeps the Run records.
+    description: The prompt runner; runs Agents on Tasks and tickets, runs Command Tasks and keeps the Run records.
 paths:
   /runs:
     post:
       operationId: run
       tags: [at-prompt-runner]
-      summary: Run a Task, one Run in its current Stage, by an Agent or, for a Command Task, its command.
+      summary: Run a Task in its current Stage or a roadmap ticket, one Run by an Agent or, for a Command Task, its command.
       description: |
-        Renders the Prompt of the Task's current Stage (Preflight, Execute or Quality check), starts the Task for a
+        Takes one of --task and --ticket.
+
+        --task renders the Prompt of the Task's current Stage (Preflight, Execute or Quality check), starts the Task for a
         new Run and gives the Prompt to the configured AI CLI, with the Workspace root as working directory and the
         access level of the Stage's role. When its preconditions changed since its Preflight, the Run is a new
         Preflight. The Task must be ready, as for at-task start; an open Blocker on another Task or another running
@@ -48,15 +51,35 @@ paths:
         The variable run-timeout in the vars of the Task or its Group overrides prompt-runner.timeout. The timeout
         ends the AI CLI or the command and all it started.
 
+        --ticket renders the ticket's Prompt, claims the ticket for a new Run and gives the Prompt to the AI CLI in the
+        same way; the ticket's kind stands for the role, in the access level and in the author (agent:<kind>). A ticket
+        driven by an Agent runs headless, with the timeout prompt-runner.timeout. One driven by a human runs only with
+        --interactive (else exit 5), and a Detail ticket, which has no Prompt, never (exit 5).
+
+        --interactive starts the AI CLI as a session in this terminal, without a timeout. Its first message has it read
+        the Prompt from runs/RUN-NNNN/prompt.md. The record names the session, to resume it, but no tokens or cost.
+        It is refused with --task (exit 2).
+
+        The outcome of a ticket's Run is finished when the ticket was resolved or ruled out in it, and as given when the
+        Agent released the ticket. A ticket still claimed at the end is released: after a session as aborted, costing no
+        attempt, so that a human may claim and resolve it later; after a headless Run as a Task is.
+
         Exit 0 for finished, blocked and consult; 5 for failed and aborted, with the same output; 13 with one
-        'stopped' line holding it when the usage or credit limit ended the Run. When the Task cannot be started, the
-        exit code of at-task start, and no Run is recorded.
+        'stopped' line holding it when the usage or credit limit ended the Run. When the Task cannot be started or
+        the ticket claimed, the exit code of at-task start or at-roadmap claim, and no Run is recorded.
       parameters:
         - name: task
           in: query
-          required: true
           description: Handle or Document ID of the Task.
           schema: {type: string}
+        - name: ticket
+          in: query
+          description: Handle or Document ID of the ticket, in place of --task.
+          schema: {type: string}
+        - name: interactive
+          in: query
+          description: Run the ticket as a session with you in this terminal; needed for one driven by a human.
+          schema: {type: boolean}
       responses:
         '200': {$ref: '#/components/responses/Run'}
         default: {$ref: '#/components/responses/Problem'}
@@ -99,7 +122,7 @@ components:
         exit: {type: integer}
   responses:
     Run:
-      description: '{run, task, stage, outcome, reason, task-status, record, warnings}; reason only for failed and aborted, record the path of the Run record.'
+      description: '{run, task, stage, outcome, reason, task-status, record, warnings}, for a ticket {run, ticket, outcome, reason, record, warnings}; reason only for failed and aborted, record the path of the Run record.'
       content:
         application/json:
           schema: {type: object}

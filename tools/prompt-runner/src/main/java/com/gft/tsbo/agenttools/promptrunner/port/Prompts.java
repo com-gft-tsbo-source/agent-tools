@@ -1,6 +1,6 @@
 package com.gft.tsbo.agenttools.promptrunner.port;
 
-/** Renders the Prompt of a Task's current Stage. */
+/** Renders the Prompt of a Task's current Stage, or of a ticket. */
 @FunctionalInterface
 public interface Prompts {
 
@@ -8,5 +8,6 @@ public interface Prompts {
     record Prompt(String text, String template) {
     }
 
-    Prompt ofTask(String task);
+    /** @param subject the Handle of the Task or the ticket */
+    Prompt of(String subject);
 }

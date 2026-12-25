@@ -14,6 +14,9 @@ import java.util.Set;
 public final class RunEnding {
 
     private static final String RUNNING = "in-progress";
+    private static final String CLAIMED = "claimed";
+    /** How the History line of a release as {@code failed} begins ({@code Lease.releaseLine}). */
+    private static final String RELEASED_AS_FAILED = "released (failed)";
     /** API errors the Prompt causes: a bad or too large request. */
     private static final Set<Integer> OF_THE_PROMPT = Set.of(400, 413);
     /** The credits or the usage limit are used up. */
@@ -32,6 +35,31 @@ public final class RunEnding {
                     case "fail" -> new RunOutcome(Status.FAILED, e.text());
                     default -> new RunOutcome(Status.ABORTED, e.operation() + ": " + e.text());
                 });
+    }
+
+    /**
+     * The outcome a ticket's History gives the Run, by its first line leaving {@code claimed}; empty while the Run
+     * still holds the ticket.
+     */
+    public static Optional<RunOutcome> recordedOfTicket(List<History.Entry> history, String run) {
+        return history.stream().filter(e -> run.equals(e.run()) && CLAIMED.equals(e.from())).findFirst()
+                .map(e -> switch (String.valueOf(e.operation())) {
+                    case "ticket resolve", "rule-out" -> RunOutcome.of(Status.FINISHED);
+                    default -> new RunOutcome(e.text().startsWith(RELEASED_AS_FAILED) ? Status.FAILED
+                            : Status.ABORTED, e.operation() + ": " + e.text());
+                });
+    }
+
+    /** The outcome of a headless Run that ended with its ticket still claimed, for which the ticket is released. */
+    public static RunOutcome unresolved(RunResult result) {
+        return problem(result).orElseGet(() -> new RunOutcome(Status.FAILED,
+                "the Agent ended without resolving the ticket"));
+    }
+
+    /** As {@link #unresolved} for a session with the human, who may resolve the ticket later: never an attempt. */
+    public static RunOutcome unresolvedSession(RunResult result) {
+        return new RunOutcome(Status.ABORTED, problem(result).map(RunOutcome::reason)
+                .orElse("the session ended without resolving the ticket"));
     }
 
     /** The outcome of a Run no Agent Command ended, for which the Task is released. */

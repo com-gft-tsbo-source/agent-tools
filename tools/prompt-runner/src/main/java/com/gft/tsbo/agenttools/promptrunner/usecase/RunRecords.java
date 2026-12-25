@@ -39,6 +39,7 @@ public final class RunRecords {
     public static final String INDEX = "runs";
     public static final String STDOUT = "stdout.txt";
     public static final String STDERR = "stderr.txt";
+    public static final String PROMPT = "prompt.md";
     private static final String PREFIX = "RUN";
 
     /** Records are frozen from the start and keep the Prompt as the Agent saw it. */
@@ -91,6 +92,16 @@ public final class RunRecords {
     /** Gives back a Handle whose Run never started; its directory goes unless something was put into it. */
     public void giveBack(Handle handle) {
         directories.removeEmpty(runs.resolve(handle.toString()));
+    }
+
+    /**
+     * Writes the Prompt of an interactive session beside the streams.
+     *
+     * @return its path from the Workspace root, with {@code /}
+     */
+    public String writePrompt(Handle handle, String prompt) {
+        files.write(runs.resolve(handle.toString()).resolve(PROMPT), prompt);
+        return runs.getFileName() + "/" + handle + "/" + PROMPT;
     }
 
     /** Writes the raw streams and then the record of the Run {@code handle} was reserved for. */

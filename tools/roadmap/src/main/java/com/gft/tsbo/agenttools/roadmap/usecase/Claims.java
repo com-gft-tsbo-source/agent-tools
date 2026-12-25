@@ -159,7 +159,7 @@ public final class Claims {
     public Frontier next(String map, boolean claim, String run) {
         var frontier = frontier(map);
         if (claim && frontier.first() != null) {
-            claimNow(frontier.first(), writes.store().read(frontier.first()).revision(), run);
+            claimNow(frontier.first(), writes.store().read(frontier.first()).revision(), run, Duration.ZERO);
         }
         return frontier;
     }
@@ -168,16 +168,17 @@ public final class Claims {
      * Claims a takeable ticket for the Run, until now plus its kind's Lease length, after releasing expired
      * Leases; the response carries {@code skipped} when that release skipped any.
      *
-     * @param run the Run, or {@code null}; given, it may hold only this one ticket besides research tickets
+     * @param run     the Run, or {@code null}; given, it may hold only this one ticket besides research tickets
+     * @param atLeast how long the Lease lasts at least, when that is above its kind's length
      * @throws ToolException rejected (exit 5) with the reasons for a ticket off the frontier; conflict (exit 4) for
      *                       a second claim in the Run or a stale revision; usage (exit 2) for a Map
      */
-    public Map<String, Object> claim(String ticket, long revision, String run) {
+    public Map<String, Object> claim(String ticket, long revision, String run, Duration atLeast) {
         var skipped = releaseExpired(Operations.EXPIRE).skipped();
-        return withSkipped(claimNow(ticket, revision, run), skipped);
+        return withSkipped(claimNow(ticket, revision, run, atLeast), skipped);
     }
 
-    private Map<String, Object> claimNow(String ticket, long revision, String run) {
+    private Map<String, Object> claimNow(String ticket, long revision, String run, Duration atLeast) {
         var stored = writes.read(ticket, RoadmapPolicy.TICKET, "claim", "show");
         var handle = stored.entry().handle().toString();
         writes.refuseToolFieldEdits(stored);
@@ -198,7 +199,8 @@ public final class Claims {
                                 .with("held", held.handle().toString()));
                     });
         }
-        var length = leaseLength.apply(kind);
+        var ofKind = leaseLength.apply(kind);
+        var length = atLeast.compareTo(ofKind) > 0 ? atLeast : ofKind;
         var updated = writes.store().update(handle, revision, document -> {
             var fm = new LinkedHashMap<>(document.frontmatter());
             LEASE.claim(fm, run, writes.instant(), length);
@@ -259,7 +261,7 @@ public final class Claims {
 
     /**
      * Appends a log entry to a ticket's or Map's History without a revision bump; a claimed ticket's Lease is
-     * renewed to now plus its kind's length, expired or not.
+     * renewed to now plus its kind's length, expired or not, unless it runs longer already.
      *
      * @throws ToolException usage (exit 2) for an empty message; rejected (exit 5) for a frozen ticket or Map, or
      *                       one with hand edits of Tool fields

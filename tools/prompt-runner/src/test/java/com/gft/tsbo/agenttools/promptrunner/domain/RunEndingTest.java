@@ -94,4 +94,24 @@ class RunEndingTest {
         assertEquals(List.of(false, false), List.of(RunEnding.atLimit(result(End.EXITED, 0, null, 429)),
                 RunEnding.atLimit(result(End.TIMED_OUT, 143, "killed", 429))));
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "[claimed → resolved] ticket resolve content — resolved | FINISHED",
+        "[claimed → out-of-scope] rule-out content — ruled out: no | FINISHED",
+        "[claimed → open] release lifecycle — released (failed): no source | FAILED",
+        "[claimed → open] release lifecycle — released (aborted): asleep | ABORTED",
+        "[claimed → open] expire lifecycle — released (aborted): lease expired | ABORTED"})
+    void ofATicketIsWhatFirstLeftClaimed(String line, Status status) {
+        var history = History.parsed("""
+                ## History
+
+                - 2026-12-25T10:00:00.000000000Z r2 a run RUN-0001 [open → claimed] claim lifecycle — claimed
+                - 2026-12-25T10:01:00.000000000Z r3 a run RUN-0001 %s
+                - 2026-12-25T10:02:00.000000000Z r5 a run RUN-0002 [claimed → resolved] ticket resolve content — resolved
+                """.formatted(line));
+
+        assertEquals(status, RunEnding.recordedOfTicket(history, "RUN-0001").orElseThrow().status());
+        assertEquals(Optional.empty(), RunEnding.recordedOfTicket(history.subList(0, 1), "RUN-0001"));
+    }
 }

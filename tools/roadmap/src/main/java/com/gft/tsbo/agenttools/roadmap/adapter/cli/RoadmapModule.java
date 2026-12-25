@@ -104,7 +104,7 @@ public final class RoadmapModule implements ToolModule {
             return Result.ok(frontier.withSkipped(found.body()), found.objects(), found.listing());
         });
         h.put("claim", (r, context) -> Result.ok(claims(context).claim(r.string("ticket").orElseThrow(),
-                r.revision(), run(r, context))));
+                r.revision(), run(r, context), atLeast(r))));
         h.put("ticket.resolve", (r, context) -> Result.ok(resolve(claims(context), r, run(r, context))));
         h.put("log", (r, context) -> Result.ok(claims(context).log(r.string("document").orElseThrow(),
                 r.string("message").orElse(null), run(r, context))));
@@ -219,6 +219,15 @@ public final class RoadmapModule implements ToolModule {
 
     private Claims claims(InvocationContext context) {
         return new Claims(writes(context), kind -> leaseLength(context, kind));
+    }
+
+    /** {@code claim --lease-minutes}, zero without one. */
+    private static Duration atLeast(OperationRequest request) {
+        long minutes = request.parameter(LEASE_MINUTES).map(m -> ((Number) m).longValue()).orElse(0L);
+        if (request.parameter(LEASE_MINUTES).isPresent() && minutes < 1) {
+            throw ToolException.usage("--lease-minutes must be at least 1, not " + minutes + ".");
+        }
+        return Duration.ofMinutes(minutes);
     }
 
     /** The Lease length of a ticket kind, {@code roadmap.lease-minutes.<kind>}. */

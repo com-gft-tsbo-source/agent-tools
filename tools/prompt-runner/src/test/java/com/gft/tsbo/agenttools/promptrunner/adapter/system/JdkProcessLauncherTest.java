@@ -128,4 +128,14 @@ class JdkProcessLauncherTest {
         var next = new JdkProcessLauncher(interruption).run(java(Echo.class), dir, Map.of(), "", MINUTE);
         assertEquals(End.INTERRUPTED, next.end(), "nothing starts any more");
     }
+
+    @Test
+    void attachesAProcessToItsOwnStreamsAndKeepsNoneOfThem() {
+        var result = launcher().attach(java(Deaf.class), dir, Map.of());
+
+        assertEquals(4, result.exitCode());
+        assertEquals(End.EXITED, result.end());
+        assertEquals("", result.stdout() + result.stderr());
+        assertEquals(End.NOT_STARTED, launcher().attach(List.of("no-such-program"), dir, Map.of()).end());
+    }
 }
