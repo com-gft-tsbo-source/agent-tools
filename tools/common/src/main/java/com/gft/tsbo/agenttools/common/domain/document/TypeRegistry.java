@@ -221,7 +221,7 @@ public final class TypeRegistry {
         final String description;
         final Map<String, Object> properties = new LinkedHashMap<>();
         final Set<String> required = new LinkedHashSet<>();
-        /** The type file's {@code if} and {@code then}: a rule across its fields. */
+        /** The type file's {@code if} and {@code then}, and its {@code anyOf}: rules across its fields. */
         final Map<String, Object> condition = new LinkedHashMap<>();
         final Map<String, RelDefinition> rels = new LinkedHashMap<>();
         final boolean uniqueRefs;
@@ -243,6 +243,9 @@ public final class TypeRegistry {
             if (tree.get("if") instanceof Map<?, ?> && tree.get("then") instanceof Map<?, ?>) {
                 condition.put("if", tree.get("if"));
                 condition.put("then", tree.get("then"));
+            }
+            if (tree.get("anyOf") instanceof List<?>) {
+                condition.put("anyOf", tree.get("anyOf"));
             }
             ownFields = Set.copyOf(properties.keySet());
             Object rawUnique = tree.get(UNIQUE_REFS);

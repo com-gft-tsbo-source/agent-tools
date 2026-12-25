@@ -1,0 +1,109 @@
+package com.gft.tsbo.agenttools.promptrunner.adapter.ai;
+
+import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * The process of the {@code stub} adapter. It reads the Prompt from stdin, waits, runs the Agent Commands of its
+ * script one after the other and prints an answer shaped like claude's. The script is a JSON object, every key
+ * optional:
+ *
+ * <pre>{@code
+ * {"delay-ms": 0, "commands": [["at-task", "log", "T-0001", "--message", "half way"]],
+ *  "answer": "done", "exit": 0, "is-error": false, "session-id": "s-1", "model": "stub-1",
+ *  "tokens": {"input": 1, "output": 2, "cache-read": 3, "cache-write": 4}, "cost-usd": 0.5}
+ * }</pre>
+ *
+ * A command goes to its launcher in the installation's {@code bin/}, or to the {@code PATH} when there is none. What
+ * it prints goes to stderr with its exit code; the script goes on after a command that failed, as an Agent may.
+ */
+public final class StubAgent {
+
+    /** The system property naming the installation, as the launchers pass it. */
+    static final String HOME = "agent-tools.home";
+
+    private StubAgent() {
+    }
+
+    public static void main(String[] args) throws IOException, InterruptedException {
+        if (args.length != 1) {
+            System.err.println("The stub adapter takes one argument, the path of its script (adapters.stub.args).");
+            System.exit(2);
+        }
+        System.in.readAllBytes();
+        Map<?, ?> script;
+        try {
+            script = (Map<?, ?>) new GsonJsonCodec().parse(Files.readString(Path.of(args[0])));
+        } catch (IOException | IllegalArgumentException | ClassCastException e) {
+            System.err.println("Cannot read the script " + args[0] + ": " + e);
+            System.exit(2);
+            return;
+        }
+        Thread.sleep(number(script.get("delay-ms")));
+        if (script.get("commands") instanceof List<?> commands) {
+            for (var command : commands) {
+                call(((List<?>) command).stream().map(String::valueOf).toList());
+            }
+        }
+        System.out.println(new GsonJsonCodec().write(answer(script)));
+        System.out.flush();
+        System.exit((int) number(script.get("exit")));
+    }
+
+    private static void call(List<String> command) throws IOException, InterruptedException {
+        var argv = new ArrayList<>(command);
+        argv.set(0, launcher(command.get(0)));
+        var process = new ProcessBuilder(argv).redirectErrorStream(true).start();
+        process.getOutputStream().close();
+        process.getInputStream().transferTo(System.err);
+        System.err.println("[" + String.join(" ", command) + "] exit " + process.waitFor());
+    }
+
+    private static String launcher(String executable) {
+        boolean windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
+        String home = System.getProperty(HOME);
+        if (home != null) {
+            var file = Path.of(home, "bin", windows ? executable + ".cmd" : executable);
+            if (Files.isRegularFile(file)) {
+                return file.toString();
+            }
+        }
+        return executable;
+    }
+
+    private static Map<String, Object> answer(Map<?, ?> script) {
+        var out = new LinkedHashMap<String, Object>();
+        out.put("type", "result");
+        out.put("subtype", "success");
+        out.put("is_error", Boolean.TRUE.equals(script.get("is-error")));
+        out.put("result", script.get("answer") instanceof String s ? s : "");
+        if (script.get("session-id") != null) {
+            out.put("session_id", script.get("session-id"));
+        }
+        if (script.get("cost-usd") != null) {
+            out.put("total_cost_usd", script.get("cost-usd"));
+        }
+        if (script.get("tokens") instanceof Map<?, ?> tokens) {
+            out.put("usage", Map.of("input_tokens", number(tokens.get("input")),
+                    "output_tokens", number(tokens.get("output")),
+                    "cache_read_input_tokens", number(tokens.get("cache-read")),
+                    "cache_creation_input_tokens", number(tokens.get("cache-write"))));
+        }
+        if (script.get("model") != null) {
+            out.put("modelUsage", Map.of(String.valueOf(script.get("model")), Map.of()));
+        }
+        return out;
+    }
+
+    private static long number(Object value) {
+        return value instanceof Number n ? n.longValue() : 0;
+    }
+}
