@@ -4,22 +4,30 @@ info:
   version: 1.0.0
   x-tool: prompt-runner
   description: |
-    Runs Agents and records each Run (P3). Until then a Stub Owner: it owns the Document Type run and only
-    answers whether a ref to a Run has a valid form, so refs to Runs resolve like any other.
+    Owns the Run records, Documents of the type run: runs/RUN-NNNN-<slug>.md, written once when a Run has
+    ended, with the rendered Prompt in the body and the raw output of the AI CLI beside it in runs/RUN-NNNN/
+    (stdout.txt, stderr.txt). No command runs an Agent yet.
+
+    The section prompt-runner of the configuration: adapter (claude or stub; default claude), timeout (the
+    wall-clock limit of a Run, a number of seconds or like 30s, 10m, 1h; default 30m) and adapters.<name> with
+    command, args (a list added to the command line), model (default: the AI CLI's own) and access, a mapping
+    from role to read-only, edit-files or full-auto, whose key default covers every other role (default
+    edit-files).
 tags:
   - name: at-prompt-runner
-    description: The prompt runner; a Stub Owner of run until P3.
+    description: The prompt runner; keeps the Run records.
 paths:
   /resolutions:
     get:
       operationId: resolve
       tags: [at-prompt-runner]
       x-leaf: true
-      summary: Answer refs to Runs as a Stub Owner, echoing each with its form checked.
+      summary: Answer refs to Runs from their records.
       description: |
-        A ref with the prefix of a type at-prompt-runner owns, as a Handle or Document ID, is echoed as
-        {ref, id, type, stub: true}, id being the ref as given; anything else is {ref, missing: true}. No Run
-        is read: none is recorded before P3.
+        A Run with a record, given by Handle or Document ID, is answered with its id, handle, title, status and
+        revision. A well-formed ref to a Run without a record here is echoed as {ref, id, type, stub: true}, id
+        being the ref as given: records stay on the machine that ran them, and a Run has none before it ends.
+        Anything else is {ref, missing: true}.
       parameters:
         - $ref: '#/components/parameters/Refs'
       responses:
@@ -48,7 +56,7 @@ components:
         exit: {type: integer}
   responses:
     Resolutions:
-      description: '{results: [{ref, id, type, stub} | {ref, missing}]}, one per ref in the order given.'
+      description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, id, type, stub} | {ref, missing}]}, one per ref in the order given.'
       content:
         application/json:
           schema: {type: object}

@@ -26,10 +26,13 @@ import java.util.function.Predicate;
  *                     pieces for the roadmap store)
  * @param body       the body as every write stores it, given the frontmatter being written and the body: a Tool
  *                   generates a section from a field this way (Sources after create); unchanged by default
+ * @param keepBodies whether every body is stored exactly as {@code body} gives it: no link definitions are
+ *                   generated or stripped and no cited names checked, for a body the Tool only quotes, as a Run
+ *                   record does its Prompt
  */
 public record StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
         BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners, Set<String> openStatuses,
-        BiFunction<Map<String, Object>, String, String> body) {
+        BiFunction<Map<String, Object>, String, String> body, boolean keepBodies) {
 
     /** The fields the store itself writes: identity, {@code revision}, {@code created}, {@code author}, {@code status}. */
     public static final List<String> STORE_FIELDS = List.of("id", "handle", "type", "revision", "created", "author",
@@ -44,7 +47,14 @@ public record StorePolicy(List<String> toolFields, Predicate<Map<String, Object>
         Objects.requireNonNull(body);
     }
 
-    /** A policy that stores bodies as they are given. */
+    /** A policy whose bodies get the generated link definitions. */
+    public StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
+            BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners, Set<String> openStatuses,
+            BiFunction<Map<String, Object>, String, String> body) {
+        this(toolFields, frozen, lint, owners, openStatuses, body, false);
+    }
+
+    /** A policy without a body hook. */
     public StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
             BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners, Set<String> openStatuses) {
         this(toolFields, frozen, lint, owners, openStatuses, (fm, body) -> body);
@@ -54,5 +64,10 @@ public record StorePolicy(List<String> toolFields, Predicate<Map<String, Object>
     public StorePolicy(List<String> toolFields, Predicate<Map<String, Object>> frozen,
             BiFunction<Stored, Boolean, List<DocumentIssue>> lint, Set<String> owners) {
         this(toolFields, frozen, lint, owners, Pins.OPEN);
+    }
+
+    /** This policy with {@link #keepBodies}. */
+    public StorePolicy keepingBodies() {
+        return new StorePolicy(toolFields, frozen, lint, owners, openStatuses, body, true);
     }
 }

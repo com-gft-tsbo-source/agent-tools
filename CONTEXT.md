@@ -362,7 +362,7 @@ An Executable that covers a subset of another Executable's Document Types over t
 _Avoid_: facade (a code-level term here), view, wrapper
 
 **Stub Owner**:
-An Executable that owns a Document Type before its Tool is built: its `resolve` only answers whether a reference to that type has a valid form, echoing it back unchecked, so references to the type can be resolved like any other. `at-prompt-runner` is a Stub Owner until P3.
+An Executable that owns a Document Type before its Tool is built: its `resolve` only answers whether a reference to that type has a valid form, echoing it back unchecked, so references to the type can be resolved like any other. `at-prompt-runner` was one until P6; it still echoes a well-formed reference to a Run it has no record of, since records stay on the machine that ran them.
 _Avoid_: dummy tool, placeholder, mock
 
 **Leaf operation**:

@@ -1,15 +1,39 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Run record: one recorded execution, written once in <ws>/runs/ and never edited; the body keeps the rendered Task the Agent saw.",
+  "description": "Run record: one recorded execution, written once in <ws>/runs/ and never edited; the body keeps the rendered Prompt the Agent saw. The raw output lies beside it in runs/<Handle>/ (stdout.txt, stderr.txt). Exactly one of task and ticket is set.",
   "x-prefix": "RUN",
   "x-owner": "at-prompt-runner",
   "properties": {
     "status": {
       "type": "string",
-      "enum": ["finished", "blocked", "aborted", "failed"],
-      "description": "Run outcome. aborted: cause outside the Task, attempt not counted; failed: cause in the Task or Agent, attempt counted."
+      "enum": ["finished", "blocked", "consult", "aborted", "failed"],
+      "description": "Run outcome. consult: the Run opened a Dialogue with the human, attempt not counted; aborted: cause outside the Task, attempt not counted; failed: cause in the Task or Agent, attempt counted."
     },
     "task": {"type": "string", "description": "Document ID of the Task List entry (Task or Set) the Run executed."},
+    "stage": {
+      "type": "string",
+      "enum": ["preflight", "execute", "quality-check"],
+      "description": "The Task's Stage the Run worked in; none for a ticket."
+    },
+    "ticket": {"type": "string", "description": "Document ID of the ticket the Run worked on, in place of task."},
+    "adapter": {"type": "string", "description": "The adapter that ran the AI CLI, e.g. claude."},
+    "model": {"type": "string", "description": "The model the AI CLI says it used, else the one asked for."},
+    "session-id": {"type": "string", "description": "The AI CLI's session, to resume it."},
+    "started": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
+    "ended": {"type": "string", "format": "date-time", "description": "ISO-8601 instant."},
+    "duration-ms": {"type": "integer", "description": "How long the AI CLI ran, measured by the runner."},
+    "tokens": {
+      "type": "object",
+      "description": "The tokens used, as the AI CLI reports them; absent when it reports none.",
+      "properties": {
+        "input": {"type": "integer"},
+        "output": {"type": "integer"},
+        "cache-read": {"type": "integer"},
+        "cache-write": {"type": "integer"}
+      },
+      "additionalProperties": false
+    },
+    "cost-usd": {"type": "number", "description": "The cost of this Run alone, for a resumed session too; absent when it is not reported or cannot be told."},
     "reason": {"type": "string", "description": "Why the Run was released, as given to release --reason."},
     "template": {"type": "string", "description": "The Prompt Template file render resolved."},
     "command": {"type": "string", "description": "The full command run (Command Task, Set generator), recorded verbatim."},
@@ -27,5 +51,8 @@
       "items": {"type": "string"}
     }
   },
-  "required": ["task"]
+  "anyOf": [
+    {"required": ["task"], "properties": {"ticket": {"type": "null"}}},
+    {"required": ["ticket"], "properties": {"task": {"type": "null"}, "stage": {"type": "null"}}}
+  ]
 }

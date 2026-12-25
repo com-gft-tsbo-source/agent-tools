@@ -172,6 +172,19 @@ class TypeRegistryTest {
         }
 
         @Test
+        void aTypesAnyOfIsARuleAcrossItsFields() {
+            var files = builtIns();
+            files.add(new SchemaFile("memo.schema.json", false, Map.of("x-prefix", "MEMO", "properties",
+                    Map.of("url", Map.of("type", "string"), "path", Map.of("type", "string")),
+                    "anyOf", List.of(Map.of("required", List.of("url")), Map.of("required", List.of("path"))))));
+            var registry = TypeRegistry.build(files, INSTALLED);
+
+            assertTrue(registry.check(Map.of("type", "memo")).stream().anyMatch(v -> v.contains("anyOf")));
+            assertTrue(registry.check(Map.of("type", "memo", "url", "x")).stream()
+                    .noneMatch(v -> v.contains("anyOf")));
+        }
+
+        @Test
         void requiredFromNamesAStatusOfTheType() {
             var files = builtIns();
             files.add(memo("review", true));

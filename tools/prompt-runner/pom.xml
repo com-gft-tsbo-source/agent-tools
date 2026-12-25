@@ -13,7 +13,7 @@
 
   <artifactId>prompt-runner</artifactId>
   <name>prompt-runner</name>
-  <description>Prompt runner Tool (at-prompt-runner); until P3 a Stub Owner of run, offering only resolve.</description>
+  <description>Prompt runner Tool (at-prompt-runner); the AI-CLI adapters, the Run records and resolve.</description>
 
   <dependencies>
     <dependency>

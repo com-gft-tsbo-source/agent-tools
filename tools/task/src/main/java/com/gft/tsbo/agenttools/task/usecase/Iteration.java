@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.task.usecase;
 
+import com.gft.tsbo.agenttools.common.domain.Durations;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
@@ -26,7 +27,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * Sets and iteration, inside {@code next} and {@code ready}: Sets are produced into frozen snapshots
@@ -35,8 +35,6 @@ import java.util.regex.Pattern;
  * reaches it, before any ready Task further down.
  */
 final class Iteration {
-
-    private static final Pattern DURATION = Pattern.compile("(\\d+)\\s*(s|m|h)?");
 
     /** A production or expansion that failed; {@code next} stops with it. */
     private static final class Failure extends RuntimeException {
@@ -258,16 +256,8 @@ final class Iteration {
         if (raw == null) {
             return null;
         }
-        var m = DURATION.matcher(String.valueOf(raw).strip());
-        if (!m.matches()) {
-            throw new Failure("timeout '" + raw + "' is not a number of seconds, or like 30s, 10m, 1h.");
-        }
-        long n = Long.parseLong(m.group(1));
-        return switch (m.group(2) == null ? "s" : m.group(2)) {
-            case "m" -> Duration.ofMinutes(n);
-            case "h" -> Duration.ofHours(n);
-            default -> Duration.ofSeconds(n);
-        };
+        return Durations.parse(raw).orElseThrow(() -> new Failure("timeout '" + raw
+                + "' is not a number of seconds, or like 30s, 10m, 1h."));
     }
 
     // --- Loops

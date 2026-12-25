@@ -825,10 +825,13 @@ public final class DocumentStore {
         if (fm.get("evidence") instanceof List<?> evidence) {
             fm.put("evidence", hashedEvidence(evidence, violations));
         }
-        String body = LinkDefinitions.apply(policy.body().apply(fm, document.body()), links(fm, relative));
+        String body = policy.body().apply(fm, document.body());
+        if (!policy.keepBodies()) {
+            body = LinkDefinitions.apply(body, links(fm, relative));
+        }
         violations.addAll(types.check(fm));
         var declared = names(fm);
-        for (var used : LinkDefinitions.usedNames(body)) {
+        for (var used : policy.keepBodies() ? Set.<String>of() : LinkDefinitions.usedNames(body)) {
             if (!declared.contains(used)) {
                 violations.add("The body cites [" + used + "], which no refs or evidence entry names.");
             }
@@ -1281,7 +1284,8 @@ public final class DocumentStore {
             }
         }
         var declared = names(fm);
-        for (var used : LinkDefinitions.usedNames(stored.document().body())) {
+        for (var used : policy.keepBodies() ? Set.<String>of()
+                : LinkDefinitions.usedNames(stored.document().body())) {
             if (!declared.contains(used)) {
                 issues.add(DocumentIssue.error(handle, "The body cites [" + used
                         + "], which no refs or evidence entry names."));
