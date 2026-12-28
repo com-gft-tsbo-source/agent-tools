@@ -5,13 +5,16 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/** UTF-8 text files and directories. */
+/** UTF-8 text files and directories, and the bytes of files in any encoding. */
 public interface TextFiles {
 
     boolean isDirectory(Path path);
 
     /** The file's text, or empty when it does not exist. */
     Optional<String> read(Path path);
+
+    /** The file's bytes, for a file that may not be UTF-8; empty when it does not exist. */
+    Optional<byte[]> bytes(Path path);
 
     /** The regular files directly in {@code dir}, sorted by name; empty when it does not exist. */
     List<Path> list(Path dir);

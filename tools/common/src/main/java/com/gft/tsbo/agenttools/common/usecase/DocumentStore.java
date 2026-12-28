@@ -1159,7 +1159,7 @@ public final class DocumentStore {
         if (lines != null && EvidenceAnchor.range(lines).isEmpty()) {
             return Optional.empty();
         }
-        return files.read(workspace.root().resolve(path)).flatMap(text -> EvidenceAnchor.hash(text, lines));
+        return files.bytes(workspace.root().resolve(path)).flatMap(file -> EvidenceAnchor.hash(file, lines));
     }
 
     private List<Link> links(Map<String, Object> fm, String relativePath) {

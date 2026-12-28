@@ -33,11 +33,14 @@ public final class NioTextFiles implements TextFiles {
         void move(Path source, Path target) throws IOException;
     }
 
+    /** The system's own atomic move. */
+    public static final Mover ATOMIC = (source, target) -> Files.move(source, target,
+            StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+
     private final Mover mover;
 
     public NioTextFiles() {
-        this((source, target) -> Files.move(source, target, StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE));
+        this(ATOMIC);
     }
 
     public NioTextFiles(Mover mover) {
@@ -53,6 +56,17 @@ public final class NioTextFiles implements TextFiles {
     public Optional<String> read(Path path) {
         try {
             return Optional.of(Files.readString(path, StandardCharsets.UTF_8));
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + path, e);
+        }
+    }
+
+    @Override
+    public Optional<byte[]> bytes(Path path) {
+        try {
+            return Optional.of(Files.readAllBytes(path));
         } catch (NoSuchFileException e) {
             return Optional.empty();
         } catch (IOException e) {
@@ -77,7 +91,7 @@ public final class NioTextFiles implements TextFiles {
      * Replaces {@code target} atomically. On Windows a virus scanner or indexer may hold the target for a moment,
      * which refuses the replace as denied access or as a sharing violation; a few short retries ride that out.
      */
-    private void move(Path source, Path target) throws IOException {
+    public static void move(Mover mover, Path source, Path target) throws IOException {
         for (int attempt = 1; ; attempt++) {
             try {
                 mover.move(source, target);
@@ -201,7 +215,7 @@ public final class NioTextFiles implements TextFiles {
             Path temporary = Files.createTempFile(parent, "." + path.getFileName(), ".tmp");
             try {
                 Files.writeString(temporary, text, StandardCharsets.UTF_8);
-                move(temporary, path);
+                move(mover, temporary, path);
             } finally {
                 Files.deleteIfExists(temporary);
             }

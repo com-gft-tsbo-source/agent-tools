@@ -56,6 +56,10 @@
     </dependency>
     <dependency>
       <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>facts</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>workspace</artifactId>
     </dependency>
 

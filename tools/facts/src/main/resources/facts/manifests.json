@@ -1,0 +1,14 @@
+{
+  "pom.xml": "maven",
+  "build.gradle": "gradle",
+  "build.gradle.kts": "gradle",
+  "package.json": "npm",
+  "Cargo.toml": "cargo",
+  "go.mod": "go",
+  "*.csproj": "dotnet",
+  "*.sln": "dotnet",
+  "pyproject.toml": "python",
+  "setup.py": "python",
+  "Makefile": "make",
+  "CMakeLists.txt": "cmake"
+}
