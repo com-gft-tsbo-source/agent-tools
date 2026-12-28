@@ -1,0 +1,245 @@
+package com.gft.tsbo.agenttools.promptrunner.usecase;
+
+import com.gft.tsbo.agenttools.common.domain.StopReason;
+import com.gft.tsbo.agenttools.promptrunner.domain.NextItem;
+import com.gft.tsbo.agenttools.promptrunner.domain.NextItem.Kind;
+import com.gft.tsbo.agenttools.promptrunner.port.Roadmap;
+import com.gft.tsbo.agenttools.promptrunner.port.Roadmap.State;
+import com.gft.tsbo.agenttools.promptrunner.port.TaskQueue;
+import com.gft.tsbo.agenttools.promptrunner.port.TaskQueue.Via;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The one next item over the Task List and the Roadmap (One next across Tasks and tickets; The order and the stops of
+ * at-prompt-runner next): the tickets an open Blocker names, a Ready Task, the tickets that otherwise concern a Task,
+ * the frontier once the Task List is empty, last the Maps. Within a step an agent-driven ticket goes out before
+ * a human-driven one. Which Task is ready and which ticket takeable is the stores' own answer.
+ */
+public final class NextUp {
+
+    private static final String WAITING_FOR_HUMAN = "waiting-for-human";
+    private static final String CLAIMED = "claimed";
+
+    /** The item to hand out, or the stop with its data. */
+    public sealed interface Outcome {
+    }
+
+    public record HandOut(NextItem item) implements Outcome {
+    }
+
+    public record Stop(StopReason reason, Map<String, Object> data) implements Outcome {
+    }
+
+    private final TaskQueue tasks;
+    private final Roadmap roadmap;
+
+    public NextUp(TaskQueue tasks, Roadmap roadmap) {
+        this.tasks = tasks;
+        this.roadmap = roadmap;
+    }
+
+    public Outcome next() {
+        return switch (tasks.next()) {
+            case TaskQueue.Ready ready -> new HandOut(task(ready));
+            case TaskQueue.Running running -> new Stop(StopReason.BUSY, Map.of("running", running.handles()));
+            case TaskQueue.Waiting waiting -> waiting(waiting);
+            case TaskQueue.Empty empty -> frontier();
+        };
+    }
+
+    private static NextItem task(TaskQueue.Ready ready) {
+        String reason = "the first Ready Task in Planned Order" + (ready.stale().isEmpty() ? ""
+                : "; back to its Preflight, since its preconditions changed: " + String.join("; ", ready.stale()));
+        return new NextItem(Kind.TASK, ready.handle(), ready.title(), NextItem.AGENT, reason,
+                ready.stage() == null ? Map.of() : Map.of("stage", ready.stage()));
+    }
+
+    /** An open Blocker, or nothing ready: the tickets that concern the Tasks, then what the human has to do. */
+    private Outcome waiting(TaskQueue.Waiting waiting) {
+        boolean blocked = waiting.entries().stream().anyMatch(e -> e.blocker() != null);
+        var concerning = new Concerning(roadmap.frontier(null));
+        concerning.visit(reasons(waiting, blocked));
+        var agentDriven = concerning.agentDriven();
+        if (agentDriven != null) {
+            return new HandOut(agentDriven);
+        }
+        var titles = waiting.entries().isEmpty() ? Map.<String, String>of()
+                : tasks.titles(waiting.entries().stream().map(TaskQueue.Entry::task).distinct().toList());
+        var human = new ArrayList<NextItem>();
+        for (var e : waiting.entries()) {
+            var more = new LinkedHashMap<String, String>();
+            if (e.blocker() != null) {
+                more.put("blocker", e.blocker());
+            }
+            more.putAll(e.more());
+            human.add(new NextItem(Kind.TASK, e.task(), titles.get(e.task()), NextItem.HUMAN, e.reason(), more));
+        }
+        human.addAll(concerning.humanDriven());
+        var data = new LinkedHashMap<String, Object>();
+        // Claimed tickets are only worth waiting for when the human can act on nothing.
+        boolean busy = human.isEmpty() && !concerning.claimed.isEmpty();
+        if (!busy) {
+            data.put(WAITING_FOR_HUMAN, trees(human));
+        }
+        putUnlessEmpty(data, CLAIMED, List.copyOf(concerning.claimed));
+        putUnlessEmpty(data, "disabled-groups", waiting.disabledGroups());
+        putUnlessEmpty(data, "skipped", concerning.frontier.skipped());
+        return new Stop(busy ? StopReason.BUSY : StopReason.WAITING_FOR_HUMAN, data);
+    }
+
+    /** The tickets of this step, each with why it concerns its Tasks. */
+    private Map<String, String> reasons(TaskQueue.Waiting waiting, boolean blocked) {
+        var reasons = new LinkedHashMap<String, Set<String>>();
+        if (blocked) {
+            for (var e : waiting.entries()) {
+                if (e.more().get("ticket") != null) {
+                    add(reasons, e.more().get("ticket"), named(e.blocker(), e.task()));
+                }
+            }
+        }
+        for (var w : tasks.waits()) {
+            if ((w.via() == Via.BLOCKER) == blocked) {
+                add(reasons, w.ticket(), switch (w.via()) {
+                    case AWAITS -> "awaited by " + w.task();
+                    case INPUT -> "matched by the input " + w.source() + " of " + w.task();
+                    case BLOCKER -> named(w.source(), w.task());
+                });
+            }
+        }
+        var joined = new LinkedHashMap<String, String>();
+        reasons.forEach((ticket, why) -> joined.put(ticket, String.join(", ", why)));
+        return joined;
+    }
+
+    private static String named(String blocker, String task) {
+        return "named by the Blocker " + blocker + " of " + task;
+    }
+
+    private static void add(Map<String, Set<String>> reasons, String ticket, String reason) {
+        reasons.computeIfAbsent(ticket, t -> new LinkedHashSet<>()).add(reason);
+    }
+
+    /** The Task List is empty: the rest of the frontier, then the Maps. */
+    private Outcome frontier() {
+        var frontier = roadmap.frontier(null);
+        var items = frontier.tickets().stream().map(t -> ticket(t, "on the frontier of " + t.map())).toList();
+        var agentDriven = items.stream().filter(NextItem::agentDriven).findFirst();
+        if (agentDriven.isPresent()) {
+            return new HandOut(agentDriven.get());
+        }
+        var data = new LinkedHashMap<String, Object>();
+        StopReason reason = StopReason.WAITING_FOR_HUMAN;
+        if (!items.isEmpty()) {
+            data.put(WAITING_FOR_HUMAN, trees(items));
+        } else if (frontier.finished()) {
+            reason = StopReason.DONE;
+        } else if (!frontier.claimed().isEmpty()) {
+            reason = StopReason.BUSY;
+            data.put(CLAIMED, frontier.claimed());
+        } else {
+            data.put(WAITING_FOR_HUMAN, trees(roadmap.activeMaps().stream().map(NextUp::map).toList()));
+            putUnlessEmpty(data, "blocked", frontier.blocked());
+        }
+        putUnlessEmpty(data, "skipped", frontier.skipped());
+        return new Stop(reason, data);
+    }
+
+    private static NextItem map(Roadmap.Node map) {
+        return new NextItem(Kind.MAP, map.handle(), map.title(), NextItem.HUMAN, "the Task List is empty and no "
+                + "ticket is takeable: graduate fog into tickets, derive the next phase, or reach the Map");
+    }
+
+    private static NextItem ticket(Roadmap.Takeable ticket, String reason) {
+        return new NextItem(Kind.TICKET, ticket.handle(), ticket.title(), ticket.driver(), reason);
+    }
+
+    private static List<Map<String, Object>> trees(List<NextItem> items) {
+        return items.stream().map(NextItem::toTree).toList();
+    }
+
+    private static void putUnlessEmpty(Map<String, Object> data, String key, List<?> values) {
+        if (!values.isEmpty()) {
+            data.put(key, values);
+        }
+    }
+
+    /** What the tickets that concern the Tasks come down to, through their own blockers. */
+    private final class Concerning {
+
+        private final Roadmap.Frontier frontier;
+        private final Map<String, String> takeable = new LinkedHashMap<>();
+        private final List<NextItem> stuck = new ArrayList<>();
+        private final Set<String> claimed = new LinkedHashSet<>();
+        private final Set<String> seen = new LinkedHashSet<>();
+
+        Concerning(Roadmap.Frontier frontier) {
+            this.frontier = frontier;
+        }
+
+        void visit(Map<String, String> tickets) {
+            tickets.forEach(this::visit);
+        }
+
+        /** Whether the ticket or Map is still to be waited for. */
+        private boolean visit(String handle, String reason) {
+            if (seen.contains(handle)) {
+                return true;
+            }
+            var found = roadmap.find(handle);
+            if (found.isEmpty() || found.get().state() == State.CLOSED) {
+                return false;
+            }
+            seen.add(handle);
+            if (found.get().state() == State.CLAIMED) {
+                claimed.add(handle);
+                return true;
+            }
+            if (frontier.tickets().stream().anyMatch(t -> t.handle().equals(handle))) {
+                takeable.put(handle, reason);
+                return true;
+            }
+            boolean waits = false;
+            for (var blocker : blockers(found.get())) {
+                waits |= visit(blocker, "blocks " + handle + ", " + reason);
+            }
+            if (!waits) {
+                // Nothing left that could free it: a Detail ticket, a missing blocker, a Map without a frontier.
+                stuck.add(new NextItem(found.get().map() ? Kind.MAP : Kind.TICKET, handle, found.get().title(),
+                        NextItem.HUMAN, reason));
+            }
+            return true;
+        }
+
+        /** What a ticket depends on; an active Map waits for its tickets. */
+        private List<String> blockers(Roadmap.Node node) {
+            if (!node.map()) {
+                return node.dependsOn();
+            }
+            var own = roadmap.frontier(node.handle());
+            return own.tickets().isEmpty() ? own.claimed()
+                    : own.tickets().stream().map(Roadmap.Takeable::handle).toList();
+        }
+
+        /** In the frontier's order. */
+        private List<NextItem> items() {
+            return frontier.tickets().stream().filter(t -> takeable.containsKey(t.handle()))
+                    .map(t -> ticket(t, takeable.get(t.handle()))).toList();
+        }
+
+        /** The first one, or {@code null}. */
+        NextItem agentDriven() {
+            return items().stream().filter(NextItem::agentDriven).findFirst().orElse(null);
+        }
+
+        List<NextItem> humanDriven() {
+            var human = new ArrayList<>(items());
+            human.addAll(stuck);
+            return human;
+        }
+    }
+}

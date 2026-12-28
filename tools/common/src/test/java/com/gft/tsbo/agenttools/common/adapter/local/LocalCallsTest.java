@@ -4,8 +4,10 @@ import com.gft.tsbo.agenttools.common.adapter.cli.SampleModule;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import org.junit.jupiter.api.BeforeEach;
@@ -89,6 +91,20 @@ class LocalCallsTest {
         var result = calls().call("at-sample", "verify", Map.of("files", List.of("bad.txt")), null);
 
         assertEquals(Map.of("errors", 1L, "issues", List.of(Map.of("file", "bad.txt"))), result);
+    }
+
+    @Test
+    void aStopIsReturnedOnlyWhereTheCallerAsksForIt() {
+        var stopped = calls().callOrStop("at-sample", "note", Map.of("busy", true), null);
+
+        assertEquals(Result.stopped(StopReason.BUSY, Map.of("running", "T-0001")), stopped);
+        assertEquals(Result.ok(Map.of("text", "Line one.\nLine two.", "words", 4L)),
+                calls().callOrStop("at-sample", "note", Map.of(), null));
+        var refused = failure(calls(), "at-sample", "note", Map.of("busy", true), null);
+        assertEquals(1, refused.problem().exit().code());
+        assertTrue(refused.problem().detail().contains("stopped instead of returning"), refused.problem().detail());
+        assertEquals(2, assertThrows(ToolException.class, () -> calls().callOrStop("at-sample", "item.list",
+                Map.of("limit", "ten"), null)).problem().exit().code(), "a failure stays one");
     }
 
     @Test

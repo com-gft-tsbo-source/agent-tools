@@ -118,6 +118,8 @@ paths:
         A Task with a prompt carries consult, its Consult Levels in effect: both Stages with level and when, the
         built-in values where it sets none, and the when sentences rendered. A Loop shows its consult as set.
         A Task shows its refs as stored, with the Preflight Pins on them, and its preflight-validation.
+        A Task not done that an unresolved ticket concerns shows waits, one reason per ticket, and waits-on, the same
+        as {ticket, status, via, source}: via awaits, input or blocker, source the input glob or the Blocker's id.
         A Command Task shows its command rendered; as it is when the Task is callable, since the Set that runs it
         renders it, or when it does not render (render-error). An Update Task shows update, the Set it
         recalculates.

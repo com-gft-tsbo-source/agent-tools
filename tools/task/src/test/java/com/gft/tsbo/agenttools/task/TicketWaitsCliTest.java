@@ -172,7 +172,10 @@ class TicketWaitsCliTest {
             var reasons = startRefused("T-0001");
             assertTrue(reasons.contains("T-0001 has an open Blocker."), String.valueOf(reasons));
             assertTrue(reasons.contains("its Blocker B1 names " + ticket + " (open)."), String.valueOf(reasons));
-            assertEquals(List.of("its Blocker B1 names " + ticket + " (open)."), task("show", "T-0001").get("waits"));
+            var shown = task("show", "T-0001");
+            assertEquals(List.of("its Blocker B1 names " + ticket + " (open)."), shown.get("waits"));
+            assertEquals(List.of(Map.of("ticket", ticket, "status", "open", "via", "blocker", "source", "B1")),
+                    shown.get("waits-on"));
         }
 
         @Test
@@ -311,6 +314,7 @@ class TicketWaitsCliTest {
             var open = task("show", "T-0001");
             assertEquals(List.of(Map.of("ticket", ticket, "status", "open", "decided", false)), open.get("awaits"));
             assertEquals(List.of("awaits " + ticket + " (open)."), open.get("waits"));
+            assertEquals(List.of(Map.of("ticket", ticket, "status", "open", "via", "awaits")), open.get("waits-on"));
 
             resolveTicket();
 

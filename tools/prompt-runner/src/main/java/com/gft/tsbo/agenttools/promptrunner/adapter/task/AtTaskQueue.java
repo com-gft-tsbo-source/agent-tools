@@ -1,0 +1,103 @@
+package com.gft.tsbo.agenttools.promptrunner.adapter.task;
+
+import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
+import com.gft.tsbo.agenttools.promptrunner.port.TaskQueue;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** {@link TaskQueue} on {@code at-task}, called in this JVM. */
+public final class AtTaskQueue implements TaskQueue {
+
+    private static final String AT_TASK = "at-task";
+    /** The tickets a Task awaits are read with {@link #waits()}, those of the Tasks still waiting included. */
+    private static final String AWAITS = "awaits";
+
+    private final InvocationContext context;
+
+    public AtTaskQueue(InvocationContext context) {
+        this.context = context;
+    }
+
+    @Override
+    public Answer next() {
+        return switch (context.callOrStop(AT_TASK, "next", Map.of(), null)) {
+            case Result.Ok ok -> {
+                var task = (Map<?, ?>) ok.body();
+                yield new Ready(text(task, "handle"), text(task, "title"), text(task, "stage"),
+                        strings(task.get("stale")));
+            }
+            case Result.Stopped stopped -> stopped(stopped);
+            case Result.Report report -> throw new IllegalStateException("at-task next reports nothing.");
+        };
+    }
+
+    private static Answer stopped(Result.Stopped stopped) {
+        var data = stopped.data() instanceof Map<?, ?> m ? m : Map.of();
+        return switch (stopped.reason()) {
+            case DONE -> new Empty();
+            case BUSY -> new Running(strings(data.get("running")));
+            case WAITING_FOR_HUMAN -> new Waiting(maps(data.get("waiting-for-human")).stream()
+                    .filter(e -> !AWAITS.equals(e.get("kind"))).map(AtTaskQueue::entry).toList(),
+                    strings(data.get("disabled-groups")));
+            default -> throw new IllegalStateException("at-task next stopped with " + stopped.reason().slug() + ".");
+        };
+    }
+
+    private static Entry entry(Map<?, ?> given) {
+        var more = new LinkedHashMap<String, String>();
+        for (var key : List.of("ticket", "stage", "dialogue")) {
+            if (given.get(key) != null) {
+                more.put(key, text(given, key));
+            }
+        }
+        return new Entry(text(given, "task"), text(given, "reason"), text(given, "blocker"), more);
+    }
+
+    @Override
+    public List<Wait> waits() {
+        var waits = new ArrayList<Wait>();
+        var list = (Map<?, ?>) context.call(AT_TASK, "list", Map.of(), null);
+        for (var group : maps(list.get("groups"))) {
+            for (var listed : maps(group.get("tasks"))) {
+                String handle = text(listed, "handle");
+                var task = (Map<?, ?>) context.call(AT_TASK, "show", Map.of("task", handle), null);
+                for (var w : maps(task.get("waits-on"))) {
+                    waits.add(new Wait(handle, text(w, "ticket"), Via.valueOf(text(w, "via").toUpperCase(Locale.ROOT)),
+                            text(w, "source")));
+                }
+            }
+        }
+        return waits;
+    }
+
+    @Override
+    public Map<String, String> titles(Collection<String> handles) {
+        var titles = new LinkedHashMap<String, String>();
+        var resolved = (Map<?, ?>) context.call(AT_TASK, "resolve", Map.of("refs", List.copyOf(handles)), null);
+        for (var result : maps(resolved.get("results"))) {
+            titles.put(text(result, "ref"), text(result, "title"));
+        }
+        return titles;
+    }
+
+    private static List<Map<?, ?>> maps(Object value) {
+        var maps = new ArrayList<Map<?, ?>>();
+        if (value instanceof List<?> list) {
+            list.forEach(item -> maps.add((Map<?, ?>) item));
+        }
+        return maps;
+    }
+
+    private static List<String> strings(Object value) {
+        return value instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of();
+    }
+
+    private static String text(Map<?, ?> tree, String key) {
+        return tree.get(key) == null ? null : String.valueOf(tree.get(key));
+    }
+}

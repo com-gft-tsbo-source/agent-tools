@@ -186,6 +186,7 @@ final class ReadModel {
                 var waits = readiness.waits().of(e, inputs);
                 if (!waits.isEmpty()) {
                     view.put("waits", waits.stream().map(TicketWaits.Wait::reason).toList());
+                    view.put("waits-on", waits.stream().map(TicketWaits.Wait::toTree).toList());
                 }
             }
             view.put("blockers", e.blockers());

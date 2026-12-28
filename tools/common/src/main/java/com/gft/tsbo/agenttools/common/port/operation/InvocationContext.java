@@ -90,4 +90,14 @@ public interface InvocationContext {
      * @throws ToolException the callee's failure, keeping its exit code; exit 1 for anything else
      */
     Object call(String executable, String operationId, Map<String, Object> parameters, Object body);
+
+    /**
+     * {@link #call} for an operation that may stop instead of returning a response, such as {@code at-task next},
+     * which {@code call} turns into exit 1 (The order and the stops of at-prompt-runner next item 1).
+     *
+     * @return a {@link Result.Ok} with the response body or a {@link Result.Stopped} with its data, each as a plain
+     *         JSON tree and nothing else set
+     * @throws ToolException as {@link #call}
+     */
+    Result callOrStop(String executable, String operationId, Map<String, Object> parameters, Object body);
 }
