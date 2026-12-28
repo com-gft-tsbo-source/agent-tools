@@ -16,7 +16,7 @@ info:
     edit-files). The role of a ticket's Run is the ticket's kind, e.g. research.
 tags:
   - name: at-prompt-runner
-    description: The prompt runner; runs Agents on Tasks and tickets, runs Command Tasks and keeps the Run records.
+    description: The prompt runner; shows what comes next, runs Agents on Tasks and tickets, runs Command Tasks and keeps the Run records.
 paths:
   /runs:
     post:
@@ -83,6 +83,38 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Run'}
         default: {$ref: '#/components/responses/Problem'}
+  /next:
+    get:
+      operationId: next
+      tags: [at-prompt-runner]
+      summary: The one next item over the Task List and the Roadmap, a Task, a ticket or a Map; only shown.
+      description: |
+        The first of these that there is:
+        1. a ticket an open Blocker names;
+        2. the Ready Task at-task next hands out, unless a Task is running (exit 14);
+        3. a ticket a Task not done awaits or an input glob of it matches;
+        4. with the Task List empty, a ticket on the frontier of an active Map;
+        5. each active Map: graduate fog into tickets, derive the next phase, or reach it.
+
+        A ticket's own blockers come before it, and within a step the first ticket an Agent drives goes out, also behind
+        one a human drives. Only when a step has no other left does it stop with exit 10, listing all that waits
+        for the human there. An open Blocker stops so too, also when its ticket is decided, until it is resolved.
+
+        The item is neither started nor claimed: at-task start, at-roadmap claim or run take it. The housekeeping of
+        at-task next and at-roadmap frontier takes place: expired Leases are released, Set generators, Loops and
+        Update Tasks run, a Task that does not render gets a Blocker, and one whose preconditions changed since its
+        Preflight goes back to draft.
+
+        Stops with one 'stopped' line. Exit 10: waiting-for-human, a list of items as below with driver human; a Task's
+        item has its blocker and the ticket it names, or the stage and the dialogue entry it holds; the list
+        is empty when Tasks are left that nobody can act on now. Exit 14: running, the Tasks in progress, or claimed,
+        the claimed tickets, when nothing else is left to wait for. Exit 11: the Task List is empty and no Map is
+        active. Where there are any, the data also has claimed, disabled-groups, blocked ([{handle, open-blockers}],
+        open tickets blocked from outside their Map) and skipped ([{handle, reason}], tickets whose expired Lease
+        stayed over a hand edit).
+      responses:
+        '200': {$ref: '#/components/responses/Next'}
+        default: {$ref: '#/components/responses/Problem'}
   /resolutions:
     get:
       operationId: resolve
@@ -121,6 +153,11 @@ components:
         detail: {type: string}
         exit: {type: integer}
   responses:
+    Next:
+      description: '{kind, handle, title, driver, reason, stage}: kind task or ticket (map only in a stop), driver agent, reason why it is next, stage only for a Task.'
+      content:
+        application/json:
+          schema: {type: object}
     Run:
       description: '{run, task, stage, outcome, reason, task-status, record, warnings}, for a ticket {run, ticket, outcome, reason, record, warnings}; reason only for failed and aborted, record the path of the Run record.'
       content:

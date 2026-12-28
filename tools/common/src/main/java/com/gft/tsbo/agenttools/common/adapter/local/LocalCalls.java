@@ -109,6 +109,21 @@ public final class LocalCalls {
      *                       problem under {@code problem}; exit 1 for anything else
      */
     public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
+        return ((Result.Ok) called(executable, operationId, parameters, body, false)).body();
+    }
+
+    /**
+     * {@link #call} that returns a stop of the callee instead of refusing it.
+     *
+     * @return {@link Result.Ok} or {@link Result.Stopped}, the body or the data as a plain JSON tree
+     * @throws ToolException as {@link #call}
+     */
+    public Result callOrStop(String executable, String operationId, Map<String, Object> parameters, Object body) {
+        return called(executable, operationId, parameters, body, true);
+    }
+
+    private Result called(String executable, String operationId, Map<String, Object> parameters, Object body,
+            boolean mayStop) {
         if (leaf != null) {
             throw new ToolException(Problem.internal(leaf + " is a leaf operation and calls no Tool, not "
                     + executable + " " + operationId + "."));
@@ -130,13 +145,14 @@ public final class LocalCalls {
         }
         try {
             var result = handle(callee, executable, operation, parameters, body);
-            var response = switch (result) {
-                case Result.Ok ok -> ok.body();
-                case Result.Report report -> report.body();
+            return switch (result) {
+                case Result.Ok ok -> Result.ok(tree(ok.body()));
+                case Result.Report report -> Result.ok(tree(report.body()));
+                case Result.Stopped stopped when mayStop ->
+                        Result.stopped(stopped.reason(), stopped.data() == null ? null : tree(stopped.data()));
                 case Result.Stopped stopped ->
                         throw new ToolException(Problem.internal("stopped instead of returning a response."));
             };
-            return scope.json().parse(scope.json().write(response));
         } catch (ToolException e) {
             var problem = e.problem();
             throw new ToolException(new Problem(problem.type(), problem.title(), problem.status(),
@@ -145,6 +161,10 @@ public final class LocalCalls {
             throw new ToolException(Problem.internal(call + ": " + e.getClass().getSimpleName() + ": "
                     + e.getMessage()), e);
         }
+    }
+
+    private Object tree(Object value) {
+        return scope.json().parse(scope.json().write(value));
     }
 
     private Result handle(Callee callee, String executable, Operation operation, Map<String, Object> parameters,
@@ -269,6 +289,11 @@ public final class LocalCalls {
         @Override
         public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
             return calls.call(executable, operationId, parameters, body);
+        }
+
+        @Override
+        public Result callOrStop(String executable, String operationId, Map<String, Object> parameters, Object body) {
+            return calls.callOrStop(executable, operationId, parameters, body);
         }
 
         @Override

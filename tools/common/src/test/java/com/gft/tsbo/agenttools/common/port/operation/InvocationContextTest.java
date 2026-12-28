@@ -70,6 +70,12 @@ class InvocationContextTest {
             }
 
             @Override
+            public Result callOrStop(String executable, String operationId, Map<String, Object> parameters,
+                    Object body) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
                 throw new UnsupportedOperationException();
             }

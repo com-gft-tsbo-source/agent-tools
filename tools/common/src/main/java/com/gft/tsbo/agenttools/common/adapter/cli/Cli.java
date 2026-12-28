@@ -346,6 +346,11 @@ public final class Cli {
             return calls.call(executable, operationId, parameters, body);
         }
 
+        @Override
+        public Result callOrStop(String executable, String operationId, Map<String, Object> parameters, Object body) {
+            return calls.callOrStop(executable, operationId, parameters, body);
+        }
+
         /** The Tool's own classes first, then those of every Tool on the class path. */
         @Override
         public Map<String, String> graphClasses() {

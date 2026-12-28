@@ -11,6 +11,7 @@ import com.gft.tsbo.agenttools.common.port.References;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
+import com.gft.tsbo.agenttools.common.port.operation.Result;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -98,6 +99,12 @@ class OwnerReferencesTest {
     /** A context answering {@code resolve} as at-task (T-0001 exists) and at-prompt-runner (a Stub Owner) would. */
     private InvocationContext context() {
         return new InvocationContext() {
+            @Override
+            public Result callOrStop(String executable, String operationId, Map<String, Object> parameters,
+                    Object body) {
+                throw new UnsupportedOperationException();
+            }
+
             @Override
             public Object call(String executable, String operationId, Map<String, Object> parameters, Object body) {
                 @SuppressWarnings("unchecked")

@@ -20,15 +20,18 @@ import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.Adapters;
 import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
+import com.gft.tsbo.agenttools.promptrunner.adapter.roadmap.AtRoadmapRoadmap;
 import com.gft.tsbo.agenttools.promptrunner.adapter.roadmap.AtRoadmapTickets;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.JdkProcessLauncher;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.ShutdownInterruption;
+import com.gft.tsbo.agenttools.promptrunner.adapter.task.AtTaskQueue;
 import com.gft.tsbo.agenttools.promptrunner.adapter.task.AtTaskTasks;
 import com.gft.tsbo.agenttools.promptrunner.adapter.template.AtTemplatePrompts;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig;
 import com.gft.tsbo.agenttools.promptrunner.usecase.ExecuteRun;
+import com.gft.tsbo.agenttools.promptrunner.usecase.NextUp;
 import com.gft.tsbo.agenttools.promptrunner.usecase.ResolveRuns;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunRecords;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunTask;
@@ -60,7 +63,7 @@ public final class PromptRunnerModule implements ToolModule {
 
     @Override
     public Map<String, OperationHandler> handlers() {
-        return Map.of("resolve", this::resolve, "run", this::run);
+        return Map.of("resolve", this::resolve, "run", this::run, "next", this::next);
     }
 
     private Result resolve(OperationRequest request, InvocationContext context) {
@@ -70,6 +73,14 @@ public final class PromptRunnerModule implements ToolModule {
         var results = new ResolveRuns(types, records).resolve(request.strings("refs")).stream()
                 .map(Resolution::toTree).toList();
         return Result.ok(Map.of("results", results));
+    }
+
+    private Result next(OperationRequest request, InvocationContext context) {
+        context.requireWorkspace();
+        return switch (new NextUp(new AtTaskQueue(context), new AtRoadmapRoadmap(context)).next()) {
+            case NextUp.HandOut handOut -> Result.ok(handOut.item().toTree());
+            case NextUp.Stop stop -> Result.stopped(stop.reason(), stop.data());
+        };
     }
 
     private Result run(OperationRequest request, InvocationContext context) {

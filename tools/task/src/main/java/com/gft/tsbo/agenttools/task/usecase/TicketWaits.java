@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -39,6 +40,15 @@ final class TicketWaits {
         /** Why the Task is not ready, as {@code start} and {@code show} give it. */
         String reason() {
             return cause() + ".";
+        }
+
+        /** {@code {ticket, status, via, source}}, {@code source} only where there is one. */
+        Map<String, Object> toTree() {
+            var tree = Entry.ordered("ticket", ticket, "status", status, "via", via.name().toLowerCase(Locale.ROOT));
+            if (!source.isEmpty()) {
+                tree.put("source", source);
+            }
+            return tree;
         }
 
         /** The reason without its closing period, as {@code next}'s {@code waiting-for-human} gives it. */
