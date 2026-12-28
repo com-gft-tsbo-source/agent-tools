@@ -54,6 +54,10 @@
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>migrate</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>workspace</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>com.gft.tsbo.agenttools</groupId>

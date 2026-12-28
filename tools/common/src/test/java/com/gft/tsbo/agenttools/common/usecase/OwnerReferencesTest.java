@@ -100,6 +100,11 @@ class OwnerReferencesTest {
     private InvocationContext context() {
         return new InvocationContext() {
             @Override
+            public InvocationContext in(Workspace workspace) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public Result callOrStop(String executable, String operationId, Map<String, Object> parameters,
                     Object body) {
                 throw new UnsupportedOperationException();

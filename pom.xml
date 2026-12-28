@@ -22,6 +22,7 @@
     <module>tools/doc</module>
     <module>tools/wayfinder</module>
     <module>tools/migrate</module>
+    <module>tools/workspace</module>
     <module>assembly</module>
   </modules>
 
@@ -84,6 +85,11 @@
       <dependency>
         <groupId>com.gft.tsbo.agenttools</groupId>
         <artifactId>migrate</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.gft.tsbo.agenttools</groupId>
+        <artifactId>workspace</artifactId>
         <version>${project.version}</version>
       </dependency>
 

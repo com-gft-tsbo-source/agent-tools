@@ -104,7 +104,9 @@ public final class Cli {
             if (op.leaf()) {
                 calls = calls.forLeaf(executable + " " + String.join(" ", op.words()));
             }
-            var context = new Context(config, workspace, logger, op, format, calls);
+            var named = line.workspace().isPresent() || services.environment().variable(DiscoverWorkspace.ENV)
+                    .filter(v -> !v.isBlank()).isPresent();
+            var context = new Context(config, workspace, named, logger, op, format, calls);
             if (line.help()) {
                 services.stdout().print(HelpWriter.operation(executable, op, values(op, context, logger)));
                 return 0;
@@ -309,6 +311,7 @@ public final class Cli {
     private final class Context implements InvocationContext {
         private final Config config;
         private final Optional<Workspace> workspace;
+        private final boolean workspaceNamed;
         private final Logger logger;
         private final Operation operation;
         private final OutputFormat format;
@@ -316,10 +319,11 @@ public final class Cli {
         private boolean stopped;
         private String stdin;
 
-        Context(Config config, Optional<Workspace> workspace, Logger logger, Operation operation,
-                OutputFormat format, LocalCalls calls) {
+        Context(Config config, Optional<Workspace> workspace, boolean workspaceNamed, Logger logger,
+                Operation operation, OutputFormat format, LocalCalls calls) {
             this.config = config;
             this.workspace = workspace;
+            this.workspaceNamed = workspaceNamed;
             this.logger = logger;
             this.operation = operation;
             this.format = format;
@@ -339,6 +343,16 @@ public final class Cli {
         @Override
         public Workspace requireWorkspace() {
             return workspace.orElseThrow(() -> DiscoverWorkspace.notFound(services.environment().workingDirectory()));
+        }
+
+        @Override
+        public boolean workspaceNamed() {
+            return workspaceNamed;
+        }
+
+        @Override
+        public InvocationContext in(Workspace other) {
+            return calls.in(other, module);
         }
 
         @Override

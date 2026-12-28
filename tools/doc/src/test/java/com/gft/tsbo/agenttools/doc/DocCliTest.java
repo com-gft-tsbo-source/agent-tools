@@ -858,6 +858,9 @@ class DocCliTest {
                     "name", "parser"), Map.of("id", "ADR-" + ULID + "B1", "rel", "depends-on", "handle", "ADR-0001")),
                     refs);
             assertEquals("docs/analysis/ANALYSIS-0001-parser-analysis.md", path);
+            var body = String.valueOf(ok("at-doc", "show", "ANALYSIS-0001").jsonObject().get("body"));
+            assertEquals("", History.description(body).strip(), "no skeleton");
+            assertTrue(body.startsWith("## History\n\n- "), body);
             passesLintAndValidate("ANALYSIS-0001");
         }
 
@@ -879,8 +882,7 @@ class DocCliTest {
             var anchor = ((List<Map<String, Object>>) fm.get("evidence")).get(0);
             assertTrue(String.valueOf(anchor.get("hash")).startsWith("sha256:"), String.valueOf(anchor));
             var body = String.valueOf(ok("at-doc", "show", "BRIEF-0002").jsonObject().get("body"));
-            assertEquals("", History.description(body).strip(), "no skeleton");
-            assertTrue(body.startsWith("## History\n\n- "), body);
+            assertTrue(body.startsWith("# Rewrite the parser\n\n## Purpose\n"), body);
             assertTrue(body.strip().endsWith("""
                     <!-- Link definitions generated from refs and evidence; do not edit. -->
                     [loop]: <../../src/parser.c#L1-L2> "src/parser.c lines 1-2\""""), "only the link definitions");
