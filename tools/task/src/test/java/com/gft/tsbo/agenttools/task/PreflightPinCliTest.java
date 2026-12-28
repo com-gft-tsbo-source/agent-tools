@@ -810,6 +810,11 @@ class PreflightPinCliTest {
         }
 
         @Override
+        public Optional<byte[]> bytes(Path path) {
+            return files.bytes(path);
+        }
+
+        @Override
         public boolean isDirectory(Path path) {
             return files.isDirectory(path);
         }

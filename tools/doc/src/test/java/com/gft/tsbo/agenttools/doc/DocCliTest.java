@@ -890,6 +890,21 @@ class DocCliTest {
         }
 
         @Test
+        void anAnchorIntoAFileThatIsNotUtf8IsHashedAndChecked() throws IOException {
+            Files.write(ws.resolve("src/gruss.c"), "/* Gr\u00fc\u00dfe */\r\nint a;\r\n"
+                    .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            ok("at-doc", "create", "--type", "analysis", "--title", "Greeting", "--body",
+                    "{\"evidence\": [{\"path\": \"src/gruss.c\", \"lines\": \"1\"}, {\"path\": \"src/gruss.c\"}]}");
+            passesLintAndValidate("ANALYSIS-0001");
+
+            Files.write(ws.resolve("src/gruss.c"), "/* Gr\u00fcsse */\nint a;\n"
+                    .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+
+            var lint = run("at-doc", "lint", "ANALYSIS-0001");
+            assertTrue(lint.stdout().contains("stale-evidence: src/gruss.c lines 1 has changed."), lint.stdout());
+        }
+
+        @Test
         void aWorkspaceSkeletonIsUsedAndOnlyTheTitleIsFilledIn() throws IOException {
             Files.createDirectories(ws.resolve(".agent-tools/types"));
             Files.writeString(ws.resolve(".agent-tools/types/analysis.body.md"), "Analysis: {{.title}} {{.kind}}\n");

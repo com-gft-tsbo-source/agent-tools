@@ -158,8 +158,12 @@ All Scans of a Workspace.
 _Avoid_: fact store, knowledge base, inventory
 
 **Scan**:
-One immutable extraction run over the scan roots, producing Facts and tied to the file hashes it saw.
+One immutable set of Facts extracted from the scan roots, tied to the file hashes it saw; ingesting an Extractor's Facts writes a new Scan.
 _Avoid_: snapshot (used for Set items), inventory run
+
+**Build Unit**:
+What one manifest file (such as `pom.xml` or `package.json`) builds, identified by the manifest's path; it contains the files nearest to its manifest.
+_Avoid_: module, project, package
 
 **Extractor**:
 A named, versioned rule set or command that produces Facts of the kinds it declares.

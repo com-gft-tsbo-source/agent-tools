@@ -1,0 +1,75 @@
+{
+  "name": "builtin",
+  "version": "1",
+  "kinds": [
+    {
+      "name": "file",
+      "type": "entity",
+      "description": "A file under a scan root.",
+      "attrs": {
+        "type": "object",
+        "required": ["size"],
+        "additionalProperties": false,
+        "properties": {
+          "size": {"type": "integer", "description": "In bytes."},
+          "line-count": {"type": "integer", "description": "Not given for a binary file."},
+          "language": {"type": "string", "description": "By extension or file name; not given when unknown."},
+          "binary": {"type": "boolean", "description": "true for a file with a NUL byte in its first 8000 bytes, else not given."}
+        }
+      }
+    },
+    {
+      "name": "directory",
+      "type": "entity",
+      "description": "A scan root or a directory below one.",
+      "attrs": {"type": "object", "additionalProperties": false}
+    },
+    {
+      "name": "build-unit",
+      "type": "entity",
+      "description": "What one manifest file builds, identified by the manifest's path.",
+      "attrs": {
+        "type": "object",
+        "required": ["build-system", "directory"],
+        "additionalProperties": false,
+        "properties": {
+          "build-system": {"type": "string"},
+          "directory": {"type": "string"},
+          "version": {"type": "string", "description": "As the manifest declares it."}
+        }
+      }
+    },
+    {
+      "name": "chunk",
+      "type": "entity",
+      "description": "A line range of a file. Reserved; no Extractor produces it yet."
+    },
+    {
+      "name": "contains",
+      "type": "relation",
+      "description": "A directory and its direct children, a build unit and the files nearest to its manifest, a file and its chunks.",
+      "attrs": {"type": "object", "additionalProperties": false},
+      "from": ["directory", "build-unit", "file"],
+      "to": ["directory", "file", "chunk"]
+    },
+    {
+      "name": "depends-on",
+      "type": "relation",
+      "description": "A build unit whose manifest names another build unit.",
+      "attrs": {
+        "type": "object",
+        "required": ["via"],
+        "additionalProperties": false,
+        "properties": {
+          "via": {
+            "type": "string",
+            "description": "What names the other unit.",
+            "enum": ["module", "parent", "dependency", "workspace", "replace", "project-reference"]
+          }
+        }
+      },
+      "from": ["build-unit"],
+      "to": ["build-unit"]
+    }
+  ]
+}

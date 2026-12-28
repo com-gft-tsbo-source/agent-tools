@@ -36,6 +36,7 @@ agent-tools/
 ├── tasks/                  the framework's Tasks (from end of P1) — committed
 ├── roadmap/map/ · roadmap/ticket/   this repository's Roadmap (Map MAP-0001 and its tickets), written through at-roadmap — committed
 ├── runs/                   Run records — gitignored
+├── facts/                  Scans of at-source-inventory — gitignored
 ├── .claude-plugin/marketplace.json   the agent-tools marketplace: plugins agent-tools-core and agent-tools-framework
 ├── plugins/
 │   ├── core/               agent-tools-core: skills/<name>/ adapted from upstream (source of truth),
@@ -80,9 +81,20 @@ agent-tools/
 | migrate | `at-migrate` | Converting a Workspace's Documents to a new model through their owners' code: `preflight-pins` moves every Task's `preflight-pin` into Preflight Pins on its `refs` and a Preflight Validation Record (dry run by default, `--apply`, `--report <file>`, idempotent; `--apply` without `--report` exit 2, with a report file that exists exit 5; a Task the guard refuses stays unwritten and ends the run with exit 5, a dry run too); a human command, dropped once no Workspace needs it | P5b |
 | prompt-runner | `at-prompt-runner` | Runs one Agent on a Task or a roadmap ticket, or a Command Task (or the Orchestrator loop) via a pluggable AI-CLI adapter; records each Run. Stub Owner of `run` in P2b, built in P6, the loop in P7 | P6 |
 | workspace | `at-workspace` | `init --kind <migration\|creation\|documentation> [--target-architecture given\|to-be-proposed]` makes the current directory the Workspace of a new Transformation, all or nothing: the config with `vars.kind`, the draft Transformation Brief, the Map "Architecture" with its `target-adr` ticket (none for `documentation`) and `transformation-plan` ticket, and the Group `analysis` with one Detail Task (none for `creation`); `status` shows the Task counts by status, what `at-prompt-runner next` answers, each active Map with its open and claimed tickets and frontier, and the Briefs not yet approved | P6 |
-| facts | `at-source-inventory` | Scans of source trees into Facts (files, languages, sizes, build units, module graph); drift, summary, `find` | P6 |
+| facts | `at-source-inventory` | `scan [--root <dir>]…` extracts Facts from the scan roots into a new Scan: files (language, size, line count, hash), directories, build units from a catalogue of manifest files, what contains what, and which build unit depends on which (`via` module, parent, dependency, workspace, replace or project-reference, read from Maven, npm, Cargo, `go.mod` and `.csproj`); the kind registry with the Extractor declarations in `.agent-tools/extractors/`. Following with T-0132: `ingest`, `status` (drift), `summary`, `prune`, `find`, `kinds` | P6 |
 | | `at-facts` | Questions about the Fact Base: `find`, `show`, relation traversal, diff between Scans | P8 |
 
 The `facts` Tool owns the Fact Base (`<ws>/facts/`, format per [Source inventory facts](../roadmap/ticket/TICKET-0018-source-inventory-facts.md)) and is exposed through two executables, each a tag-selected subset of one contract ([ADR 0005](../docs/adr/ADR-0005-a-tool-may-expose-several-executables-ea.md)). The `doc` Tool does the same for the Document store in `docs/`; `at-doc` writes every type of the store, and its other executables are Frontends for humans over subsets of those types ([Spec/ADR tool and document store](../roadmap/ticket/TICKET-0023-spec-adr-tool-and-document-store.md), [The review Executable](../roadmap/ticket/TICKET-0053-the-review-executable.md), [Expressive Executables for humans](../roadmap/ticket/TICKET-0054-expressive-executables-for-humans.md)).
+
+The section `facts` of the configuration ([Scans and build units](../roadmap/ticket/TICKET-0172-scans-and-build-units.md)):
+
+| Key | Value | Default |
+|---|---|---|
+| `roots` | the scan roots, a list of directories relative to the Workspace root | `[legacy]` |
+| `exclude` | a list of globs relative to the Workspace root that a Scan leaves out, besides the Workspace's `.agent-tools/`, `facts/` and `runs/` and any `.git`, `.svn` and `.hg`; a configured list replaces the default | `**/node_modules/**`, `**/target/**` |
+| `languages` | more languages by extension or file name, e.g. `".pc": "Pro*C"` | the built-in ones |
+| `manifests` | more manifest files, a file-name glob to a build system, e.g. `"*.vcxproj": msbuild`; the same glob replaces a built-in entry; their build units get files, no `depends-on` | the built-in catalogue |
+
+Facts are generated data that a Scan can make again. Whether a Workspace commits `facts/` is its own choice, since the Tools never use git; this repository ignores it.
 
 Every Tool: one or more executables, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](../roadmap/ticket/TICKET-0004-openapi-to-cli-mapping.md)), shared behaviour per [CLI conventions](../roadmap/ticket/TICKET-0005-cli-conventions.md).

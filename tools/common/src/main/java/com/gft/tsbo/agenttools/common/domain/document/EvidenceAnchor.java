@@ -1,9 +1,6 @@
 package com.gft.tsbo.agenttools.common.domain.document;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -13,7 +10,7 @@ import java.util.regex.Pattern;
  * @param name  optional; cited in the body as {@code [text][name]}
  * @param path  relative to the Workspace root
  * @param lines {@code "42"} or {@code "10-42"}, 1-based and inclusive; {@code null} means the whole file
- * @param hash  {@code sha256:<hex>} of the anchored lines, LF-normalised; filled in by the Tool
+ * @param hash  {@code sha256:<hex>} of the anchored bytes, CRLF read as LF; filled in by the Tool
  */
 public record EvidenceAnchor(String name, String path, String lines, String hash) {
 
@@ -31,33 +28,24 @@ public record EvidenceAnchor(String name, String path, String lines, String hash
     }
 
     /**
-     * The hash of the anchored text in {@code fileText}.
+     * The hash of the anchored lines of a file, whatever its encoding (Scans and build units item 3).
      *
-     * @return empty when the range lies outside the file
+     * @param lines {@code null} for the whole file
+     * @return empty when the range is malformed or lies outside the file; a binary file has no lines
      */
-    public static Optional<String> hash(String fileText, String lines) {
-        String text = fileText.replace("\r\n", "\n");
-        if (lines != null) {
-            var range = range(lines);
-            if (range.isEmpty()) {
-                return Optional.empty();
-            }
-            String[] all = text.split("\n", -1);
-            int count = text.endsWith("\n") ? all.length - 1 : all.length;
-            if (range.get()[1] > count) {
-                return Optional.empty();
-            }
-            var sb = new StringBuilder();
-            for (int i = range.get()[0] - 1; i < range.get()[1]; i++) {
-                sb.append(all[i]).append('\n');
-            }
-            text = sb.toString();
-        }
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return Optional.of("sha256:" + HexFormat.of().formatHex(digest));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is part of every JDK", e);
-        }
+    public static Optional<String> hash(byte[] file, String lines) {
+        return lines == null ? Optional.of(AnchoredContent.of(file).hash())
+                : range(lines).flatMap(range -> AnchoredContent.hash(file, range));
+    }
+
+    /**
+     * The hash of the anchored lines of {@code text}.
+     *
+     * @return empty when the range is malformed or lies outside the text
+     */
+    public static Optional<String> hash(String text, String lines) {
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        return lines == null ? AnchoredContent.hashText(bytes, null)
+                : range(lines).flatMap(range -> AnchoredContent.hashText(bytes, range));
     }
 }

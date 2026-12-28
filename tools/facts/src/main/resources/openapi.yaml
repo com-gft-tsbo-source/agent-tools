@@ -1,0 +1,76 @@
+openapi: 3.1.0
+info:
+  title: Facts Tool
+  version: 1.0.0
+  x-tool: facts
+  description: |
+    Owns the Fact Base of a Workspace, facts/: what is in its sources, extracted without an Agent. Every Scan is a
+    directory facts/scans/<scan-id>/, never changed once written, with manifest.json (roots, Extractors, a hash per file
+    and one over all Facts), entities.jsonl and relations.jsonl; facts/current names the latest one.
+tags:
+  - name: at-source-inventory
+    description: Scanning source trees into Facts, their files, languages, sizes, build units and how these depend on each other.
+paths:
+  /scans:
+    post:
+      operationId: scan
+      tags: [at-source-inventory]
+      summary: Scan the source trees and write what they hold as a new Scan, the current one from then on.
+      description: |
+        The scan roots are the directories facts.roots names in the configuration, relative to the Workspace root;
+        default legacy. Exit 2 when one is missing, no directory, outside the Workspace or behind a symbolic link.
+
+        Left out are the Workspace's .agent-tools/, facts/ and runs/, the directories .git, .svn and .hg, and what the
+        globs of facts.exclude match, relative to the Workspace root; default **/node_modules/** and **/target/**, which
+        a configured list replaces. .gitignore is not read. Symbolic links are not followed, only counted.
+
+        The Facts are entities with an id <kind>:<path>, the same in every Scan, and relations between them:
+        - file, with its size, line count and language, by its name (more in facts.languages, e.g. ".pc": "Pro*C"), and
+          binary when a NUL byte is among its first 8000 bytes;
+        - directory;
+        - build-unit, one per manifest file such as pom.xml or package.json (more in facts.manifests, a mapping from a
+          file-name glob to a build system, e.g. "*.vcxproj": msbuild), with the name and version it declares;
+        - contains, from a directory to its direct children and from a build unit to the files whose nearest manifest
+          upwards is its own;
+        - depends-on, from a build unit to another one of the Scan its manifest names, with the attribute via: module,
+          parent, dependency, workspace, replace or project-reference. Read from Maven, npm, Cargo, go.mod and .csproj
+          manifests in the built-in catalogue; a name several units share gives no relation but a warning.
+
+        path, lines and hash of a Fact can be copied into the evidence of a Document as they are. Every Fact is checked
+        against the kinds declared by the Tool and by the Extractors in .agent-tools/extractors/<name>.json; exit 2 when
+        one of these declarations is wrong.
+
+        A manifest that cannot be read keeps its build unit, without depends-on, and a file or directory that cannot be
+        read is left out; both are listed in warnings, and the exit is 0. When writing fails, the previous Scan stays
+        the current one. A Scan is written also when nothing changed since the last; the hash in its manifest.json is
+        the same then.
+      parameters:
+        - name: root
+          in: query
+          description: A directory to scan instead of the configured roots, relative to the Workspace root; for this Scan only.
+          schema: {type: array, items: {type: string}}
+      responses:
+        '200': {$ref: '#/components/responses/Scanned'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus an exit code.
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Scanned:
+      description: '{scan, roots, files, directories, build-units, relations, languages: {<language>: files}, links-skipped, warnings}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

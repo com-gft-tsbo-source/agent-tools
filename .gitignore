@@ -2,6 +2,7 @@ target/
 dist/
 workspaces/
 runs/
+/facts/
 .agent-tools/index/
 .agent-tools/logs/
 
