@@ -25,6 +25,11 @@ class InvocationContextTest {
     private static InvocationContext context(Config config, Environment environment) {
         return new InvocationContext() {
             @Override
+            public InvocationContext in(Workspace workspace) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public Config config() {
                 return config;
             }

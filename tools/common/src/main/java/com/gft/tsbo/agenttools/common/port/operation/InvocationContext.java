@@ -23,6 +23,21 @@ public interface InvocationContext {
     /** @throws ToolException (usage, exit 2) when no Workspace was found */
     Workspace requireWorkspace();
 
+    /**
+     * Whether the caller named the Workspace, with {@code --workspace} or {@code AGENT_TOOLS_WORKSPACE}, instead of
+     * leaving it to the upward search. Always {@code false} in an operation called by another Tool.
+     */
+    default boolean workspaceNamed() {
+        return false;
+    }
+
+    /**
+     * This context in another Workspace, such as one the operation has just created (What at-workspace init seeds
+     * item 5): its {@link #call}s run there with that Workspace's configuration, and so does {@link #config()}. The
+     * environment, files, clock, {@code --config} and chain of calls stay; it has no stdin and emits no events.
+     */
+    InvocationContext in(Workspace workspace);
+
     Environment environment();
 
     Logger logger();

@@ -84,6 +84,14 @@ public final class LocalCalls {
         return new LocalCalls(modules, scope, chain, callees, call);
     }
 
+    /** The context of the Tool making these calls, moved to another Workspace ({@link InvocationContext#in}). */
+    public InvocationContext in(Workspace workspace, ToolModule caller) {
+        var moved = new Scope(scope.environment(), scope.files(), scope.yaml(), scope.json(), scope.clock(),
+                Optional.of(workspace), scope.configFile(), scope.loggers());
+        var calls = new LocalCalls(modules, moved, chain, callees, leaf);
+        return calls.new Context(caller, calls);
+    }
+
     /** The Tool modules on the class path. */
     public static List<ToolModule> serviceLoader() {
         return ServiceLoader.load(ToolModule.class).stream().map(ServiceLoader.Provider::get).toList();
@@ -257,6 +265,11 @@ public final class LocalCalls {
         }
 
         @Override
+        public InvocationContext in(Workspace workspace) {
+            return calls.in(workspace, module);
+        }
+
+        @Override
         public Environment environment() {
             return scope.environment();
         }
@@ -278,12 +291,13 @@ public final class LocalCalls {
 
         @Override
         public String stdin() {
-            throw ToolException.usage("An operation called by another Tool has no stdin.");
+            throw ToolException.usage("An operation called by another Tool, or moved to another Workspace, has no stdin.");
         }
 
         @Override
         public void emit(String event, Object data) {
-            throw new IllegalStateException("An operation called by another Tool does not stream.");
+            throw new IllegalStateException("An operation called by another Tool, or moved to another Workspace, "
+                    + "does not stream.");
         }
 
         @Override

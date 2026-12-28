@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: Workspace Tool
+  version: 1.0.0
+  x-tool: workspace
+  description: |
+    Sets up the Workspace of a Transformation, the directory marked by .agent-tools/, and shows where the
+    Transformation stands. It keeps no Documents of its own: at-doc, at-roadmap and at-task write and read them.
+tags:
+  - name: at-workspace
+    description: Setting up the Workspace of a Transformation and showing where it stands.
+paths:
+  /workspace:
+    post:
+      operationId: init
+      tags: [at-workspace]
+      summary: Make the current directory the Workspace of a new Transformation.
+      description: |
+        The directory may hold files already, such as the source to transform. It writes .agent-tools/config.yaml with
+        common.vars.kind and creates:
+        - the Transformation Brief, a draft for the human to fill in and approve;
+        - the Map 'Architecture' with the ticket 'Target architecture' (template author/target-adr) and, blocked by it,
+          'Transformation Plan' (template meta/transformation-plan). The first is an errand an Agent drives when the
+          target architecture is given, else a grilling with the human. The kind documentation has only the second;
+        - the Group 'Analysis' with the Task 'Detail the analysis', which derives the Group's Tasks and waits until the
+          Brief is approved. The kind creation has no source to analyse and gets neither.
+
+        Refused before anything is written (exit 5): a directory that has .agent-tools/, one with Documents of a
+        Workspace in docs/, tasks/ or roadmap/, and the home directory, whose .agent-tools/ holds the user's
+        configuration. Exit 2 when --workspace or AGENT_TOOLS_WORKSPACE names another directory. Inside another
+        Workspace the new one is nested in it, with a warning.
+
+        When a step fails, everything created is removed again and the failure reported; what could not be removed is
+        listed in left-behind.
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          description: What the Transformation does. migration, source code into other source code; creation, new source code from nothing; documentation, source code into its documentation.
+          schema: {type: string, enum: [migration, creation, documentation]}
+        - name: target-architecture
+          in: query
+          description: Whether the target architecture is given or still to be proposed; default to-be-proposed. Refused with the kind documentation (exit 2).
+          schema: {type: string, enum: [given, to-be-proposed]}
+      responses:
+        '200': {$ref: '#/components/responses/Initialised'}
+        default: {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: status
+      tags: [at-workspace]
+      summary: Where the Transformation stands; its Tasks, what comes next, its Maps and unapproved Briefs.
+      description: |
+        tasks counts the entries of the Task List by status, leaving out a status without any. next is what
+        at-prompt-runner next answers: the item it hands out, or stopped with the reason (waiting-for-human, busy or
+        done) and its data, or problem when it fails. maps has each active Map with its number of open and of claimed
+        tickets and of tickets on its frontier. briefs lists the Transformation Briefs in draft or review; the
+        Tasks that have one as input wait until it is approved.
+
+        Exit 0 also when next stops or fails. The housekeeping of at-prompt-runner next takes place: expired Leases
+        are released, Set generators, Loops and Update Tasks run, a Task that does not render gets a Blocker, and one
+        whose preconditions changed since its Preflight goes back to draft.
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus an exit code.
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        exit: {type: integer}
+  responses:
+    Initialised:
+      description: '{workspace, kind, target-architecture, config, created: [{handle, type, title, path}], warnings, next-steps}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Status:
+      description: '{workspace, kind, tasks: {total, <status>: n}, next, maps: [{handle, title, open, claimed, frontier}], briefs: [{handle, title, status}]}; kind is null when the configuration names none.'
+      content:
+        application/json:
+          schema: {type: object}
+    Problem:
+      description: Problem details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

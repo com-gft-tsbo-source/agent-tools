@@ -197,4 +197,32 @@ class LocalCallsTest {
         assertEquals("red", ((Map<?, ?>) calls(Optional.of(extra)).call("at-calls", "context", Map.of(), null))
                 .get("colour"));
     }
+
+    @Test
+    void movedToAnotherWorkspaceTheCallsRunThereWithItsConfiguration() throws IOException {
+        var other = Files.createDirectories(dir.resolve("other/.agent-tools")).getParent();
+        Files.writeString(other.resolve(".agent-tools/config.yaml"), "calls:\n  colour: blue\n");
+        var calls = calls(Optional.empty(), "at-sample");
+
+        var moved = calls.in(new Workspace(other), new CallsModule());
+
+        var called = (Map<?, ?>) moved.call("at-calls", "context", Map.of(), null);
+        assertEquals("blue", called.get("colour"));
+        assertEquals(other.toString(), called.get("workspace"));
+        assertEquals(other, moved.requireWorkspace().root());
+        assertEquals("blue", moved.config().getString("calls", "colour").orElseThrow());
+        assertEquals(ws.toString(), ((Map<?, ?>) calls.call("at-calls", "context", Map.of(), null))
+                .get("workspace"), "the calls it came from stay where they were");
+        assertEquals(ws, moved.in(new Workspace(ws)).requireWorkspace().root());
+        var refused = assertThrows(ToolException.class,
+                () -> moved.call("at-sample", "item.list", Map.of(), null));
+        assertTrue(refused.problem().detail().contains("at-sample → at-sample"), refused.problem().detail());
+    }
+
+    @Test
+    void aLeafMovedToAnotherWorkspaceStillCallsNoTool() {
+        var moved = calls().forLeaf("at-calls leaf").in(new Workspace(ws), new CallsModule());
+
+        assertThrows(ToolException.class, () -> moved.call("at-sample", "item.list", Map.of(), null));
+    }
 }
