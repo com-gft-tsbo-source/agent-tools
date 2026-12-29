@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
+import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
 import com.gft.tsbo.agenttools.promptrunner.adapter.cli.PromptRunnerModule;
 import com.gft.tsbo.agenttools.roadmap.adapter.cli.RoadmapModule;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * {@code at-prompt-runner next} end to end over the real Task List and Roadmap of a scratch Workspace (One next across
- * Tasks and tickets; The order and the stops of at-prompt-runner next): every step of the order and every exit code.
+ * Tasks and tickets; The order and the stops of at-prompt-runner next; Interaction Modes in the Tools): every step of the order and every exit code.
  */
 class NextTest {
 
@@ -75,6 +76,39 @@ class NextTest {
     private void decide(String ticket) {
         atRoadmap("claim", ticket, "--revision", "1");
         atRoadmap("ticket", "resolve", ticket, "--revision", "2", "--resolution", "This.", "--gist", "This");
+    }
+
+    /** A draft Transformation Plan with this body; its Handle. */
+    private String plan(String title, String body, String... refs) throws IOException {
+        var args = new ArrayList<>(List.of("create", "--type", "transformation-plan", "--title", title));
+        for (var ref : refs) {
+            args.addAll(List.of("--ref", ref));
+        }
+        var created = ok(new DocModule(), "at-doc", args.toArray(String[]::new));
+        var handle = (String) created.get("handle");
+        var file = ws.resolve((String) created.get("path"));
+        var text = Files.readString(file);
+        int history = text.indexOf("## History");
+        int end = text.indexOf("\n---\n") + 5;
+        Files.writeString(file, text.substring(0, end) + "\n" + body + "\n\n" + text.substring(history));
+        ok(new DocModule(), "at-doc", "revise", handle, "--revision", "1");
+        return handle;
+    }
+
+    private String approvedPlan(String title, String body) throws IOException {
+        var handle = plan(title, body);
+        ok(new DocModule(), "at-doc", "approve", handle, "--revision", "2");
+        return handle;
+    }
+
+    private void assertUnreadable(String handle, String fault) {
+        var waiting = (List<?>) stop(10, "waiting-for-human").get("waiting-for-human");
+        assertEquals(1, waiting.size(), waiting.toString());
+        var item = (Map<?, ?>) waiting.get(0);
+        assertEquals("plan", item.get("kind"));
+        assertEquals(handle, item.get("handle"));
+        assertEquals("human", item.get("driver"));
+        assertTrue(item.get("reason").toString().contains(fault), item.toString());
     }
 
     private CliHarness.Run next(int exit, String... more) {
@@ -230,6 +264,77 @@ class NextTest {
 
         atRoadmap("reach", "MAP-0001", "--revision", "1");
         stop(11, "done");
+    }
+
+    @Test
+    void theNextGroupOfTheApprovedPlanComesAfterTheTasksAndBeforeTheFrontier() throws IOException {
+        map();
+        var research = ticket("research");
+        var frontier = "on the frontier of MAP-0001";
+        assertHandsOut("ticket", research, frontier);
+
+        var plan = plan("Move", "## Groups\n\n### a: A - Analysis\n\nGoal.\n\n### b: Build\n");
+        assertHandsOut("ticket", research, frontier);
+
+        ok(new DocModule(), "at-doc", "approve", plan, "--revision", "2");
+        var reason = "the first Group of " + plan + " not yet in the Task List";
+        assertEquals(Map.of("kind", "group", "handle", "a", "title", "A - Analysis", "driver", "agent", "reason",
+                reason, "plan", plan), next(0).jsonObject());
+        var markdown = next(0, "--format", "md").stdout();
+        assertTrue(markdown.contains("A - Analysis") && markdown.contains(plan), markdown);
+
+        var ready = task("Parse");
+        assertHandsOut("task", ready, "the first Ready Task in Planned Order");
+        atTask("cancel", ready, "--revision", "1", "--reason", "not needed");
+
+        atTask("group", "create", "--key", "a", "--title", "A - Analysis");
+        assertHandsOut("group", "b", reason);
+        atTask("group", "disable", "a", "--revision", "1", "--reason", "later");
+        assertHandsOut("group", "b", reason);
+
+        atTask("group", "create", "--key", "b", "--title", "Build");
+        assertHandsOut("ticket", research, frontier);
+    }
+
+    @Test
+    void aPlanThatCannotBeReadStopsUntilItIsSuperseded() throws IOException {
+        map();
+        ticket("research");
+        var plan = approvedPlan("Move", "## Phases\n\n### a: Analysis\n");
+        assertUnreadable(plan, "no section '## Groups'");
+        assertTrue(next(10, "--format", "md").stdout().contains(plan));
+
+        plan = superseded(plan, "## Groups\n\n### a: One\n\n## Groups\n\n### b: Two\n");
+        assertUnreadable(plan, "more than one section '## Groups'");
+        plan = superseded(plan, "## Groups\n\nNone yet.\n");
+        assertUnreadable(plan, "no heading '### <key>: <title>'");
+        plan = superseded(plan, "## Groups\n\n### a: Analysis\n\n### Build\n");
+        assertUnreadable(plan, "the heading '### Build'");
+        plan = superseded(plan, "## Groups\n\n### a: Analysis\n\n### a: Build\n");
+        assertUnreadable(plan, "the key 'a' occurs more than once");
+
+        plan = superseded(plan, "## Groups\n\n### a: Analysis\n");
+        assertHandsOut("group", "a", "the first Group of " + plan + " not yet in the Task List");
+    }
+
+    /** An approved Plan with this body that supersedes {@code plan}. */
+    private String superseded(String plan, String body) throws IOException {
+        var next = plan("Move", body, "supersedes=" + plan);
+        ok(new DocModule(), "at-doc", "approve", next, "--revision", "2");
+        return next;
+    }
+
+    @Test
+    void twoApprovedPlansStopWithAnEntryEachUntilOneSupersedesBoth() throws IOException {
+        var one = approvedPlan("One", "## Groups\n\n### a: Analysis\n");
+        var two = approvedPlan("Two", "## Groups\n\n### b: Build\n");
+
+        assertEquals(List.of(one, two), handles(stop(10, "waiting-for-human")));
+        assertTrue(next(10).stdout().contains("supersedes them all"));
+
+        var both = plan("Both", "## Groups\n\n### c: Code\n", "supersedes=" + one, "supersedes=" + two);
+        ok(new DocModule(), "at-doc", "approve", both, "--revision", "2");
+        assertHandsOut("group", "c", "the first Group of " + both + " not yet in the Task List");
     }
 
     @Test

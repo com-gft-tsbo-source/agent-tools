@@ -6,9 +6,11 @@ import com.gft.tsbo.agenttools.promptrunner.port.TaskQueue;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /** {@link TaskQueue} on {@code at-task}, called in this JVM. */
 public final class AtTaskQueue implements TaskQueue {
@@ -83,6 +85,13 @@ public final class AtTaskQueue implements TaskQueue {
             titles.put(text(result, "ref"), text(result, "title"));
         }
         return titles;
+    }
+
+    @Override
+    public Set<String> groups() {
+        var keys = new LinkedHashSet<String>();
+        maps(context.call(AT_TASK, "group.list", Map.of(), null)).forEach(g -> keys.add(text(g, "key")));
+        return keys;
     }
 
     private static List<Map<?, ?>> maps(Object value) {

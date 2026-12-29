@@ -3,11 +3,11 @@ id: ADR-01MB0SZZAZZ1HZ8TYT7WT2X3CQ
 handle: ADR-0012
 type: adr
 title: Deciding is kept apart from implementing
-status: approved
-revision: 4
-content-revision: 2
+status: superseded
+revision: 5
+content-revision: 5
 created: 2026-12-29T11:46:57.508512251Z
-updated: 2026-12-29T13:27:18.724097559Z
+updated: 2026-12-29T19:04:18.561481251Z
 author: human:brunko
 refs:
   - id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
@@ -36,6 +36,11 @@ approved:
   by: human:brunko
   at: 2026-12-29T13:27:18.723782282Z
   revision: 4
+superseded:
+  by: human:brunko
+  at: 2026-12-29T19:04:18.561207641Z
+  revision: 5
+  successor: ADR-01MB1JP5HGB855T8DPFZ5DCQEJ
 ---
 # Deciding is kept apart from implementing
 
@@ -74,3 +79,4 @@ We chose this because deciding and implementing are different loops. Mapping tic
 - 2026-12-29T13:23:13.570413521Z r2 agent:meta revise content — revised
 - 2026-12-29T13:23:34.851771550Z r3 agent:meta [draft → review] submit lifecycle — submitted
 - 2026-12-29T13:27:18.724097559Z r4 human:brunko [review → approved] approve lifecycle — approved
+- 2026-12-29T19:04:18.561481251Z r5 human:brunko [approved → superseded] supersede content — superseded by ADR-0013
