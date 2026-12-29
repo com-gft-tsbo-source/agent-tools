@@ -1,6 +1,6 @@
 # P9 — Prompts and running Agents
 
-**Goal**: run single Agents reproducibly and produce the first analysis documents and specs from a legacy codebase, with the generic Prompt Templates on the Tools of P4 to P8.
+**Goal**: run single Agents reproducibly and produce the first analysis documents and specs from a legacy codebase, with the generic Prompt Templates on the Tools of P4 to P8b.
 
 Formerly part of P3b (Running Agents: analysis and authoring), which [Tools first: renumbering the phases after P3](../../roadmap/ticket/TICKET-0138-tools-first-renumbering-the-phases-after.md) split into P4, P5, P6 and P9. From here on the framework itself is built with its generic prompts ([Self-hosting Workspace](../../roadmap/ticket/TICKET-0010-self-hosting-workspace.md), as amended by 0138). Tool changes that real Runs show to be needed are allowed: they become Tasks of this phase, or tickets.
 
@@ -11,3 +11,5 @@ Formerly part of P3b (Running Agents: analysis and authoring), which [Tools firs
 **First end-to-end check** against the Test Project, on the prompt-runner, `workspace` and `at-source-inventory` of [P6](phase-6-the-new-tools.md).
 
 **To add detail**: resolve the Map's fog on Test Project setup; define the Finding Kinds the analyst templates output, per [Structured Findings](../../roadmap/ticket/TICKET-0019-structured-findings.md); use the findings of [Prompt inventory](../../roadmap/ticket/TICKET-0009-prompt-inventory.md). When the first Research Note is written here, settle whether `research/` keeps planning notes, so that README's `research/` and `docs/research-note/` lines no longer overlap ([P2b review](reviews/phase-2b-review.md) finding 12).
+
+**Impact handling**: the skills and Prompts on the Tools of [P8b](phase-8b-impact-tools.md), which P9 follows: assessing what a change reached, a Preflight that knows the open Impacts of its Task, corrections through existing Tasks and tickets. Fog on the Map ("Impact skills and prompts"), sharp once [The Impact Document](../../roadmap/ticket/TICKET-0180-the-impact-document.md) is decided.
