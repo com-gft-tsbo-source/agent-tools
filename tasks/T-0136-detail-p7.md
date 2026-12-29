@@ -4,9 +4,9 @@ handle: T-0136
 type: task
 title: Detail P7
 status: draft
-revision: 2
+revision: 3
 created: 2026-12-14T13:08:32.260493500Z
-updated: 2026-12-29T14:04:44.300269282Z
+updated: 2026-12-29T14:29:50.501943313Z
 author: agent:meta
 refs:
   - id: T-01M9TAPBBQMZTD3VMY6QWNWQT2
@@ -18,6 +18,9 @@ refs:
   - id: T-01MB11W1Q6AQYWS752QG0P7FTZ
     rel: depends-on
     handle: T-0138
+  - id: T-01MB139ZSCECG87XJCR7PRGFQ0
+    rel: depends-on
+    handle: T-0149
 group: p7
 role: meta
 template: work-on-task
@@ -47,3 +50,4 @@ Derive the Tasks of this Group, `p7`, as its first Task ([Interaction Modes](roa
 
 - 2026-12-14T13:08:32.211869300Z r1 agent:meta create content — created
 - 2026-12-29T14:04:44.299284850Z r2 agent:wayfinder update content {description, group, depends-on, inputs} — updated
+- 2026-12-29T14:29:50.500836488Z r3 agent:meta update content {depends-on} — updated

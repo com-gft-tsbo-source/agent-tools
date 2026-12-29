@@ -184,7 +184,7 @@ How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `f
 _Avoid_: HITL mode, autonomy level
 
 **Interaction Mode**:
-How much the work on Tasks and Groups involves the human: `co-work` (they answer the Preflight's questions, approve and review), `supported` (only the detailing, the review and the closing of a Group are done with them) or `automatic` (not at all). A default of the Workspace, changed by the human for a Group or a Task until it is done. Blockers, and decisions of the Roadmap beyond the current Group, reach the human in every mode.
+How much the work on Tasks and Groups involves the human: `co-work` (they answer the Preflight's questions, approve and review), `supported` (only the detailing, the review and the closing of a Group are done with them) or `automatic` (not at all). A default of the Workspace, changed by the human for a Group or a Task. Blockers, and decisions of the Roadmap beyond the current Group, reach the human in every mode.
 _Avoid_: autonomy level, automation mode; not Parallel Mode, which says whether Agents run at the same time
 
 **Detailing**:
