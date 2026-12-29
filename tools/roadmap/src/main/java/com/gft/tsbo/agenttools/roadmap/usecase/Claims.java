@@ -64,11 +64,16 @@ public final class Claims {
 
     private final Writes writes;
     private final Function<String, Duration> leaseLength;
+    private final DecisionMarks marks;
 
-    /** @param leaseLength the Lease length of a ticket kind, from {@code roadmap.lease-minutes} */
-    public Claims(Writes writes, Function<String, Duration> leaseLength) {
+    /**
+     * @param leaseLength the Lease length of a ticket kind, from {@code roadmap.lease-minutes}
+     * @param marks       checks the Resolution of a Detail ticket resolved with a session
+     */
+    public Claims(Writes writes, Function<String, Duration> leaseLength, DecisionMarks marks) {
         this.writes = writes;
         this.leaseLength = leaseLength;
+        this.marks = marks;
     }
 
     /**
@@ -214,12 +219,16 @@ public final class Claims {
      * Resolves a claimed ticket: its {@code ## Resolution} in front of the History, its {@code gist}, the refs
      * added; the Lease ends and the ticket is frozen.
      *
+     * @param session   the kind of session that settled a Detail ticket, or {@code null}; with it the Resolution keeps
+     *                  the rules of {@link DecisionMarks}
+     * @param decidedBy {@code agent} for a decision ticket the Agent decided without the human, or {@code null}
      * @throws ToolException usage (exit 2) for an empty Resolution or gist, a malformed or reserved ref, or a Map;
-     *                       rejected (exit 5) for a ticket that is not claimed or a ref that does not resolve;
+     *                       rejected (exit 5) for a ticket that is not claimed, a ref that does not resolve, a
+     *                       session or decidedBy the kind does not take or a Resolution that breaks the mark rules;
      *                       conflict (exit 4) for another Run or a stale revision
      */
     public Map<String, Object> resolve(String ticket, long revision, String resolution, String gist,
-            List<String> refs, String run) {
+            List<String> refs, String session, String decidedBy, String run) {
         if (resolution == null || resolution.isBlank()) {
             throw ToolException.usage("--resolution must not be empty: it is the ticket's decision.");
         }
@@ -243,7 +252,19 @@ public final class Claims {
         }
         var proposed = new LinkedHashMap<>(fm);
         proposed.put("refs", merged);
+        if (session != null) {
+            proposed.put(RoadmapPolicy.SESSION, session);
+        }
+        if (decidedBy != null) {
+            proposed.put(RoadmapPolicy.DECIDED_BY, decidedBy);
+        }
         writes.refuseDetailProblems(handle, proposed);
+        var resolved = Sections.replace(stored.document().body(), RoadmapPolicy.RESOLUTION, resolution, List.of());
+        var unmarked = marks.problems(proposed, resolved);
+        if (!unmarked.isEmpty()) {
+            throw new ToolException(Problem.rejected(handle + " cannot be resolved with a session: "
+                    + String.join("; ", unmarked) + ". Nothing was written.").with("violations", unmarked));
+        }
         var recorded = fm.get(Lease.RUN) instanceof String r ? r : run;
         var updated = writes.store().update(handle, revision, document -> {
             var next = new LinkedHashMap<>(document.frontmatter());
@@ -252,6 +273,12 @@ public final class Claims {
             next.put("gist", gist.strip());
             next.put("resolved", writes.now());
             next.put("refs", merged);
+            if (session != null) {
+                next.put(RoadmapPolicy.SESSION, session);
+            }
+            if (decidedBy != null) {
+                next.put(RoadmapPolicy.DECIDED_BY, decidedBy);
+            }
             var body = Sections.replace(document.body(), RoadmapPolicy.RESOLUTION, resolution, List.of());
             return new Document(next, History.append(body, writes.now(), revision + 1, writes.author(), recorded,
                     "claimed", "resolved", Operations.TICKET_RESOLVE, List.of(), "resolved"));

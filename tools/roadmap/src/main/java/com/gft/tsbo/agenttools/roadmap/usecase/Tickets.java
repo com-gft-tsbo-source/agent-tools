@@ -189,6 +189,9 @@ public final class Tickets {
         if (givenTasks != null ? !givenTasks.isEmpty() : fm.containsKey(RoadmapPolicy.TASKS)) {
             proposed.put(RoadmapPolicy.TASKS, givenTasks != null ? givenTasks : fm.get(RoadmapPolicy.TASKS));
         }
+        if (fm.containsKey(RoadmapPolicy.DECIDED_BY)) {
+            proposed.put(RoadmapPolicy.DECIDED_BY, fm.get(RoadmapPolicy.DECIDED_BY));
+        }
         var template = changes.containsKey(RoadmapPolicy.TEMPLATE) ? changes.get(RoadmapPolicy.TEMPLATE)
                 : fm.get(RoadmapPolicy.TEMPLATE);
         if (template instanceof String name && !name.isEmpty()) {
@@ -272,9 +275,10 @@ public final class Tickets {
     }
 
     /**
-     * {@code {handle, path, driver, amended-by, detailed-by, frontmatter, body}}: the ticket with its driver, one
-     * {@code > Amended by} line per ticket amending it and one {@code > Detailed by} line per Detail ticket detailing
-     * it, each unless the body links it in such a line already.
+     * {@code {handle, path, driver, session, decided-by, amended-by, detailed-by, frontmatter, body}}: the ticket with
+     * its driver, {@code session} and {@code decided-by} only when it has them, one {@code > Amended by} line
+     * per ticket amending it and one {@code > Detailed by} line per Detail ticket detailing it, each unless the body
+     * links it in such a line already.
      *
      * @throws ToolException not found (exit 3), usage (exit 2) for a Map
      */
@@ -292,6 +296,11 @@ public final class Tickets {
         result.put("handle", entry.handle().toString());
         result.put("path", entry.path());
         result.put("driver", TicketKind.driver(String.valueOf(fm.get("kind")), fm.get("driver")).orElse(null));
+        for (var field : List.of(RoadmapPolicy.SESSION, RoadmapPolicy.DECIDED_BY)) {
+            if (fm.get(field) != null) {
+                result.put(field, fm.get(field));
+            }
+        }
         result.put("amended-by", amending.stream().map(e -> e.handle().toString()).toList());
         result.put("detailed-by", detailing.stream().map(e -> e.handle().toString()).toList());
         result.put("frontmatter", fm);

@@ -292,6 +292,15 @@ class ImportCliTest extends RoadmapFixture {
         }
 
         @Test
+        void aDecisionMark() throws IOException {
+            for (var field : Map.of("decided-by", "agent", "session", "grilling").entrySet()) {
+                var v = violations("t1", List.of(map(), grilling("t1", 1, "resolved", Map.of("gist", "G.",
+                        field.getKey(), field.getValue()), List.of(ref("part-of", "map")))));
+                assertTrue(names(v, "fields." + field.getKey() + " is kept by at-roadmap"), v.toString());
+            }
+        }
+
+        @Test
         void aResolvedTicketWithoutAGist() throws IOException {
             var v = violations("t1", List.of(map(), grilling("t1", 1, "resolved", Map.of(),
                     List.of(ref("part-of", "map")))));

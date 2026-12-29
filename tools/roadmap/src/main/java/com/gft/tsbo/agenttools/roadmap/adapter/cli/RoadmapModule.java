@@ -21,6 +21,7 @@ import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.roadmap.usecase.Checks;
 import com.gft.tsbo.agenttools.roadmap.usecase.Claims;
+import com.gft.tsbo.agenttools.roadmap.usecase.DecisionMarks;
 import com.gft.tsbo.agenttools.roadmap.usecase.Imports;
 import com.gft.tsbo.agenttools.roadmap.usecase.Maps;
 import com.gft.tsbo.agenttools.roadmap.usecase.RoadmapGraph;
@@ -54,6 +55,7 @@ public final class RoadmapModule implements ToolModule {
 
     private final GsonJsonCodec json = new GsonJsonCodec();
     private final DocumentCodec codec = new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
+    private final DecisionMarks marks = new DecisionMarks(new CommonmarkMarkdownParser());
 
     @Override
     public String name() {
@@ -87,7 +89,7 @@ public final class RoadmapModule implements ToolModule {
         h.put("resolve", (r, context) -> Result.ok(Map.of("results", store(context).resolve(r.strings("refs"))
                 .stream().map(Resolution::toTree).toList())));
         h.put("lint", (r, context) -> {
-            var report = new Checks(store(context), context.clock()).lint(r.strings("refs"));
+            var report = new Checks(store(context), context.clock(), marks).lint(r.strings("refs"));
             return Result.report(report, (long) report.get("errors") > 0);
         });
         h.put("frontier", (r, context) -> {
@@ -218,7 +220,7 @@ public final class RoadmapModule implements ToolModule {
     }
 
     private Claims claims(InvocationContext context) {
-        return new Claims(writes(context), kind -> leaseLength(context, kind));
+        return new Claims(writes(context), kind -> leaseLength(context, kind), marks);
     }
 
     /** {@code claim --lease-minutes}, zero without one. */
@@ -267,7 +269,8 @@ public final class RoadmapModule implements ToolModule {
         var body = r.bodyObject();
         var refs = body.get("ref") instanceof List<?> list ? (List<String>) list : List.<String>of();
         return claims.resolve(r.string("ticket").orElseThrow(), r.revision(), (String) body.get("resolution"),
-                (String) body.get("gist"), refs, run);
+                (String) body.get("gist"), refs, (String) body.get(RoadmapPolicy.SESSION),
+                (String) body.get(RoadmapPolicy.DECIDED_BY), run);
     }
 
     private static Maps.NewMap newMap(OperationRequest r) {

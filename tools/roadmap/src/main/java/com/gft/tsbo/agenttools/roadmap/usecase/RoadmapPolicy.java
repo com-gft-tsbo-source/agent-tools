@@ -29,12 +29,17 @@ public final class RoadmapPolicy {
     public static final String AMENDS = "amends";
     public static final String DETAILS = "details";
     public static final String TASKS = "tasks";
+    /** The kind of session a Detail ticket was settled in (Interaction Modes in the Tools item 9). */
+    public static final String SESSION = "session";
+    /** {@code agent} on a decision ticket the Agent decided without the human. */
+    public static final String DECIDED_BY = "decided-by";
     /** The Prompt Template a ticket names for its Prompt (Re-scoping P3 and P5 to the Roadmap item 7). */
     public static final String TEMPLATE = "template";
 
     /** The fields only at-roadmap changes: those the store writes, the Lease's and the Resolution's. */
     public static final List<String> TOOL_FIELDS = Stream.concat(StorePolicy.STORE_FIELDS.stream(),
-            Stream.of("run", "lease-until", "attempts", "claimed", "resolved", "gist", "reason")).toList();
+            Stream.of("run", "lease-until", "attempts", "claimed", "resolved", "gist", "reason", SESSION,
+                    DECIDED_BY)).toList();
 
     /** The statuses in which a ticket is frozen. */
     public static final Set<String> CLOSED_TICKET = Set.of("resolved", "out-of-scope", "withdrawn");
@@ -136,7 +141,8 @@ public final class RoadmapPolicy {
     /**
      * What breaks the rules of Detail tickets (An uninterrupted Task List items 4 and 5): a Detail ticket names its
      * Tasks and never amends; only a Detail ticket names Tasks or details a ticket, and never another Detail ticket.
-     * A Detail ticket names no template, since it has no Prompt (Re-scoping P3 and P5 to the Roadmap item 7).
+     * A Detail ticket names no template, since it has no Prompt (Re-scoping P3 and P5 to the Roadmap item 7). Only it
+     * has a session, and never decided-by, since its items carry the marks (Interaction Modes in the Tools item 9).
      *
      * @param frontmatter the frontmatter of a ticket of the store by Handle or Document ID, for a details target
      */
@@ -153,6 +159,12 @@ public final class RoadmapPolicy {
         }
         if (!detail && fm.containsKey(TASKS)) {
             problems.add("only a Detail ticket names Tasks; a " + fm.get("kind") + " ticket has no tasks");
+        }
+        if (!detail && fm.containsKey(SESSION)) {
+            problems.add("only a Detail ticket has a session; a " + fm.get("kind") + " ticket has none");
+        }
+        if (detail && fm.containsKey(DECIDED_BY)) {
+            problems.add("a Detail ticket has no decided-by; the items of its Resolution carry the marks");
         }
         for (var ref : refs(fm)) {
             if (detail && AMENDS.equals(ref.get("rel"))) {

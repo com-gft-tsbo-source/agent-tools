@@ -188,7 +188,7 @@ How much the work on Tasks and Groups involves the human: `co-work` (they answer
 _Avoid_: autonomy level, automation mode; not Parallel Mode, which says whether Agents run at the same time
 
 **Decision Mark**:
-Who made a decision recorded in a Task, `user` when the human chose something other than the proposal, else `agent`, together with the kind of session, `grilling` (with the human) or `detailing` (without them); it tells a proposal the human accepted from one nobody looked at. The Decisions of a Dialogue carry none and are not counted with them.
+Who made a decision recorded in a Task or as a numbered item of a Detail ticket, `user` when the human chose something other than the proposal, else `agent`, together with the kind of session, `grilling` (with the human) or `detailing` (without them); it tells a proposal the human accepted from one nobody looked at. A decision ticket carries none, except the one an Agent decided without the human, which is marked as decided by the Agent. The Decisions of a Dialogue carry none and are not counted with them.
 _Avoid_: decision author, approval
 
 **Special Task**:

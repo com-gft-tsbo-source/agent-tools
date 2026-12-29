@@ -37,3 +37,7 @@ The adaptation follows ticket 107 items 8 to 10 (Detailing the setup, wayfinder 
 ## The kind `detail` (T-0068)
 
 - **Tracker doc, Detail ticket and `graph --details`**: a Detail ticket is created with `--kind detail --tasks …`, points at its decision ticket with `details`, never amends, stays off the frontier and is listed under "Details" by `show`. Why: `at-roadmap` gained the kind (ticket 116 items 4 and 5), and the doc must agree with `docs/agents/issue-tracker.md`.
+
+## Who decided (T-0142)
+
+- **Tracker doc, `ticket resolve --session` and `--decided-by agent`**: a Detail ticket resolved with a session ends each numbered item of its Resolution in `[user]` or `[agent]`, and a ticket the Agent decided without the human is marked. Why: `at-roadmap` gained the marks (TICKET-0184 item 9, TICKET-0189), and the doc must agree with `docs/agents/issue-tracker.md`.
