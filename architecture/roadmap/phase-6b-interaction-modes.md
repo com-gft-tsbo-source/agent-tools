@@ -11,8 +11,38 @@ Inserted between P6 and P7 as P2b and P5b were, nothing renumbered, by [Interact
 - **A whole Group** (items 10, 11): `at-task next` limited to a Group; `at-prompt-runner next` shows the next Group to create.
 - **This repository** (items 4, 12): the keywords and the branch rule in `CLAUDE.md`.
 
-**To add detail**: settle what the ticket leaves to Detail P6b: the names of the command, the config key and the fields; how the marks are stored and shown; the changes to the Prompts; the Prompt of the reviewing Agent; the place, form and exit code of the next Group in `at-prompt-runner next`, and whether [ADR 0012](../../docs/adr/ADR-0012-deciding-is-kept-apart-from-implementing.md) needs a successor for it. The Prompts of a headless Run stay with P9 ([The Task Prompts in a headless Run](../../roadmap/ticket/TICKET-0166-the-task-prompts-in-a-headless-run.md)).
+**Detailed** in [Detailing P6b](../../roadmap/ticket/TICKET-0185-detailing-p6b.md) (the cut, the order, the Prompts, the keywords), with the decisions in [Interaction Modes in the Tools](../../roadmap/ticket/TICKET-0184-interaction-modes-in-the-tools.md): the names of the command and the fields, the Agent's approval and review, the marks, `at-task next` for a Group, the next Group in `at-prompt-runner next`, the Prompt `review-task`. The Prompts of a headless Run stay with P9 ([The Task Prompts in a headless Run](../../roadmap/ticket/TICKET-0166-the-task-prompts-in-a-headless-run.md)); the review Run of the loop goes to P7.
 
 **Closing**: the Transformation Plan has to be superseded for the Group `p6b`, by the human.
 
 **Next**: [P7](phase-7-orchestration-tools.md), whose loop may take over working through a Group (item 10).
+
+## Deliverables
+
+Group `p6b` (G-0009), each Task depending on the one before; its first Task is Detail P6b (T-0138), its last are the review (T-0148) and the closing (T-0149), for which Detail P7 (T-0136, in `p7`) waits. "0183" and "0184" are the two tickets above.
+
+1. **The Interaction Mode in `at-task`** (T-0139, 0183 items 1 to 3 and 8, 0184 items 1 to 3 and 5): `workmode`, `task.interaction-mode`, the fields `interaction-mode` and `task-type`, the mode that applies with its source; `at-workspace init` seeds its Detail Task as `group-detail`.
+2. **Approval and review by mode** (T-0140, 0183 items 1 and 4, 0184 items 4, 6 and 7): the Run's mode, `approve` by the Agent as a formality, `review submit` by a second Agent.
+3. **Marks on Tasks** (T-0141, 0183 item 7, 0184 item 8): `log --decided-by --session`, `show`, `progress`.
+4. **Marks on tickets** (T-0142, 0183 items 5 and 7, 0184 item 9): `session` and `decided-by` in `at-roadmap`.
+5. **`at-task next --group`** and the Agent steps (T-0143, 0183 item 10, 0184 items 10 and 11).
+6. **The next Group in `at-prompt-runner next`** (T-0144, 0183 item 11, 0184 items 12 and 13), with the successor of ADR 0012.
+7. **The skill `detailing` and the Prompts by mode** (T-0145, 0183 items 5, 6 and 9, 0184 item 15).
+8. **The Prompt `review-task`** (T-0146, 0184 item 14).
+9. **The keywords and the branch rule in `CLAUDE.md`** (T-0147, 0183 items 4, 10 and 12).
+
+## Done when
+
+1. `at-task workmode` sets and clears the mode on a Task and a Group; `show`, `list` and the Group views give the mode that applies and its source: Task before Group before config, `co-work` without any.
+2. A mode change triggers no Preflight and does not affect the Run in progress; an Agent without `--reason` is refused.
+3. Under `automatic`, and under `supported` for an ordinary Task, an Agent takes a Task from draft to `done`, including `approve` and a second Agent's Review Report; in `co-work` both are refused as before; `review: none` stays `none`.
+4. `task-type` marks the special Tasks; `supported` keeps the human for `group-detail`, `group-review` and `group-close`, a `roadmap` Task is always `co-work`, and a Group's mode never applies to a Task that details another Group.
+5. Changes requested above the rework limit raise a Blocker in every mode.
+6. Every recorded decision shows `user` or `agent` and `grilling` or `detailing`, on Tasks and Detail tickets; `at-roadmap show` marks the Agent's decision tickets.
+7. `at-task next --group` stays within its Group with exits 0, 10, 11 and 14, and hands out approvals and reviews an Agent can do.
+8. `at-prompt-runner next` shows the next Group of the approved Transformation Plan before the rest of the frontier; the successor of ADR 0012 is approved.
+9. The Preflight and Task Prompts render for each mode and `task-type`, `review-task` renders for an `in-review` Task an Agent reviews, and the skill `detailing` refuses a ticket or a Map.
+10. `CLAUDE.md` has the five keywords, how a Group is run and the branch rule.
+11. `mvn verify` is green; README, `CONTEXT.md` and the contracts match the commands and terms.
+
+Reviewed as [Reviewing a phase](../../roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides: a reviewer Task checks these items into `reviews/phase-6b-review.md`, the human decides each finding, and a closing Task records the outcome here.
