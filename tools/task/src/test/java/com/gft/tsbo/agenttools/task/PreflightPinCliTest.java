@@ -48,6 +48,10 @@ class PreflightPinCliTest {
             + "{\"name\": \"analyses\", \"glob\": \"docs/analysis/*.md\"}, "
             + "{\"name\": \"tasks\", \"glob\": \"tasks/*.md\"}, {\"name\": \"sources\", \"glob\": \"src/*\"}]}";
 
+    /** A Task reading the Map by glob, as a Detail Task does. */
+    private static final String MAP_TASK = "{\"title\": \"Chart\", \"role\": \"meta\", \"preflight\": {}, "
+            + "\"inputs\": [{\"name\": \"map\", \"glob\": \"roadmap/map/*.md\"}]}";
+
     @TempDir
     Path dir;
 
@@ -299,6 +303,33 @@ class PreflightPinCliTest {
 
             handEdit(5, "- 2026-11-10T09:01:00Z r5 human:tester ticket update content {title} — updated");
             assertEquals(List.of(ticket + " r3→r5"), stale(task("next")));
+        }
+
+        @Test
+        void aChangedInputMapMakesItStaleOnNextAndStart() {
+            var done = preflighted(MAP_TASK);
+            assertEquals(Map.of("input MAP-0001", 1L), pins(done));
+            updateMap();
+
+            var run = refused(4, "start", "T-0001", "--revision", revision(done));
+
+            assertEquals(List.of("MAP-0001 r1→r2"), run.problem().get("stale"));
+            task("start", "T-0001", "--revision", revision(task("show", "T-0001")));
+            assertEquals(Map.of("input MAP-0001", 2L), pins(task("finish", "T-0001")));
+            ok(roadmap, "at-roadmap", "update", "MAP-0001", "--revision", "2", "--notes", "More");
+            assertEquals(List.of("MAP-0001 r2→r3"), stale(task("next")));
+        }
+
+        @Test
+        void finishKeepsThePinOfAnInputMapChangedDuringTheRun() {
+            task("start", "T-0001", "--revision", revision(preflighted(MAP_TASK)));
+            updateMap();
+
+            assertEquals(Map.of("input MAP-0001", 1L), pins(task("finish", "T-0001")));
+        }
+
+        private void updateMap() {
+            ok(roadmap, "at-roadmap", "update", "MAP-0001", "--revision", "1", "--notes", "Changed");
         }
 
         @Test

@@ -13,6 +13,8 @@ import java.util.Objects;
 public final class AtRoadmapTickets implements Tickets {
 
     static final String AT_ROADMAP = "at-roadmap";
+    /** What the Handles and Document IDs of Maps start with. */
+    private static final String MAP = "MAP-";
     static final Map<String, Object> DETAILS = Map.of("all", true, "filter", List.of("kind = detail"),
             "fields", "tasks");
 
@@ -25,7 +27,9 @@ public final class AtRoadmapTickets implements Tickets {
 
     @Override
     public String body(String ref) {
-        var shown = Entry.map(context.call(AT_ROADMAP, "ticket.show", Map.of("ticket", ref), null));
+        var shown = Entry.map(ref.startsWith(MAP)
+                ? context.call(AT_ROADMAP, "show", Map.of("map", ref), null)
+                : context.call(AT_ROADMAP, "ticket.show", Map.of("ticket", ref), null));
         return Objects.toString(shown.get("body"), "");
     }
 
