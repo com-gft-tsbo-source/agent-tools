@@ -3,11 +3,11 @@ id: ADR-01M8TWYME05G6FZ66X4Z7HG8Q9
 handle: ADR-0011
 type: adr
 title: Deciding is kept apart from implementing
-status: approved
-revision: 4
-content-revision: 2
+status: superseded
+revision: 5
+content-revision: 5
 created: 2026-12-02T08:11:49.076860000Z
-updated: 2026-12-02T08:26:17.439873800Z
+updated: 2026-12-29T13:27:18.845222699Z
 author: human:tsbo
 refs:
   - id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
@@ -33,6 +33,11 @@ approved:
   by: human:tsbo
   at: 2026-12-02T08:26:17.439873800Z
   revision: 4
+superseded:
+  by: human:brunko
+  at: 2026-12-29T13:27:18.844959033Z
+  revision: 5
+  successor: ADR-01MB0SZZAZZ1HZ8TYT7WT2X3CQ
 ---
 # Deciding is kept apart from implementing
 
@@ -64,3 +69,7 @@ We chose this because deciding and implementing are different loops. Mapping tic
 - A `detail` ticket names the Tasks it details in its field `tasks` and the decision tickets whose implementation it pins down with the rel `details`, never `amends`. It is created, claimed and resolved in one go, never stops the work, and `at-roadmap show` lists it under "Details", neither in Decisions so far nor in the frontier or `next`.
 - Implementation waits as an `errand`; feedback from implementation comes back through Blockers and ticket waits, never through an edge between the stores.
 - The parts both sides need go into `common` before a second Tool uses them.
+
+## History
+
+- 2026-12-29T13:27:18.845222699Z r5 human:brunko [approved → superseded] supersede content — superseded by ADR-0012

@@ -3,11 +3,11 @@ id: ADR-01MB0SZZAZZ1HZ8TYT7WT2X3CQ
 handle: ADR-0012
 type: adr
 title: Deciding is kept apart from implementing
-status: draft
-revision: 1
-content-revision: 1
+status: approved
+revision: 4
+content-revision: 2
 created: 2026-12-29T11:46:57.508512251Z
-updated: 2026-12-29T11:46:57.508512251Z
+updated: 2026-12-29T13:27:18.724097559Z
 author: human:brunko
 refs:
   - id: T-01M841PGGT8Z59MJFQ5BKDBQ2G
@@ -25,6 +25,17 @@ refs:
   - id: ADR-01M8TWYME05G6FZ66X4Z7HG8Q9
     rel: supersedes
     handle: ADR-0011
+  - id: T-01M9TAPBBQMZTD3VMY6QWNWQT2
+    rel: derives-from
+    handle: T-0135
+submitted:
+  by: agent:meta
+  at: 2026-12-29T13:23:34.851436606Z
+  revision: 3
+approved:
+  by: human:brunko
+  at: 2026-12-29T13:27:18.723782282Z
+  revision: 4
 ---
 # Deciding is kept apart from implementing
 
@@ -36,7 +47,7 @@ No blocking edge points into another store. A ticket is blocked only by tickets 
 
 A Task waits on a ticket without an edge. A ticket concerns a not-done Task when an open Blocker of the Task names it, an input glob of the Task matches it, or the Task has an `awaits` ref to it. While such a ticket is unresolved (not resolved, ruled out or withdrawn), `at-task next` skips the Task and `start` refuses it; its dependants wait through `depends-on`. This is the Task's readiness, as a Blocker's is, and it stops nothing else. No deadlock can arise, since no ticket waits on a Task: `depends-on` targets only tickets and Maps.
 
-Handing out across the stores is the bridge's work, not either store's: `at-prompt-runner next` gives one order, the tickets that concern a not-done Task first (their own blockers before them), then a ready Task, then the rest of the Map's frontier, last the Map itself ([One next across Tasks and tickets](../../roadmap/ticket/TICKET-0117-one-next-across-tasks-and-tickets.md)). It only shows and claims nothing; it hands out an agent-driven ticket and stops at a human-driven one, by the ticket's `driver`. Until it exists, the human walks that order by hand.
+Handing out across the stores is the bridge's work, not either store's: `at-prompt-runner next` gives one order: the tickets an open Blocker names, then a ready Task, then the tickets a not-done Task `awaits` or an input glob of it matches, then, once the Task List is empty, the rest of the Map's frontier, last the Map itself; in every step a ticket's own blockers come before it, and an agent-driven ticket before a human-driven one ([One next across Tasks and tickets](../../roadmap/ticket/TICKET-0117-one-next-across-tasks-and-tickets.md), [The order and the stops of at-prompt-runner next](../../roadmap/ticket/TICKET-0169-the-order-and-the-stops-of-at-prompt-run.md)). It only shows and claims nothing; it hands out an agent-driven ticket and stops at a human-driven one, by the ticket's `driver`.
 
 We chose this because deciding and implementing are different loops. Mapping tickets onto Tasks works technically but mixes them: a disabled Group would hide the frontier, and an open decision would look like work to be done. A separate store keeps the frontier of open decisions in view and lets either side change without the other. Blocking edges across stores would hide deadlocks: a Task's Blocker naming a ticket is an edge in neither store, so no cycle check could see it. Reading a ticket's status is enough for a Task to wait on it and safe, since waits run only from Tasks to tickets.
 
@@ -60,3 +71,6 @@ We chose this because deciding and implementing are different loops. Mapping tic
 ## History
 
 - 2026-12-29T11:46:57.456307495Z r1 human:brunko supersede content — created as the successor of ADR-0011
+- 2026-12-29T13:23:13.570413521Z r2 agent:meta revise content — revised
+- 2026-12-29T13:23:34.851771550Z r3 agent:meta [draft → review] submit lifecycle — submitted
+- 2026-12-29T13:27:18.724097559Z r4 human:brunko [review → approved] approve lifecycle — approved

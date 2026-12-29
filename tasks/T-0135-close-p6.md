@@ -3,12 +3,18 @@ id: T-01M9TAPBBQMZTD3VMY6QWNWQT2
 handle: T-0135
 type: task
 title: Close P6
-status: draft
-revision: 9
+status: done
+revision: 14
 created: 2026-12-14T13:08:25.096845600Z
-updated: 2026-12-29T11:47:29.065953290Z
+updated: 2026-12-29T13:26:53.874748108Z
 author: agent:meta
 refs:
+  - id: T-01M9TAP34NJ4JX5133DFTQDKJK
+    rel: depends-on
+    handle: T-0134
+  - id: T-01MB0PRNH9XC51Z6J8TEE44VK4
+    rel: depends-on
+    handle: T-0137
   - id: REVIEW-01MB0MYX45N8JBWV0FWTWPWMQB
     rel: input
     handle: REVIEW-0132
@@ -165,12 +171,6 @@ refs:
     pins:
       preflight:
         revision: 3
-  - id: T-01M9TAP34NJ4JX5133DFTQDKJK
-    rel: depends-on
-    handle: T-0134
-  - id: T-01MB0PRNH9XC51Z6J8TEE44VK4
-    rel: depends-on
-    handle: T-0137
 group: p6
 role: meta
 template: work-on-task
@@ -242,7 +242,7 @@ blockers:
     resolved-by: human:brunko
     resolved: 2026-12-29T11:47:29.047210571Z
 preflight-validation:
-  revision: 4
+  revision: 11
   policy: v2
 ---
 Close P6 as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides (input `method`). REVIEW-0132 (input `report`), the human's Review Report on the P6 review Task, decided all 14 findings of `architecture/roadmap/reviews/phase-6-review.md` (input `review`) as proposed: 2 to 9 and 11 are fixed in P6, 1 and 10 are deferred to P7, 12 to P9, 13 and 14 are accepted. No code, contract or schema changes.
@@ -286,3 +286,10 @@ Checks: `at-task lint`, `at-roadmap lint`, `at-doc lint` and `at-template lint -
 - 2026-12-29T10:50:40.725702715Z agent:meta log lifecycle — Windows run by the human at 47b9177: red, 1 of 225 tests in doc fails (LifecycleCliTest anAnalysisIsCreatedAndSubmittedWithAtDoc), 7 modules skipped after it; cause: the test relies on T-0013 left in FakeTaskModule by another class, reproduced on Linux with -DreuseForks=false; fix Task T-0137, which this Task now depends on; CLAUDE.md State and VISION set back until the run is green
 - 2026-12-29T11:25:02.311106760Z agent:meta log lifecycle — Complete Windows run by the human at 47b9177: 10 failures in 2057 tests (doc 1, facts 1, workspace 1, assembly 7), common 649 and doc 225 as on Linux; three causes, all in T-0137: a test relying on another class, a path compared with '/', and bash resolving to WSL's
 - 2026-12-29T11:47:29.050395228Z r9 human:brunko blocker resolve lifecycle — blocker B1 resolved: Windows at 47b9177: red, 10 failures, see T-0137
+- 2026-12-29T13:22:02.660141181Z r10 agent:meta [draft → in-progress] start lifecycle — started
+- 2026-12-29T13:22:14.815279389Z agent:meta log lifecycle — Preflight: nothing found; checked the first Run's work on p6/close-p6 (merged with main), T-0137 done with the Windows run green at 5c0a1da as the result step 4 asks for (T-0137's Preflight Q4), the drafts ADR-0012 and PLAN-0004 of the resolved Blocker, TICKET-0182 for the Status line, and the open tickets
+- 2026-12-29T13:22:23.867102542Z r11 agent:meta [in-progress → open] finish lifecycle — finished the Preflight: Preflight found nothing open: steps 1 to 4 are done on p6/close-p6, the Windows run is green and both drafts exist, steps 5 and 6 remain
+- 2026-12-29T13:23:10.912329136Z r12 agent:meta [open → in-progress] start lifecycle — started
+- 2026-12-29T13:24:05.004677314Z agent:meta log lifecycle — ADR-0012 and PLAN-0004 edited, revised and submitted; tools/CLAUDE.md cites ADR 0012; Decision lines of findings 2, 7 and 9, the Status line, CLAUDE.md State and VISION say P6 is done; the four lints clean, links resolve
+- 2026-12-29T13:24:12.789064967Z r13 agent:meta [in-progress → in-review] finish lifecycle — finished: P6 closed: findings 2 to 9 and 11 fixed, 1, 10 and 12 deferred, 13 and 14 accepted; new ticket TICKET-0181 (Run records for the commands of Sets and Loops) for Detail P7; Windows green at 5c0a1da (T-0137). To review beyond the outputs: the drafts ADR-0012 and PLAN-0004, both in review; after the review of this Task approve them with 'at-doc approve ADR-0012 --revision 3' and 'at-doc approve PLAN-0004 --revision 3', which supersedes ADR-0011 and PLAN-0003.; waiting for review
+- 2026-12-29T13:26:53.873826073Z r14 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0134

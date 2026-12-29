@@ -3,11 +3,11 @@ id: PLAN-01M9FPEEWF22D9T6ZF82RJBMQT
 handle: PLAN-0003
 type: transformation-plan
 title: agent-tools framework
-status: approved
-revision: 4
-content-revision: 2
+status: superseded
+revision: 5
+content-revision: 5
 created: 2026-12-10T10:02:10.726684800Z
-updated: 2026-12-10T10:16:56.072036100Z
+updated: 2026-12-29T13:27:28.852069523Z
 author: human:tsbo
 refs:
   - id: T-01M9D461SHN8ME3Z9RQEZ8SS1H
@@ -28,6 +28,11 @@ approved:
   by: human:tsbo
   at: 2026-12-10T10:16:56.072036100Z
   revision: 4
+superseded:
+  by: human:brunko
+  at: 2026-12-29T13:27:28.851771376Z
+  revision: 5
+  successor: PLAN-01MB0T0DK4B8183V00Z45AD92G
 ---
 
 ## Purpose
@@ -143,6 +148,10 @@ P0 (foundation) and P1 (`at-task` and `at-template`) were done before the Task L
 The Groups above are an outline. A Group is detailed just before it starts: its open decisions are settled, its at-task Group is created under its key, and its Tasks are derived from it. The phase file a Group links stays the authority for its deliverables and its "done when"; this Plan never repeats them.
 
 This Plan is superseded only when the Group list changes: a Group added, removed or reordered, a goal changed, a key renamed. A change to a phase file's scope or deliverables leaves it as it is.
+
+## History
+
+- 2026-12-29T13:27:28.852069523Z r5 human:brunko [approved → superseded] supersede content — superseded by PLAN-0004
 
 <!-- Link definitions generated from refs and evidence; do not edit. -->
 [brief]: <../brief/BRIEF-0001-agent-tools-framework.md> "BRIEF-0001"

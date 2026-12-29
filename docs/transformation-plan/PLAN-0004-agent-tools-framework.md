@@ -3,16 +3,16 @@ id: PLAN-01MB0T0DK4B8183V00Z45AD92G
 handle: PLAN-0004
 type: transformation-plan
 title: agent-tools framework
-status: draft
-revision: 1
-content-revision: 1
+status: approved
+revision: 4
+content-revision: 2
 created: 2026-12-29T11:47:12.105837779Z
-updated: 2026-12-29T11:47:12.105837779Z
+updated: 2026-12-29T13:27:28.745213791Z
 author: human:brunko
 refs:
-  - id: T-01M9D461SHN8ME3Z9RQEZ8SS1H
+  - id: T-01M9TAPBBQMZTD3VMY6QWNWQT2
     rel: derives-from
-    handle: T-0119
+    handle: T-0135
   - id: BRIEF-01M7TEXK78576S0SYSPDD14AAH
     rel: depends-on
     name: brief
@@ -20,6 +20,14 @@ refs:
   - id: PLAN-01M9FPEEWF22D9T6ZF82RJBMQT
     rel: supersedes
     handle: PLAN-0003
+submitted:
+  by: agent:meta
+  at: 2026-12-29T13:23:36.457153008Z
+  revision: 3
+approved:
+  by: human:brunko
+  at: 2026-12-29T13:27:28.744994792Z
+  revision: 4
 ---
 
 ## Purpose
@@ -95,11 +103,18 @@ P0 (foundation) and P1 (`at-task` and `at-template`) were done before the Task L
 - **Depends on**: `p6`.
 - **Details**: [phase-8-analysis-at-scale-tools.md](../../architecture/roadmap/phase-8-analysis-at-scale-tools.md)
 
+### p8b: P8b - Impact Tools
+
+- **Goal**: when a decision, spec or other Document changes, the Tools show everything the change may reach, and one Impact Document follows the correction to its end, with the human deciding.
+- **Scope**: inserted between P8 and P9 as P2b and P5b were: a read-only relationship graph over all stores, readable in both directions, its gaps reported; recorded changes, before and after, kept without git; a deterministic, explained calculation of what a change may reach, which blocks and reopens nothing; the Impact Document, one per correction process, with its affected Documents, assessments, corrections and verifications, workable by hand; the Tool side of the orchestration, with the hand-over of changes to Impacts, guards, and assessment work in `at-prompt-runner next`.
+- **Depends on**: `p8`.
+- **Details**: [phase-8b-impact-tools.md](../../architecture/roadmap/phase-8b-impact-tools.md)
+
 ### p9: P9 - Prompts and running Agents
 
-- **Goal**: run single Agents reproducibly and produce the first analysis documents and specs from a legacy codebase, with the generic Prompt Templates on the Tools of P4 to P8.
+- **Goal**: run single Agents reproducibly and produce the first analysis documents and specs from a legacy codebase, with the generic Prompt Templates on the Tools of P4 to P8b.
 - **Scope**: the Task templates for analysis, authoring, document review and detailing a Group; the Roadmap templates `author/target-adr` and `meta/transformation-plan`; the ticket defaults for `at-template render --ticket`; the quality-check and dialogue templates and their partials; the skills for Agents using the Tools; a first end-to-end check against the Test Project. From here on the framework is built with its own generic prompts.
-- **Depends on**: `p8`.
+- **Depends on**: `p8b`.
 - **Details**: [phase-9-prompts-and-running-agents.md](../../architecture/roadmap/phase-9-prompts-and-running-agents.md)
 
 ### p10: P10 - Coding and review
@@ -139,6 +154,9 @@ This Plan is superseded only when the Group list changes: a Group added, removed
 ## History
 
 - 2026-12-29T11:47:12.046478374Z r1 human:brunko supersede content — created as the successor of PLAN-0003
+- 2026-12-29T13:23:15.256314316Z r2 agent:meta revise content — revised
+- 2026-12-29T13:23:36.457605914Z r3 agent:meta [draft → review] submit lifecycle — submitted
+- 2026-12-29T13:27:28.745213791Z r4 human:brunko [review → approved] approve lifecycle — approved
 
 <!-- Link definitions generated from refs and evidence; do not edit. -->
 [brief]: <../brief/BRIEF-0001-agent-tools-framework.md> "BRIEF-0001"
