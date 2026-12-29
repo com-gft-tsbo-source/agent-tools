@@ -5,10 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.gft.tsbo.agenttools.common.adapter.system.ShellFinder;
 import com.gft.tsbo.agenttools.common.testing.Bash;
+import com.gft.tsbo.agenttools.task.port.Shell;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class ProcessShellTest {
@@ -25,11 +29,24 @@ class ProcessShellTest {
     }
 
     @Test
-    void theBashFoundRunsTheScript() {
+    void bashReadsTheScriptAsItIsWritten() {
         Bash.required();
 
-        var outcome = new ProcessShell(ShellFinder.system()).run("bash", "echo $((1 + 1))", dir, null);
+        var outcome = run("bash", "x=1; printf '%s\\n' \"a  b\" 'c \"d\"' \"$x \\\\ {1,2} *\" 'e\\f'; exit 3");
 
-        assertEquals("2", outcome.stdout().strip(), outcome.stderr());
+        assertEquals(List.of("a  b", "c \"d\"", "1 \\ {1,2} *", "e\\f"), outcome.stdout().lines().toList(),
+                outcome.stderr());
+        assertEquals(3, outcome.exit());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void cmdAndPowershellReadTheScriptAsItIsWritten() {
+        assertEquals("\"a  b\" \"c d\"", run("cmd", "echo \"a  b\" \"c d\"").stdout().strip());
+        assertEquals("a  b\\", run("powershell", "Write-Output \"a  b\\\"").stdout().strip());
+    }
+
+    private Shell.Outcome run(String shell, String script) {
+        return new ProcessShell(ShellFinder.system()).run(shell, script, dir, null);
     }
 }

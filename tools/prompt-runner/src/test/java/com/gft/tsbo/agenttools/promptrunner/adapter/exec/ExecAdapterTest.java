@@ -40,7 +40,7 @@ class ExecAdapterTest {
         var adapter = new ExecAdapter("bash", finder, "a");
 
         assertEquals(Optional.empty(), adapter.cannotStart());
-        assertEquals(List.of("D:\\Git\\bin\\bash.exe", "-c", "a"), adapter.command(request));
+        assertEquals(List.of("D:\\Git\\bin\\bash.exe", "-c", "\"a\""), adapter.command(request));
     }
 
     @Test

@@ -2,12 +2,15 @@ package com.gft.tsbo.agenttools.common.adapter.system;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** Which shell a configured name is (TICKET-0182), on a made-up machine, so that Windows is tested everywhere. */
@@ -66,6 +69,40 @@ class ShellFinderTest {
                     "C:\\Shims\\git.exe", "tools\\bash.exe", "C:\\bin\\bash.exe"));
             assertEquals(Optional.empty(), new ShellFinder(true, Map.of(), f -> true).find("bash"));
         }
+    }
+
+    /** Java puts an argument with a space between quotes on Windows but leaves the quotes inside as they are. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        "D:\\bash.exe | echo \"a b\"; exit 2  | -c | \"echo \\\"a b\\\"; exit 2\"",
+        "sh           | \"a b\" \"c\"          | -c | \"\\\"a b\\\" \\\"c\\\"\"",
+        "sh           | tr '\\\\' / \\           | -c | \"tr '\\\\\\\\' / \\\\\"",
+        "sh           | true                 | -c | \"true\"",
+        "cmd          | \"a b\" \"c\"          | /d /s /c | \"\"a b\" \"c\"\"",
+        "C:\\x\\CMD.EXE | dir C:\\             | /d /s /c | \"dir C:\\\"",
+        "pwsh         | dir \"C:\\a b\\\" \\     | -NoProfile -NonInteractive -Command "
+                + "| \"dir \\\"C:\\a b\\\\\\\" \\\\\""})
+    void onWindowsTheScriptIsQuotedSoThatTheShellReadsItAsItIs(String shell, String script, String flags,
+            String quoted) {
+        var expected = new ArrayList<>(List.of(shell));
+        expected.addAll(List.of(flags.split(" ")));
+        expected.add(quoted);
+        assertEquals(Optional.of(expected), new ShellFinder(true, Map.of(), f -> false).command(shell, script));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"bash, bash|-c", "/bin/sh, /bin/sh|-c", "cmd.exe, cmd.exe|/d|/s|/c",
+        "pwsh, pwsh|-NoProfile|-NonInteractive|-Command"})
+    void elsewhereTheScriptIsOneArgumentAsItIs(String shell, String start) {
+        var expected = new ArrayList<>(List.of(start.split("\\|")));
+        expected.add("echo \"a b\" \\");
+        assertEquals(Optional.of(expected),
+                new ShellFinder(false, Map.of(), f -> false).command(shell, "echo \"a b\" \\"));
+    }
+
+    @Test
+    void withoutABashThereIsNoCommand() {
+        assertEquals(Optional.empty(), new ShellFinder(true, Map.of(), f -> true).command("bash", "true"));
     }
 
     @ParameterizedTest
