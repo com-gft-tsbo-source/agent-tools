@@ -27,6 +27,27 @@
       <type>test-jar</type>
       <scope>test</scope>
     </dependency>
+    <!-- The tests generate a Set of at-task from find; at-task needs the owners of all types. -->
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>task</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>doc</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>roadmap</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>prompt-runner</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

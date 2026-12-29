@@ -40,7 +40,8 @@ class StatusCliTest {
 
         var status = ws.status();
 
-        assertEquals(List.of("workspace", "kind", "tasks", "next", "maps", "briefs"), List.copyOf(status.keySet()));
+        assertEquals(List.of("workspace", "kind", "tasks", "next", "maps", "briefs", "facts"), List.copyOf(status.keySet()));
+        assertNull(status.get("facts"));
         assertEquals(ws.root.toString(), status.get("workspace"));
         assertEquals("migration", status.get("kind"));
         assertEquals(Map.of("total", 1L, "draft", 1L), status.get("tasks"));
@@ -134,6 +135,41 @@ class StatusCliTest {
         assertEquals(5L, problem.get("exit"), status.toString());
         assertTrue(problem.get("detail").toString().contains("at-migrate preflight-pins"), problem.toString());
         assertEquals(Map.of("total", 1L, "draft", 1L), status.get("tasks"));
+    }
+
+    @Test
+    void theDriftOfTheCurrentScanIsCounted() throws IOException {
+        bare();
+        Files.createDirectories(ws.root.resolve("legacy"));
+        for (var name : List.of("a", "b", "c")) {
+            Files.writeString(ws.root.resolve("legacy/" + name), name);
+        }
+        var scan = ws.atSourceInventory("scan").get("scan");
+        assertEquals(false, ((Map<?, ?>) ws.status().get("facts")).get("drift"));
+        Files.writeString(ws.root.resolve("legacy/a"), "changed");
+        Files.delete(ws.root.resolve("legacy/b"));
+        Files.writeString(ws.root.resolve("legacy/d"), "d");
+        Files.writeString(ws.root.resolve("legacy/e"), "e");
+
+        var facts = (Map<?, ?>) ws.status().get("facts");
+
+        assertEquals(List.of("scan", "created", "drift", "changed", "added", "removed"), List.copyOf(facts.keySet()));
+        assertEquals(List.of(scan, true, 1L, 2L, 1L), List.of(facts.get("scan"), facts.get("drift"),
+                facts.get("changed"), facts.get("added"), facts.get("removed")));
+        var md = ws.atWorkspace("status", "--format", "md").stdout();
+        assertTrue(md.contains("## facts") && md.contains("- **changed**: 1"), md);
+    }
+
+    @Test
+    void aFailingDriftIsShownWithTheRest() throws IOException {
+        bare();
+        Files.createDirectories(ws.root.resolve(".agent-tools/extractors"));
+        Files.writeString(ws.root.resolve(".agent-tools/extractors/bad.json"), "{");
+
+        var status = ws.status();
+
+        assertEquals(2L, ((Map<?, ?>) ((Map<?, ?>) status.get("facts")).get("problem")).get("exit"));
+        assertEquals(Map.of("total", 0L), status.get("tasks"));
     }
 
     @Test

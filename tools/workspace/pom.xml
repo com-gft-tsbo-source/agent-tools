@@ -27,8 +27,8 @@
       <type>test-jar</type>
       <scope>test</scope>
     </dependency>
-    <!-- init and status work through at-doc, at-roadmap, at-task and at-prompt-runner, all called in process; the tests
-         run them for real. -->
+    <!-- init and status work through at-doc, at-roadmap, at-task, at-prompt-runner and at-source-inventory, all called in
+         process; the tests run them for real. -->
     <dependency>
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>roadmap</artifactId>
@@ -47,6 +47,11 @@
     <dependency>
       <groupId>com.gft.tsbo.agenttools</groupId>
       <artifactId>prompt-runner</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.gft.tsbo.agenttools</groupId>
+      <artifactId>facts</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

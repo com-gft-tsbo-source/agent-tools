@@ -9,7 +9,7 @@ info:
     and one over all Facts), entities.jsonl and relations.jsonl; facts/current names the latest one.
 tags:
   - name: at-source-inventory
-    description: Scanning source trees into Facts, their files, languages, sizes, build units and how these depend on each other.
+    description: Scanning source trees into Facts, their files, languages, sizes, build units and how these depend on each other, and finding them.
 paths:
   /scans:
     post:
@@ -52,6 +52,132 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Scanned'}
         default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: prune
+      tags: [at-source-inventory]
+      summary: Delete all Scans but the newest ones; the current one always stays.
+      description: removed lists the Scans deleted, the newest first. Nothing happens without a Scan.
+      parameters:
+        - name: keep
+          in: query
+          required: true
+          description: How many Scans stay, the current one among them; at least 1.
+          schema: {type: integer}
+      responses:
+        '200': {$ref: '#/components/responses/Pruned'}
+        default: {$ref: '#/components/responses/Problem'}
+  /scans/current:
+    get:
+      operationId: status
+      tags: [at-source-inventory]
+      summary: Compare the files on disk with the current Scan.
+      description: |
+        changed, added and removed list the files that differ, unchanged counts the others, and drift is true when any
+        differs; the exit is 0 then too. Compared are the roots and exclusions the Scan was made with, not those
+        configured now; a root that is gone counts as its files removed. Every file is read. One that cannot be read is
+        in warnings and in none of the lists. Before the first Scan the answer is scan: null.
+      responses:
+        '200': {$ref: '#/components/responses/Drift'}
+        default: {$ref: '#/components/responses/Problem'}
+  /scans/current/summary:
+    get:
+      operationId: summary
+      tags: [at-source-inventory]
+      summary: The current Scan in numbers; its languages, sizes and build units.
+      description: |
+        size is in bytes; lines leaves out binary files. languages is ordered by size, the files of unknown language in
+        one row whose language is null. A build unit has the number of files it contains and in depends-on the
+        manifests of the units it depends on. extractors lists the Extractors ingested, with their numbers of Facts.
+        Exit 3 before the first Scan.
+      responses:
+        '200': {$ref: '#/components/responses/Summary'}
+        default: {$ref: '#/components/responses/Problem'}
+  /scans/current/facts:
+    post:
+      operationId: ingest
+      tags: [at-source-inventory]
+      summary: Write the Facts of an external Extractor and those of the current Scan as a new Scan.
+      description: |
+        The Extractor is declared in .agent-tools/extractors/<name>.json: {name, version, kinds: [{name, type (entity or
+        relation), description, attrs (a JSON Schema), from and to (entity kinds, for a relation)}]}. Its input has one
+        JSON object per line, in any order:
+        - an entity, {id, kind, name, path, lines, attrs}, the id being <kind>:<key>;
+        - a relation, {kind, from, to, path, lines, attrs}, from and to being ids of entities.
+        lines ("42" or "10-42") and attrs may be left out, and so may the path of a relation. hash and extractor are
+        filled in; when given, they must be what the Tool computes.
+
+        path is a file of the current Scan, relative to the Workspace root, that did not change since; else run scan
+        first. The Extractor writes only the kinds it declares; its relations may end at any entity of the new Scan.
+        The Facts it has in the current Scan, in whatever version, are replaced; an empty input removes them. The next
+        scan starts without ingested Facts.
+
+        All of the new Scan is checked, the Facts of other Extractors too. Any violation is exit 5 and nothing is
+        written; violations lists the first 100 as {line, message}, line being null for a Fact not in the input. Exit 2
+        when the Extractor is not declared, exit 3 before the first Scan.
+      parameters:
+        - name: extractor
+          in: query
+          required: true
+          description: The name of the Extractor, as declared.
+          schema: {type: string}
+        - name: file
+          in: query
+          required: true
+          description: The file with its Facts, relative to the working directory, or - for stdin.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Ingested'}
+        default: {$ref: '#/components/responses/Problem'}
+  /entities:
+    get:
+      operationId: find
+      tags: [at-source-inventory]
+      x-agent: true
+      x-cli-objects: true
+      summary: Find the entities of the current Scan matching all filters, by id.
+      description: |
+        Entities as scan and ingest wrote them, {id, kind, name, path, lines, hash, extractor, attrs}; total counts all
+        matches, also beyond --limit. --format jsonl prints one per line, as the command of a Set with the format jsonl
+        takes them. Relations are not returned. The sources may have changed since the Scan (status). Exit 3 before the
+        first Scan.
+      parameters:
+        - name: kind
+          in: query
+          description: Only entities of this kind (repeatable, any of them); without it, of every kind. kinds describes them.
+          x-cli-values: entity-kinds
+          schema: {type: array, items: {type: string}}
+        - name: path
+          in: query
+          description: Only entities whose path, relative to the Workspace root, matches this glob, e.g. "legacy/**/*.java".
+          schema: {type: string}
+        - name: filter
+          in: query
+          description: A Filter Expression over the fields of an entity (repeatable, combined with and), e.g. "attrs.language = Java and attrs.size > 10000".
+          x-cli-values: fact-filter
+          schema: {type: array, items: {type: string}}
+        - name: limit
+          in: query
+          description: At most this many matches; without it, all.
+          schema: {type: integer}
+        - name: offset
+          in: query
+          description: Matches to skip before the --limit ones; only with --limit.
+          schema: {type: integer}
+      responses:
+        '200': {$ref: '#/components/responses/Entities'}
+        default: {$ref: '#/components/responses/Problem'}
+  /kinds:
+    get:
+      operationId: kinds
+      tags: [at-source-inventory]
+      x-agent: true
+      summary: List the kinds of Facts, those built in and those the Workspace's Extractors declare.
+      description: |
+        attributes describes what the attrs of a Fact hold; other-attributes tells whether they may hold more. from and
+        to are the entity kinds a relation connects. Needs no Scan.
+      responses:
+        '200': {$ref: '#/components/responses/Kinds'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   schemas:
     Problem:
@@ -66,6 +192,36 @@ components:
   responses:
     Scanned:
       description: '{scan, roots, files, directories, build-units, relations, languages: {<language>: files}, links-skipped, warnings}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Pruned:
+      description: '{kept, removed: [<scan>]}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Drift:
+      description: '{scan, created, drift, unchanged, changed: [<path>], added: [<path>], removed: [<path>], warnings}, or {scan: null}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Summary:
+      description: '{scan, created, roots, files, directories, size, lines, binary-files, languages: [{language, files, lines, size}], build-units: [{name, build-system, path, version, files, depends-on}], extractors: [{extractor, entities, relations}]}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Ingested:
+      description: '{scan, based-on, extractor, entities, relations, replaced-entities, replaced-relations}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Entities:
+      description: '{scan, total, entities}.'
+      content:
+        application/json:
+          schema: {type: object}
+    Kinds:
+      description: '{total, kinds: [{name, type, extractor, description, from, to, other-attributes, attributes: [{name, type, required, description}]}]}.'
       content:
         application/json:
           schema: {type: object}

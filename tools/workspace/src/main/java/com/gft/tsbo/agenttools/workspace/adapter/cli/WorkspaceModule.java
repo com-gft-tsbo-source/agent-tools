@@ -12,6 +12,7 @@ import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.workspace.adapter.doc.AtDocBriefs;
+import com.gft.tsbo.agenttools.workspace.adapter.facts.AtSourceInventoryFactBase;
 import com.gft.tsbo.agenttools.workspace.adapter.promptrunner.AtPromptRunnerNext;
 import com.gft.tsbo.agenttools.workspace.adapter.roadmap.AtRoadmapRoadmap;
 import com.gft.tsbo.agenttools.workspace.adapter.system.NioUndo;
@@ -57,7 +58,7 @@ public final class WorkspaceModule implements ToolModule {
     private Result status(OperationRequest request, InvocationContext context) {
         Workspace workspace = context.requireWorkspace();
         return Result.ok(new WorkspaceStatus(new AtDocBriefs(context), new AtRoadmapRoadmap(context),
-                new AtTaskTasks(context), new AtPromptRunnerNext(context))
+                new AtTaskTasks(context), new AtPromptRunnerNext(context), new AtSourceInventoryFactBase(context))
                 .status(workspace, context.config().getString(Config.COMMON, "vars.kind").orElse(null)));
     }
 }

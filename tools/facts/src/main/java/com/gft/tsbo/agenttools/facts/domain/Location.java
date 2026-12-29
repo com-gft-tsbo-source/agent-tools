@@ -12,6 +12,12 @@ import java.util.Map;
  */
 public record Location(String path, String lines, String hash) {
 
+    /** The location of a Fact as it is written; {@code null} when it has none. */
+    static Location of(Map<?, ?> tree) {
+        return tree.get("path") == null ? null
+                : new Location((String) tree.get("path"), (String) tree.get("lines"), (String) tree.get("hash"));
+    }
+
     void addTo(Map<String, Object> tree) {
         tree.put("path", path);
         if (lines != null) {

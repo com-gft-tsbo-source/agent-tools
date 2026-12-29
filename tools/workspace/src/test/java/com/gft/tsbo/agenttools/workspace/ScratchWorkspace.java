@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
+import com.gft.tsbo.agenttools.facts.adapter.cli.FactsModule;
 import com.gft.tsbo.agenttools.roadmap.adapter.cli.RoadmapModule;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import com.gft.tsbo.agenttools.workspace.adapter.cli.WorkspaceModule;
@@ -64,6 +65,10 @@ final class ScratchWorkspace {
 
     Map<String, Object> atRoadmap(String... args) {
         return ok(harness(new RoadmapModule()).run("at-roadmap", args));
+    }
+
+    Map<String, Object> atSourceInventory(String... args) {
+        return ok(harness(new FactsModule()).run("at-source-inventory", args));
     }
 
     /** The human's part after init. */

@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -18,6 +19,11 @@ public final class KindRegistry {
 
     private static final Pattern HASH = Pattern.compile("sha256:[0-9a-f]{64}");
 
+    /** A rule {@code fact} breaks. */
+    public record Violation(Fact fact, String message) {
+    }
+
+    private final List<Extractor> extractors;
     private final Map<String, Kind> kinds = new LinkedHashMap<>();
 
     /**
@@ -26,6 +32,7 @@ public final class KindRegistry {
      *         the declaration
      */
     public KindRegistry(Map<String, Extractor> extractors) {
+        this.extractors = List.copyOf(extractors.values());
         var names = new HashMap<String, String>();
         var kindSources = new HashMap<String, String>();
         extractors.forEach((source, extractor) -> {
@@ -60,15 +67,26 @@ public final class KindRegistry {
         return List.copyOf(kinds.values());
     }
 
+    /** Every Extractor, the built-in one first. */
+    public List<Extractor> extractors() {
+        return extractors;
+    }
+
+    /** The Extractor of this name that a declaration of the Workspace declares. */
+    public Optional<Extractor> external(String name) {
+        return extractors.stream().skip(1).filter(e -> e.name().equals(name)).findFirst();
+    }
+
     /**
      * Checks the Facts of one Scan, which are written together.
      *
-     * @return one message per violation, empty when all of them may be written
+     * @return the violations, empty when all of them may be written
      */
-    public List<String> check(Collection<Entity> entities, Collection<Relation> relations) {
-        var violations = new ArrayList<String>();
+    public List<Violation> check(Collection<Entity> entities, Collection<Relation> relations) {
+        var all = new ArrayList<Violation>();
         var kindsById = new HashMap<String, String>();
         for (var entity : entities) {
+            var violations = new ArrayList<String>();
             var at = "Entity '" + entity.id() + "'";
             if (kindsById.putIfAbsent(entity.id(), entity.kind()) != null) {
                 violations.add(at + " is given twice.");
@@ -79,8 +97,10 @@ public final class KindRegistry {
             var kind = kind(entity.kind(), false, at, violations);
             checkLocation(entity.location(), Kind.DIRECTORY.equals(entity.kind()), at, violations);
             checkAttrs(kind, entity.attrs(), at, violations);
+            violations.forEach(v -> all.add(new Violation(entity, v)));
         }
         for (var relation : relations) {
+            var violations = new ArrayList<String>();
             var at = "Relation '" + relation.kind() + "' from '" + relation.from() + "' to '" + relation.to() + "'";
             var kind = kind(relation.kind(), true, at, violations);
             checkEnd(relation.from(), kind == null ? List.of() : kind.from(), "from", at, kindsById, violations);
@@ -89,8 +109,9 @@ public final class KindRegistry {
                 checkLocation(relation.location(), false, at, violations);
             }
             checkAttrs(kind, relation.attrs(), at, violations);
+            violations.forEach(v -> all.add(new Violation(relation, v)));
         }
-        return violations;
+        return all;
     }
 
     private Kind kind(String name, boolean relation, String at, List<String> violations) {

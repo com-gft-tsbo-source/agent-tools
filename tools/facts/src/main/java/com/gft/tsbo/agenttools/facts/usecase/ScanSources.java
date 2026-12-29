@@ -6,8 +6,8 @@ import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.AnchoredContent;
 import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
 import com.gft.tsbo.agenttools.common.domain.document.Ulid;
-import com.gft.tsbo.agenttools.common.domain.filter.Glob;
 import com.gft.tsbo.agenttools.facts.domain.Entity;
+import com.gft.tsbo.agenttools.facts.domain.Exclusion;
 import com.gft.tsbo.agenttools.facts.domain.Extractor;
 import com.gft.tsbo.agenttools.facts.domain.FactsConfig;
 import com.gft.tsbo.agenttools.facts.domain.Kind;
@@ -18,6 +18,7 @@ import com.gft.tsbo.agenttools.facts.domain.Manifests;
 import com.gft.tsbo.agenttools.facts.domain.Paths;
 import com.gft.tsbo.agenttools.facts.domain.Relation;
 import com.gft.tsbo.agenttools.facts.domain.Scan;
+import com.gft.tsbo.agenttools.facts.domain.ScanManifest;
 import com.gft.tsbo.agenttools.facts.port.BuildSystem;
 import com.gft.tsbo.agenttools.facts.port.ScanStore;
 import com.gft.tsbo.agenttools.facts.port.SourceTree;
@@ -25,16 +26,14 @@ import java.io.IOException;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
+import java.util.stream.Collectors;
 
 /**
  * {@code scan}: runs the built-in Extractor over the scan roots and writes its Facts as a new Scan, the files,
@@ -42,13 +41,6 @@ import java.util.random.RandomGenerator;
  * units).
  */
 public final class ScanSources {
-
-    /** Left out wherever they are. */
-    private static final Set<String> VERSION_CONTROL = Set.of(".git", ".svn", ".hg");
-    /** Left out at the Workspace root: what the Tools write there. */
-    private static final Set<String> GENERATED = Set.of(".agent-tools", "facts", "runs");
-    private static final Comparator<Relation> ORDER = Comparator.comparing(Relation::kind)
-            .thenComparing(Relation::from).thenComparing(Relation::to).thenComparing(r -> r.attrs().toString());
 
     /** What the Tool knows without a configuration. */
     public record Catalogues(Extractor extractor, Map<String, String> languages, Map<String, String> manifests,
@@ -116,7 +108,7 @@ public final class ScanSources {
         }
 
         Map<String, Object> scan(KindRegistry kinds) {
-            var excluded = excluded(config.exclude());
+            var excluded = new Exclusion(config.exclude());
             // A root inside another one is walked with it.
             for (var root : roots) {
                 if (excluded.test(root)) {
@@ -127,21 +119,20 @@ public final class ScanSources {
             }
             addUnits();
             addContains();
-            entities.sort(Comparator.comparing(Entity::id));
-            relations.sort(ORDER);
             var violations = kinds.check(entities, relations);
             if (!violations.isEmpty()) {
                 throw new ToolException(Problem.internal("The Facts found break the rules of their kinds: "
-                        + String.join(" ", violations.subList(0, Math.min(10, violations.size())))));
+                        + violations.stream().limit(10).map(KindRegistry.Violation::message)
+                        .collect(Collectors.joining(" "))));
             }
             var now = clock.instant();
-            var scan = new Scan(Ulid.next(now.toEpochMilli(), random), Timestamps.format(now), roots,
-                    config.exclude(), List.of(catalogues.extractor()), entities, relations);
+            var scan = new Scan(new ScanManifest(Ulid.next(now.toEpochMilli(), random), Timestamps.format(now), null,
+                    roots, config.exclude(), List.of(catalogues.extractor().id()), files), entities, relations);
             store.write(scan);
             return response(scan);
         }
 
-        private void list(String root, Predicate<String> excluded) {
+        private void list(String root, Exclusion excluded) {
             var listing = sources.list(root, path -> excluded.test(path) || directories.contains(path));
             links += listing.links();
             listing.unreadable().forEach(path -> warnings.add(path + " cannot be read and is left out."));
@@ -208,7 +199,7 @@ public final class ScanSources {
                     relations.add(new Relation(Kind.DEPENDS_ON, manifest.unitId(),
                             Entity.id(Kind.BUILD_UNIT, edge.manifest()), new Location(manifest.path(),
                             hash.isPresent() ? line : null, hash.orElse(manifest.hash())),
-                            catalogues.extractor().id(), Map.of("via", edge.via().key())));
+                            catalogues.extractor().id().text(), Map.of("via", edge.via().key())));
                 }
             }
         }
@@ -232,17 +223,17 @@ public final class ScanSources {
         }
 
         private void contains(String from, String to) {
-            relations.add(new Relation(Kind.CONTAINS, from, to, null, catalogues.extractor().id(), Map.of()));
+            relations.add(new Relation(Kind.CONTAINS, from, to, null, catalogues.extractor().id().text(), Map.of()));
         }
 
         private void add(String kind, String path, String name, String hash, Map<String, Object> attrs) {
             entities.add(new Entity(Entity.id(kind, path), kind, name.equals(Paths.ROOT) ? sources.name(path) : name,
-                    new Location(path, null, hash), catalogues.extractor().id(), attrs));
+                    new Location(path, null, hash), catalogues.extractor().id().text(), attrs));
         }
 
         private Map<String, Object> response(Scan scan) {
             var out = new LinkedHashMap<String, Object>();
-            out.put("scan", scan.id());
+            out.put("scan", scan.manifest().id());
             out.put("roots", roots);
             out.put("files", files.size());
             out.put("directories", directories.size());
@@ -267,11 +258,5 @@ public final class ScanSources {
             roots.add(path.get());
         }
         return List.copyOf(roots);
-    }
-
-    private static Predicate<String> excluded(List<String> exclude) {
-        var globs = exclude.stream().map(Glob::of).toList();
-        return path -> GENERATED.contains(path) || VERSION_CONTROL.contains(Paths.name(path))
-                || globs.stream().anyMatch(g -> g.matches(path) || g.matches(path + "/"));
     }
 }

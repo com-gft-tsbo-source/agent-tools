@@ -244,10 +244,11 @@ class ScanCliTest {
     }
 
     @Test
-    void aScanNeedsAWorkspaceAndIsTheOnlyCommandSoFar() {
+    void allCommandsAreAtSourceInventorysAndAtFactsIsStillToCome() {
         var help = ws.cli.run("at-source-inventory", "--help").stdout();
-        assertTrue(help.contains("scan"), help);
-        assertEquals(2, ws.cli.run("at-source-inventory", "find").exit());
+        for (var command : List.of("scan", "ingest", "status", "summary", "prune", "find", "kinds")) {
+            assertTrue(help.contains("  " + command + " "), help);
+        }
         assertNotEquals(0, ws.cli.run("at-facts", "scan").exit());
     }
 }
