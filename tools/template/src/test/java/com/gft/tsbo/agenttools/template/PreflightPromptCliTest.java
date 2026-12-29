@@ -81,6 +81,20 @@ class PreflightPromptCliTest {
         assertEquals("supported automatic", prompt("--task", "T-0001"), "the Run keeps the mode it was started in");
     }
 
+    @Test
+    void thePromptDataCarriesTheDecisionsOfTheTask() throws IOException {
+        Files.createDirectories(ws.resolve("prompts"));
+        Files.writeString(ws.resolve("prompts/marks.md"), "{{ len .task.decisions }}{{ range .task.decisions }} "
+                + "{{ index . \"decided-by\" }}/{{ .session }}: {{ .text }};{{ end }}");
+        at("create", "--title", "Build", "--template", "marks", "--no-preflight");
+        assertEquals("0", prompt("--task", "T-0001"), "an empty list without decisions");
+
+        at("log", "T-0001", "--message", "SQLite", "--decided-by", "user", "--session", "grilling");
+        at("log", "T-0001", "--message", "half way");
+        at("log", "T-0001", "--message", "One table", "--decided-by", "agent", "--session", "detailing");
+        assertEquals("2 user/grilling: SQLite; agent/detailing: One table;", prompt("--task", "T-0001"));
+    }
+
     @Nested
     class TheBuiltInTemplate {
 

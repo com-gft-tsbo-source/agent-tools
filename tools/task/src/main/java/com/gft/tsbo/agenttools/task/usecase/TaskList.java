@@ -172,8 +172,8 @@ public final class TaskList {
         return transitions.start(ref, revision, run, leaseMinutes);
     }
 
-    public Map<String, Object> log(String ref, String message) {
-        return transitions.log(ref, message);
+    public Map<String, Object> log(String ref, String message, String decidedBy, String session) {
+        return transitions.log(ref, message, decidedBy, session);
     }
 
     public Map<String, Object> finish(String ref, String summary) {

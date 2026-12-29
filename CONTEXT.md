@@ -187,6 +187,10 @@ _Avoid_: HITL mode, autonomy level
 How much the work on Tasks and Groups involves the human: `co-work` (they answer the Preflight's questions, approve and review), `supported` (only the detailing, the review and the closing of a Group are done with them) or `automatic` (not at all). A default of the Workspace, changed by the human for a Group or a Task; a Task's own mode comes before its Group's, the Group's before the default, and it is kept when the Task or Group is done. A Run keeps the mode it was started in; approval and review follow the mode that applies when they are given. Without the human an Agent approves what its Preflight changed, as a formality, and an Agent's review counts in place of the human's. Blockers, and decisions of the Roadmap beyond the current Group, reach the human in every mode.
 _Avoid_: autonomy level, automation mode; not Parallel Mode, which says whether Agents run at the same time
 
+**Decision Mark**:
+Who made a decision recorded in a Task, `user` when the human chose something other than the proposal, else `agent`, together with the kind of session, `grilling` (with the human) or `detailing` (without them); it tells a proposal the human accepted from one nobody looked at. The Decisions of a Dialogue carry none and are not counted with them.
+_Avoid_: decision author, approval
+
 **Special Task**:
 A Task its `task-type` marks: the one that details (`group-detail`), reviews (`group-review`) or closes (`group-close`) its Group, or one that is itself a session on the Map (`roadmap`). `supported` keeps the human for the first three, and a `roadmap` Task is always `co-work`. Every other Task is an ordinary one. A `group-detail` Task that depends on a Task of its own Group details another Group; the mode of the Group it is in does not apply to it.
 _Avoid_: meta task, task kind

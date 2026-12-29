@@ -97,7 +97,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 r.string("after").orElse(null))));
         h.put("start", ok((list, r) -> list.start(task(r), r.revision(), r.string("run").orElse(null),
                 leaseMinutes(r))));
-        h.put("log", ok((list, r) -> list.log(task(r), r.string("message").orElseThrow())));
+        h.put("log", ok((list, r) -> list.log(task(r), r.string("message").orElseThrow(),
+                r.string("decided-by").orElse(null), r.string("session").orElse(null))));
         h.put("finish", ok((list, r) -> list.finish(task(r), r.string("summary").orElse(null))));
         h.put("consult", (r, c) -> Result.ok(taskList(c).consult(task(r), c.run(r).orElse(null),
                 text(r, c, "questions"), text(r, c, "progress"), r.string("condition").orElse(null))));

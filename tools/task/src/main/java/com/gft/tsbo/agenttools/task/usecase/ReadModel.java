@@ -29,6 +29,7 @@ import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.PromptData;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Consult;
+import com.gft.tsbo.agenttools.task.domain.Decision;
 import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Interaction;
@@ -186,6 +187,10 @@ final class ReadModel {
             var dialogue = dialogue(stored.document().body());
             if (!dialogue.isEmpty()) {
                 view.put(Dialogue.FIELD, dialogue);
+            }
+            var decisions = decisions(stored.document().body());
+            if (!decisions.isEmpty()) {
+                view.put(Decision.FIELD, decisions);
             }
             view.put("depends-on", e.dependsOn().stream()
                     .map(d -> byId.containsKey(d) ? byId.get(d).handle().toString() : d).toList());
@@ -485,6 +490,8 @@ final class ReadModel {
         var labels = new LinkedHashMap<String, Map<String, Long>>();
         var blockers = new ArrayList<Map<String, Object>>();
         var inReview = new ArrayList<Object>();
+        var decisions = new LinkedHashMap<String, Long>();
+        Decision.MARKS.forEach(mark -> decisions.put(mark, 0L));
         var log = new ArrayList<String>();
         order.groups().forEach(g -> groups.put(g.group(), new LinkedHashMap<>()));
         for (var t : order.tasks()) {
@@ -501,8 +508,9 @@ final class ReadModel {
             if (t.state() == TaskState.IN_REVIEW) {
                 inReview.add(Map.of("task", t.handle().toString(), "title", t.label()));
             }
-            History.entries(context.tasks().read(t.id()).document().body())
-                    .forEach(line -> log.add(t.handle() + " " + line));
+            String body = context.tasks().read(t.id()).document().body();
+            Decision.of(body).forEach(d -> decisions.merge(d.decidedBy(), 1L, Long::sum));
+            History.entries(body).forEach(line -> log.add(t.handle() + " " + line));
         }
         blockers.sort(Comparator.comparing(b -> String.valueOf(b.get("raised"))));
         log.sort(Comparator.comparing((String line) -> line.substring(line.indexOf(' ') + 1)).reversed());
@@ -512,6 +520,7 @@ final class ReadModel {
         report.put("labels", labels);
         report.put("open-blockers", blockers);
         report.put("in-review", inReview);
+        report.put(Decision.FIELD, decisions);
         report.put("latest", log.subList(0, Math.min(10, log.size())));
         return report;
     }
@@ -634,6 +643,11 @@ final class ReadModel {
         return Dialogue.entries(body).stream().map(Dialogue.Item::toMap).toList();
     }
 
+    /** The decisions recorded with {@code log}, as {@code show} and the Prompt data carry them. */
+    private static List<Map<String, Object>> decisions(String body) {
+        return Decision.of(body).stream().map(Decision::toMap).toList();
+    }
+
     /**
      * What {@code at-template render --task} needs (see {@link PromptData}). A Task awaiting the human gets the
      * Prompt of its Dialogue, {@code dialogue/consult}, with the Prompt of the Stage that consulted to include and
@@ -681,6 +695,7 @@ final class ReadModel {
         task.put("stage", stage);
         task.put(Interaction.FIELD, context.interaction(t, context.byIdOrHandle(context.entries()), order).toMap());
         task.put(Dialogue.FIELD, dialogue(stored.document().body()));
+        task.put(Decision.FIELD, decisions(stored.document().body()));
         if (t.hasPreflight()) {
             task.put(Preflight.FIELD, Preflight.resolved(fm));
         }
