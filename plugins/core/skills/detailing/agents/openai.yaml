@@ -1,0 +1,3 @@
+interface:
+  display_name: "Detailing"
+  short_description: "Settle a Task's open points without the human, each answer recorded"
