@@ -183,8 +183,12 @@ _Avoid_: Blocker, Q&A, chat
 How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`. Set per Stage in a Task's `consult` field, on the Task, its Group's `defaults` or its Loop, with `when` listing the conditions for `tentative`; `tentative` for the Preflight and `forbidden` for Execute by default. `refine` cannot change it: how much a Task may hand back is the human's decision. Under `required` the Stage ends only after a Dialogue since the Task last entered it; the consult limit (`task.consult-limit`, 3 by default) counts the `consult`s per entry into the Stage.
 _Avoid_: HITL mode, autonomy level
 
+**Interaction Mode**:
+How much the work on Tasks and Groups involves the human: `co-work` (they answer the Preflight's questions, approve and review), `supported` (only the detailing, the review and the closing of a Group are done with them) or `automatic` (not at all). A default of the Workspace, changed by the human for a Group or a Task until it is done. Blockers, and decisions of the Roadmap beyond the current Group, reach the human in every mode.
+_Avoid_: autonomy level, automation mode; not Parallel Mode, which says whether Agents run at the same time
+
 **Detailing**:
-Completing a Task, adapting it to new tickets, findings and rules, and checking that its wording and preconditions still hold; part of working the Task List, not deciding. Detailing is the Task's Preflight, which grills the human on what it finds; it records what concerns one Task in the Task and what concerns several in a Detail ticket.
+Completing a Task, adapting it to new tickets, findings and rules, and checking that its wording and preconditions still hold; part of working the Task List, not deciding. Detailing is the Task's Preflight, which settles what it finds with the human through the skill `grilling`, or, as the Interaction Mode allows, without them through the skill `detailing`; it records what concerns one Task in the Task and what concerns several in a Detail ticket.
 _Avoid_: planning, refinement
 
 **Draft**:
