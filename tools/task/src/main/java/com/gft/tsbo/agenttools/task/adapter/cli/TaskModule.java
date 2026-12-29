@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.task.adapter.cli;
 
 import java.util.Set;
+import com.gft.tsbo.agenttools.common.adapter.system.ShellFinder;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
@@ -183,7 +184,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 TemplateSearchPath.configured(context.config()), List.of());
         return new TaskList(workspace, taskStore, documents, new AtRoadmapTickets(context), files, context.clock(),
                 settings(context),
-                searchPath, codec, json, new ProcessShell());
+                searchPath, codec, json, new ProcessShell(ShellFinder.system()));
     }
 
     private TypeRegistry loadTypes(InvocationContext context) {

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
+import com.gft.tsbo.agenttools.common.adapter.system.ShellFinder;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
@@ -19,9 +20,11 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.StubAdapter;
+import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.JdkProcessLauncher;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
 import com.gft.tsbo.agenttools.promptrunner.domain.AccessLevel;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunEnding;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunRequest;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
@@ -159,6 +162,23 @@ class ExecuteRunTest {
             assertEquals("consult", fields(record).get("status"));
             assertFalse(fields(record).containsKey("task"));
             assertFalse(fields(record).containsKey("stage"));
+        }
+
+        @Test
+        void ofACommandWithoutAShellSaysWhyAndNothingWasLaunched() throws IOException {
+            var records = records();
+            var adapter = new ExecAdapter("bash", new ShellFinder(true, Map.of(), f -> true), "exit 0");
+
+            var executed = new ExecuteRun(records, (command, directory, environment, stdin, timeout) -> {
+                throw new AssertionError("launched " + command);
+            }, CLOCK, "human:tester").run(records.reserve(), TASK, adapter,
+                    RunRequest.of("", ws, AccessLevel.FULL_AUTO, Duration.ofMinutes(1)), Optional.empty(),
+                    Optional.of("exit 0"), result -> new ExecuteRun.Verdict(
+                            RunEnding.problemOfCommand(result.process()).orElseThrow(), List.of()));
+
+            assertEquals("aborted", fields(executed.record()).get("status"));
+            assertEquals(127L, fields(executed.record()).get("exit-code"));
+            assertTrue(Files.readString(ws.resolve("runs/RUN-0001/stderr.txt")).contains(ShellFinder.NO_BASH));
         }
 
         @Test

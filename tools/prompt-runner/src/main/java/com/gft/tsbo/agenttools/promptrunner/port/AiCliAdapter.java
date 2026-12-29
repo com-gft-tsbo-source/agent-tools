@@ -18,6 +18,11 @@ public interface AiCliAdapter {
     /** The name in the configuration, e.g. {@code claude}. */
     String name();
 
+    /** Why there is nothing to start on this machine; the Run then ends as one whose process could not be started. */
+    default Optional<String> cannotStart() {
+        return Optional.empty();
+    }
+
     /** The argument vector; the process gets {@link RunRequest#prompt()} on stdin. */
     List<String> command(RunRequest request);
 

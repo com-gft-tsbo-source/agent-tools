@@ -36,6 +36,8 @@ class LifecycleCliTest {
 
     @BeforeEach
     void setUp() throws IOException {
+        FakeTaskModule.reset();
+        FakeTaskModule.task("T-0013", "T-01M7MWR2BA5AAF4ZFV9R4MQZ5M", "in-progress");
         ws = Files.createDirectories(dir.resolve("ws"));
         Files.createDirectories(ws.resolve(".agent-tools"));
         Files.createDirectories(ws.resolve("src"));
