@@ -3,7 +3,8 @@
 ## Build and run
 
 - `mvn verify` from the repo root: compiles, runs all tests, enforces the Whitelist and assembles `dist/`.
-- One module: `mvn -pl tools/<tool> -am test`.
+- One module: `mvn -pl tools/<tool> -am test`; one test class: add `-Dtest='<Class>*' -Dsurefire.failIfNoSpecifiedTests=false`.
+- While working, run only the affected tests: the changed module's and those of the modules that use what changed; a change in `tools/common` affects every module. Run the full `mvn verify` once at the end, after your last change ([Building and testing while working on a Task](../roadmap/ticket/TICKET-0194-building-and-testing-while-working-on-a.md)).
 - Run an executable after a build: `dist/bin/at-<name>` (sh) or `dist\bin\at-<name>.cmd`. In PowerShell 5.1 inline JSON loses its quotes; pass bodies as `--body @file.json`.
 - A new library first goes into `WHITELIST.md` and the parent POM's enforcer `includes`, after the human agrees. The enforcer fails the build on anything else, transitive dependencies too.
 

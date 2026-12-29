@@ -4,9 +4,9 @@ handle: T-0148
 type: task
 title: P6b review
 status: draft
-revision: 2
+revision: 3
 created: 2026-12-29T14:29:37.960216726Z
-updated: 2026-12-29T20:07:46.843817265Z
+updated: 2026-12-29T21:01:16.428033988Z
 author: agent:meta
 refs:
   - id: T-01MB139PTJ4P9TTNT7AEDF1DJM
@@ -41,6 +41,8 @@ inputs:
     glob: architecture/roadmap/reviews/phase-6-review.md
   - name: clarifications
     glob: roadmap/ticket/TICKET-0192-*.md
+  - name: building
+    glob: roadmap/ticket/TICKET-0194-*.md
 outputs:
   - path: architecture/roadmap/reviews/phase-6b-review.md
 rework: 0
@@ -53,3 +55,4 @@ Review P6b as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.m
 
 - 2026-12-29T14:29:37.913086166Z r1 agent:meta create content — created
 - 2026-12-29T20:07:46.843195951Z r2 agent:meta update content {inputs} — updated
+- 2026-12-29T21:01:16.427527617Z r3 agent:meta update content {inputs} — updated
