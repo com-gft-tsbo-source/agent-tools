@@ -135,13 +135,13 @@ class DialogueTest {
     @Test
     void theDescriptionLeavesTheSectionOutAndANewOneKeepsIt() {
         String body = consulted();
-        assertEquals("Build it.\n", Dialogue.description(body));
-        String changed = Dialogue.withDescription(body, "Build it twice.");
+        assertEquals("Build it.\n", TaskBody.description(body));
+        String changed = TaskBody.withDescription(body, "Build it twice.");
         assertTrue(changed.startsWith("Build it twice.\n\n## Dialogue\n\n### D1"), changed);
         assertEquals(History.entries(body), History.entries(changed));
         assertEquals(Dialogue.entries(body), Dialogue.entries(changed));
-        assertEquals("Only text.\n", Dialogue.withDescription("Old.\n", "Only text."));
-        assertEquals("Build it.\n", Dialogue.description(BODY));
+        assertEquals("Only text.\n", TaskBody.withDescription("Old.\n", "Only text."));
+        assertEquals("Build it.\n", TaskBody.description(BODY));
         assertTrue(Dialogue.entries(BODY).isEmpty());
     }
 

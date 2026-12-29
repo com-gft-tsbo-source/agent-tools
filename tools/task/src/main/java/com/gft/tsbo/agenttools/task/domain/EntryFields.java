@@ -89,6 +89,10 @@ public final class EntryFields {
             if (step.containsKey(TaskType.FIELD)) {
                 problems.add(where + ": a step has no " + TaskType.FIELD + "; its Instance Tasks are ordinary ones.");
             }
+            if (step.get("description") instanceof String d && TaskBody.readsAsClarifications(d)) {
+                problems.add(where + ": the description has a line '" + Decision.SECTION + "' followed by the heading "
+                        + "of an entry, which would be read as the Clarifications of its instances.");
+            }
             problems.addAll(check(type, step, where));
         }
         return problems;

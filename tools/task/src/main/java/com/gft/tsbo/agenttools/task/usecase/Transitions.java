@@ -415,41 +415,99 @@ final class Transitions {
     }
 
     /**
-     * Appends an entry, or with {@code decidedBy} and {@code session} a decision (Interaction Modes in the Tools
-     * item 8). A plain entry that would read as a decision is refused, since its line could not be told from one.
+     * What {@code log} writes: a plain entry, or a decision when {@code decidedBy} and {@code session} are given. Each
+     * part is {@code null} when it is not.
      */
-    Map<String, Object> log(String ref, String message, String decidedBy, String session) {
-        String entry = decidedBy == null && session == null ? plain(message) : decision(message, decidedBy, session);
+    record LogEntry(String message, String decidedBy, String session, String question, String reason,
+                    String proposed) {
+
+        private boolean isDecision() {
+            return decidedBy != null || session != null;
+        }
+    }
+
+    /**
+     * Appends an entry to the History, or records a decision as a Clarification, to which the History then points, in
+     * one write (Clarifications in the Task file items 2 to 4). Neither raises a revision.
+     */
+    Map<String, Object> log(String ref, LogEntry entry) {
+        if (entry.isDecision()) {
+            checkDecision(entry);
+        } else {
+            checkPlain(entry);
+        }
         var t = context.task(ref);
         var stored = context.tasks().amend(t.id(), doc -> {
             String run = doc.frontmatter().get("run") instanceof String r ? r : null;
-            return new Document(doc.frontmatter(), History.append(doc.body(), context.now(), null,
-                    context.settings().author(), run, Operations.LOG, entry));
+            String now = context.now();
+            String body = doc.body();
+            String message = entry.message();
+            if (entry.isDecision()) {
+                var decision = Decision.of(now, t.stage().orElse(null), entry.decidedBy(), entry.session(),
+                        entry.question(), message, entry.reason(), entry.proposed()).next(body);
+                body = decision.appendedTo(body);
+                message = decision.pointer();
+            }
+            return new Document(doc.frontmatter(), History.append(body, now, null, context.settings().author(), run,
+                    Operations.LOG, message));
         });
         return read.detail(stored.entry().id().toString());
     }
 
-    private static String plain(String message) {
-        if (Decision.isDecision(message)) {
+    /** A plain entry that would read as a decision is refused, since its line could not be told from one. */
+    private static void checkPlain(LogEntry entry) {
+        for (var part : parts(entry).entrySet()) {
+            if (part.getValue() != null) {
+                throw ToolException.usage(part.getKey() + " belongs to a decision; give --decided-by and --session "
+                        + "with it.");
+            }
+        }
+        if (Decision.isDecision(entry.message())) {
             throw ToolException.usage("--message starts like a recorded decision; record one with --decided-by and "
                     + "--session and leave the prefix out.");
         }
-        return message;
     }
 
-    private static String decision(String message, String decidedBy, String session) {
-        if (decidedBy == null || session == null) {
+    private static void checkDecision(LogEntry entry) {
+        if (entry.decidedBy() == null || entry.session() == null) {
             throw ToolException.usage("--decided-by and --session go together; "
-                    + (session == null ? "--session" : "--decided-by") + " is missing.");
+                    + (entry.session() == null ? "--session" : "--decided-by") + " is missing.");
         }
-        if (!Decision.fits(decidedBy, session)) {
+        if (!Decision.fits(entry.decidedBy(), entry.session())) {
             throw ToolException.usage("--decided-by user does not fit --session detailing, the session without the "
                     + "human.");
         }
-        if (message.isBlank()) {
-            throw ToolException.usage("--message is blank; it holds the decision.");
+        if (entry.question() == null) {
+            throw ToolException.usage("--question is missing; a decision is recorded with the question it answers.");
         }
-        return Decision.message(decidedBy, session, message.strip());
+        if (entry.reason() == null && Decision.DETAILING.equals(entry.session())) {
+            throw ToolException.usage("--reason is missing; --session detailing needs the reason of the decision.");
+        }
+        boolean user = Decision.USER.equals(entry.decidedBy());
+        if (user && entry.proposed() == null) {
+            throw ToolException.usage("--proposed is missing; --decided-by user needs the proposal the human did not "
+                    + "take.");
+        }
+        if (!user && entry.proposed() != null) {
+            throw ToolException.usage("--proposed does not fit --decided-by agent: the proposal is the answer.");
+        }
+        if (entry.message().isBlank()) {
+            throw ToolException.usage("--message is blank; it holds the answer.");
+        }
+        parts(entry).forEach((flag, value) -> {
+            if (value != null && value.isBlank()) {
+                throw ToolException.usage(flag + " is blank.");
+            }
+        });
+    }
+
+    /** The flags only a decision has. */
+    private static Map<String, String> parts(LogEntry entry) {
+        var parts = new LinkedHashMap<String, String>();
+        parts.put("--question", entry.question());
+        parts.put("--reason", entry.reason());
+        parts.put("--proposed", entry.proposed());
+        return parts;
     }
 
     Map<String, Object> finish(String ref, String summary) {

@@ -123,8 +123,9 @@ paths:
         A Task with a prompt carries consult, its Consult Levels in effect: both Stages with level and when, the
         built-in values where it sets none, and the when sentences rendered. A Loop shows its consult as set.
         interaction is the Interaction Mode that applies, and run-mode that of the Run in progress, as in list.
-        A Task with decisions recorded by log shows them as decisions, oldest first: decided-by, session, text and
-        instant.
+        A Task with decisions recorded by log shows them as decisions, oldest first: entry (C<n>), instant, stage,
+        decided-by, session, question, answer, reason and proposed, a part it lacks as "". One recorded before
+        the section ## Clarifications existed has its text as answer, without entry, stage and question.
         A Task shows its refs as stored, with the Preflight Pins on them, and its preflight-validation.
         A Task not done that an unresolved ticket concerns shows waits, one reason per ticket, and waits-on, the same
         as {ticket, status, via, source}: via awaits, input or blocker, source the input glob or the Blocker's id.
@@ -378,15 +379,21 @@ paths:
       x-agent: true
       summary: Append a progress entry or a decision to the History; no state change, no revision bump.
       description: |
-        With --decided-by and --session, given together, the entry is a decision: one call per decision. The Tool
-        writes the prefix before the message, e.g. "decision [user, grilling]: "; show lists the decisions,
-        progress counts them. A plain entry whose message starts with such a prefix is refused (exit 2).
+        With --decided-by and --session, given together, it records a decision: one call per decision. The
+        message is the answer. It becomes the next entry C<n> of the Task's section ## Clarifications, which stands
+        between the description and the Dialogue and which refine and update keep; the History gets only the
+        pointer, e.g. "decision C1 [user, grilling]". show lists the decisions, progress counts them. A decision is
+        no Dialogue: it does not count for the Consult Level required.
+        --question is required with a decision, --reason with --session detailing, --proposed with --decided-by
+        user and refused with agent. A line break in any of them becomes a space, and a blank one is refused.
+        Without a decision the three are refused, and so is a message that starts like a recorded decision or the
+        pointer to one (all exit 2).
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: message
           in: query
           required: true
-          description: The progress entry, or the decision; a decision is not blank.
+          description: The progress entry, or the answer of a decision.
           schema: {type: string}
         - name: decided-by
           in: query
@@ -396,6 +403,18 @@ paths:
           in: query
           description: 'The kind of session it was made in: grilling with the human, detailing without them (only with --decided-by agent).'
           schema: {type: string, enum: [grilling, detailing]}
+        - name: question
+          in: query
+          description: The question the decision answers. Required with --decided-by and --session.
+          schema: {type: string}
+        - name: reason
+          in: query
+          description: Why it was decided so. Required with --session detailing.
+          schema: {type: string}
+        - name: proposed
+          in: query
+          description: The proposal the human did not take. Required with --decided-by user, refused with agent.
+          schema: {type: string}
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -1101,7 +1120,7 @@ components:
       required: [title]
       properties:
         title: {type: string, description: Fixed title; never rendered.}
-        description: {type: string, description: The body; rendered on read.}
+        description: {type: string, description: 'The body; rendered on read. A line ## Clarifications followed by a heading ### C<n> — … is refused (exit 2), here and on update and refine.'}
         group: {type: string, description: Group key; the Default Group when absent.}
         role: {type: string, enum: [analyst, author, coder, reviewer, meta]}
         template: {type: string, description: Prompt Template name or path:<file>.}

@@ -211,7 +211,7 @@ class InteractionPromptCliTest {
             var prompt = prompt();
 
             assertEquals(1, count(prompt, LIMITS), prompt);
-            assertTrue(prompt.contains("`at-task log T-0001 --decided-by agent --session detailing --message"), prompt);
+            assertTrue(prompt.contains("`at-task log T-0001 --decided-by agent --session detailing --question"), prompt);
             assertTrue(prompt.contains("`at-roadmap ticket resolve … --session detailing`"), prompt);
             assertTrue(prompt.contains("`at-roadmap ticket resolve … --decided-by agent`"), prompt);
             assertFalse(prompt.contains("never of kind `detail`"), prompt);
@@ -274,12 +274,20 @@ class InteractionPromptCliTest {
     class TheDecisions {
 
         private void decide() {
-            at("log", "T-0001", "--message", "Use SQLite", "--decided-by", "user", "--session", "grilling");
+            at("log", "T-0001", "--question", "Which store? [Task]", "--message", "Use SQLite", "--proposed",
+                    "Plain files", "--decided-by", "user", "--session", "grilling");
             at("log", "T-0001", "--message", "half way");
-            at("log", "T-0001", "--message", "One table", "--decided-by", "agent", "--session", "detailing");
+            at("log", "T-0001", "--question", "How many tables? [Task]", "--message", "One table", "--reason",
+                    "There is {{ one }} entity.", "--decided-by", "agent", "--session", "detailing");
         }
 
-        private static final String LISTED = "- [user, grilling] Use SQLite\n- [agent, detailing] One table\n";
+        private static final String LISTED = """
+                - C1 [user, grilling] Which store? [Task]
+                  Answer: Use SQLite
+                - C2 [agent, detailing] How many tables? [Task]
+                  Answer: One table
+                  Why: There is {{ one }} entity.
+                """;
 
         @Test
         void withoutAnyThereIsNoSection() {
@@ -298,7 +306,60 @@ class InteractionPromptCliTest {
             assertEquals(1, count(prompt, DECISIONS), prompt);
             assertTrue(prompt.contains("\n\n" + LISTED + "\n"), prompt);
             assertFalse(prompt.contains("half way"), prompt);
+            assertFalse(prompt.contains("Plain files"), "the rejected proposal is left out: " + prompt);
             assertTrue(prompt.indexOf("Build it.") < prompt.indexOf(DECISIONS), prompt);
+        }
+
+        @Test
+        void oneRecordedBeforeTheSectionExistedShowsItsText() throws IOException {
+            create("--no-preflight");
+            try (var files = Files.list(ws.resolve("tasks"))) {
+                var file = files.filter(p -> p.getFileName().toString().startsWith("T-0001-")).findFirst()
+                        .orElseThrow();
+                Files.writeString(file, Files.readString(file).stripTrailing() + "\n- 2026-01-01T00:00:00Z agent:coder "
+                        + "log lifecycle — decision [user, grilling]: Which store? — SQLite\n");
+            }
+            at("reindex");
+            decide();
+            assertTrue(prompt().contains("\n\n- [user, grilling] Which store? — SQLite\n" + LISTED), prompt());
+        }
+
+        /** How a Prompt has decisions recorded, with the human and without them. */
+        @Test
+        void thePreflightRecordsEachOneAsSoonAsItIsSettledWithTheHuman() {
+            create();
+            decide();
+            var own = ownPart(prompt());
+            assertTrue(own.contains("as soon as the human has settled it"), own);
+            assertTrue(own.contains("--decided-by <user|agent> --session grilling --question"), own);
+            assertTrue(own.contains("--proposed \"none, raised by the human\""), own);
+            assertTrue(own.contains("present it to the human as an additional option"), own);
+            assertTrue(own.contains("recorded in <ticket>: C<n>"), own);
+            assertFalse(own.contains("--session detailing"), own);
+            assertFalse(own.contains("one of the alternatives"), own);
+        }
+
+        @Test
+        void thePreflightWithoutTheHumanLeavesTheRecordingToDetailing() {
+            create();
+            mode("automatic");
+            decide();
+            var own = ownPart(prompt());
+            assertTrue(own.contains("records it at once as an entry `C<n>`"), own);
+            assertTrue(own.contains("depart from one marked `user`"), own);
+            assertTrue(own.contains("recorded in <ticket>: C<n>"), own);
+            assertFalse(own.contains("--session grilling"), own);
+            assertFalse(own.contains("additional option"), own);
+        }
+
+        @Test
+        void theTaskPromptRecordsThemOnlyWithoutTheHuman() {
+            create("--no-preflight");
+            assertFalse(prompt().contains("--decided-by"), prompt());
+            mode("automatic");
+            assertTrue(prompt().contains("--session detailing --question \"<question> [<level>]\" --message "
+                    + "\"<answer>\"\n--reason \"<reason>\"`"), prompt());
+            assertTrue(prompt().contains("recorded in <ticket>: C<n>"), prompt());
         }
 
         @Test
