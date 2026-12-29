@@ -385,19 +385,19 @@ class TemplateCliTest {
                 ---
                 agent-commands: [at-task finish]
                 ---
-                Run `at-task finish T-0001`, then ask the human to run `! at-task approve T-0001 --revision 3`.""");
+                Run `at-task finish T-0001`, then ask the human to run `! at-task preflight T-0001 --revision 3`.""");
         assertEquals(List.of(), ok(template, "at-template", "lint", "--dir", "prompts").json());
 
         Files.writeString(ws.resolve("prompts/hand-off.md"), """
                 ---
                 agent-commands: [at-task finish]
                 ---
-                Run `at-task finish T-0001`, then `at-task approve T-0001 --revision 3` and ! at-task approve T-0001.""");
+                Run `at-task finish T-0001`, then `at-task preflight T-0001 --revision 3` and ! at-task preflight T-0001.""");
         var run = template.run("at-template", "lint", "--dir", "prompts");
         assertEquals(5, run.exit(), run.stdout());
         var issues = (List<?>) run.json();
         assertEquals(1, issues.size(), run.stdout());
-        assertTrue(issues.get(0).toString().contains("'at-task approve', which is a command for humans"),
+        assertTrue(issues.get(0).toString().contains("'at-task preflight', which is a command for humans"),
                 run.stdout());
     }
 

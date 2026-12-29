@@ -194,7 +194,7 @@ class TicketPromptCliTest {
 
         @Test
         void checksTheOneTemplateRenderWouldTake() throws IOException {
-            prompt("ticket/grilling", "{{ .ticket.handle }} then `at-task approve T-0001`.");
+            prompt("ticket/grilling", "{{ .ticket.handle }} then `at-task preflight T-0001`.");
             prompt("ticket/research", "Fine.");
             var grilling = ticket("grilling", "Parser");
             var research = ticket("research", "Lexer");
@@ -204,7 +204,7 @@ class TicketPromptCliTest {
             assertEquals(5, run.exit(), run.stderr() + run.stdout());
             assertTrue(run.stdout().contains("ticket/grilling"), run.stdout());
             var md = template.run("at-template", "lint", "--ticket", grilling, "--format", "md");
-            assertTrue(md.stdout().contains("at-task approve"), md.stdout());
+            assertTrue(md.stdout().contains("at-task preflight"), md.stdout());
         }
 
         @Test

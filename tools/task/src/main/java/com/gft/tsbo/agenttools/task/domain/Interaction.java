@@ -43,12 +43,24 @@ public record Interaction(InteractionMode mode, String source, Boolean human) {
                 : order.group(task.group()).flatMap(Interaction::own);
         var mode = own.or(() -> group).orElse(config);
         String source = own.isPresent() ? Entry.TASK : group.isPresent() ? Entry.GROUP : CONFIG;
-        boolean human = switch (mode) {
+        return new Interaction(mode, source, human(mode, type));
+    }
+
+    /**
+     * Whether the human takes part in the Run in progress, by the mode its {@code start} recorded, whatever applies by
+     * now (Interaction Modes in the Tools item 4); a Run without a recorded one is held with the human.
+     */
+    public static boolean humanInRun(Entry task) {
+        return human(InteractionMode.of(task.fm().get(InteractionMode.RUN_FIELD)).orElse(InteractionMode.CO_WORK),
+                TaskType.of(task));
+    }
+
+    private static boolean human(InteractionMode mode, Optional<TaskType> type) {
+        return switch (mode) {
             case CO_WORK -> true;
             case SUPPORTED -> type.isPresent();
             case AUTOMATIC -> false;
         };
-        return new Interaction(mode, source, human);
     }
 
     private static Optional<InteractionMode> own(Entry entry) {

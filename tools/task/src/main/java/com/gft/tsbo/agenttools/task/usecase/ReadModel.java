@@ -77,7 +77,7 @@ final class ReadModel {
         if (e.isGroup()) {
             view.put("key", e.group());
             view.put("status", e.status());
-            view.put(Interaction.FIELD, interaction(e, byId, order).toMap());
+            view.put(Interaction.FIELD, context.interaction(e, byId, order).toMap());
         } else {
             displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
@@ -96,7 +96,8 @@ final class ReadModel {
             e.string("role").ifPresent(r -> view.put("role", r));
             if (e.isTask()) {
                 e.string(TaskType.FIELD).ifPresent(t -> view.put(TaskType.FIELD, t));
-                view.put(Interaction.FIELD, interaction(e, byId, order).toMap());
+                view.put(Interaction.FIELD, context.interaction(e, byId, order).toMap());
+                e.string(InteractionMode.RUN_FIELD).ifPresent(m -> view.put(InteractionMode.RUN_FIELD, m));
             }
             if (!e.labels().isEmpty()) {
                 view.put("labels", e.labels());
@@ -108,13 +109,6 @@ final class ReadModel {
         }
         view.put("revision", e.revision());
         return view;
-    }
-
-    /** The Interaction Mode that applies to a Task or Group; {@code null} for a Set or Loop, which has none. */
-    private Interaction interaction(Entry e, Map<String, Entry> byId, PlannedOrder order) {
-        var config = context.settings().interactionMode();
-        return e.isGroup() ? Interaction.ofGroup(e, config)
-                : e.isTask() ? Interaction.ofTask(e, order, byId, config) : null;
     }
 
     /** The rendered {@code display}; the raw one when the entry does not render. */
@@ -315,7 +309,7 @@ final class ReadModel {
             virtuals.put(FieldData.STATE, state);
         }
         if (e.isTask() || e.isGroup()) {
-            var interaction = interaction(e, byId, order).toMap();
+            var interaction = context.interaction(e, byId, order).toMap();
             virtuals.put(Interaction.FIELD, () -> interaction);
             interaction.forEach((name, value) -> virtuals.put(part(name), () -> value));
         }
@@ -422,7 +416,7 @@ final class ReadModel {
                 refs.add(target != null ? new Ref(target.handle().toString(), Mark.of(target.status()))
                         : new Ref(String.valueOf(ref.getOrDefault("handle", ref.get("id"))), Mark.UNRESOLVED));
             }
-            var interaction = interaction(t, byId, order);
+            var interaction = context.interaction(t, byId, order);
             rows.add(List.of(new Plain(t.group()), new Plain(t.handle().toString()), new Plain(t.revision()),
                     new Halves(t.index().type(), t.string("kind").orElse(null)),
                     new Halves(t.status(), shownState(t, derived(t, byId, order), pins)),
@@ -465,7 +459,7 @@ final class ReadModel {
             order.tasks().stream().filter(t -> t.group().equals(g.group()))
                     .forEach(t -> counts.merge(derived(t, byId, order), 1L, Long::sum));
             var view = groupHeader(g);
-            view.put(Interaction.FIELD, interaction(g, byId, order).toMap());
+            view.put(Interaction.FIELD, context.interaction(g, byId, order).toMap());
             view.put("total", counts.values().stream().mapToLong(Long::longValue).sum());
             view.put("states", counts);
             out.add(view);
@@ -670,7 +664,7 @@ final class ReadModel {
         var task = new LinkedHashMap<String, Object>();
         var fm = stored.document().frontmatter();
         for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command",
-                TaskType.FIELD)) {
+                TaskType.FIELD, InteractionMode.RUN_FIELD)) {
             if (fm.get(key) != null) {
                 task.put(key, fm.get(key));
             }
@@ -685,7 +679,7 @@ final class ReadModel {
         task.put("attempts", t.counter("attempts"));
         task.put("revision", t.revision());
         task.put("stage", stage);
-        task.put(Interaction.FIELD, interaction(t, context.byIdOrHandle(context.entries()), order).toMap());
+        task.put(Interaction.FIELD, context.interaction(t, context.byIdOrHandle(context.entries()), order).toMap());
         task.put(Dialogue.FIELD, dialogue(stored.document().body()));
         if (t.hasPreflight()) {
             task.put(Preflight.FIELD, Preflight.resolved(fm));

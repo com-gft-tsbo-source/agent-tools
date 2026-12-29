@@ -74,6 +74,11 @@ class PreflightPromptCliTest {
         at("workmode", "g", "supported", "--revision", "1");
 
         assertEquals("supported group true group-close|The rules.", prompt("--task", "T-0001"));
+
+        Files.writeString(ws.resolve("prompts/mode.md"), "{{ index .task \"run-mode\" }} {{ .task.interaction.mode }}");
+        at("start", "T-0001", "--revision", "1");
+        at("workmode", "g", "automatic", "--revision", "2");
+        assertEquals("supported automatic", prompt("--task", "T-0001"), "the Run keeps the mode it was started in");
     }
 
     @Nested

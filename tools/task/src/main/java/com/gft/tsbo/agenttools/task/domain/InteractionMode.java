@@ -10,6 +10,8 @@ public enum InteractionMode {
 
     /** The field of a Task or Group that holds its own mode, and the config key {@code task.interaction-mode}. */
     public static final String FIELD = "interaction-mode";
+    /** The mode of the Run in progress, written by {@code start} (Interaction Modes in the Tools item 4). */
+    public static final String RUN_FIELD = "run-mode";
 
     private final String text;
 
