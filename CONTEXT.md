@@ -188,8 +188,12 @@ How much the work on Tasks and Groups involves the human: `co-work` (they answer
 _Avoid_: autonomy level, automation mode; not Parallel Mode, which says whether Agents run at the same time
 
 **Decision Mark**:
-Who made a decision recorded in a Task or as a numbered item of a Detail ticket, `user` when the human chose something other than the proposal, else `agent`, together with the kind of session, `grilling` (with the human) or `detailing` (without them); it tells a proposal the human accepted from one nobody looked at. A decision ticket carries none, except the one an Agent decided without the human, which is marked as decided by the Agent. The Decisions of a Dialogue carry none and are not counted with them.
+Who made a decision recorded in a Task or as a numbered item of a Detail ticket, `user` when the human chose something other than the proposal, else `agent`, together with the kind of session, `grilling` (with the human) or `detailing` (without them); it tells a proposal the human accepted from one nobody looked at. A Task's marks are on its Clarifications. A decision ticket carries none, except the one an Agent decided without the human, which is marked as decided by the Agent. The Decisions of a Dialogue carry none and are not counted with them.
 _Avoid_: decision author, approval
+
+**Clarification**:
+One decision about a Task, kept with its question, answer, reason and Decision Mark in the Task's section `## Clarifications`: settled with the human (`grilling`) or by an Agent without them (`detailing`), in the Preflight or in an Execute Run without the human.
+_Avoid_: Dialogue (an exchange the Consult Levels govern), Q&A
 
 **Special Task**:
 A Task its `task-type` marks: the one that details (`group-detail`), reviews (`group-review`) or closes (`group-close`) its Group, or one that is itself a session on the Map (`roadmap`). `supported` keeps the human for the first three, and a `roadmap` Task is always `co-work`. Every other Task is an ordinary one. A `group-detail` Task that depends on a Task of its own Group details another Group; the mode of the Group it is in does not apply to it.
