@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Sets and iteration, inside {@code next} and {@code ready}: Sets are produced into frozen snapshots
@@ -57,11 +58,12 @@ final class Iteration {
      * Produces the static Sets, then walks Planned Order and handles every reachable Set, Loop and Update Task
      * until a ready Task comes first.
      *
+     * @param scope the entries looked at, those of the Group {@code next} is limited to
      * @return a stop (exit 10) when a production or expansion failed
      */
-    Optional<Result> advance() {
+    Optional<Result> advance(Predicate<Entry> scope) {
         for (var e : context.order().tasks()) {
-            if (e.isSet() && e.state() == TaskState.OPEN && "static".equals(e.fm().get("mode"))
+            if (scope.test(e) && e.isSet() && e.state() == TaskState.OPEN && "static".equals(e.fm().get("mode"))
                     && e.openBlockers().isEmpty()) {
                 var failure = attempt(e, () -> produceAndClose(e));
                 if (failure.isPresent()) {
@@ -76,7 +78,7 @@ final class Iteration {
             var order = new PlannedOrder(entries);
             var byId = context.byIdOrHandle(entries);
             for (var e : order.tasks()) {
-                if (e.state() != TaskState.OPEN || !e.openBlockers().isEmpty()) {
+                if (!scope.test(e) || e.state() != TaskState.OPEN || !e.openBlockers().isEmpty()) {
                     continue;
                 }
                 boolean pending = e.isSet() || e.isLoop() || (e.isTask() && e.string("update").isPresent());

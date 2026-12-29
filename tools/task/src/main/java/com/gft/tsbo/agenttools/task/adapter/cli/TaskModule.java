@@ -114,7 +114,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("review.submit", ok((list, r) -> list.submitReview(task(r), r.string("report").orElseThrow(),
                 r.revision(), r.string("reopen-to").orElse(null))));
         h.put("approve", (r, c) -> Result.ok(taskList(c).approve(task(r), r.revision(), c.actsAsAgent())));
-        h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null)));
+        h.put("next", (r, c) -> taskList(c).next(r.flag("claim"), r.string("run").orElse(null),
+                r.string("group").orElse(null)));
         h.put("ready", (r, c) -> taskList(c).ready());
         h.put("group.create", ok((list, r) -> list.createGroup(r.bodyObject())));
         h.put("group.list", (r, c) -> taskList(c).groups(r.strings("filter"),

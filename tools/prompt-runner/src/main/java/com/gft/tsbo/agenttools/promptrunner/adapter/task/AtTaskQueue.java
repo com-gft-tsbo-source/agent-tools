@@ -29,7 +29,7 @@ public final class AtTaskQueue implements TaskQueue {
             case Result.Ok ok -> {
                 var task = (Map<?, ?>) ok.body();
                 yield new Ready(text(task, "handle"), text(task, "title"), text(task, "stage"),
-                        strings(task.get("stale")));
+                        text(task, "action"), strings(task.get("stale")));
             }
             case Result.Stopped stopped -> stopped(stopped);
             case Result.Report report -> throw new IllegalStateException("at-task next reports nothing.");

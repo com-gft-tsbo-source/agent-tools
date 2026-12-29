@@ -95,7 +95,8 @@ paths:
       description: |
         The first of these that there is:
         1. a ticket an open Blocker names;
-        2. the Ready Task at-task next hands out, unless a Task is running (exit 14);
+        2. the Task at-task next hands out, unless a Task is running (exit 14): one whose approval or review an
+           Agent may do, with action approve or review, else a Ready Task, without action;
         3. a ticket a Task not done awaits or an input glob of it matches;
         4. with the Task List empty, a ticket on the frontier of an active Map;
         5. each active Map: graduate fog into tickets, derive the next phase, or reach it.
@@ -158,7 +159,7 @@ components:
         exit: {type: integer}
   responses:
     Next:
-      description: '{kind, handle, title, driver, reason, stage}: kind task or ticket (map only in a stop), driver agent, reason why it is next, stage only for a Task.'
+      description: '{kind, handle, title, driver, reason, stage, action}: kind task or ticket (map only in a stop), driver agent, reason why it is next, stage only for a Ready Task, action (approve or review) only for a Task whose approval or review an Agent does.'
       content:
         application/json:
           schema: {type: object}

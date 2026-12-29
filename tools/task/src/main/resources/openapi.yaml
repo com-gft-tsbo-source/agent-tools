@@ -741,8 +741,20 @@ paths:
       tags: [at-task]
       x-cli-objects: true
       x-agent: true
-      summary: The first Ready Task in Planned Order.
+      summary: The next approval or review an Agent may do, else the first Ready Task in Planned Order.
       description: |
+        A Task whose next step is an approval or a review that an Agent may do comes before a Ready Task, with action:
+        approve or action: review; --claim starts nothing for it. An approval is an Agent's where the Interaction
+        Mode is without the human. A review is an Agent's where review submit accepts an Agent's approval: always
+        without the human, with the human under review agent, and under agent+human until an Agent has approved.
+        The human's are in waiting-for-human. A disabled Group hands out neither. A Ready Task has no action.
+
+        --group limits all of it to one Group: its Tasks are handed out, its Sets, Loops and Update Tasks run,
+        exit 14 is for a Task of it in progress and exit 11 when nothing of it is left. Only an open
+        Blocker stops it from any Group. A Task of it that waits for one of another Group is listed in
+        waiting-for-human as {task, kind waiting, waits-for: [<Handle>…], reason}: for a dependency, a Loop or Set
+        it reads that is not done, or a running Task whose outputs overlap its own.
+
         The Task it would hand out is refused (exit 5) while it still has the legacy preflight-pin, naming
         at-migrate preflight-pins.
         Stops instead (one 'stopped' line): exit 10 when a Blocker is open or only human work remains,
@@ -773,8 +785,12 @@ paths:
       parameters:
         - name: claim
           in: query
-          description: Start the Task in the same step.
+          description: Start the Task in the same step; an approval or review starts nothing.
           schema: {type: boolean}
+        - name: group
+          in: query
+          description: Only this Group, by key, Handle or Document ID.
+          schema: {type: string}
         - $ref: '#/components/parameters/Run'
       responses:
         '200': {$ref: '#/components/responses/Task'}
@@ -786,7 +802,9 @@ paths:
       x-cli-objects: true
       x-agent: true
       summary: All Ready Tasks in Planned Order (Parallel Mode).
-      description: Stops like next when none is ready.
+      description: |
+        Stops like next when none is ready. An approval or review an Agent may do is not handed out here but listed in
+        waiting-for-human; next hands it out.
       responses:
         '200':
           description: The Ready Tasks.
