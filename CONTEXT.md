@@ -311,7 +311,7 @@ The optional Stage after Execute that checks the result in the context of its ow
 _Avoid_: verify, review
 
 **Run**:
-One recorded execution of an Agent by the prompt-runner Tool.
+One recorded execution of an Agent, or of a Command Task's command, by the prompt-runner Tool.
 _Avoid_: session, call, execution
 
 **Preflight Run**:
