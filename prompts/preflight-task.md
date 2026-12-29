@@ -41,9 +41,14 @@ Decide none of them {{ if $alone }}yet, step 3 does{{ else }}yourself{{ end }}. 
 as an input yet through `refine` (step 3), since it was settled when that ticket was resolved.
 {{- if index .task "decisions" }}
 
-The decisions listed under "Decisions so far" in the Task's Prompt below are settled. Only what the reason for the
-Task's return to `draft` (its History) or a changed input puts in question is open again: settle it anew in step 3 and
-record the new decision, which replaces the old one.
+The decisions listed under "Decisions so far" in the Task's Prompt below are not raised again on their own. Only a
+point that the reason for the Task's return to `draft` (its History), a changed input or something you find puts in
+question is open again: settle it anew in step 3 and record the new decision, which replaces the old one.
+{{- if $alone }} Weigh the
+earlier decision as one of the alternatives; where you depart from one marked `user`, the reason says why.
+{{- else }} Where
+the earlier decision differs from what you recommend now, present it to the human as an additional option.
+{{- end }}
 {{- end }}
 
 ## 3. Settle what you found
@@ -55,18 +60,24 @@ found; checked <what>"`, and go on with step 4{{ if not $alone }} without asking
 Otherwise settle your findings, and nothing else, without the human: call the Skill tool with
 `agent-tools-core:detailing` and hand it {{ $task }} as its subject, purpose "preflight", and the Task's inputs and the
 code it touches as its frame. Raise nothing the inputs already decide. The skill answers each question itself within the
-limits below, records it in the Task as a decision, and hands back the settled points grouped by level, and those it
-left to the human. Once a point has also gone into a ticket, name it with
-`at-task log {{ $task }} --message "recorded in <ticket>: <points>"`.
+limits below, records it at once as an entry `C<n>` of the Task's section `## Clarifications`, and hands back the
+settled points grouped by level, and those it left to the human.
 {{- else -}}
 Otherwise grill the human on your findings and on nothing else: call the Skill tool with
 `agent-tools-core:grilling` (not another plugin's grilling) and hand it {{ $task }} as its subject, purpose
 "preflight", and the Task's inputs and the code it touches as its frame. Ask nothing the inputs already decide.
-The skill hands back the settled points grouped by level. Record each of them once in the Task, whatever its level, one
-call per decision: `at-task log {{ $task }} --decided-by <user|agent> --session grilling --message "<decision>"`, with
-`user` when the human chose something other than your proposal, else `agent`, and naming the ticket if it also goes
-into one.
-{{- end }} Then record each level so:
+The skill does not record a Task's decisions; you do. Record each one as soon as the human has settled it, before you
+ask the next round, whatever its level and one call per decision:
+`at-task log {{ $task }} --decided-by <user|agent> --session grilling --question "<question> [<level>]" --message "<answer>"`,
+with `<level>` one of `Task`, `detail` or `decision`, and `--reason "<reason>"` where there is one to tell. It is `user`
+when the human chose something other than your proposal, an earlier decision included, and then takes
+`--proposed "<your proposal>"`, or `--proposed "none, raised by the human"` for a point the human raised without a
+proposal of yours; else it is `agent`, without `--proposed`. Each becomes an entry `C<n>` of the Task's section
+`## Clarifications`; one that is settled anew later is a new entry. At the end the skill hands back the settled points grouped by level.
+{{- end }}
+
+Once a decision has also gone into a ticket, name both with
+`at-task log {{ $task }} --message "recorded in <ticket>: C<n>, …"`. Bring each level where it belongs:
 
 - **Task** (concerns {{ $task }} only): change the Task with `at-task refine {{ $task }} --revision <n> --body @<file>`,
   the body holding the changed `description`, `inputs`, `outputs`, `awaits` or `vars`. Leave the Task
@@ -94,7 +105,8 @@ Leave the planning file of the Task's Group untouched.
 
 {{ if $alone }}An open ticket that would provide input stays the human's to decide: add it to the Task's `awaits` yourself
 (`refine` with the whole list, `{"awaits": ["TICKET-NNNN", …]}`) and record that as a decision,
-`at-task log {{ $task }} --decided-by agent --session detailing --message "<decision>"`. The Task{{ else }}A ticket that would provide input becomes a wait only when the human confirms it: add it to the Task's `awaits`
+`at-task log {{ $task }} --decided-by agent --session detailing --question "Does {{ $task }} wait for <ticket>? [Task]"
+--message "<answer>" --reason "<reason>"`. The Task{{ else }}A ticket that would provide input becomes a wait only when the human confirms it: add it to the Task's `awaits`
 (`refine` with the whole list, `{"awaits": ["TICKET-NNNN", …]}`). The Task{{ end }} then waits on its own until the ticket
 is decided; its resolution sends the Task to a new Preflight.
 

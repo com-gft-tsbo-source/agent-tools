@@ -35,8 +35,10 @@ contradict, ask the human with `at-task blocker add` instead.{{ end }}
 
 {{ template "_partials/agent-decides" . }}
 Record each decision when you make it, one call per decision, whatever its level:
-`at-task log {{ .task.handle }} --decided-by agent --session detailing --message "<question> — <answer>, because <reason>"`.
-In addition:
+`at-task log {{ .task.handle }} --decided-by agent --session detailing --question "<question> [<level>]" --message "<answer>"
+--reason "<reason>"`, with `<level>` one of `Task`, `detail` or `decision`. It becomes the entry `C<n>` of the Task's
+section `## Clarifications`. Once it has also gone into a ticket, name both with
+`at-task log {{ .task.handle }} --message "recorded in <ticket>: C<n>, …"`. In addition:
 
 - **detail**: the other Tasks learn of it from a Detail ticket. Create it with
   `at-roadmap ticket create --map <Map> --kind detail --tasks <Task>`, a `--tasks` for each of the other Tasks only,

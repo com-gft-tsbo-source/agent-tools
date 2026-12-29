@@ -16,7 +16,7 @@ import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.NewDocument;
 import com.gft.tsbo.agenttools.task.domain.Consult;
-import com.gft.tsbo.agenttools.task.domain.Dialogue;
+import com.gft.tsbo.agenttools.task.domain.Decision;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.InteractionMode;
@@ -25,6 +25,7 @@ import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.QualityCheck;
+import com.gft.tsbo.agenttools.task.domain.TaskBody;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.domain.TaskType;
@@ -130,6 +131,7 @@ final class Planning {
             throw ToolException.usage("A " + type + " has no " + foreign + ".");
         }
         checkIteration(type, fields);
+        refuseClarifications(body);
         preflightOnCreate(type, body, defaults, fields, omit);
         qualityCheckOnCreate(type, body, defaults, fields);
         consultOnCreate(type, body, defaults, fields);
@@ -264,6 +266,15 @@ final class Planning {
     }
 
     /** The shape rules of Sets and iteration (exit 5), Loop steps recursively, plus the references they make. */
+    /** A new description the Task's file could not tell from its Clarifications. */
+    private static void refuseClarifications(Map<String, Object> body) {
+        if (body.get("description") instanceof String s && TaskBody.readsAsClarifications(s)) {
+            throw ToolException.usage("The description has a line '" + Decision.SECTION + "' followed by the heading "
+                    + "of an entry, which would be read as the Task's Clarifications; use another heading. log "
+                    + "records a decision.");
+        }
+    }
+
     private void checkIteration(String type, Map<String, Object> fields) {
         var problems = EntryFields.check(type, fields, "the new " + type);
         if (!problems.isEmpty()) {
@@ -319,6 +330,7 @@ final class Planning {
             throw ToolException.usage("update changes only " + UPDATABLE + "; " + unknown
                     + " are kept by at-task itself.");
         }
+        refuseClarifications(body);
         var e = context.task(ref);
         body = withInputs(e, body, inputs);
         // A human details a draft through them (Drafts and Consult Levels item 2).
@@ -469,6 +481,7 @@ final class Planning {
         if (!foreign.isEmpty()) {
             throw ToolException.usage("refine changes only " + REFINABLE + ", not " + foreign + ".");
         }
+        refuseClarifications(request);
         var e = context.task(ref);
         if (e.state() != TaskState.IN_PROGRESS || !Preflight.STAGE.equals(e.taskStatus().stage())) {
             throw new ToolException(Problem.rejected(e.handle() + " is " + e.status()
@@ -482,7 +495,7 @@ final class Planning {
                 ? new TicketWaits(context).refs(body.get(Entry.AWAITS)) : null;
         var changed = body.keySet().stream().filter(key -> switch (key) {
             case "description" -> !String.valueOf(body.get(key)).strip()
-                    .equals(Dialogue.description(stored.body()).strip());
+                    .equals(TaskBody.description(stored.body()).strip());
             case Entry.AWAITS -> !awaits.stream().map(r -> r.get("handle")).toList().equals(e.awaits());
             default -> !body.get(key).equals(stored.frontmatter().get(key));
         }).toList();

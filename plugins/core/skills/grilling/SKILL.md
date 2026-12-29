@@ -57,9 +57,10 @@ Add the level in brackets after your recommended answer, `➡️ <your recommend
 
 ## Recording
 
-A ticket or a Map keeps the session in its History, so a broken-off session can resume from it. Tasks, Groups and Sets are grilled without recording; say so at the start.
+A ticket or a Map keeps the session in its History, so a broken-off session can resume from it. A Task's decisions are recorded by the caller, each as a Clarification (`at-task log --decided-by … --session grilling --question …`) as soon as the user has settled it and before the next round; you record nothing in the Task as part of this skill. Groups and Sets are grilled without recording. Say at the start which of these applies.
 
 - **Resume**: before the first round, read the History. Take the decisions recorded there as settled and continue from the frontier they leave. A round that was asked but not answered is asked again.
+- **A Task's earlier Clarifications**: before the first round, read the `decisions` of `at-task show`. Do not ask them all again: only a point this session raises anyway, because its reason or an input changed or a finding touches it. Ask such a point as an open one, and where the earlier decision differs from your recommendation, present it as an additional option, naming its `C<n>`. Say at the start which Clarifications you read and do not ask about, so that the user can reopen any of them. For the caller's record, the earlier decision chosen over a different recommendation is one the user chose against the proposal.
 - **One entry per round**, as soon as the user has answered: `at-roadmap log <Handle> --message "Round N: Q1 <title> [<level>] — <answer>; Q2 <title> — deferred; Parked: <point>"`, with the confirmed level after each answered question's title. Each entry is a single line; `log` joins the lines of a message.
 - **A closing entry** when the user confirms the shared understanding, repeating the parked points.
 - Pass `--run <Run>` only when the caller named a Run.

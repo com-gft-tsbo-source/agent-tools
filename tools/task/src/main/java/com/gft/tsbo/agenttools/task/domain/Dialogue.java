@@ -15,8 +15,8 @@ import java.util.regex.Pattern;
  * it {@code #### Questions} and {@code #### Progress} when {@code consult} opened it, one
  * {@code #### Round <k> — <instant> <author>} per round and {@code #### Decisions} last. An entry is open until it has
  * Decisions, or until {@code cancel} or {@code redo} abandons it ({@code #### Abandoned}, Drafts and Consult Levels
- * item 15) or a human resumes the Task without Decisions ({@code #### Resumed}, item 11), each with its reason. The
- * description of a Task is the body above the section.
+ * item 15) or a human resumes the Task without Decisions ({@code #### Resumed}, item 11), each with its reason.
+ * {@link TaskBody} tells the section from the parts above it.
  */
 public final class Dialogue {
 
@@ -76,20 +76,10 @@ public final class Dialogue {
         }
     }
 
-    /** The body above the section and the History: what renders as the Task's description. */
-    public static String description(String body) {
-        return split(body)[0];
-    }
-
-    /** A new description above the section and the History, both kept verbatim. */
-    public static String withDescription(String body, String description) {
-        return History.withDescription(body, joined(description, split(body)[1]));
-    }
-
     /** The entries, oldest first. */
     public static List<Item> entries(String body) {
         var items = new ArrayList<Item>();
-        String section = split(body)[1];
+        String section = TaskBody.of(body).dialogue();
         if (section.isEmpty()) {
             return items;
         }
@@ -191,36 +181,9 @@ public final class Dialogue {
     }
 
     private static String appended(String body, String block) {
-        var parts = split(body);
-        String section = parts[1].isEmpty() ? HEADING : parts[1].stripTrailing();
-        return History.withDescription(body, joined(parts[0], section + "\n\n" + block));
-    }
-
-    private static String joined(String description, String section) {
-        if (section.isEmpty()) {
-            return description;
-        }
-        return description.isBlank() ? section : description.stripTrailing() + "\n\n" + section;
-    }
-
-    /** The description (ending in a newline unless empty) and the section (from its heading, or empty). */
-    private static String[] split(String body) {
-        String top = History.description(body);
-        int at;
-        if (top.startsWith(HEADING + "\n") || top.strip().equals(HEADING)) {
-            at = 0;
-        } else {
-            at = top.lastIndexOf("\n" + HEADING + "\n");
-            if (at < 0 && top.stripTrailing().endsWith("\n" + HEADING)) {
-                at = top.stripTrailing().length() - HEADING.length() - 1;
-            }
-            at = at < 0 ? -1 : at + 1;
-        }
-        if (at < 0) {
-            return new String[] {top, ""};
-        }
-        String description = top.substring(0, at).stripTrailing();
-        return new String[] {description.isEmpty() ? "" : description + "\n", top.substring(at).stripTrailing()};
+        var parts = TaskBody.of(body);
+        String section = parts.dialogue().isEmpty() ? HEADING : parts.dialogue();
+        return parts.withDialogue(section + "\n\n" + block).over(body);
     }
 
     /** Collects one entry while it is parsed. */

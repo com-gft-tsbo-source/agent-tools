@@ -7,8 +7,8 @@ import com.gft.tsbo.agenttools.common.domain.template.TemplateException;
 import com.gft.tsbo.agenttools.common.domain.template.Templates;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.task.domain.Consult;
-import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.TaskBody;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -117,7 +117,7 @@ public final class RenderTask {
         if (fields.get("command") instanceof String command) {
             structural.put("command", command);
         }
-        String description = Dialogue.description(body);
+        String description = TaskBody.description(body);
         if (!description.isBlank()) {
             data.put("inputs", inputs.apply(Entry.maps(fields.get("inputs"))));
         }

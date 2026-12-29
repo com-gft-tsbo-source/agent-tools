@@ -172,8 +172,11 @@ public final class TaskList {
         return transitions.start(ref, revision, run, leaseMinutes);
     }
 
-    public Map<String, Object> log(String ref, String message, String decidedBy, String session) {
-        return transitions.log(ref, message, decidedBy, session);
+    /** All but {@code message} only for a decision, {@code null} when not given. */
+    public Map<String, Object> log(String ref, String message, String decidedBy, String session, String question,
+            String reason, String proposed) {
+        return transitions.log(ref, new Transitions.LogEntry(message, decidedBy, session, question, reason,
+                proposed));
     }
 
     public Map<String, Object> finish(String ref, String summary) {

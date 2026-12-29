@@ -13,7 +13,7 @@ The caller passes what it passes to grilling: subject, purpose, Run, author and 
 - a Group, a Set or an idea without a Handle: there is no Task to record the answers in;
 - a Task the human takes part in: point to `agent-tools-core:grilling`. `at-task show <Task>` tells. While a Run is in progress, its `run-mode` decides: the human takes part under `co-work`, and under `supported` when the Task has a `task-type`. Without a Run, `interaction.human` says it.
 
-Take the `decisions` that `at-task show` lists as settled, unless the caller says which of them are in question again.
+Take the `decisions` that `at-task show` lists as settled, unless the caller says which of them are in question again. Decide such a point anew, with the earlier decision as one of the alternatives; where you depart from one marked `user`, the reason says why.
 
 ## Answering
 
@@ -30,9 +30,9 @@ Leave to the human a point that changes or contradicts an existing decision, tou
 
 Record each answer as soon as it is settled, one call per question, whatever its level:
 
-`at-task log <Task> --decided-by agent --session detailing --message "<question> [<level>] — <answer>, because <one-line reason>"`
+`at-task log <Task> --decided-by agent --session detailing --question "<question> [<level>]" --message "<answer>" --reason "<reason>"`
 
-The message is a single line that can be understood without this session: the next session reads only that. The author is the caller's, as in grilling. Never record a point you leave to the human as decided.
+It becomes an entry `C<n>` of the Task's section `## Clarifications`. Each part is one paragraph, and together they can be understood without this session: the next session reads only them. Name the `C<n>` of each decision when you hand over, since the caller cites it in the tickets. The author is the caller's, as in grilling. Never record a point you leave to the human as decided.
 
 ## Handing over
 

@@ -37,6 +37,7 @@ import com.gft.tsbo.agenttools.task.domain.InteractionMode;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.QualityCheck;
+import com.gft.tsbo.agenttools.task.domain.TaskBody;
 import com.gft.tsbo.agenttools.task.domain.TaskHistory;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
@@ -306,7 +307,7 @@ final class ReadModel {
         var index = e.index();
         var fm = withStage(e);
         var virtuals = FieldData.common(fm, index.path(), index.modified());
-        virtuals.put(FieldData.DESCRIPTION, () -> Dialogue.description(context.tasks().read(e.id()).document()
+        virtuals.put(FieldData.DESCRIPTION, () -> TaskBody.description(context.tasks().read(e.id()).document()
                 .body()));
         if (state != null) {
             virtuals.put(FieldData.STATE, state);
@@ -507,7 +508,7 @@ final class ReadModel {
                 inReview.add(Map.of("task", t.handle().toString(), "title", t.label()));
             }
             String body = context.tasks().read(t.id()).document().body();
-            Decision.of(body).forEach(d -> decisions.merge(d.decidedBy(), 1L, Long::sum));
+            Decision.all(body).forEach(d -> decisions.merge(d.decidedBy(), 1L, Long::sum));
             History.entries(body).forEach(line -> log.add(t.handle() + " " + line));
         }
         blockers.sort(Comparator.comparing(b -> String.valueOf(b.get("raised"))));
@@ -643,7 +644,7 @@ final class ReadModel {
 
     /** The decisions recorded with {@code log}, as {@code show} and the Prompt data carry them. */
     private static List<Map<String, Object>> decisions(String body) {
-        return Decision.of(body).stream().map(Decision::toMap).toList();
+        return Decision.all(body).stream().map(Decision::toMap).toList();
     }
 
     /**

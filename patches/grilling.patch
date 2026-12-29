@@ -1,5 +1,5 @@
 diff --git a/SKILL.md b/SKILL.md
-index d2f09a1..01de892 100644
+index d2f09a1..d2f54ea 100644
 --- a/SKILL.md
 +++ b/SKILL.md
 @@ -1,6 +1,6 @@
@@ -10,7 +10,7 @@ index d2f09a1..01de892 100644
  ---
  
  Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
-@@ -25,6 +25,64 @@
+@@ -25,6 +25,65 @@
  
  Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
  
@@ -47,9 +47,10 @@ index d2f09a1..01de892 100644
 +
 +## Recording
 +
-+A ticket or a Map keeps the session in its History, so a broken-off session can resume from it. Tasks, Groups and Sets are grilled without recording; say so at the start.
++A ticket or a Map keeps the session in its History, so a broken-off session can resume from it. A Task's decisions are recorded by the caller, each as a Clarification (`at-task log --decided-by … --session grilling --question …`) as soon as the user has settled it and before the next round; you record nothing in the Task as part of this skill. Groups and Sets are grilled without recording. Say at the start which of these applies.
 +
 +- **Resume**: before the first round, read the History. Take the decisions recorded there as settled and continue from the frontier they leave. A round that was asked but not answered is asked again.
++- **A Task's earlier Clarifications**: before the first round, read the `decisions` of `at-task show`. Do not ask them all again: only a point this session raises anyway, because its reason or an input changed or a finding touches it. Ask such a point as an open one, and where the earlier decision differs from your recommendation, present it as an additional option, naming its `C<n>`. Say at the start which Clarifications you read and do not ask about, so that the user can reopen any of them. For the caller's record, the earlier decision chosen over a different recommendation is one the user chose against the proposal.
 +- **One entry per round**, as soon as the user has answered: `at-roadmap log <Handle> --message "Round N: Q1 <title> [<level>] — <answer>; Q2 <title> — deferred; Parked: <point>"`, with the confirmed level after each answered question's title. Each entry is a single line; `log` joins the lines of a message.
 +- **A closing entry** when the user confirms the shared understanding, repeating the parked points.
 +- Pass `--run <Run>` only when the caller named a Run.

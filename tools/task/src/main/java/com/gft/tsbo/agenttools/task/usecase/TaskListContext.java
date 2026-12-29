@@ -19,6 +19,7 @@ import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Interaction;
 import com.gft.tsbo.agenttools.task.domain.InteractionMode;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.TaskBody;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.port.Documents;
@@ -292,8 +293,8 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
     }
 
     /**
-     * @param description a new description, written above the Dialogue section and the History, which are kept; or
-     *                    {@code null}
+     * @param description a new description, written above the Clarifications, the Dialogue and the History, which are
+     *                    kept; or {@code null}
      * @param bodyEdit    a change of the body before its History line is appended
      */
     UnaryOperator<Document> edited(Entry e, Operation operation, List<String> fields, String history,
@@ -310,7 +311,7 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
             }
             String body = bodyEdit.apply(doc.body());
             if (description != null) {
-                body = Dialogue.withDescription(body, description);
+                body = TaskBody.withDescription(body, description);
             }
             if (testRender && e.isTask()) {
                 testRender(fm, body, order());
