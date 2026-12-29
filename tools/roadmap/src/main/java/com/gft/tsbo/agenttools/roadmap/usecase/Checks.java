@@ -15,18 +15,20 @@ import java.util.Map;
 
 /**
  * {@code lint} of the roadmap store (Detailing the roadmap store item 18): the store's rules with the
- * {@link RoadmapPolicy}, refs and a Detail ticket's Tasks across stores through their owners, and hand edits the Tool
- * did not record.
+ * {@link RoadmapPolicy}, refs and a Detail ticket's Tasks across stores through their owners, its Decision Marks,
+ * and hand edits the Tool did not record.
  */
 public final class Checks {
 
     private final DocumentStore store;
     private final Clock clock;
+    private final DecisionMarks marks;
 
     /** @param clock tells an expired Lease */
-    public Checks(DocumentStore store, Clock clock) {
+    public Checks(DocumentStore store, Clock clock, DecisionMarks marks) {
         this.store = store;
         this.clock = clock;
+        this.marks = marks;
     }
 
     /**
@@ -76,8 +78,9 @@ public final class Checks {
                 }
             }
         }
-        var edit = store.handEdit(stored).filter(HandEdit::edited);
         var fm = stored.document().frontmatter();
+        marks.problems(fm, stored.document().body()).forEach(p -> issues.add(DocumentIssue.warning(handle, p + ".")));
+        var edit = store.handEdit(stored).filter(HandEdit::edited);
         if (edit.isPresent() && !edit.get().toolFields().isEmpty()) {
             var fields = new ArrayList<String>();
             edit.get().toolFields().forEach((field, recorded) -> fields.add(field + " (recorded '" + recorded

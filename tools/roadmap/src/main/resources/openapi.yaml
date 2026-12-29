@@ -44,8 +44,8 @@ paths:
       summary: Show a Map with its Decisions so far, its Details and the tickets ruled out.
       description: |
         The body as stored, with a generated "## Decisions so far" between Notes and Not yet specified (one line
-        per resolved ticket of the Map: title, link, gist) and one line per out-of-scope ticket appended to Out of
-        scope (title, link, its gist or reason). Detail tickets are in neither: a generated "## Details" after
+        per resolved ticket of the Map: title, link, "(decided by the Agent)" for one with decided-by
+        agent, gist) and one line per out-of-scope ticket appended to Out of scope (title, link, its gist or reason). Detail tickets are in neither: a generated "## Details" after
         Decisions so far lists them grouped by Task, one "- T-NNNN" line per Task in Handle order and under it one
         "  - <Handle> [title](link): status" line per Detail ticket naming the Task, whatever its status; a
         Detail ticket naming several Tasks appears under each. Without Detail tickets there is no Details section.
@@ -202,12 +202,13 @@ paths:
         detail human). Each ticket with an amends ref to this one adds a "> Amended by [title](link)" line at the
         top of the Resolution (else above the History), then each Detail ticket with a details ref to it a
         "> Detailed by [title](link)" line, unless the body already links it in such a line; amended-by and
-        detailed-by list their Handles. A Map is a usage error (exit 2) naming show.
+        detailed-by list their Handles. session (a Detail ticket) and decided-by are given only when the ticket has
+        them. A Map is a usage error (exit 2) naming show.
       parameters:
         - $ref: '#/components/parameters/Ticket'
       responses:
         '200':
-          description: '{handle, path, driver, amended-by, detailed-by, frontmatter, body}.'
+          description: '{handle, path, driver, session, decided-by, amended-by, detailed-by, frontmatter, body}.'
           content:
             application/json:
               schema: {type: object}
@@ -224,16 +225,16 @@ paths:
         The one change of a decided ticket: --kind detail turns a resolved grilling ticket into a
         Detail ticket, only together with --tasks (required, checked as ticket create checks them) and optionally
         --ref (replacing the other refs; without it they stay), no other flag beside them (exit 5). The Resolution,
-        the gist, resolved and the status stay as they are; the Detail rules hold (no amends left, exit 5), and one
-        History line of class content records it. --kind detail on any other ticket, open or claimed included, is
+        the gist, resolved and the status stay as they are; the Detail rules hold (no amends left, no decided-by, exit 5),
+        and one History line of class content records it. --kind detail on any other ticket, open or claimed included, is
         exit 5: a new Detail ticket is created with ticket create. Every other change of a resolved, out-of-scope
         or withdrawn ticket stays refused (exit 5).
         --blocked-by replaces the set of depends-on refs, --blocked-by "" clears it ("" beside a Handle is exit 2);
         --ref replaces the set of the other refs, keeping the Pin of a ref given again without one. A reached
         target Map is refused (exit 5); moving out of one is allowed. Changing the kind away from errand drops the
         driver. status and the fields at-roadmap keeps (run, lease-until, attempts, claimed, resolved, gist,
-        reason) are a usage error (exit 2). Cycles, targets and the Detail rules as for ticket create; a stale
-        revision is exit 4.
+        reason, session, decided-by) are a usage error (exit 2). Cycles, targets and the Detail rules as for ticket
+        create; a stale revision is exit 4.
         Without --run the History line names the Run of the claim, if any.
       parameters:
         - $ref: '#/components/parameters/Ticket'
@@ -303,10 +304,11 @@ paths:
         frozen Map or ticket (errors). Errors: no gist from resolved on, no reason for out-of-scope and withdrawn,
         driver missing on an errand or given on another kind, a first ref that is not the only part-of ref, a
         depends-on target that is no ticket or Map; a Detail ticket without tasks or with amends, tasks on another
-        kind, a details ref from a ticket that is no Detail ticket or to a Detail ticket, a Task in tasks that does
-        not resolve through at-task. Warnings: a Map body without Destination, Notes, Not yet
+        kind, session on another kind or decided-by on a Detail ticket, a details ref from a ticket that is no
+        Detail ticket or to a Detail ticket, a Task in tasks that does not resolve through at-task. Warnings: a Map body without Destination, Notes, Not yet
         specified or Out of scope, or storing Decisions so far; a ticket body without Question; an open ticket in a
-        reached Map. With errors the report is still the response, in the requested format, with exit 5.
+        reached Map; a Detail ticket with a session whose Resolution breaks the rules of its marks (see ticket
+        resolve). With errors the report is still the response, in the requested format, with exit 5.
       parameters:
         - name: refs
           in: query
@@ -370,7 +372,7 @@ paths:
         - $ref: '#/components/parameters/GivenRun'
       responses:
         '200':
-          description: '{handle, path, driver, amended-by, detailed-by, frontmatter, body, skipped}.'
+          description: '{handle, path, driver, session, decided-by, amended-by, detailed-by, frontmatter, body, skipped}.'
           content:
             application/json:
               schema: {type: object}
@@ -410,6 +412,13 @@ paths:
         the Map's Decisions so far; each --ref is added to the refs (not part-of or depends-on, exit 2). The Lease
         ends. A ticket that is not claimed is refused (exit 5), one claimed by another Run is a conflict (exit 4).
         The refs keep the Detail rules of ticket create (exit 5): no amends from a Detail ticket, details only from one.
+        --session names the kind of session that settled a Detail ticket and is refused for the other kinds (exit 5).
+        With it, each numbered item at the top level of the Resolution ends in its mark, [user] when the human chose
+        something other than the proposal, else [agent]: the last thing of the item, after its sub-bullets and
+        paragraphs. An item without a mark, [user] with the session detailing, or a Resolution without a numbered
+        item is refused (exit 5). Without --session nothing is checked.
+        --decided-by agent marks a ticket the Agent decided without the human; it is refused for a Detail ticket
+        (exit 5), whose items carry the marks.
         A human resolves by claiming first. resolve is the batch leaf operation, not this one.
       parameters:
         - $ref: '#/components/parameters/Ticket'
@@ -694,6 +703,8 @@ components:
       properties:
         resolution: {type: string, description: 'The text of ## Resolution: the decision.'}
         gist: {type: string, description: 'One line for the Map''s Decisions so far.'}
+        session: {type: string, enum: [grilling, detailing], description: 'The session that settled a Detail ticket: grilling with the human, detailing without them. Only for detail.'}
+        decided-by: {type: string, enum: [agent], description: 'The Agent decided the ticket without the human. Refused for detail.'}
         ref:
           type: array
           items: {type: string}

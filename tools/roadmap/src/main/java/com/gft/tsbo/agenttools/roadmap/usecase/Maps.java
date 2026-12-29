@@ -143,7 +143,9 @@ public final class Maps {
                             .add(line));
                 }
             } else if ("resolved".equals(fm.get("status"))) {
-                decisions.add(link + (fm.get("gist") instanceof String gist ? ": " + gist : ""));
+                decisions.add(link
+                        + ("agent".equals(fm.get(RoadmapPolicy.DECIDED_BY)) ? " (decided by the Agent)" : "")
+                        + (fm.get("gist") instanceof String gist ? ": " + gist : ""));
             } else if ("out-of-scope".equals(fm.get("status"))) {
                 var why = fm.get("gist") instanceof String gist ? gist : fm.get("reason");
                 ruledOut.add(link + (why == null ? "" : ": " + why));
