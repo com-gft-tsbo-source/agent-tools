@@ -4,14 +4,14 @@ handle: T-0146
 type: task
 title: The Prompt of the reviewing Agent
 status: draft
-revision: 1
+revision: 2
 created: 2026-12-29T14:29:29.675514038Z
-updated: 2026-12-29T14:29:29.675514038Z
+updated: 2026-12-29T20:07:42.056712923Z
 author: agent:meta
 refs:
-  - id: T-01MB139EWSAQVDAY5G14R8SFRJ
+  - id: T-01MB1PMQDNV3HF9HXTXHEN3A7B
     rel: depends-on
-    handle: T-0145
+    handle: T-0150
 group: p6b
 role: coder
 template: work-on-task
@@ -29,6 +29,8 @@ inputs:
     glob: roadmap/ticket/TICKET-0053-*.md
   - name: prompts
     glob: roadmap/ticket/TICKET-0009-*.md
+  - name: clarifications
+    glob: roadmap/ticket/TICKET-0192-*.md
 outputs:
   - path: prompts/review-task.md
   - path: tools/template/src/main/resources/openapi.yaml
@@ -48,3 +50,4 @@ Builds on Task 2 of the Group and on the inputs `review` and `prompts`. Tests: r
 ## History
 
 - 2026-12-29T14:29:29.630249675Z r1 agent:meta create content — created
+- 2026-12-29T20:07:42.055967628Z r2 agent:meta update content {depends-on, inputs} — updated

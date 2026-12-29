@@ -30,6 +30,7 @@ Group `p6b` (G-0009), each Task depending on the one before; its first Task is D
 7. **The skill `detailing` and the Prompts by mode** (T-0145, 0183 items 5, 6 and 9, 0184 item 15).
 8. **The Prompt `review-task`** (T-0146, 0184 item 14).
 9. **The keywords and the branch rule in `CLAUDE.md`** (T-0147, 0183 items 4, 10 and 12).
+10. **Clarifications in the Task file** (T-0150, [TICKET-0192](../../roadmap/ticket/TICKET-0192-clarifications-in-the-task-file.md)), added during the phase and built between 7 and 8: the decisions of a Task as question, answer and reason in a section of its own.
 
 ## Done when
 
@@ -44,5 +45,6 @@ Group `p6b` (G-0009), each Task depending on the one before; its first Task is D
 9. The Preflight and Task Prompts render for each mode and `task-type`, `review-task` renders for an `in-review` Task an Agent reviews, and the skill `detailing` refuses a ticket or a Map.
 10. `CLAUDE.md` has the five keywords, how a Group is run and the branch rule.
 11. `mvn verify` is green; README, `CONTEXT.md` and the contracts match the commands and terms.
+12. Every decision a Preflight settles, with the human or without them, and every one an Execute Run makes without the human, is in the Task's `## Clarifications` with question, answer and mark, and with the reason when an Agent decided alone; `refine` and `update` keep the section.
 
 Reviewed as [Reviewing a phase](../../roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides: a reviewer Task checks these items into `reviews/phase-6b-review.md`, the human decides each finding, and a closing Task records the outcome here.
