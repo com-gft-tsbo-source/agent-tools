@@ -31,6 +31,8 @@ Group `p6b` (G-0009), each Task depending on the one before; its first Task is D
 8. **The Prompt `review-task`** (T-0146, 0184 item 14).
 9. **The keywords and the branch rule in `CLAUDE.md`** (T-0147, 0183 items 4, 10 and 12).
 10. **Clarifications in the Task file** (T-0150, [TICKET-0192](../../roadmap/ticket/TICKET-0192-clarifications-in-the-task-file.md)), added during the phase and built between 7 and 8: the decisions of a Task as question, answer and reason in a section of its own.
+11. **The full build in CI** (T-0151, [TICKET-0194](../../roadmap/ticket/TICKET-0194-building-and-testing-while-working-on-a.md) items 2 to 4), added during the phase and built after 10: `mvn verify` on every PR and on `main`, and the rules on building that rely on it.
+12. **A faster Maven build** (T-0152, [TICKET-0194](../../roadmap/ticket/TICKET-0194-building-and-testing-while-working-on-a.md) item 5), added during the phase and built between 11 and 8: parallel tests and modules, measured, no test dropped.
 
 ## Done when
 
@@ -46,5 +48,7 @@ Group `p6b` (G-0009), each Task depending on the one before; its first Task is D
 10. `CLAUDE.md` has the five keywords, how a Group is run and the branch rule.
 11. `mvn verify` is green; README, `CONTEXT.md` and the contracts match the commands and terms.
 12. Every decision a Preflight settles, with the human or without them, and every one an Execute Run makes without the human, is in the Task's `## Clarifications` with question, answer and mark, and with the reason when an Agent decided alone; `refine` and `update` keep the section.
+13. CI runs the full `mvn verify` on every PR and on `main`; `tools/CLAUDE.md` says when a Task needs the full build.
+14. The full build is measurably faster with as many tests as before; `tools/CLAUDE.md` has the times before and after.
 
 Reviewed as [Reviewing a phase](../../roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides: a reviewer Task checks these items into `reviews/phase-6b-review.md`, the human decides each finding, and a closing Task records the outcome here.

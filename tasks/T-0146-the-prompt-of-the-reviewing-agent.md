@@ -4,14 +4,14 @@ handle: T-0146
 type: task
 title: The Prompt of the reviewing Agent
 status: draft
-revision: 2
+revision: 3
 created: 2026-12-29T14:29:29.675514038Z
-updated: 2026-12-29T20:07:42.056712923Z
+updated: 2026-12-29T21:01:11.428433522Z
 author: agent:meta
 refs:
-  - id: T-01MB1PMQDNV3HF9HXTXHEN3A7B
+  - id: T-01MB1SP4C8EF5EKT41PJ6ATB7S
     rel: depends-on
-    handle: T-0150
+    handle: T-0152
 group: p6b
 role: coder
 template: work-on-task
@@ -51,3 +51,4 @@ Builds on Task 2 of the Group and on the inputs `review` and `prompts`. Tests: r
 
 - 2026-12-29T14:29:29.630249675Z r1 agent:meta create content — created
 - 2026-12-29T20:07:42.055967628Z r2 agent:meta update content {depends-on, inputs} — updated
+- 2026-12-29T21:01:11.427726724Z r3 agent:meta update content {depends-on} — updated
