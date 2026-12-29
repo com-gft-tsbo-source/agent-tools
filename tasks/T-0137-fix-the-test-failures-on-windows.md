@@ -3,10 +3,10 @@ id: T-01MB0PRNH9XC51Z6J8TEE44VK4
 handle: T-0137
 type: task
 title: Fix the test failures on Windows
-status: in-review
-revision: 8
+status: done
+revision: 9
 created: 2026-12-29T10:50:32.365920328Z
-updated: 2026-12-29T12:22:03.718041334Z
+updated: 2026-12-29T13:17:51.353552286Z
 author: agent:meta
 refs:
   - id: T-01M9TAP34NJ4JX5133DFTQDKJK
@@ -95,3 +95,5 @@ Checks: `mvn verify` green on Linux, and the tests of every module green with `-
 - 2026-12-29T11:53:57.568449956Z r7 agent:coder [open → in-progress] start lifecycle — started
 - 2026-12-29T12:22:03.716990886Z r8 agent:coder [in-progress → in-review] finish lifecycle — finished: All three causes fixed: LifecycleCliTest registers T-0013 itself; InitCliTest compares paths with either separator; ShellFinder in common picks the bash on Windows as TICKET-0182 decides, used by at-task, at-prompt-runner and every test that starts bash. No other test failed with -DreuseForks=false. On Linux mvn verify and the run with -DreuseForks=false are green, 2076 tests each. To review: run mvn verify on Windows on the pushed branch p6/windows-tests and approve only if it is green; causes 2 and 3 show only there.; waiting for review
 - 2026-12-29T12:59:18.318923072Z agent:coder log lifecycle — Windows at 0382c52: 1 failure of 2076 left, RunCommandTest#aCommandCanRaiseABlockerUnderItsOwnName. Cause: on Windows Java does not escape the quotes inside an argument, so bash got a command with double quotes in pieces. Fixed: ShellFinder builds the command line for at-task and at-prompt-runner and quotes the script as bash, cmd or PowerShell reads it. Linux is green again both ways; the Windows run is to be repeated on the new commit before approving.
+- 2026-12-29T13:17:51.352894359Z r9 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0133
+- 2026-12-29T13:18:28.120095995Z agent:coder log lifecycle — Windows at 5c0a1da: mvn verify green (reported by the human).
