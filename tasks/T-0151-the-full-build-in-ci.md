@@ -3,10 +3,10 @@ id: T-01MB1SP1F40846T2ETN6YKYZDT
 handle: T-0151
 type: task
 title: The full build in CI
-status: in-progress
-revision: 7
+status: done
+revision: 9
 created: 2026-12-29T21:00:46.441830497Z
-updated: 2026-12-29T21:18:57.210378313Z
+updated: 2026-12-29T21:28:37.430538756Z
 author: agent:meta
 refs:
   - id: T-01MB1PMQDNV3HF9HXTXHEN3A7B
@@ -39,10 +39,6 @@ order: 145.5
 preflight-validation:
   revision: 5
   policy: v2
-run-mode: co-work
-started: 2026-12-29T21:18:57.149819710Z
-lease-until: 2026-12-29T23:18:57.149819710Z
-stage: execute
 ---
 Run the full `mvn verify` in CI on every PR and on `main`, and put the rules that rely on it in force. The rules are [Building and testing while working on a Task](roadmap/ticket/TICKET-0194-building-and-testing-while-working-on-a.md) (input `rules`), items 2 to 4.
 
@@ -106,3 +102,7 @@ Tests: no Java test.
 - 2026-12-29T21:18:57.209816495Z r7 agent:coder [open → in-progress] start lifecycle — started
 - 2026-12-29T21:18:58.894238162Z agent:coder log lifecycle — Before the start: main (a8a0b97) green in a scratch clone, every module's verify, run in three parallel parts; 2263 tests, 1 skipped
 - 2026-12-29T21:19:14.303618490Z agent:coder log lifecycle — Wrote the workflow and put items 2 and 3 of TICKET-0194 into tools/CLAUDE.md and the working rules of p6b
+- 2026-12-29T21:21:10.969080604Z agent:coder log lifecycle — Shown red: PR #270 (p6b/ci-red, a failing test), run https://github.com/com-gft-tsbo-source/agent-tools/actions/runs/52616209071, surefire reports attached; PR closed, branch deleted
+- 2026-12-29T21:26:13.750425548Z agent:coder log lifecycle — Shown green: draft PR #269, commit f82b3d2, run https://github.com/com-gft-tsbo-source/agent-tools/actions/runs/52616192531, 2263 tests, 1 skipped, 5m46s
+- 2026-12-29T21:26:17.680307434Z r8 agent:coder [in-progress → in-review] finish lifecycle — finished: CI runs the full mvn verify on every PR to main and every commit of main, and the rules that rely on it are in tools/CLAUDE.md and the working rules of p6b (also look at tasks/G-0009). Green in 5m46s on draft PR #269 (https://github.com/com-gft-tsbo-source/agent-tools/actions/runs/52616192531), red on the closed throwaway PR #270 (https://github.com/com-gft-tsbo-source/agent-tools/actions/runs/52616209071). Not shown yet: a run on main, which starts with the merge. Left to the human: make the check 'verify' required for a merge to main in the repository settings.; waiting for review
+- 2026-12-29T21:28:37.429891829Z r9 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0144
