@@ -74,7 +74,7 @@ final class TaskGraph {
         var selected = new ArrayList<Entry>();
         for (var e : order.tasks()) {
             var state = read.derived(e, byId, order);
-            if (filter.matches(read.fields(e, () -> state))) {
+            if (filter.matches(read.fields(e, byId, order, () -> state))) {
                 selected.add(e);
                 drawing.work(e, state);
             }

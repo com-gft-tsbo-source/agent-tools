@@ -28,7 +28,8 @@ public final class AtTaskTasks implements Tasks {
     @Override
     public Created createDetailTask(String group, String title, String description, String brief) {
         return Trees.created(context.call(AT_TASK, "create", Map.of(), Map.of("title", title, "group", group,
-                "role", "meta", "template", "work-on-task", "review", "human", "description", description,
+                "role", "meta", "template", "work-on-task", "review", "human", "task-type", "group-detail", "description",
+                description,
                 "inputs", List.of(Map.of("name", "brief", "id", brief)))));
     }
 

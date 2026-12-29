@@ -355,10 +355,10 @@ class QualityCheckBlockCliTest {
             ok("create", "--no-preflight", "--body", "{\"title\": \"Check only\", " + QC + "}");
             ok("create", "--no-preflight", "--title", "Neither");
             String md = ok("list", "--format", "md").stdout();
-            assertTrue(md.contains("| P      | Preflight only"), md);
-            assertTrue(md.contains("| PQ     | Both"), md);
-            assertTrue(md.contains("| Q      | Check only"), md);
-            assertTrue(md.contains("|        | Neither"), md);
+            assertTrue(md.contains("| P      | co-work/config | Preflight only"), md);
+            assertTrue(md.contains("| PQ     | co-work/config | Both"), md);
+            assertTrue(md.contains("| Q      | co-work/config | Check only"), md);
+            assertTrue(md.contains("|        | co-work/config | Neither"), md);
         }
 
         @Test

@@ -85,6 +85,9 @@ paths:
         while it runs.
         stage, in JSON, --filter, --format fields and print, is the Stage the status implies and absent where it
         has none; only in-progress and a pending Quality check (open, in-review, done) store it.
+        interaction, on every Task, is the Interaction Mode that applies: mode as set, source (task, group or
+        config), and human, whether the human takes part in this Task's work. --filter takes its parts as
+        interaction.mode, interaction.source and interaction.human; the column mode/source shows the first two.
       parameters:
         - name: all
           in: query
@@ -117,6 +120,7 @@ paths:
       description: |
         A Task with a prompt carries consult, its Consult Levels in effect: both Stages with level and when, the
         built-in values where it sets none, and the when sentences rendered. A Loop shows its consult as set.
+        interaction is the Interaction Mode that applies, as in list.
         A Task shows its refs as stored, with the Preflight Pins on them, and its preflight-validation.
         A Task not done that an unresolved ticket concerns shows waits, one reason per ticket, and waits-on, the same
         as {ticket, status, via, source}: via awaits, input or blocker, source the input glob or the Blocker's id.
@@ -143,6 +147,7 @@ paths:
         whole list, and checked as on create (exit 5); null removes the Task's own, so the built-in levels apply.
         It changes only while the Task is open or a draft (exit 5), and only on a Task with a prompt (exit 5);
         an open Task stays open.
+        task-type changes only while the Task is open or a draft (exit 5), and causes no Preflight.
         A change of description, inputs, outputs, depends-on, awaits or vars sends an open or awaiting-approval
         Task with a Preflight to draft in the same write; a pending Quality check stays. preflight-pin,
         preflight-validation and refs are at-task's (exit 2). awaits replaces the tickets the Task waits on; each
@@ -156,6 +161,10 @@ paths:
           in: query
           description: none omits the Task's Preflight (a human only).
           schema: {type: string, enum: [none]}
+        - name: task-type
+          in: query
+          description: What a special Task is, as on create; null for it in --body removes it.
+          schema: {type: string, enum: [group-detail, group-review, group-close, roadmap]}
       requestBody:
         required: true
         content:
@@ -178,6 +187,48 @@ paths:
         - name: reason
           in: query
           description: Recorded in the History.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
+  /workmodes/{entry}:
+    post:
+      operationId: workmode
+      tags: [at-task]
+      summary: Set or clear the Interaction Mode of a Task or Group, how much its work involves the human.
+      description: |
+        Give one mode, or --clear. co-work: the human answers the Preflight's questions, approves and reviews;
+        supported: only for the Tasks that detail, review and close a Group; automatic: not at all. A Task's own
+        mode comes before its Group's, the Group's before task.interaction-mode of the config (co-work when
+        absent); a Task of the task-type roadmap is always co-work, and a Group's mode skips a group-detail Task
+        that depends on a Task of its own Group, since it details another one. show, list, group show and
+        group list give the mode that applies as interaction.
+        The choice is the human's: an Agent makes it only on their keyword and quotes it with --reason (exit 5
+        without). A done or cancelled Task, and a Group with nothing but done and cancelled entries, refuse it
+        (exit 5) until a redo or a new Task; a Set or Loop has no mode (exit 2). The mode is kept when the Task
+        or Group is done. It is no precondition, so it causes no new Preflight; a call that changes nothing
+        writes nothing.
+      parameters:
+        - name: entry
+          in: path
+          required: true
+          description: A Task's or Group's Handle or Document ID, or a Group's key.
+          schema: {type: string}
+        - name: mode
+          in: query
+          x-cli-rest: true
+          description: The mode, exactly one unless --clear.
+          schema:
+            type: array
+            items: {type: string, enum: [co-work, supported, automatic]}
+        - name: clear
+          in: query
+          description: Remove the mode set on the Task or Group, so the next in line applies.
+          schema: {type: boolean}
+        - $ref: '#/components/parameters/Revision'
+        - name: reason
+          in: query
+          description: Recorded in the History; for an Agent the human's keyword, e.g. "Complete T-0140". Required for an Agent.
           schema: {type: string}
       responses:
         '200': {$ref: '#/components/responses/Task'}
@@ -734,7 +785,7 @@ paths:
       tags: [at-task]
       x-cli-objects: true
       x-agent: true
-      summary: List the Groups in Planned Order with their Task counts per state.
+      summary: List the Groups in Planned Order with their Interaction Mode and their Task counts per state.
       parameters:
         - name: filter
           in: query
@@ -760,7 +811,7 @@ paths:
       tags: [at-task]
       x-cli-objects: true
       x-agent: true
-      summary: Show a Group with its vars, defaults and the Handles of its Tasks.
+      summary: Show a Group with its Interaction Mode, vars, defaults, the Handles of its Tasks and its History.
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -1019,6 +1070,10 @@ components:
         delims: {type: array, items: {type: string}, description: '[left, right] instead of {{ }}.'}
         command: {type: string, description: 'Makes a Command Task (no role, no template); a shell command, templated like outputs, its values put in without quoting.'}
         callable: {type: boolean, description: A Command Task only a Set's task generator runs.}
+        task-type:
+          type: string
+          enum: [group-detail, group-review, group-close, roadmap]
+          description: 'Marks a special Task: the one that details, reviews or closes its Group, or a session on the Map. A Task only; absent on an ordinary one.'
         update: {type: string, description: Makes an Update Task that recalculates this Set when next reaches it.}
         preflight: {$ref: '#/components/schemas/PreflightBlock'}
         quality-check: {$ref: '#/components/schemas/QualityCheckBlock'}
@@ -1055,6 +1110,11 @@ components:
         role: {type: string, enum: [analyst, author, coder, reviewer, meta]}
         template: {type: string}
         review: {type: string}
+        task-type:
+          description: What a special Task is, as on create; null removes it.
+          anyOf:
+            - {type: string, enum: [group-detail, group-review, group-close, roadmap]}
+            - {type: 'null'}
         preflight: {$ref: '#/components/schemas/PreflightBlock'}
         quality-check:
           description: The Quality-check block, merged over the Task's; null removes it, unless a Quality check is pending.

@@ -31,12 +31,15 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
 import com.gft.tsbo.agenttools.task.domain.Consult;
 import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Interaction;
+import com.gft.tsbo.agenttools.task.domain.InteractionMode;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.QualityCheck;
 import com.gft.tsbo.agenttools.task.domain.TaskHistory;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
+import com.gft.tsbo.agenttools.task.domain.TaskType;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -74,6 +77,7 @@ final class ReadModel {
         if (e.isGroup()) {
             view.put("key", e.group());
             view.put("status", e.status());
+            view.put(Interaction.FIELD, interaction(e, byId, order).toMap());
         } else {
             displayOf(e, order).ifPresent(d -> view.put("display", d));
             view.put("status", e.status());
@@ -90,6 +94,10 @@ final class ReadModel {
             view.put("state", derived(e, byId, order));
             view.put("group", e.group());
             e.string("role").ifPresent(r -> view.put("role", r));
+            if (e.isTask()) {
+                e.string(TaskType.FIELD).ifPresent(t -> view.put(TaskType.FIELD, t));
+                view.put(Interaction.FIELD, interaction(e, byId, order).toMap());
+            }
             if (!e.labels().isEmpty()) {
                 view.put("labels", e.labels());
             }
@@ -100,6 +108,13 @@ final class ReadModel {
         }
         view.put("revision", e.revision());
         return view;
+    }
+
+    /** The Interaction Mode that applies to a Task or Group; {@code null} for a Set or Loop, which has none. */
+    private Interaction interaction(Entry e, Map<String, Entry> byId, PlannedOrder order) {
+        var config = context.settings().interactionMode();
+        return e.isGroup() ? Interaction.ofGroup(e, config)
+                : e.isTask() ? Interaction.ofTask(e, order, byId, config) : null;
     }
 
     /** The rendered {@code display}; the raw one when the entry does not render. */
@@ -147,6 +162,7 @@ final class ReadModel {
             view.put("description", History.description(stored.document().body()));
             view.put("tasks", order.tasks().stream().filter(t -> t.group().equals(e.group()))
                     .map(t -> t.handle().toString()).toList());
+            view.put("history", History.entries(stored.document().body()));
         } else {
             var inputs = Entry.maps(fm.get("inputs"));
             try {
@@ -238,7 +254,7 @@ final class ReadModel {
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         return new FieldObjects(filterTypes(context.tasks().types(), List.of(e.index().type())),
-                List.of(fields(e, e.isGroup() ? null : () -> derived(e, byId, order))));
+                List.of(fields(e, byId, order, e.isGroup() ? null : () -> derived(e, byId, order))));
     }
 
     /** The entry types {@code list} filters: Tasks, Sets and Loops. */
@@ -251,7 +267,8 @@ final class ReadModel {
 
     /**
      * The types as a Filter Expression sees them: the effective schema plus the Virtual Fields {@code path},
-     * {@code mtime}, {@code ctime}, {@code ftime} and {@code description}, and {@code state} unless a Group.
+     * {@code mtime}, {@code ctime}, {@code ftime} and {@code description}, {@code state} unless a Group, and for a
+     * Task or Group {@code interaction} with its parts as dot paths.
      */
     static List<FilterType> filterTypes(TypeRegistry types, List<String> names) {
         var out = new ArrayList<FilterType>();
@@ -262,10 +279,25 @@ final class ReadModel {
                 if (!name.equals("group")) {
                     virtuals.put(FieldData.STATE, TaskState.KIND);
                 }
+                if (name.equals(Entry.TASK) || name.equals(Entry.GROUP)) {
+                    virtuals.put(Interaction.FIELD, FieldKind.STRUCTURE);
+                    virtuals.put(part(Interaction.MODE), FieldKind.enumOf(InteractionMode.texts()));
+                    virtuals.put(part(Interaction.SOURCE), FieldKind.enumOf(name.equals(Entry.TASK)
+                            ? List.of(Entry.TASK, Entry.GROUP, Interaction.CONFIG)
+                            : List.of(Entry.GROUP, Interaction.CONFIG)));
+                }
+                if (name.equals(Entry.TASK)) {
+                    virtuals.put(part(Interaction.HUMAN), FieldKind.BOOLEAN);
+                }
                 out.add(new FilterType(name, type.schema(), virtuals));
             });
         }
         return out;
+    }
+
+    /** The dot path of a part of {@code interaction} in Filter Expressions. */
+    private static String part(String name) {
+        return Interaction.FIELD + "." + name;
     }
 
     FilterExpression filter(List<String> expressions, List<String> types) {
@@ -273,7 +305,7 @@ final class ReadModel {
     }
 
     /** The fields of an entry; {@code state} and {@code description} are computed only when tested. */
-    FieldData fields(Entry e, Supplier<Object> state) {
+    FieldData fields(Entry e, Map<String, Entry> byId, PlannedOrder order, Supplier<Object> state) {
         var index = e.index();
         var fm = withStage(e);
         var virtuals = FieldData.common(fm, index.path(), index.modified());
@@ -281,6 +313,11 @@ final class ReadModel {
                 .body()));
         if (state != null) {
             virtuals.put(FieldData.STATE, state);
+        }
+        if (e.isTask() || e.isGroup()) {
+            var interaction = interaction(e, byId, order).toMap();
+            virtuals.put(Interaction.FIELD, () -> interaction);
+            interaction.forEach((name, value) -> virtuals.put(part(name), () -> value));
         }
         return new FieldData(index.type(), fm, virtuals);
     }
@@ -324,7 +361,7 @@ final class ReadModel {
                     continue;
                 }
                 var view = summary(t, byId, order);
-                var fields = fields(t, () -> view.get("state"));
+                var fields = fields(t, byId, order, () -> view.get("state"));
                 if (filter.matches(fields)) {
                     total++;
                     if (page.includes(index++)) {
@@ -349,7 +386,7 @@ final class ReadModel {
 
     /** The columns of {@code list}'s Markdown view. */
     static final List<String> COLUMNS = List.of("group", "handle", "revision", "type/kind", "status/state",
-            "stages", "title", "role", "refs", "labels");
+            "stages", "mode/source", "title", "role", "refs", "labels");
 
     /**
      * The state as the Markdown views of Tasks show it in the column {@code status/state}: with the Stage of the
@@ -385,10 +422,12 @@ final class ReadModel {
                 refs.add(target != null ? new Ref(target.handle().toString(), Mark.of(target.status()))
                         : new Ref(String.valueOf(ref.getOrDefault("handle", ref.get("id"))), Mark.UNRESOLVED));
             }
+            var interaction = interaction(t, byId, order);
             rows.add(List.of(new Plain(t.group()), new Plain(t.handle().toString()), new Plain(t.revision()),
                     new Halves(t.index().type(), t.string("kind").orElse(null)),
                     new Halves(t.status(), shownState(t, derived(t, byId, order), pins)),
-                    new Plain(stages(t)), new Plain(t.title()),
+                    new Plain(stages(t)), interaction == null ? new Plain(null)
+                            : new Halves(interaction.mode().text(), interaction.source()), new Plain(t.title()),
                     new Plain(t.string("role").orElse(null)), new Refs(refs), new Plain(t.labels())));
         }
         return new Listing(total, null, COLUMNS, rows);
@@ -417,7 +456,7 @@ final class ReadModel {
         var out = new ArrayList<Object>();
         var matched = new ArrayList<FieldData>();
         for (var g : order.groups()) {
-            var fields = fields(g, null);
+            var fields = fields(g, byId, order, null);
             if (!filter.matches(fields)) {
                 continue;
             }
@@ -426,6 +465,7 @@ final class ReadModel {
             order.tasks().stream().filter(t -> t.group().equals(g.group()))
                     .forEach(t -> counts.merge(derived(t, byId, order), 1L, Long::sum));
             var view = groupHeader(g);
+            view.put(Interaction.FIELD, interaction(g, byId, order).toMap());
             view.put("total", counts.values().stream().mapToLong(Long::longValue).sum());
             view.put("states", counts);
             out.add(view);
@@ -553,6 +593,7 @@ final class ReadModel {
                 }
             }
             if (e.isTask()) {
+                sameType(e, order, byId).ifPresent(m -> issues.add(DocumentIssue.warning(h, m)));
                 var fm = stored.document().frontmatter();
                 TaskStatus.offRule(fm).ifPresent(m -> issues.add(DocumentIssue.warning(h, m)));
                 if (TaskStatus.of(fm).isQualityCheck() && !QualityCheck.has(e.index().type(), fm)) {
@@ -574,6 +615,24 @@ final class ReadModel {
             }
         }
         return LintReport.of(checked, issues);
+    }
+
+    /**
+     * That an earlier Task of the Group has the same {@code group-…} type, of which a Group has one (Interaction Modes
+     * in the Tools item 3); cancelled Tasks and those that detail another Group do not count.
+     */
+    private static Optional<String> sameType(Entry task, PlannedOrder order, Map<String, Entry> byId) {
+        var type = TaskType.of(task).filter(TaskType.OF_A_GROUP::contains);
+        if (type.isEmpty()) {
+            return Optional.empty();
+        }
+        var same = order.tasks().stream().filter(t -> t.isTask() && t.group().equals(task.group())
+                && TaskType.of(t).equals(type) && t.state() != TaskState.CANCELLED
+                && !TaskType.detailsAnotherGroup(t, byId)).toList();
+        return same.contains(task) && !same.get(0).id().equals(task.id())
+                ? Optional.of(TaskType.FIELD + " " + type.get().text() + " is " + same.get(0).handle()
+                        + "'s already; the Group '" + task.group() + "' has one such Task.")
+                : Optional.empty();
     }
 
     /** The entries of the Task's {@code ## Dialogue} section, as {@code show} and the Prompt data carry them. */
@@ -610,7 +669,8 @@ final class ReadModel {
         var rendered = context.testRender(stored.document().frontmatter(), stored.document().body(), order);
         var task = new LinkedHashMap<String, Object>();
         var fm = stored.document().frontmatter();
-        for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command")) {
+        for (var key : List.of("id", "handle", "type", "title", "status", "group", "role", "command",
+                TaskType.FIELD)) {
             if (fm.get(key) != null) {
                 task.put(key, fm.get(key));
             }
@@ -625,6 +685,7 @@ final class ReadModel {
         task.put("attempts", t.counter("attempts"));
         task.put("revision", t.revision());
         task.put("stage", stage);
+        task.put(Interaction.FIELD, interaction(t, context.byIdOrHandle(context.entries()), order).toMap());
         task.put(Dialogue.FIELD, dialogue(stored.document().body()));
         if (t.hasPreflight()) {
             task.put(Preflight.FIELD, Preflight.resolved(fm));
@@ -643,7 +704,8 @@ final class ReadModel {
                 .orElse(Map.of("key", t.group(), "title", t.group())));
         data.put("vars", rendered.vars());
         data.put("inputs", context.inputData(rendered.maps("inputs")));
-        String description = group.map(g -> context.tasks().read(g.id()).document().body().strip()).orElse("");
+        String description = group.map(g -> History.description(context.tasks().read(g.id())
+                .document().body()).strip()).orElse("");
         var withDescription = new LinkedHashMap<>(Entry.map(data.get("group")));
         withDescription.put("description", groupDescription(t.group(), description, data));
         data.put("group", withDescription);

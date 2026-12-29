@@ -19,6 +19,7 @@ import com.gft.tsbo.agenttools.task.domain.Consult;
 import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
+import com.gft.tsbo.agenttools.task.domain.InteractionMode;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
@@ -26,6 +27,7 @@ import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.QualityCheck;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
+import com.gft.tsbo.agenttools.task.domain.TaskType;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.Rendered;
 import java.util.ArrayList;
@@ -49,9 +51,9 @@ final class Planning {
     /** The fields {@code update} may change; everything else is kept by transitions. */
     private static final List<String> UPDATABLE = List.of("title", "description", "display", "labels", "vars",
             "depends-on", "awaits", "inputs", "outputs", "group", "role", "template", "review", "preflight",
-            "quality-check", "consult");
+            "quality-check", "consult", TaskType.FIELD);
     private static final List<String> OPEN_ONLY = List.of("depends-on", "awaits", "inputs", "outputs", "group",
-            "role", "template", "review", "preflight", "quality-check", "consult");
+            "role", "template", "review", "preflight", "quality-check", "consult", TaskType.FIELD);
     /** The fields an edit keeps apart from the frontmatter: the body's description and the refs. */
     private static final List<String> NOT_IN_FRONTMATTER = List.of("description", "depends-on", "awaits");
     static final String ENABLED = "enabled";
@@ -381,6 +383,8 @@ final class Planning {
                     setQualityCheck(fm, value);
                 } else if (key.equals(Consult.FIELD)) {
                     setConsult(fm, value);
+                } else if (key.equals(TaskType.FIELD) && value == null) {
+                    fm.remove(key);
                 } else if (!NOT_IN_FRONTMATTER.contains(key)) {
                     fm.put(key, value);
                 }
@@ -519,6 +523,56 @@ final class Planning {
                 + (reason == null ? "" : ": " + reason), fm -> TaskListContext.put(e, fm, TaskStatus.cancel())));
     }
 
+    /**
+     * Sets or clears the Interaction Mode of a Task or a Group (Interaction Modes in the Tools items 1 and 5). The
+     * choice is the human's, so an Agent quotes the human's keyword. What is finished refuses it: a done or cancelled
+     * Task, and a Group whose Tasks, Sets and Loops all are. A call that changes nothing writes nothing.
+     *
+     * @param mode   {@code null} to clear it
+     * @param reason why, or {@code null}; an Agent has to give one
+     */
+    Map<String, Object> workmode(String ref, long revision, InteractionMode mode, String reason, boolean asAgent) {
+        var order = context.order();
+        var e = order.group(ref).orElseGet(() -> context.entry(ref));
+        if (!e.isTask() && !e.isGroup()) {
+            throw ToolException.usage(e.handle() + " is a " + e.index().type()
+                    + "; only a Task or a Group has an Interaction Mode.");
+        }
+        if (asAgent && (reason == null || reason.isBlank())) {
+            throw new ToolException(Problem.rejected("The Interaction Mode is the human's choice; an Agent sets it only "
+                    + "on their keyword and quotes it with --reason."));
+        }
+        Revisions.require(e.handle(), e.revision(), revision);
+        if (e.isTask() && e.state().isFinal()) {
+            throw new ToolException(Problem.rejected(e.handle() + " is " + e.status()
+                    + "; its Interaction Mode changes only before that, or after a redo."));
+        }
+        if (e.isGroup()) {
+            var members = order.tasks().stream().filter(t -> t.group().equals(e.group())).toList();
+            if (!members.isEmpty() && members.stream().allMatch(t -> finished(t, order))) {
+                throw new ToolException(Problem.rejected("Everything in Group " + e.handle() + " is done or cancelled; "
+                        + "its Interaction Mode changes only once a new Task is added."));
+            }
+        }
+        if (Objects.equals(e.fm().get(InteractionMode.FIELD), mode == null ? null : mode.text())) {
+            return read.detail(e.id());
+        }
+        String line = (mode == null ? "cleared" : mode.text())
+                + (reason == null || reason.isBlank() ? "" : ": " + reason.strip());
+        return change(e, revision, Operations.WORKMODE, List.of(), line, fm -> {
+            if (mode == null) {
+                fm.remove(InteractionMode.FIELD);
+            } else {
+                fm.put(InteractionMode.FIELD, mode.text());
+            }
+        }, null, false);
+    }
+
+    /** Whether nothing is left to work on: done or cancelled, an expanded Loop once its instances are. */
+    private static boolean finished(Entry e, PlannedOrder order) {
+        return e.state() == TaskState.CANCELLED || (e.isLoop() ? order.isDone(e) : e.state() == TaskState.DONE);
+    }
+
     Map<String, Object> createGroup(Map<String, Object> body) {
         String key = String.valueOf(body.get("key"));
         String description = body.get("description") instanceof String s ? s : "";
@@ -568,7 +622,7 @@ final class Planning {
             }
             var stored = context.tasks().update(g.id(), revision, doc -> new Document(
                     groupFields(doc.frontmatter(), body, unset),
-                    body.get("description") instanceof String s ? s : doc.body()));
+                    body.get("description") instanceof String s ? History.withDescription(doc.body(), s) : doc.body()));
             var view = read.detail(stored.entry().id().toString());
             view.put("re-rendered", raised);
             return view;
@@ -736,6 +790,11 @@ final class Planning {
             var declared = schema == null ? null : schema.properties().get(field);
             if (declared == null) {
                 throw ToolException.usage("Default '" + field + "' is not a Task field.");
+            }
+            if (field.equals(TaskType.FIELD) || field.equals(InteractionMode.FIELD)) {
+                throw new ToolException(Problem.rejected("'" + field + "' is no default of a Group: "
+                        + (field.equals(TaskType.FIELD) ? "it marks a single Task."
+                        : "set the Group's own mode with workmode.")));
             }
             if (field.equals(Preflight.FIELD) && !(value instanceof Map<?, ?>)) {
                 throw new ToolException(Problem.rejected("No Group omits the Preflight for its Tasks; a default "
