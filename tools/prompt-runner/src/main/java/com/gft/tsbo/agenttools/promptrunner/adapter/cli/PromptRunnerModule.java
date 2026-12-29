@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.promptrunner.adapter.cli;
 
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
+import com.gft.tsbo.agenttools.common.adapter.system.ShellFinder;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
@@ -107,8 +108,8 @@ public final class PromptRunnerModule implements ToolModule {
         var environment = environment(workspace, context);
         var held = task.isPresent()
                 ? new RunTask(new AtTaskTasks(context), new AtTemplatePrompts(context, RunSubject.Kind.TASK), records,
-                        executor, adapter, command -> new ExecAdapter(shell, command), config, interruption,
-                        workspace.root(), environment).run(task.get())
+                        executor, adapter, command -> new ExecAdapter(shell, ShellFinder.system(), command), config,
+                        interruption, workspace.root(), environment).run(task.get())
                 : new RunTicket(new AtRoadmapTickets(context), new AtTemplatePrompts(context, RunSubject.Kind.TICKET),
                         records, executor, launcher, adapter, config, interruption, workspace.root(), environment)
                         .run(ticket.get(), interactive);

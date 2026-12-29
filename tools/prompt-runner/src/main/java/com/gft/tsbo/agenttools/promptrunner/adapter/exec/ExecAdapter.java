@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.promptrunner.adapter.exec;
 
+import com.gft.tsbo.agenttools.common.adapter.system.ShellFinder;
 import com.gft.tsbo.agenttools.promptrunner.domain.Capability;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunEnding;
@@ -23,11 +24,13 @@ public final class ExecAdapter implements AiCliAdapter {
     public static final String NAME = "exec";
 
     private final String shell;
+    private final Optional<String> program;
     private final String command;
 
     /** @param shell {@code bash}, {@code sh}, {@code cmd}, {@code powershell}, …, as {@code task.shell} */
-    public ExecAdapter(String shell, String command) {
+    public ExecAdapter(String shell, ShellFinder finder, String command) {
         this.shell = shell;
+        this.program = finder.find(shell);
         this.command = command;
     }
 
@@ -36,9 +39,16 @@ public final class ExecAdapter implements AiCliAdapter {
         return NAME;
     }
 
+    @Override
+    public Optional<String> cannotStart() {
+        return program.isPresent() ? Optional.empty()
+                : Optional.of("Cannot start '" + shell + "': " + ShellFinder.NO_BASH);
+    }
+
     /** The same argument vectors as {@code at-task}'s own shell gives the commands of Sets and Loops. */
     @Override
     public List<String> command(RunRequest request) {
+        String shell = program.orElse(this.shell);
         String name = Path.of(shell).getFileName().toString().toLowerCase(Locale.ROOT).replace(".exe", "");
         return switch (name) {
             case "cmd" -> List.of(shell, "/d", "/s", "/c", command);

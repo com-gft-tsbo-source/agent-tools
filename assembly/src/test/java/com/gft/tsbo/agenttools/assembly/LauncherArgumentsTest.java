@@ -2,8 +2,8 @@ package com.gft.tsbo.agenttools.assembly;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.gft.tsbo.agenttools.common.testing.Bash;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -34,7 +34,7 @@ class LauncherArgumentsTest {
 
     @BeforeEach
     void setUp() throws IOException, URISyntaxException {
-        assumeTrue(ScratchDist.bash(), "bash is needed for the sh launcher");
+        Bash.required();
         dist = dir.resolve("dist");
         ScratchDist.create(dist, "at-task");
         workspace = Files.createDirectories(dir.resolve("ws"));
@@ -69,7 +69,7 @@ class LauncherArgumentsTest {
     }
 
     private Run atTask(String... args) throws IOException, InterruptedException {
-        var command = new ArrayList<>(List.of("bash", ScratchDist.slashes(dist.resolve("bin/at-task"))));
+        var command = new ArrayList<>(ScratchDist.launcher(dist, "at-task"));
         command.addAll(List.of(args));
         var builder = new ProcessBuilder(command).directory(workspace.toFile());
         builder.environment().put("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");

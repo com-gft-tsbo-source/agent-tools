@@ -97,4 +97,6 @@ The section `facts` of the configuration ([Scans and build units](../roadmap/tic
 
 Facts are generated data that a Scan can make again. Whether a Workspace commits `facts/` is its own choice, since the Tools never use git; this repository ignores it.
 
+The commands of Sets, Loops and Command Tasks run in the shell `task.shell` (default `bash`). On Windows a bare `bash` is never WSL's, but the first other `bash.exe` on the `PATH`, else the one of the Git installation whose `git.exe` is there; a `task.shell` with a path is taken as it is ([Which bash the Tools run on Windows](../roadmap/ticket/TICKET-0182-which-bash-the-tools-run-on-windows.md)).
+
 Every Tool: one or more executables, shared `common` module, Clean Architecture (core → ports → adapters), OpenAPI contract from which the CLI is derived ([OpenAPI to CLI mapping](../roadmap/ticket/TICKET-0004-openapi-to-cli-mapping.md)), shared behaviour per [CLI conventions](../roadmap/ticket/TICKET-0005-cli-conventions.md).

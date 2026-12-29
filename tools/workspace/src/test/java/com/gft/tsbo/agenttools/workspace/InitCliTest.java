@@ -196,7 +196,7 @@ class InitCliTest {
             assertTrue(handles(result).contains("T-0001"));
             assertTrue(Files.exists(inner.resolve("docs/brief/BRIEF-0001-transformation-brief.md")));
             var outside = ws.content();
-            outside.removeIf(p -> p.startsWith("workspaces/inner/"));
+            outside.removeIf(p -> p.replace('\\', '/').startsWith("workspaces/inner/"));
             assertEquals(outer, outside, "nothing is written to the outer Workspace");
             assertEquals(inner.toString(), ScratchWorkspace.ok(cli.run("at-workspace", "status")).get("workspace"));
         }

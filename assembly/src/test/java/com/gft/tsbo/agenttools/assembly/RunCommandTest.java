@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import com.gft.tsbo.agenttools.common.testing.Bash;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.promptrunner.adapter.cli.PromptRunnerModule;
@@ -52,6 +53,7 @@ class RunCommandTest {
 
     @BeforeEach
     void setUp() throws IOException {
+        Bash.required();
         ws = Files.createDirectories(dir.resolve("ws"));
         Files.createDirectories(ws.resolve(".agent-tools"));
         configure("");

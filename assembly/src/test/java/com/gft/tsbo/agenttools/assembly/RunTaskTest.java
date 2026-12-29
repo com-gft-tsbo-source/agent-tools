@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Document;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import com.gft.tsbo.agenttools.common.testing.Bash;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
@@ -316,8 +317,9 @@ class RunTaskTest {
     void aSignalToTheRunnerAbortsTheRunAndReleasesTheTask() throws Exception {
         create();
         script(Map.of("delay-ms", 60_000), FINISH);
-        var builder = new ProcessBuilder("bash", dist.resolve("bin/at-prompt-runner").toString(), "run", "--task",
-                "T-0001").directory(ws.toFile()).redirectErrorStream(true).redirectOutput(dir.resolve("out").toFile());
+        var builder = new ProcessBuilder(Bash.required(), dist.resolve("bin/at-prompt-runner").toString(), "run",
+                "--task", "T-0001").directory(ws.toFile()).redirectErrorStream(true)
+                .redirectOutput(dir.resolve("out").toFile());
         builder.environment().put("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
         var launcher = builder.start();
         // The launcher, the JVM of the runner, the JVM of the Agent.

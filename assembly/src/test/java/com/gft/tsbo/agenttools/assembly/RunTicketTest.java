@@ -321,8 +321,8 @@ class RunTicketTest {
             var in = Files.writeString(dir.resolve("in"), "typed by the human\n");
             var out = dir.resolve("out");
             boolean windows = System.getProperty("os.name").startsWith("Windows");
-            var argv = new ArrayList<>(List.of(windows ? new String[] {"bash", ScratchDist.slashes(dist.resolve(
-                    "bin/at-prompt-runner"))} : new String[] {dist.resolve("bin/at-prompt-runner").toString()}));
+            var argv = new ArrayList<>(windows ? ScratchDist.launcher(dist, "at-prompt-runner")
+                    : List.of(dist.resolve("bin/at-prompt-runner").toString()));
             argv.addAll(List.of("run", "--ticket", "TICKET-0001", "--interactive"));
             argv.addAll(List.of(more));
             var builder = new ProcessBuilder(argv).directory(ws.toFile()).redirectInput(in.toFile())

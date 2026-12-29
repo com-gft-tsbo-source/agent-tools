@@ -2,9 +2,9 @@ package com.gft.tsbo.agenttools.task;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.testing.Bash;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import java.io.IOException;
@@ -68,20 +68,9 @@ class SetsAndLoopsCliTest {
         return groups.stream().flatMap(g -> ((List<?>) ((Map<?, ?>) g).get("tasks")).stream()).toList();
     }
 
-    private static boolean bash() {
-        try {
-            return new ProcessBuilder("bash", "-c", "true").start().waitFor() == 0;
-        } catch (IOException e) {
-            return false;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
-    }
-
     @Test
     void aPositionalSetFromFindAndABatchedFilteredLoopWithANestedLoopOverADynamicSet() throws IOException {
-        assumeTrue(bash(), "bash is needed for command generators");
+        Bash.required();
         Files.createDirectories(ws.resolve("src"));
         for (var name : List.of("a.py", "b.py", "c.py", "notes.txt")) {
             Files.writeString(ws.resolve("src").resolve(name), name);
