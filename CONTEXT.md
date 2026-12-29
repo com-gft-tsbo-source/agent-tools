@@ -180,11 +180,11 @@ A planned exchange with the human over one or more rounds, recorded as one entry
 _Avoid_: Blocker, Q&A, chat
 
 **Consult Level**:
-How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`. Set per Stage in a Task's `consult` field, on the Task, its Group's `defaults` or its Loop, with `when` listing the conditions for `tentative`; `tentative` for the Preflight and `forbidden` for Execute by default. `refine` cannot change it: how much a Task may hand back is the human's decision. Under `required` the Stage ends only after a Dialogue since the Task last entered it; the consult limit (`task.consult-limit`, 3 by default) counts the `consult`s per entry into the Stage.
+How freely an Agent may start a Dialogue in one Stage (Preflight or Execute): `forbidden`, `tentative` (only when a condition applies), `allowed` or `required`. Set per Stage in a Task's `consult` field, on the Task, its Group's `defaults` or its Loop, with `when` listing the conditions for `tentative`; `tentative` for the Preflight and `forbidden` for Execute by default. `refine` cannot change it: how much a Task may hand back is the human's decision. In a Run whose Interaction Mode is without the human no level counts: the Run cannot `consult` and needs no Dialogue. Under `required` the Stage ends only after a Dialogue since the Task last entered it; the consult limit (`task.consult-limit`, 3 by default) counts the `consult`s per entry into the Stage.
 _Avoid_: HITL mode, autonomy level
 
 **Interaction Mode**:
-How much the work on Tasks and Groups involves the human: `co-work` (they answer the Preflight's questions, approve and review), `supported` (only the detailing, the review and the closing of a Group are done with them) or `automatic` (not at all). A default of the Workspace, changed by the human for a Group or a Task; a Task's own mode comes before its Group's, the Group's before the default, and it is kept when the Task or Group is done. Blockers, and decisions of the Roadmap beyond the current Group, reach the human in every mode.
+How much the work on Tasks and Groups involves the human: `co-work` (they answer the Preflight's questions, approve and review), `supported` (only the detailing, the review and the closing of a Group are done with them) or `automatic` (not at all). A default of the Workspace, changed by the human for a Group or a Task; a Task's own mode comes before its Group's, the Group's before the default, and it is kept when the Task or Group is done. A Run keeps the mode it was started in; approval and review follow the mode that applies when they are given. Without the human an Agent approves what its Preflight changed, as a formality, and an Agent's review counts in place of the human's. Blockers, and decisions of the Roadmap beyond the current Group, reach the human in every mode.
 _Avoid_: autonomy level, automation mode; not Parallel Mode, which says whether Agents run at the same time
 
 **Special Task**:
@@ -291,7 +291,7 @@ The sequence in which Tasks are processed: Group order first, then dependencies,
 _Avoid_: priority, queue order
 
 **Agent Command**:
-A Tool operation dedicated to answering exactly one question an Agent asks (e.g. "what is my next Task?"); the only kind of operation Prompt Templates may have the Agent run. A Prompt Template may name a human command only as a hand-off the human runs in the session, written `! at-task approve <task> --revision n`.
+A Tool operation dedicated to answering exactly one question an Agent asks (e.g. "what is my next Task?"); the only kind of operation Prompt Templates may have the Agent run. A Prompt Template may name a command that only the human may run at that point just as a hand-off they run in the session, written `! at-task approve <task> --revision n`.
 _Avoid_: agent API, shortcut, alias
 
 **Ready Task**:

@@ -16,6 +16,8 @@ import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.task.domain.Consult;
 import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Interaction;
+import com.gft.tsbo.agenttools.task.domain.InteractionMode;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
@@ -326,10 +328,13 @@ final class Transitions {
         boolean record = t.state() == TaskState.OPEN && !t.fm().containsKey("enriched") && !enriched.isEmpty()
                 && !TaskHistory.finishedOnce(context.tasks().read(t.id()).document().body());
         String history = qualityCheck ? TaskHistory.QUALITY_CHECK_STARTED : "started";
+        String mode = context.interaction(t, context.byIdOrHandle(entries), order).mode().text();
         return change(t, revision, Operations.START, history, fm -> {
             if (record) {
                 fm.put("enriched", enriched);
             }
+            // finish follows the mode of the Run; a change of the mode reaches the next one only.
+            fm.put(InteractionMode.RUN_FIELD, mode);
             // The claim writes in-progress; edited settles it into the Stage the Task's status is the entry of.
             TaskListContext.LEASE.claim(fm, run, now, Duration.ofMinutes(
                     leaseMinutes != null ? leaseMinutes : context.settings().leaseMinutes()));
@@ -407,9 +412,12 @@ final class Transitions {
     /**
      * Under the Consult Level {@code required} a Stage ends only after a Dialogue since the Task last entered it: a
      * {@code consult} or a {@code dialogue}, not a {@code log} (Drafts and Consult Levels item 7, Stages and Dialogues
-     * in the one value item 5).
+     * in the one value item 5). A Run without the human needs none (Consult Levels without the human).
      */
     private void requireDialogue(Entry t) {
+        if (!Interaction.humanInRun(t)) {
+            return;
+        }
         var doc = context.tasks().read(t.id()).document();
         String stage = t.taskStatus().stage();
         if (Consult.REQUIRED.equals(Consult.level(doc.frontmatter(), stage))
@@ -424,7 +432,8 @@ final class Transitions {
      * {@code consult} (Drafts and Consult Levels item 8): ends a Preflight or Execute Run in {@code awaiting-human}
      * with the Stage kept, counting no attempt, and opens a new entry of the Task's {@code ## Dialogue} section with
      * the questions and the progress. Refused under {@code forbidden}, under {@code tentative} without a condition, for
-     * a {@code when:<n>} without that sentence, and at the consult limit per entry into the Stage.
+     * a {@code when:<n>} without that sentence, and at the consult limit per entry into the Stage; under every level
+     * in a Run without the human (Consult Levels without the human).
      */
     Map<String, Object> consult(String ref, String run, String questions, String progress, String condition) {
         var t = context.task(ref);
@@ -436,6 +445,11 @@ final class Transitions {
         if (t.taskStatus().isQualityCheck()) {
             throw new ToolException(Problem.rejected(t.handle() + " is in its Quality check, which has no Dialogue; "
                     + "only a Preflight or Execute Run consults."));
+        }
+        if (!Interaction.humanInRun(t)) {
+            throw new ToolException(Problem.rejected(t.handle() + "'s Run is without the human (run-mode "
+                    + t.string(InteractionMode.RUN_FIELD).orElseThrow() + "): decide and record it with log, or raise "
+                    + "a Blocker with blocker add for what you may not decide."));
         }
         var doc = context.tasks().read(t.id()).document();
         String stage = t.taskStatus().stage();
@@ -888,8 +902,9 @@ final class Transitions {
         checkPin(t, report);
         String verdict = String.valueOf(report.verdict());
         boolean byHuman = String.valueOf(report.author()).startsWith("human:");
-        String review = context.render(context.tasks().read(t.id()).document().frontmatter(), "", context.order())
-                .review();
+        // Without the human an Agent's verdict counts, whatever review stores (Interaction Modes in the Tools item 7).
+        String review = context.withHuman(t) ? context.render(context.tasks().read(t.id()).document().frontmatter(),
+                "", context.order()).review() : "agent";
         String reportId = report.id();
         if ("approved".equals(verdict)) {
             if (reopenTo != null) {
@@ -972,16 +987,18 @@ final class Transitions {
     }
 
     /**
-     * The human's {@code approve}: confirms a Task awaiting approval after its Preflight, or releases a draft without
+     * {@code approve}: confirms a Task awaiting approval after its Preflight, or releases a draft without
      * a Preflight; either goes to {@code open} for Execute (Drafts and Consult Levels item 2, The
      * Preflight in P3 item 3). A draft with a Preflight passes it first (Enforcing Preflight and ticket waits in
-     * at-task item 3); an Agent is refused.
+     * at-task item 3). An Agent only confirms a Task awaiting approval, and only without the human by the mode that
+     * applies now, as a formality (Interaction Modes in the Tools item 6).
      */
     Map<String, Object> approve(String ref, long revision, boolean asAgent) {
-        if (asAgent) {
-            throw new ToolException(Problem.rejected("Only a human approves a Task."));
-        }
         var t = context.task(ref);
+        if (asAgent && (t.state() != TaskState.AWAITING_APPROVAL || context.withHuman(t))) {
+            throw new ToolException(Problem.rejected("Only a human approves " + t.handle() + "; an Agent approves only "
+                    + "a Task awaiting-approval whose Interaction Mode is without the human."));
+        }
         Revisions.require(t.handle(), t.revision(), revision);
         if (t.state() != TaskState.AWAITING_APPROVAL && t.state() != TaskState.DRAFT) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + "; approve releases a draft "

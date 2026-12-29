@@ -88,6 +88,8 @@ paths:
         interaction, on every Task, is the Interaction Mode that applies: mode as set, source (task, group or
         config), and human, whether the human takes part in this Task's work. --filter takes its parts as
         interaction.mode, interaction.source and interaction.human; the column mode/source shows the first two.
+        run-mode, on a running Task, is the mode its Run was started in; interaction then is the one for the next
+        step.
       parameters:
         - name: all
           in: query
@@ -120,7 +122,7 @@ paths:
       description: |
         A Task with a prompt carries consult, its Consult Levels in effect: both Stages with level and when, the
         built-in values where it sets none, and the when sentences rendered. A Loop shows its consult as set.
-        interaction is the Interaction Mode that applies, as in list.
+        interaction is the Interaction Mode that applies, and run-mode that of the Run in progress, as in list.
         A Task shows its refs as stored, with the Preflight Pins on them, and its preflight-validation.
         A Task not done that an unresolved ticket concerns shows waits, one reason per ticket, and waits-on, the same
         as {ticket, status, via, source}: via awaits, input or blocker, source the input glob or the Blocker's id.
@@ -207,7 +209,8 @@ paths:
         without). A done or cancelled Task, and a Group with nothing but done and cancelled entries, refuse it
         (exit 5) until a redo or a new Task; a Set or Loop has no mode (exit 2). The mode is kept when the Task
         or Group is done. It is no precondition, so it causes no new Preflight; a call that changes nothing
-        writes nothing.
+        writes nothing. It moves no Task and leaves the Run in progress as it was started; approve and review
+        submit follow the mode that applies when they are called.
       parameters:
         - name: entry
           in: path
@@ -270,6 +273,7 @@ paths:
         checks no Pin: start begins its Quality-check Run, the History message 'started the Quality check'.
         One a human asked for on an in-review or done Task (quality-check) is handed out the same way; start
         keeps the status it came from in check-return.
+        The Interaction Mode that applies is recorded as run-mode until the Run ends; finish and consult follow it.
         A Task that still has the legacy preflight-pin is refused (exit 5), naming at-migrate preflight-pins.
         A Task that is not ready is refused (exit 5)
         with reasons, among them each unresolved ticket that concerns it: one it awaits, one an input glob
@@ -398,7 +402,8 @@ paths:
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
-        changed it under approve human, otherwise to open for Execute; attempts is reset. Either way it
+        changed it under approve human, in every Interaction Mode, otherwise to open for Execute; attempts is
+        reset. Either way it
         writes the Preflight Pin in the same write: preflight-validation {revision, policy: v2, run} (the
         revision it writes, run where the Run has one) and a Pin pins.preflight {revision} with the target's
         revision on refs: on each awaits ref, on an input ref per Document an id input names and per Document or
@@ -419,7 +424,7 @@ paths:
         Under the Consult Level required for its Stage, the Preflight or Execute is refused (exit 5) without a
         Dialogue since the Task last entered the Stage: a consult or a dialogue, not a log. A return from
         awaiting-human enters no Stage, nor does a released Run; rework, reopening, a stale Pin and the end of
-        the Preflight do.
+        the Preflight do. A Run whose run-mode is without the human needs no Dialogue.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: summary
@@ -443,7 +448,8 @@ paths:
         refuses it, tentative needs --condition, allowed records one if given, required needs none (the History
         says required). At most task.consult-limit (default 3) consults per entry into the Stage; a return from
         awaiting-human is no new entry. Refused (exit 5) outside a Preflight or Execute Run, by its level, for a
-        when:<n> without that sentence and at the limit; another Run than the one running is exit 4.
+        when:<n> without that sentence and at the limit; another Run than the one running is exit 4. A Run whose
+        run-mode is without the human is refused it (exit 5) under every level: log the decision, or raise a Blocker.
         While awaiting-human, only dialogue, log and blocker add (which leaves it there) apply to the Task, and
         resume, cancel and redo take it out.
       parameters:
@@ -602,6 +608,10 @@ paths:
         instead, whatever the Report carries; the Report stays as it is. It is refused (exit 5) when the Report's
         verdict is approved, for either value. While a Quality check a human asked for is pending
         (in-review · quality-check) it is refused (exit 5).
+        The Task's review says whose approval makes it done: agent, human, or agent+human, the Agent's first and
+        then the human's. While the Interaction Mode that applies is without the human (interaction.human false),
+        human and agent+human count as agent; the stored value stays. An Agent's approval given before the mode
+        changed does not count again: submit an approving Report anew.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: revision
@@ -625,11 +635,15 @@ paths:
     post:
       operationId: approve
       tags: [at-task]
+      x-agent: true
       summary: Release a draft, or confirm a Task awaiting approval; it becomes open, for Execute.
       description: |
-        A human command (exit 5 for an Agent). It confirms a Task whose Preflight changed it (awaiting-approval),
-        or releases a draft without a Preflight once a human has detailed it. A draft with a Preflight passes
-        its Preflight Run instead; it and any other status are rejected (exit 5).
+        It confirms a Task whose Preflight changed it (awaiting-approval), or releases a draft without a Preflight
+        once a human has detailed it. A draft with a Preflight passes its Preflight Run instead; it and any other
+        status are rejected (exit 5).
+        The human runs it. An Agent may only confirm a Task awaiting-approval, and only while the Interaction Mode
+        that applies is without the human (interaction.human false), as a formality without a Review Report; it is
+        refused in any other case (exit 5).
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -691,7 +705,7 @@ paths:
       description: |
         Only while the Task is in-progress with stage preflight (exit 5 otherwise). awaits replaces the
         tickets the Task waits on; each must exist (exit 5). A refine that changes
-        nothing writes nothing. A Task it changed under approve human waits for the human's approve after
+        nothing writes nothing. A Task it changed under approve human waits for approve after
         finish; otherwise finish moves it to open for Execute. --input and --remove-input change one input
         each, after the inputs of the body. consult is refused (exit 5): the Consult Levels are the human's.
       parameters:

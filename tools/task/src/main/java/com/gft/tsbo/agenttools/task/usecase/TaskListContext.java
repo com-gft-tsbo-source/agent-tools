@@ -16,6 +16,8 @@ import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.Interaction;
+import com.gft.tsbo.agenttools.task.domain.InteractionMode;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
@@ -99,6 +101,19 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
 
     String now() {
         return Timestamps.format(clock.instant());
+    }
+
+    /** The Interaction Mode that applies to a Task or Group; {@code null} for a Set or Loop, which has none. */
+    Interaction interaction(Entry e, Map<String, Entry> byId, PlannedOrder order) {
+        var config = settings.interactionMode();
+        return e.isGroup() ? Interaction.ofGroup(e, config)
+                : e.isTask() ? Interaction.ofTask(e, order, byId, config) : null;
+    }
+
+    /** Whether the human takes part in the next step of a Task, by the mode that applies now. */
+    boolean withHuman(Entry task) {
+        var entries = entries();
+        return interaction(task, byIdOrHandle(entries), new PlannedOrder(entries)).human();
     }
 
     RenderTask renderer() {
@@ -289,6 +304,9 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
             edit.accept(fm);
             if (e.isTask()) {
                 TaskStatus.settle(doc.frontmatter(), fm);
+                if (!TaskState.IN_PROGRESS.text().equals(fm.get("status"))) {
+                    fm.remove(InteractionMode.RUN_FIELD); // the Run ended, in whatever way
+                }
             }
             String body = bodyEdit.apply(doc.body());
             if (description != null) {
