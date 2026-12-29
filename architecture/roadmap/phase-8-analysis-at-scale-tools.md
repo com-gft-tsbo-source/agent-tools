@@ -12,3 +12,5 @@ Formerly the Tool part of P7 (Analysis at scale), brought forward by [Tools firs
 - **Task model**: Loops that repeat until a condition holds (reflexion iteration); sub-component scoping of Groups and Documents; token-based batching.
 
 **To add detail**: resolve the Map's "Analysis at scale" fog through new tickets, using [Legacy Transformation Method](../../research/legacy-transformation-method.md) as input, for the Tool side. New terms go into `CONTEXT.md` when settled.
+
+**Next**: [P8b](phase-8b-impact-tools.md), the Impact Tools, whose relationship graph can learn from the relation traversal of `at-facts`.
