@@ -63,6 +63,19 @@ class PreflightPromptCliTest {
         return ok(template, "at-template", all.toArray(String[]::new)).stdout().stripTrailing();
     }
 
+    @Test
+    void thePromptReadsTheInteractionModeAndNoHistoryOfTheGroup() throws IOException {
+        Files.createDirectories(ws.resolve("prompts"));
+        Files.writeString(ws.resolve("prompts/mode.md"), "{{ .task.interaction.mode }} {{ .task.interaction.source }} "
+                + "{{ .task.interaction.human }} {{ index .task \"task-type\" }}|{{ .group.description }}");
+        at("group", "create", "--key", "g", "--title", "G", "--description", "The rules.");
+        at("create", "--title", "Close", "--group", "g", "--template", "mode", "--task-type", "group-close",
+                "--no-preflight");
+        at("workmode", "g", "supported", "--revision", "1");
+
+        assertEquals("supported group true group-close|The rules.", prompt("--task", "T-0001"));
+    }
+
     @Nested
     class TheBuiltInTemplate {
 

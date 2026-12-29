@@ -15,6 +15,7 @@ import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts.Vars;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
+import com.gft.tsbo.agenttools.task.domain.InteractionMode;
 import com.gft.tsbo.agenttools.task.port.Documents;
 import com.gft.tsbo.agenttools.task.port.Shell;
 import com.gft.tsbo.agenttools.task.port.Tickets;
@@ -39,9 +40,13 @@ public final class TaskList {
      *
      * @param leaseMinutes how long a started Task stays claimed: the Run time limit plus a margin
      */
-    /** @param consultLimit the {@code consult}s allowed per entry into a Stage ({@code task.consult-limit}) */
+    /**
+     * @param consultLimit    the {@code consult}s allowed per entry into a Stage ({@code task.consult-limit})
+     * @param interactionMode the Workspace's default, {@code task.interaction-mode}
+     */
     public record Settings(String author, long attemptsLimit, long reworkLimit, long consultLimit,
-                           long leaseMinutes, String shell, Map<String, Object> configVars) {
+                           long leaseMinutes, String shell, InteractionMode interactionMode,
+                           Map<String, Object> configVars) {
     }
 
     private final ReadModel read;
@@ -137,6 +142,16 @@ public final class TaskList {
 
     public Map<String, Object> updateGroup(String ref, long revision, Map<String, Object> body) {
         return planning.updateGroup(ref, revision, body);
+    }
+
+    /**
+     * @param mode    the Interaction Mode to set, {@code null} to clear it
+     * @param reason  the human's keyword, which an Agent has to give, or {@code null}
+     * @param asAgent whether an Agent calls
+     */
+    public Map<String, Object> workmode(String ref, long revision, InteractionMode mode, String reason,
+            boolean asAgent) {
+        return planning.workmode(ref, revision, mode, reason, asAgent);
     }
 
     public Map<String, Object> reorder(String ref, String before, String after) {

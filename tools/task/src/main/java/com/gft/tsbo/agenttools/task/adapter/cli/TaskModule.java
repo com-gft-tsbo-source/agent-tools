@@ -25,7 +25,9 @@ import com.gft.tsbo.agenttools.task.adapter.doc.AtDocDocuments;
 import com.gft.tsbo.agenttools.task.adapter.roadmap.AtRoadmapTickets;
 import com.gft.tsbo.agenttools.task.adapter.system.ProcessShell;
 import com.gft.tsbo.agenttools.task.domain.Entry;
+import com.gft.tsbo.agenttools.task.domain.InteractionMode;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
+import com.gft.tsbo.agenttools.task.domain.TaskType;
 import com.gft.tsbo.agenttools.task.usecase.PinMigration;
 import com.gft.tsbo.agenttools.task.usecase.TaskList;
 import java.security.SecureRandom;
@@ -70,7 +72,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
     @Override
     public Map<String, Object> configDefaults() {
         return Map.of("task", Map.of("attempts-limit", 2L, "rework-limit", 2L, "consult-limit", 3L,
-                "lease-minutes", 120L, "shell", "bash"));
+                "lease-minutes", 120L, "shell", "bash", InteractionMode.FIELD, InteractionMode.CO_WORK.text()));
     }
 
     @Override
@@ -80,7 +82,7 @@ public final class TaskModule implements ToolModule, TaskPrompts {
                 Boolean.FALSE.equals(r.parameter("preflight").orElse(null)), c.actsAsAgent())));
         h.put("list", (r, c) -> taskList(c).list(r.strings("filter"), r.flag("all"), r.page()));
         h.put("show", (r, c) -> taskList(c).show(task(r)));
-        h.put("update", (r, c) -> Result.ok(taskList(c).update(task(r), r.revision(), r.bodyObject(),
+        h.put("update", (r, c) -> Result.ok(taskList(c).update(task(r), r.revision(), withTaskType(r),
                 r.strings("input"), r.strings("remove-input"), r.string("preflight").isPresent(), c.actsAsAgent())));
         h.put("refine", ok((list, r) -> list.refine(task(r), r.revision(), r.bodyObject(), r.strings("input"),
                 r.strings("remove-input"))));
@@ -89,6 +91,8 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         h.put("quality-check", (r, c) -> Result.ok(taskList(c).qualityCheck(task(r), r.revision(),
                 r.string("reason").orElse(null), c.actsAsAgent())));
         h.put("cancel", ok((list, r) -> list.cancel(task(r), r.revision(), r.string("reason").orElse(null))));
+        h.put("workmode", (r, c) -> Result.ok(taskList(c).workmode(r.string("entry").orElseThrow(), r.revision(),
+                mode(r), r.string("reason").orElse(null), c.actsAsAgent())));
         h.put("reorder", ok((list, r) -> list.reorder(task(r), r.string("before").orElse(null),
                 r.string("after").orElse(null))));
         h.put("start", ok((list, r) -> list.start(task(r), r.revision(), r.string("run").orElse(null),
@@ -198,7 +202,30 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         return new TaskList.Settings(context.author(), number(config, "attempts-limit", 2),
                 number(config, "rework-limit", 2), number(config, "consult-limit", 3),
                 number(config, "lease-minutes", 120),
-                config.getString("task", "shell").orElse("bash"), vars);
+                config.getString("task", "shell").orElse("bash"), interactionMode(config), vars);
+    }
+
+    /** {@code task.interaction-mode}, {@code co-work} when absent. */
+    private static InteractionMode interactionMode(Config config) {
+        return config.get("task", InteractionMode.FIELD).map(v -> InteractionMode.of(v).orElseThrow(() ->
+                ToolException.usage("Configuration task." + InteractionMode.FIELD + " must be one of "
+                        + InteractionMode.texts() + ", not '" + v + "'."))).orElse(InteractionMode.CO_WORK);
+    }
+
+    /** The body of {@code update} with {@code --task-type} over its field, which {@code null} removes. */
+    private static Map<String, Object> withTaskType(OperationRequest request) {
+        var body = new LinkedHashMap<>(request.bodyObject());
+        request.string(TaskType.FIELD).ifPresent(type -> body.put(TaskType.FIELD, type));
+        return body;
+    }
+
+    /** The one mode {@code workmode} is given, {@code null} for {@code --clear}. */
+    private static InteractionMode mode(OperationRequest request) {
+        var modes = request.strings("mode");
+        if (modes.size() != (request.flag("clear") ? 0 : 1)) {
+            throw ToolException.usage("Give exactly one mode of " + InteractionMode.texts() + ", or --clear.");
+        }
+        return modes.isEmpty() ? null : InteractionMode.of(modes.get(0)).orElseThrow();
     }
 
     /** A {@code task.<key>} number; environment variables arrive as text. */

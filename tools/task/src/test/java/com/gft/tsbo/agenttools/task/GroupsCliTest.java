@@ -294,7 +294,9 @@ class GroupsCliTest {
             assertTrue(help.contains("--filter <filter> ..."), help);
             assertTrue(help.contains("Virtual Fields: path (text), mtime (timestamp, = updated), ctime (timestamp,"
                     + " = created), ftime (timestamp, file), description (text), state (draft|waiting|ready|blocked|"
-                    + "open|in-progress|awaiting-approval|awaiting-human|in-review|done|cancelled)."), help);
+                    + "open|in-progress|awaiting-approval|awaiting-human|in-review|done|cancelled), interaction (object; task),"
+                    + " interaction.mode (co-work|supported|automatic; task), interaction.source (task|group|config;"
+                    + " task), interaction.human (boolean; task)."), help);
             assertTrue(help.contains("task: status (draft|open|in-progress|awaiting-approval|awaiting-human|in-review|"
                     + "done|cancelled), stage (preflight|execute|quality-check)"), help);
             assertTrue(help.contains("set: status (open|in-progress|in-review|done|cancelled)"), help);

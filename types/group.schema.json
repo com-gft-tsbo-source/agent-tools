@@ -7,6 +7,11 @@
     "status": {"type": "string", "enum": ["enabled", "disabled"], "description": "enabled, or disabled by group disable: its Tasks keep their states but are not started."},
     "reason": {"type": "string", "description": "The reason given to group disable; removed by group enable."},
     "key": {"type": "string", "description": "What Tasks put in 'group:'; 'default' for the Default Group G-0000."},
+    "interaction-mode": {
+      "type": "string",
+      "enum": ["co-work", "supported", "automatic"],
+      "description": "The Group's Interaction Mode for its Tasks, set by workmode and kept when they are done; absent, task.interaction-mode of the config applies."
+    },
     "vars": {"type": "object", "description": "Group layer of vars.*, rendered top to bottom against Brief and Workspace config."},
     "defaults": {"type": "object", "description": "Task fields filled in when create does not set them; the Task's own value wins."},
     "order": {"type": "number", "description": "Position in Group order set by reorder; absent means Handle order."}

@@ -76,6 +76,16 @@
     },
     "template": {"type": "string", "description": "Rendered. Prompt Template name looked up along the Template Search Path, or path:<file>."},
     "review": {"type": "string", "description": "Rendered; afterwards must be none | agent | human | agent+human."},
+    "task-type": {
+      "type": "string",
+      "enum": ["group-detail", "group-review", "group-close", "roadmap"],
+      "description": "A special Task: the one that details, reviews or closes its Group, or one that is itself a session on the Map; absent on an ordinary Task. Never rendered, no default of a Group."
+    },
+    "interaction-mode": {
+      "type": "string",
+      "enum": ["co-work", "supported", "automatic"],
+      "description": "The Task's own Interaction Mode, set by workmode and kept when the Task is done; absent, its Group's or the config's applies. No precondition of the Preflight."
+    },
     "rework": {"type": "integer", "default": 0, "description": "Changes-requested Reviews so far; above the limit (default 2) a Blocker is raised."},
     "agent-approval": {"type": "string", "description": "With review agent+human: the Agent's approving Review Report; the human approves after it."},
     "attempts": {"type": "integer", "default": 0, "description": "Failed Runs so far; above the limit (default 2) a Blocker is raised."},

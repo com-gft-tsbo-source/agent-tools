@@ -140,7 +140,7 @@ final class Transitions {
                 claimedOutputs.addAll(outputs);
                 var view = read.summary(t, byId, order);
                 ready.add(view);
-                fields.add(read.fields(t, () -> view.get("state")));
+                fields.add(read.fields(t, byId, order, () -> view.get("state")));
             }
         }
         if (!ready.isEmpty()) {

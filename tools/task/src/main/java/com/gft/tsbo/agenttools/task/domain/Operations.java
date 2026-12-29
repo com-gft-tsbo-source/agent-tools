@@ -26,6 +26,8 @@ public final class Operations {
     public static final Operation APPROVE = Operation.lifecycle("approve");
     public static final Operation PREFLIGHT = Operation.lifecycle("preflight");
     public static final Operation QUALITY_CHECK = Operation.lifecycle("quality-check");
+    /** The Interaction Mode of a Task or Group set or cleared; no precondition (Interaction Modes in the Tools item 1). */
+    public static final Operation WORKMODE = Operation.lifecycle("workmode");
     public static final Operation REFINE = Operation.content("refine");
     /** A Run that asks the human, into {@code awaiting-human}. */
     public static final Operation CONSULT = Operation.lifecycle("consult");

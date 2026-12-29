@@ -143,6 +143,7 @@ class InitCliTest {
         void theDetailTaskWaitsForTheApprovedBrief() {
             ws.init("--kind", "migration");
             assertEquals("waiting", ws.atTask("show", "T-0001").get("state"));
+            assertEquals("group-detail", ws.atTask("show", "T-0001").get("task-type"));
 
             ws.approveBrief();
 
