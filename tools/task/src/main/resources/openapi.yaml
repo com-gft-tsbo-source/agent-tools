@@ -123,6 +123,8 @@ paths:
         A Task with a prompt carries consult, its Consult Levels in effect: both Stages with level and when, the
         built-in values where it sets none, and the when sentences rendered. A Loop shows its consult as set.
         interaction is the Interaction Mode that applies, and run-mode that of the Run in progress, as in list.
+        A Task with decisions recorded by log shows them as decisions, oldest first: decided-by, session, text and
+        instant.
         A Task shows its refs as stored, with the Preflight Pins on them, and its preflight-validation.
         A Task not done that an unresolved ticket concerns shows waits, one reason per ticket, and waits-on, the same
         as {ticket, status, via, source}: via awaits, input or blocker, source the input glob or the Blocker's id.
@@ -374,14 +376,26 @@ paths:
       operationId: log
       tags: [at-task]
       x-agent: true
-      summary: Append a progress entry to the History; no state change, no revision bump.
+      summary: Append a progress entry or a decision to the History; no state change, no revision bump.
+      description: |
+        With --decided-by and --session, given together, the entry is a decision: one call per decision. The Tool
+        writes the prefix before the message, e.g. "decision [user, grilling]: "; show lists the decisions,
+        progress counts them. A plain entry whose message starts with such a prefix is refused (exit 2).
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: message
           in: query
           required: true
-          description: The progress entry.
+          description: The progress entry, or the decision; a decision is not blank.
           schema: {type: string}
+        - name: decided-by
+          in: query
+          description: 'Who made the decision: user when the human chose something other than the proposal, else agent.'
+          schema: {type: string, enum: [user, agent]}
+        - name: session
+          in: query
+          description: 'The kind of session it was made in: grilling with the human, detailing without them (only with --decided-by agent).'
+          schema: {type: string, enum: [grilling, detailing]}
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
@@ -939,7 +953,7 @@ paths:
     get:
       operationId: progress
       tags: [at-task]
-      summary: Counts per state, Group and label; open Blockers; Tasks in Review; latest log entries.
+      summary: Counts per state, Group and label; open Blockers; Tasks in Review; decisions per user and agent; latest log entries.
       responses:
         '200':
           description: The progress report.

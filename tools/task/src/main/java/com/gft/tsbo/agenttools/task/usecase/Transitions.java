@@ -14,6 +14,7 @@ import com.gft.tsbo.agenttools.common.domain.filter.FieldData;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.usecase.Lease;
 import com.gft.tsbo.agenttools.task.domain.Consult;
+import com.gft.tsbo.agenttools.task.domain.Decision;
 import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Interaction;
@@ -341,14 +342,42 @@ final class Transitions {
         });
     }
 
-    Map<String, Object> log(String ref, String message) {
+    /**
+     * Appends an entry, or with {@code decidedBy} and {@code session} a decision (Interaction Modes in the Tools
+     * item 8). A plain entry that would read as a decision is refused, since its line could not be told from one.
+     */
+    Map<String, Object> log(String ref, String message, String decidedBy, String session) {
+        String entry = decidedBy == null && session == null ? plain(message) : decision(message, decidedBy, session);
         var t = context.task(ref);
         var stored = context.tasks().amend(t.id(), doc -> {
             String run = doc.frontmatter().get("run") instanceof String r ? r : null;
             return new Document(doc.frontmatter(), History.append(doc.body(), context.now(), null,
-                    context.settings().author(), run, Operations.LOG, message));
+                    context.settings().author(), run, Operations.LOG, entry));
         });
         return read.detail(stored.entry().id().toString());
+    }
+
+    private static String plain(String message) {
+        if (Decision.isDecision(message)) {
+            throw ToolException.usage("--message starts like a recorded decision; record one with --decided-by and "
+                    + "--session and leave the prefix out.");
+        }
+        return message;
+    }
+
+    private static String decision(String message, String decidedBy, String session) {
+        if (decidedBy == null || session == null) {
+            throw ToolException.usage("--decided-by and --session go together; "
+                    + (session == null ? "--session" : "--decided-by") + " is missing.");
+        }
+        if (!Decision.fits(decidedBy, session)) {
+            throw ToolException.usage("--decided-by user does not fit --session detailing, the session without the "
+                    + "human.");
+        }
+        if (message.isBlank()) {
+            throw ToolException.usage("--message is blank; it holds the decision.");
+        }
+        return Decision.message(decidedBy, session, message.strip());
     }
 
     Map<String, Object> finish(String ref, String summary) {
