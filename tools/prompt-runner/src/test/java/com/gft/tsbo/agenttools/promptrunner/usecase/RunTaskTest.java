@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
+import com.gft.tsbo.agenttools.common.adapter.system.ShellFinder;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
@@ -159,7 +160,8 @@ class RunTaskTest {
                 throw renderFails;
             }
             return new Prompt("Do it", "prompts/work-on-task.md");
-        }, records, executor, new ClaudeAdapter(claude, json), c -> new ExecAdapter("sh", c), new RunnerConfig("claude",
+        }, records, executor, new ClaudeAdapter(claude, json),
+                c -> new ExecAdapter("sh", ShellFinder.system(), c), new RunnerConfig("claude",
                 Map.of("claude", claude), Duration.ofMinutes(30)), Interruption.none(), ws, Map.of("PATH", "/tools/bin")).run("T-0001");
     }
 

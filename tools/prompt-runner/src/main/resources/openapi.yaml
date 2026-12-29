@@ -48,6 +48,10 @@ paths:
         is aborted. A command that ended the Run itself, e.g. with blocker add, is judged as an Agent is. The Run
         record has the adapter exec, the command, its exit-code and an empty body.
 
+        On Windows a task.shell of just bash is never WSL's: it is the first other bash.exe on the PATH, else the one of
+        the Git installation whose git.exe is there; without one the shell cannot be started. A task.shell with a
+        path is taken as it is.
+
         The variable run-timeout in the vars of the Task or its Group overrides prompt-runner.timeout. The timeout
         ends the AI CLI or the command and all it started.
 

@@ -2,6 +2,7 @@ package com.gft.tsbo.agenttools.promptrunner.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Stored;
+import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunRequest;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunResult;
@@ -11,6 +12,7 @@ import com.gft.tsbo.agenttools.promptrunner.port.ProcessLauncher;
 import com.gft.tsbo.agenttools.promptrunner.port.Terminal;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -51,8 +53,11 @@ public final class ExecuteRun {
     public Executed run(Handle run, RunSubject subject, AiCliAdapter adapter, RunRequest request,
             Optional<String> template, Optional<String> command, Function<RunResult, Verdict> judge) {
         var started = clock.instant();
-        var process = launcher.run(adapter.command(request), request.workingDirectory(), request.environment(),
-                request.prompt(), request.timeout());
+        var process = adapter.cannotStart()
+                .map(reason -> new ProcessResult(ProcessResult.NOT_STARTED, "", reason, Duration.ZERO,
+                        ProcessResult.End.NOT_STARTED))
+                .orElseGet(() -> launcher.run(adapter.command(request), request.workingDirectory(),
+                        request.environment(), request.prompt(), request.timeout()));
         return record(run, subject, adapter, request, template, command, judge, started, adapter.parse(process));
     }
 

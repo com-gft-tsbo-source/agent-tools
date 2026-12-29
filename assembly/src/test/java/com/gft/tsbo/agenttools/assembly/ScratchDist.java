@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.assembly;
 
+import com.gft.tsbo.agenttools.common.testing.Bash;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -57,12 +58,9 @@ final class ScratchDist {
         return path.toAbsolutePath().toString().replace('\\', '/');
     }
 
-    static boolean bash() {
-        try {
-            return new ProcessBuilder("bash", "-c", "true").start().waitFor() == 0;
-        } catch (IOException | InterruptedException e) {
-            return false;
-        }
+    /** How a command line for the {@code sh} launcher of {@code executable} starts; without bash the test is skipped */
+    static List<String> launcher(Path dist, String executable) {
+        return List.of(Bash.required(), slashes(dist.resolve("bin").resolve(executable)));
     }
 
     /** The jars and class directories on the class path, found through the class loader (Surefire may hide them behind a manifest jar). */

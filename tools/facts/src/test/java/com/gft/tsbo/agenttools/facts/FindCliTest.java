@@ -2,10 +2,10 @@ package com.gft.tsbo.agenttools.facts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.gft.tsbo.agenttools.common.adapter.cli.Launcher;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
+import com.gft.tsbo.agenttools.common.testing.Bash;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import java.io.IOException;
@@ -162,7 +162,7 @@ class FindCliTest {
     /** The Set's script is a real second process, as an installed launcher starts it. */
     @Test
     void aSetGeneratedFromFindFeedsALoop() throws IOException {
-        assumeTrue(bash(), "bash is needed for command generators");
+        Bash.required();
         var find = "unset AGENT_TOOLS_WORKSPACE AGENT_TOOLS_ARGS_FILE; '" + Path.of(System.getProperty("java.home"),
                 "bin", "java") + "' -Dstdout.encoding=UTF-8 -cp '" + System.getProperty("java.class.path") + "' "
                 + Launcher.class.getName() + " at-source-inventory find --kind build-unit --format jsonl";
@@ -188,16 +188,5 @@ class FindCliTest {
         var run = cli.run("at-task", args);
         assertEquals(0, run.exit(), () -> run.stderr() + run.stdout());
         return run.jsonObject();
-    }
-
-    private static boolean bash() {
-        try {
-            return new ProcessBuilder("bash", "-c", "true").start().waitFor() == 0;
-        } catch (IOException e) {
-            return false;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
     }
 }
