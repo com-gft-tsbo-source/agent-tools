@@ -20,6 +20,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.Adapters;
+import com.gft.tsbo.agenttools.promptrunner.adapter.doc.AtDocPlans;
 import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.roadmap.AtRoadmapRoadmap;
 import com.gft.tsbo.agenttools.promptrunner.adapter.roadmap.AtRoadmapTickets;
@@ -78,7 +79,8 @@ public final class PromptRunnerModule implements ToolModule {
 
     private Result next(OperationRequest request, InvocationContext context) {
         context.requireWorkspace();
-        return switch (new NextUp(new AtTaskQueue(context), new AtRoadmapRoadmap(context)).next()) {
+        return switch (new NextUp(new AtTaskQueue(context), new AtRoadmapRoadmap(context),
+                new AtDocPlans(context, new CommonmarkMarkdownParser())).next()) {
             case NextUp.HandOut handOut -> Result.ok(handOut.item().toTree());
             case NextUp.Stop stop -> Result.stopped(stop.reason(), stop.data());
         };

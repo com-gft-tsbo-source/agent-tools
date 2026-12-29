@@ -3,6 +3,8 @@ package com.gft.tsbo.agenttools.promptrunner.usecase;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.promptrunner.domain.NextItem;
 import com.gft.tsbo.agenttools.promptrunner.domain.NextItem.Kind;
+import com.gft.tsbo.agenttools.promptrunner.domain.PlannedGroups;
+import com.gft.tsbo.agenttools.promptrunner.port.Plans;
 import com.gft.tsbo.agenttools.promptrunner.port.Roadmap;
 import com.gft.tsbo.agenttools.promptrunner.port.Roadmap.State;
 import com.gft.tsbo.agenttools.promptrunner.port.TaskQueue;
@@ -12,12 +14,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * The one next item over the Task List and the Roadmap (One next across Tasks and tickets; The order and the stops of
- * at-prompt-runner next): the tickets an open Blocker names, a Task an Agent approves or reviews, a Ready Task, the tickets that otherwise concern a Task,
- * the frontier once the Task List is empty, last the Maps. Within a step an agent-driven ticket goes out before
+ * at-prompt-runner next; Interaction Modes in the Tools): the tickets an open Blocker names, a Task an Agent approves
+ * or reviews, a Ready Task, the tickets that otherwise concern a Task, once the Task List is empty the next Group of
+ * the Transformation Plan, then the frontier, last the Maps. Within a step an agent-driven ticket goes out before
  * a human-driven one. Which Task is ready and which ticket takeable is the stores' own answer.
  */
 public final class NextUp {
@@ -37,10 +41,12 @@ public final class NextUp {
 
     private final TaskQueue tasks;
     private final Roadmap roadmap;
+    private final Plans plans;
 
-    public NextUp(TaskQueue tasks, Roadmap roadmap) {
+    public NextUp(TaskQueue tasks, Roadmap roadmap, Plans plans) {
         this.tasks = tasks;
         this.roadmap = roadmap;
+        this.plans = plans;
     }
 
     public Outcome next() {
@@ -48,7 +54,7 @@ public final class NextUp {
             case TaskQueue.Ready ready -> new HandOut(task(ready));
             case TaskQueue.Running running -> new Stop(StopReason.BUSY, Map.of("running", running.handles()));
             case TaskQueue.Waiting waiting -> waiting(waiting);
-            case TaskQueue.Empty empty -> frontier();
+            case TaskQueue.Empty empty -> nextGroup().orElseGet(this::frontier);
         };
     }
 
@@ -130,7 +136,39 @@ public final class NextUp {
         reasons.computeIfAbsent(ticket, t -> new LinkedHashSet<>()).add(reason);
     }
 
-    /** The Task List is empty: the rest of the frontier, then the Maps. */
+    /**
+     * The Task List is empty: the first Group of the approved Plan it does not have, or the stop at a Plan that cannot
+     * be read (A Transformation Plan next cannot read); empty without a Plan or with every Group created.
+     */
+    private Optional<Outcome> nextGroup() {
+        var approved = plans.approved();
+        if (approved.isEmpty()) {
+            return Optional.empty();
+        }
+        if (approved.size() > 1) {
+            return Optional.of(unreadable(approved, "several Transformation Plans are approved: "
+                    + String.join(", ", approved.stream().map(Plans.Plan::handle).toList())
+                    + "; approve one Plan that supersedes them all"));
+        }
+        var plan = approved.getFirst();
+        var planned = PlannedGroups.of(plan.body());
+        if (!planned.faults().isEmpty()) {
+            return Optional.of(unreadable(approved, "its next Group cannot be read: "
+                    + String.join("; ", planned.faults()) + "; supersede the Plan"));
+        }
+        var created = tasks.groups();
+        return planned.groups().stream().filter(g -> !created.contains(g.key())).findFirst()
+                .map(g -> new HandOut(new NextItem(Kind.GROUP, g.key(), g.title(), NextItem.AGENT,
+                        "the first Group of " + plan.handle() + " not yet in the Task List",
+                        Map.of("plan", plan.handle()))));
+    }
+
+    private static Stop unreadable(List<Plans.Plan> plans, String reason) {
+        return new Stop(StopReason.WAITING_FOR_HUMAN, Map.of(WAITING_FOR_HUMAN, trees(plans.stream()
+                .map(p -> new NextItem(Kind.PLAN, p.handle(), p.title(), NextItem.HUMAN, reason)).toList())));
+    }
+
+    /** The rest of the frontier, then the Maps. */
     private Outcome frontier() {
         var frontier = roadmap.frontier(null);
         var items = frontier.tickets().stream().map(t -> ticket(t, "on the frontier of " + t.map())).toList();

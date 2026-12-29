@@ -52,7 +52,8 @@ paths:
       description: |
         tasks counts the entries of the Task List by status, leaving out a status without any. next is what
         at-prompt-runner next answers: the item it hands out, with action approve or review when an Agent is to approve
-        or review a Task, or stopped with the reason (waiting-for-human, busy or
+        or review a Task, or with kind group, its key as handle and its plan for the next Group of the Transformation Plan
+        to create, or stopped with the reason (waiting-for-human, busy or
         done) and its data, or problem when it fails. maps has each active Map with its number of open and of claimed
         tickets and of tickets on its frontier. briefs lists the Transformation Briefs in draft or review; the
         Tasks that have one as input wait until it is approved.

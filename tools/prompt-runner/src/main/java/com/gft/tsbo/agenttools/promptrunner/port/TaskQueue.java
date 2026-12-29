@@ -3,6 +3,7 @@ package com.gft.tsbo.agenttools.promptrunner.port;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** The Task List as {@code next} reads it: what it hands out, or why it hands out nothing. */
 public interface TaskQueue {
@@ -15,6 +16,9 @@ public interface TaskQueue {
 
     /** The titles of Tasks by Handle. */
     Map<String, String> titles(Collection<String> handles);
+
+    /** The keys of all Groups, disabled and finished ones included. */
+    Set<String> groups();
 
     sealed interface Answer {
     }

@@ -7,8 +7,10 @@ import java.util.Map;
 /**
  * One item {@code next} shows: what is to be done next, or what waits for the human.
  *
+ * @param handle a Group's key, as it has no Handle before it is created
  * @param driver {@code agent} or {@code human}
- * @param more   what only some items have: a Task's {@code stage}, a Blocker's id and ticket, a Dialogue
+ * @param more   what only some items have: a Task's {@code stage}, a Blocker's id and ticket, a Dialogue,
+ *               a Group's {@code plan}
  */
 public record NextItem(Kind kind, String handle, String title, String driver, String reason,
                        Map<String, String> more) {
@@ -16,7 +18,7 @@ public record NextItem(Kind kind, String handle, String title, String driver, St
     public static final String AGENT = "agent";
     public static final String HUMAN = "human";
 
-    public enum Kind { TASK, TICKET, MAP }
+    public enum Kind { TASK, TICKET, GROUP, PLAN, MAP }
 
     public NextItem(Kind kind, String handle, String title, String driver, String reason) {
         this(kind, handle, title, driver, reason, Map.of());

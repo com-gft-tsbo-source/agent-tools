@@ -91,21 +91,30 @@ paths:
     get:
       operationId: next
       tags: [at-prompt-runner]
-      summary: The one next item over the Task List and the Roadmap, a Task, a ticket or a Map; only shown.
+      summary: The one next item over the Task List and the Roadmap, a Task, a ticket, a Group to create or a Map; only shown.
       description: |
         The first of these that there is:
         1. a ticket an open Blocker names;
         2. the Task at-task next hands out, unless a Task is running (exit 14): one whose approval or review an
            Agent may do, with action approve or review, else a Ready Task, without action;
         3. a ticket a Task not done awaits or an input glob of it matches;
-        4. with the Task List empty, a ticket on the frontier of an active Map;
-        5. each active Map: graduate fog into tickets, derive the next phase, or reach it.
+        4. with the Task List empty, the next Group of the approved Transformation Plan: the first one whose key no
+           Group has, a disabled Group counting as created; without an approved Plan there is none;
+        5. a ticket on the frontier of an active Map;
+        6. each active Map: graduate fog into tickets, derive the next phase, or reach it.
 
         A ticket's own blockers come before it, and within a step the first ticket an Agent drives goes out, also behind
         one a human drives. Only when a step has no other left does it stop with exit 10, listing all that waits
         for the human there. An open Blocker stops so too, also when its ticket is decided, until it is resolved.
 
-        The item is neither started nor claimed: at-task start, at-roadmap claim or run take it. The housekeeping of
+        A Transformation Plan lists its Groups in Planned Order as headings '### <key>: <title>' under its one section
+        '## Groups', the key without spaces and used once; other headings and the text are not read. An approved Plan of
+        another form, or a second approved Plan, stops with exit 10 and an item of kind plan for each, until a Plan
+        that supersedes them is approved.
+
+        The item is neither started nor claimed: at-task start, at-roadmap claim or run take it. A Group is created
+        with its key and title by at-task group create, and in the same go the Task that details it (at-task create
+        with task-type group-detail), which next then hands out. The housekeeping of
         at-task next and at-roadmap frontier takes place: expired Leases are released, Set generators, Loops and
         Update Tasks run, a Task that does not render gets a Blocker, and one whose preconditions changed since its
         Preflight goes back to draft.
@@ -159,7 +168,7 @@ components:
         exit: {type: integer}
   responses:
     Next:
-      description: '{kind, handle, title, driver, reason, stage, action}: kind task or ticket (map only in a stop), driver agent, reason why it is next, stage only for a Ready Task, action (approve or review) only for a Task whose approval or review an Agent does.'
+      description: '{kind, handle, title, driver, reason, stage, action, plan}: kind task, ticket or group (map and plan only in a stop), handle a Group''s key, driver agent, reason why it is next, stage only for a Ready Task, action (approve or review) only for a Task whose approval or review an Agent does, plan (the Transformation Plan''s Handle) only for a Group.'
       content:
         application/json:
           schema: {type: object}
