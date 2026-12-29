@@ -7,9 +7,11 @@ import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Whether an open Task is ready: not callable, unblocked, its dependencies done, its inputs satisfied and no ticket
@@ -88,6 +90,48 @@ final class TaskReadiness {
             }
         }
         return reasons;
+    }
+
+    /**
+     * What an entry not yet started waits for outside {@code scope}, by Handle with the reason: its dependencies, the
+     * Loops and Sets it reads and the running Tasks its outputs overlap with. A callable Task waits for nothing.
+     */
+    Map<String, String> outside(Entry e, Map<String, Entry> byId, PlannedOrder order, Predicate<Entry> scope) {
+        var outside = new LinkedHashMap<String, String>();
+        if (e.callable() || e.state() != TaskState.OPEN && e.state() != TaskState.DRAFT) {
+            return outside;
+        }
+        var awaited = new ArrayList<Entry>();
+        dependencies(order).open(e, byId).forEach(dep -> dep.target().ifPresent(awaited::add));
+        var inputs = List.<Map<String, Object>>of();
+        try {
+            inputs = context.render(e.fm(), "", order).maps("inputs");
+        } catch (RenderException ex) {
+            // One that does not render has its Blocker.
+        }
+        inputs.forEach(i -> undone(i.get("from"), byId, order).ifPresent(awaited::add));
+        if (e.isLoop()) {
+            undone(Entry.map(e.fm().get("for-each")).get("set"), byId, order)
+                    .filter(set -> !"dynamic".equals(set.fm().get("mode"))).ifPresent(awaited::add);
+        }
+        if (e.isSet()) {
+            undone(Entry.map(e.fm().get("generator")).get("outputs-of"), byId, order).ifPresent(awaited::add);
+        }
+        awaited.stream().filter(scope.negate()).forEach(a -> outside.putIfAbsent(a.handle().toString(),
+                "waits for " + a.handle() + " of Group " + a.group() + ", which is " + order.derivedStatus(a)));
+        var outputs = outputs(e, order);
+        for (var running : order.tasks()) {
+            if (!scope.test(running) && running.isTask() && running.state() == TaskState.IN_PROGRESS
+                    && Overlap.overlaps(outputs, outputs(running, order))) {
+                outside.putIfAbsent(running.handle().toString(), "its outputs overlap with those of the running "
+                        + running.handle() + " of Group " + running.group());
+            }
+        }
+        return outside;
+    }
+
+    private static Optional<Entry> undone(Object ref, Map<String, Entry> byId, PlannedOrder order) {
+        return Optional.ofNullable(ref).map(byId::get).filter(e -> !order.isDone(e));
     }
 
     /** The {@code depends-on} edges among Tasks, Sets and Loops; one counts as closed once done in the order. */

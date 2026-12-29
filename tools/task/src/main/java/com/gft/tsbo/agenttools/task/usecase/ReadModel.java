@@ -234,15 +234,13 @@ final class ReadModel {
 
     /** The detail of one Task or Group, with its fields for {@code --format fields:} and {@code print:}. */
     Result shown(String id) {
-        return shown(id, List.of());
+        return shown(id, Map.of());
     }
 
-    /** {@link #shown(String)} with what made its Preflight Pin stale, if anything. */
-    Result shown(String id, List<String> stale) {
+    /** {@link #shown(String)} with what {@code next} tells beside it: {@code stale} or {@code action}. */
+    Result shown(String id, Map<String, Object> more) {
         var view = detail(id);
-        if (!stale.isEmpty()) {
-            view.put("stale", stale);
-        }
+        view.putAll(more);
         return Result.ok(view, objectOf(id));
     }
 

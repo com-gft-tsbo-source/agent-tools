@@ -160,8 +160,8 @@ public final class TaskList {
 
     // --- Agent Commands and transitions
 
-    public Result next(boolean claim, String run) {
-        return transitions.next(claim, run);
+    public Result next(boolean claim, String run, String group) {
+        return transitions.next(claim, run, group);
     }
 
     public Result ready() {

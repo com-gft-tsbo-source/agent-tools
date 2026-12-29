@@ -121,6 +121,19 @@ class StatusCliTest {
     }
 
     @Test
+    void aReviewAnAgentDoesIsShownWithItsAction() throws IOException {
+        bare();
+        ws.atTask("create", "--title", "Built", "--role", "coder", "--no-preflight", "--review", "human");
+        ws.atTask("start", "T-0001", "--revision", "1");
+        ws.atTask("finish", "T-0001");
+        assertEquals("waiting-for-human", next(ws.status()).get("stopped"));
+        ws.atTask("workmode", "T-0001", "automatic", "--revision", "3");
+
+        assertEquals("T-0001", next(ws.status()).get("handle"));
+        assertEquals("review", next(ws.status()).get("action"));
+    }
+
+    @Test
     void aFailingNextIsShownWithTheRest() throws IOException {
         bare();
         ws.atTask("create", "--title", "Old", "--role", "coder");

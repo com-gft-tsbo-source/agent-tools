@@ -51,7 +51,8 @@ paths:
       summary: Where the Transformation stands; its Tasks, what comes next, its Maps, unapproved Briefs and changed sources.
       description: |
         tasks counts the entries of the Task List by status, leaving out a status without any. next is what
-        at-prompt-runner next answers: the item it hands out, or stopped with the reason (waiting-for-human, busy or
+        at-prompt-runner next answers: the item it hands out, with action approve or review when an Agent is to approve
+        or review a Task, or stopped with the reason (waiting-for-human, busy or
         done) and its data, or problem when it fails. maps has each active Map with its number of open and of claimed
         tickets and of tickets on its frontier. briefs lists the Transformation Briefs in draft or review; the
         Tasks that have one as input wait until it is approved.

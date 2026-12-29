@@ -20,11 +20,12 @@ public interface TaskQueue {
     }
 
     /**
-     * A Ready Task.
+     * A Ready Task, or one whose approval or review an Agent does.
      *
-     * @param stale what changed since its Preflight and sent it to a new one; empty otherwise
+     * @param action {@code approve} or {@code review}; {@code null} for a Ready Task
+     * @param stale  what changed since its Preflight and sent it to a new one; empty otherwise
      */
-    record Ready(String handle, String title, String stage, List<String> stale) implements Answer {
+    record Ready(String handle, String title, String stage, String action, List<String> stale) implements Answer {
     }
 
     /** Only the human can go on: open Blockers, or what is left once nothing is ready. */

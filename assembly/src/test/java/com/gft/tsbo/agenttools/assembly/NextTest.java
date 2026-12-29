@@ -121,6 +121,28 @@ class NextTest {
     }
 
     @Test
+    void anApprovalAndAReviewAnAgentDoesComeBeforeAReadyTaskWithTheirAction() {
+        task("Parse");
+        atTask("create", "--title", "Print", "--role", "coder");
+        atTask("start", "T-0002", "--revision", "1");
+        atTask("refine", "T-0002", "--revision", "2", "--description", "Refined.");
+        atTask("finish", "T-0002");
+        assertHandsOut("task", "T-0001", "the first Ready Task in Planned Order");
+        atTask("workmode", "T-0002", "automatic", "--revision", "4");
+
+        assertEquals(Map.of("kind", "task", "handle", "T-0002", "title", "Print", "driver", "agent", "action",
+                "approve", "reason", "its Preflight changed it, and an Agent approves it"), next(0).jsonObject());
+
+        var reviewed = task("Read", "--review", "agent");
+        atTask("start", reviewed, "--revision", "1");
+        atTask("finish", reviewed);
+        atTask("workmode", "T-0002", "co-work", "--revision", "5");
+        assertEquals(Map.of("kind", "task", "handle", reviewed, "title", "Read", "driver", "agent", "action",
+                "review", "reason", "waits for its review, which an Agent does"), next(0).jsonObject());
+        assertTrue(next(0, "--format", "md").stdout().contains("review"));
+    }
+
+    @Test
     void aRunningTaskIsBusy() {
         var task = task("Parse");
         atTask("start", task, "--revision", "1");

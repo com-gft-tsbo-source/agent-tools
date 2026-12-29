@@ -590,9 +590,10 @@ class TaskCliTest {
             assertEquals("T-0001", first.get("handle"));
             assertEquals("in-progress", first.get("status"));
             assertEquals("in-review", json("finish", "T-0001").get("status"));
-            var waiting = stop(10, "next").get("data");
-            assertEquals(Map.of("waiting-for-human", List.of(Map.of("task", "T-0001", "kind", "in-review",
-                    "reason", "waits for its review"))), waiting);
+            // Its stored review is an Agent's, so the review is handed out.
+            var review = json("next");
+            assertEquals("T-0001", review.get("handle"));
+            assertEquals("review", review.get("action"));
 
             review("REVIEW-0001", "N1", "T-0001", "changes-requested", "agent:reviewer");
             var reworked = json("review", "submit", "T-0001", "--report", "REVIEW-0001", "--revision", "1");

@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * The one next item over the Task List and the Roadmap (One next across Tasks and tickets; The order and the stops of
- * at-prompt-runner next): the tickets an open Blocker names, a Ready Task, the tickets that otherwise concern a Task,
+ * at-prompt-runner next): the tickets an open Blocker names, a Task an Agent approves or reviews, a Ready Task, the tickets that otherwise concern a Task,
  * the frontier once the Task List is empty, last the Maps. Within a step an agent-driven ticket goes out before
  * a human-driven one. Which Task is ready and which ticket takeable is the stores' own answer.
  */
@@ -53,6 +53,12 @@ public final class NextUp {
     }
 
     private static NextItem task(TaskQueue.Ready ready) {
+        if (ready.action() != null) {
+            String step = "approve".equals(ready.action()) ? "its Preflight changed it, and an Agent approves it"
+                    : "waits for its review, which an Agent does";
+            return new NextItem(Kind.TASK, ready.handle(), ready.title(), NextItem.AGENT, step,
+                    Map.of("action", ready.action()));
+        }
         String reason = "the first Ready Task in Planned Order" + (ready.stale().isEmpty() ? ""
                 : "; back to its Preflight, since its preconditions changed: " + String.join("; ", ready.stale()));
         return new NextItem(Kind.TASK, ready.handle(), ready.title(), NextItem.AGENT, reason,

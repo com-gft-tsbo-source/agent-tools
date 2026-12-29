@@ -124,11 +124,11 @@ class NextUpTest {
     @Test
     void aReadyTaskGoesOutBeforeAnyTicketAndSaysWhyItIsBackInItsPreflight() {
         open("D-1", "agent");
-        answer = new TaskQueue.Ready("T-1", "Title of T-1", "execute", List.of());
+        answer = new TaskQueue.Ready("T-1", "Title of T-1", "execute", null, List.of());
         assertHandsOut("T-1", "the first Ready Task in Planned Order");
         assertFalse(roadmapRead);
 
-        answer = new TaskQueue.Ready("T-1", "Title of T-1", "preflight", List.of("D-1 changed"));
+        answer = new TaskQueue.Ready("T-1", "Title of T-1", "preflight", null, List.of("D-1 changed"));
         assertHandsOut("T-1", "the first Ready Task in Planned Order; back to its Preflight, since its preconditions "
                 + "changed: D-1 changed");
     }
