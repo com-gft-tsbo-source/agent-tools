@@ -691,7 +691,11 @@ final class ReadModel {
         task.put("attempts", t.counter("attempts"));
         task.put("revision", t.revision());
         task.put("stage", stage);
-        task.put(Interaction.FIELD, context.interaction(t, context.byIdOrHandle(context.entries()), order).toMap());
+        var interaction = context.interaction(t, context.byIdOrHandle(context.entries()), order);
+        task.put(Interaction.FIELD, interaction.toMap());
+        // the Run in progress keeps its mode; the Prompt of any other Stage is for a Run yet to start
+        boolean running = t.state() == TaskState.IN_PROGRESS && stage.equals(t.taskStatus().stage());
+        task.put(Interaction.HUMAN, running ? Interaction.humanInRun(t) : interaction.human());
         task.put(Dialogue.FIELD, dialogue(stored.document().body()));
         task.put(Decision.FIELD, decisions(stored.document().body()));
         if (t.hasPreflight()) {

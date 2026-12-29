@@ -201,11 +201,19 @@ public final class TemplateModule implements ToolModule {
                 : templates.render(call.name(), call.fields(), input));
     }
 
-    /** The data as the Execute Prompt sees it, embedded in a Preflight's: {@code task.stage} is {@code execute}. */
+    /**
+     * The data as the Execute Prompt sees it, embedded in a Preflight's: {@code task.stage} is {@code execute}, and
+     * {@code task.human} follows the mode that applies, since its Run starts after the Preflight's (Interaction Modes
+     * in the Tools item 4).
+     */
     private static Input asExecute(Input input) {
         var data = new LinkedHashMap<String, Object>(embedded(input).data());
         var task = new LinkedHashMap<String, Object>(map(data.get("task")));
         task.put("stage", TaskPrompts.EXECUTE);
+        if (map(task.get("interaction")).get("human") instanceof Boolean human
+                && !input.overridden().contains("task.human")) {
+            task.put("human", human);
+        }
         data.put("task", task);
         return new Input(data, input.sources(), input.overridden());
     }

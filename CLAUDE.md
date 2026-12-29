@@ -44,7 +44,9 @@ Tend the Map (`/agent-tools-core:wayfinder MAP-0001`) and add a new ticket that 
 
 ## Adapted upstream skills
 
-`plugins/core/skills/` holds skills adapted from `mattpocock/skills` ([Adapted upstream skills](roadmap/ticket/TICKET-0062-adapted-upstream-skills.md)). Edit the adapted skill and record why in its `ADAPTATIONS.md`, then run `scripts/skills/refresh.sh` to regenerate its patch; never edit `upstream/` or `patches/` by hand. A new upstream release comes in with `scripts/skills/update.sh [<tag>]`. Activate the pre-commit hook that runs `scripts/skills/check.sh` once per clone: `git config core.hooksPath scripts/hooks`.
+`plugins/core/skills/` holds, besides `detailing`, skills adapted from `mattpocock/skills` ([Adapted upstream skills](roadmap/ticket/TICKET-0062-adapted-upstream-skills.md)). Edit the adapted skill and record why in its `ADAPTATIONS.md`, then run `scripts/skills/refresh.sh` to regenerate its patch; never edit `upstream/` or `patches/` by hand. A new upstream release comes in with `scripts/skills/update.sh [<tag>]`. Activate the pre-commit hook that runs `scripts/skills/check.sh` once per clone: `git config core.hooksPath scripts/hooks`.
+
+`detailing` is the framework's own skill, not an adapted one: it has no upstream original, so it is not in `upstream/matt-pocock-skills/upstream.yaml`, has no patch and no `ADAPTATIONS.md`, and is edited directly. It takes its method from `grilling`, so check it when `grilling` changes.
 
 ## Git workflow
 
