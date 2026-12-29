@@ -8,6 +8,8 @@ import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.facts.domain.Extractor;
 import com.gft.tsbo.agenttools.facts.domain.KindRegistry;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Loads the kind registry: the built-in Extractor and the declarations in {@code .agent-tools/extractors/}, all of
@@ -30,16 +32,19 @@ public final class LoadKinds {
         this.schema = schema;
     }
 
-    /** @throws ToolException usage (exit 2) naming the declaration that is wrong */
-    public KindRegistry load(Workspace workspace) {
+    /**
+     * @param workspace empty for the built-in kinds alone
+     * @throws ToolException usage (exit 2) naming the declaration that is wrong
+     */
+    public KindRegistry load(Optional<Workspace> workspace) {
         var extractors = new LinkedHashMap<String, Extractor>();
         extractors.put("the built-in Extractor", builtIn);
-        for (var file : files.list(workspace.marker().resolve("extractors"))) {
+        for (var file : workspace.map(w -> files.list(w.marker().resolve("extractors"))).orElse(List.of())) {
             var fileName = file.getFileName().toString();
             if (!fileName.endsWith(SUFFIX)) {
                 continue;
             }
-            var path = workspace.relativize(file);
+            var path = workspace.orElseThrow().relativize(file);
             try {
                 var extractor = Extractor.of(json.parse(files.read(file).orElseThrow()), schema);
                 if (!fileName.equals(extractor.name() + SUFFIX)) {

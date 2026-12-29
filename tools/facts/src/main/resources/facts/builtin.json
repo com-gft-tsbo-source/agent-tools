@@ -42,7 +42,8 @@
     {
       "name": "chunk",
       "type": "entity",
-      "description": "A line range of a file. Reserved; no Extractor produces it yet."
+      "description": "A line range of a file. Reserved; no Extractor produces it yet.",
+      "attrs": {"type": "object", "additionalProperties": false}
     },
     {
       "name": "contains",

@@ -18,7 +18,7 @@ class KindRegistryTest {
 
     @Test
     void factsThatKeepTheRulesPass() {
-        assertEquals(List.of(), kinds.check(List.of(entity("file:a", "file", HASH), entity("directory:d", "directory",
+        assertEquals(List.of(), check(List.of(entity("file:a", "file", HASH), entity("directory:d", "directory",
                 null)), List.of(relation("contains", "directory:d", "file:a"))));
     }
 
@@ -39,13 +39,17 @@ class KindRegistryTest {
         var at = "Relation 'contains' from 'file:a' to 'file:b': ";
         assertEquals(List.of(at + "'from' must be of kind directory, not file.",
                 at + "the Scan has no entity 'file:b'."),
-                kinds.check(List.of(file), List.of(relation("contains", "file:a", "file:b"))));
+                check(List.of(file), List.of(relation("contains", "file:a", "file:b"))));
         assertEquals(List.of("Relation 'file' from 'file:a' to 'file:a': 'file' is no declared relation kind."),
-                kinds.check(List.of(file), List.of(relation("file", "file:a", "file:a"))));
+                check(List.of(file), List.of(relation("file", "file:a", "file:a"))));
+    }
+
+    private List<String> check(List<Entity> entities, List<Relation> relations) {
+        return kinds.check(entities, relations).stream().map(KindRegistry.Violation::message).toList();
     }
 
     private void only(String violation, Entity... entities) {
-        assertEquals(List.of(violation), kinds.check(List.of(entities), List.of()));
+        assertEquals(List.of(violation), check(List.of(entities), List.of()));
     }
 
     private static Entity entity(String id, String kind, String hash) {

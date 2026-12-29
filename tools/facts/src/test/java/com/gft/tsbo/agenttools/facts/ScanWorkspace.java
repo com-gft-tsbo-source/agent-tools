@@ -8,6 +8,7 @@ import com.gft.tsbo.agenttools.facts.adapter.cli.FactsModule;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +39,29 @@ final class ScanWorkspace {
     CliHarness.Run run(String... args) {
         var all = new ArrayList<>(List.of("scan"));
         all.addAll(List.of(args));
-        return cli.run("at-source-inventory", all.toArray(String[]::new));
+        return at(all.toArray(String[]::new));
+    }
+
+    /** Any command, {@link #run} being {@code scan}. */
+    CliHarness.Run at(String... args) {
+        return cli.run("at-source-inventory", args);
+    }
+
+    CliHarness.Run at(Instant now, String... args) {
+        cli.at(now);
+        return at(args);
+    }
+
+    Map<String, Object> ok(String... args) {
+        var run = at(args);
+        assertEquals(0, run.exit(), () -> run.stderr() + run.stdout());
+        return run.jsonObject();
+    }
+
+    /** {@code ingest} of these lines from stdin. */
+    CliHarness.Run ingest(String extractor, String... lines) {
+        cli.stdin(String.join("\n", lines));
+        return at("ingest", "--extractor", extractor, "--file", "-");
     }
 
     Map<String, Object> scan(String... args) {

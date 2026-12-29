@@ -7,12 +7,14 @@ import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.facts.domain.Scan;
+import com.gft.tsbo.agenttools.facts.domain.ScanManifest;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -56,8 +58,8 @@ class JsonlScanStoreTest {
     }
 
     private static Scan scan(String id) {
-        return new Scan(id, "2026-12-28T00:00:00.000000000Z", List.of("legacy"), List.of(), List.of(), List.of(),
-                List.of());
+        return new Scan(new ScanManifest(id, "2026-12-28T00:00:00.000000000Z", null, List.of("legacy"), List.of(),
+                List.of(), Map.of()), List.of(), List.of());
     }
 
     /** Everything in facts/, the files of the Scans aside. */

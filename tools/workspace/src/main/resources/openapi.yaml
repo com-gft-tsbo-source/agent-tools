@@ -48,7 +48,7 @@ paths:
     get:
       operationId: status
       tags: [at-workspace]
-      summary: Where the Transformation stands; its Tasks, what comes next, its Maps and unapproved Briefs.
+      summary: Where the Transformation stands; its Tasks, what comes next, its Maps, unapproved Briefs and changed sources.
       description: |
         tasks counts the entries of the Task List by status, leaving out a status without any. next is what
         at-prompt-runner next answers: the item it hands out, or stopped with the reason (waiting-for-human, busy or
@@ -56,7 +56,11 @@ paths:
         tickets and of tickets on its frontier. briefs lists the Transformation Briefs in draft or review; the
         Tasks that have one as input wait until it is approved.
 
-        Exit 0 also when next stops or fails. The housekeeping of at-prompt-runner next takes place: expired Leases
+        facts tells how the sources drifted from the current Scan of at-source-inventory: drift, and the numbers of
+        files changed, added and removed since; at-source-inventory status names them. It is null before the first
+        Scan, or has a problem when the call fails. Every file scanned is read for it, which takes time on large sources.
+
+        Exit 0 also when next stops, or next or facts fails. The housekeeping of at-prompt-runner next takes place: expired Leases
         are released, Set generators, Loops and Update Tasks run, a Task that does not render gets a Blocker, and one
         whose preconditions changed since its Preflight goes back to draft.
       responses:
@@ -80,7 +84,7 @@ components:
         application/json:
           schema: {type: object}
     Status:
-      description: '{workspace, kind, tasks: {total, <status>: n}, next, maps: [{handle, title, open, claimed, frontier}], briefs: [{handle, title, status}]}; kind is null when the configuration names none.'
+      description: '{workspace, kind, tasks: {total, <status>: n}, next, maps: [{handle, title, open, claimed, frontier}], briefs: [{handle, title, status}], facts: {scan, created, drift, changed, added, removed}}; kind is null when the configuration names none.'
       content:
         application/json:
           schema: {type: object}

@@ -3,6 +3,7 @@ package com.gft.tsbo.agenttools.workspace.usecase;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.workspace.port.Briefs;
+import com.gft.tsbo.agenttools.workspace.port.FactBase;
 import com.gft.tsbo.agenttools.workspace.port.NextItem;
 import com.gft.tsbo.agenttools.workspace.port.Roadmap;
 import com.gft.tsbo.agenttools.workspace.port.Tasks;
@@ -17,12 +18,14 @@ public final class WorkspaceStatus {
     private final Roadmap roadmap;
     private final Tasks tasks;
     private final NextItem nextItem;
+    private final FactBase facts;
 
-    public WorkspaceStatus(Briefs briefs, Roadmap roadmap, Tasks tasks, NextItem nextItem) {
+    public WorkspaceStatus(Briefs briefs, Roadmap roadmap, Tasks tasks, NextItem nextItem, FactBase facts) {
         this.briefs = briefs;
         this.roadmap = roadmap;
         this.tasks = tasks;
         this.nextItem = nextItem;
+        this.facts = facts;
     }
 
     /** @param kind {@code vars.kind} of the configuration, or {@code null} */
@@ -36,12 +39,22 @@ public final class WorkspaceStatus {
         result.put("next", next);
         result.put("maps", roadmap.activeMaps());
         result.put("briefs", briefs.unapproved());
+        result.put("facts", drift());
         return result;
     }
 
     private Map<String, Object> next() {
         try {
             return nextItem.next();
+        } catch (ToolException e) {
+            return Map.of("problem", e.problem().toTree());
+        }
+    }
+
+    /** {@code null} before the first Scan. */
+    private Object drift() {
+        try {
+            return facts.drift().orElse(null);
         } catch (ToolException e) {
             return Map.of("problem", e.problem().toTree());
         }

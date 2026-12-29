@@ -99,7 +99,9 @@ public final class NioSourceTree implements SourceTree {
 
     @Override
     public byte[] bytes(String file) throws IOException {
-        return Files.readAllBytes(path(file));
+        try (var in = Files.newInputStream(path(file), LinkOption.NOFOLLOW_LINKS)) {
+            return in.readAllBytes();
+        }
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.facts.domain;
 
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -14,13 +15,24 @@ import java.util.Map;
  * @param attrs     what its kind declares beyond that
  */
 public record Relation(String kind, String from, String to, Location location, String extractor,
-                       Map<String, Object> attrs) {
+                       Map<String, Object> attrs) implements Fact {
+
+    /** The order in a Scan: by kind, ends, attributes and location. */
+    public static final Comparator<Relation> ORDER = Comparator.comparing(Relation::kind)
+            .thenComparing(Relation::from).thenComparing(Relation::to).thenComparing(r -> r.attrs().toString())
+            .thenComparing(r -> String.valueOf(r.location()));
 
     public Relation {
         attrs = Collections.unmodifiableMap(new LinkedHashMap<>(attrs));
     }
 
-    /** The Fact as it is written, one JSON object. */
+    /** The relation {@link #toTree()} wrote. */
+    public static Relation of(Map<?, ?> tree) {
+        return new Relation((String) tree.get("kind"), (String) tree.get("from"), (String) tree.get("to"),
+                Location.of(tree), (String) tree.get("extractor"), Fact.attrs(tree));
+    }
+
+    @Override
     public Map<String, Object> toTree() {
         var tree = new LinkedHashMap<String, Object>();
         tree.put("kind", kind);

@@ -21,9 +21,8 @@ public record Extractor(String name, String version, List<Kind> kinds) {
         kinds = List.copyOf(kinds);
     }
 
-    /** {@code <name>@<version>}, as its Facts name it. */
-    public String id() {
-        return name + "@" + version;
+    public ExtractorId id() {
+        return new ExtractorId(name, version);
     }
 
     /**
