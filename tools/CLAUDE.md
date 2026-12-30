@@ -7,6 +7,7 @@
 - While working, run only the affected tests: the changed module's and those of the modules that use what changed; a change in `tools/common` affects every module. Run the full `mvn verify` once at the end, after your last change ([Building and testing while working on a Task](../roadmap/ticket/TICKET-0194-building-and-testing-while-working-on-a.md)).
 - Before you start a Task, run no full build when `main` is known to be green: CI (`.github/workflows/verify.yml`, the full `mvn verify` on Linux for every PR and every commit of `main`) passed on exactly the commit your branch starts from (`gh api 'repos/{owner}/{repo}/actions/workflows/verify.yml/runs?head_sha=<sha>' --jq '.workflow_runs[] | "\(.event) \(.status) \(.conclusion)"'` shows `push completed success`), or, while there is no CI run for it, a full `mvn verify` did. Still run `mvn package -DskipTests`, so that `dist/` is current.
 - A Task that changes only text needs no full build of its own, since CI covers the rest: for a Prompt run `at-template lint` and the Prompt tests, for a skill `scripts/skills/check.sh`, for a Document, Task or ticket the `lint` of its Tool. An `openapi.yaml` is code, since the commands are derived from it.
+- The build runs two modules at once (`-T2` in `.mvn/maven.config`) with two test JVMs each (`forkCount` and `argLine` in the parent POM), so at most four test JVMs with up to 512 MB of heap each, and the JVMs the `assembly` tests start. On a machine with less memory, or to look into a test that fails only in parallel: `mvn -T1 -DforkCount=1 verify`. Test classes therefore run at the same time: a test writes only below its own `@TempDir`, uses no fixed port and never the real `dist/`. See "Build times" below.
 - Run an executable after a build: `dist/bin/at-<name>` (sh) or `dist\bin\at-<name>.cmd`. In PowerShell 5.1 inline JSON loses its quotes; pass bodies as `--body @file.json`.
 - A new library first goes into `WHITELIST.md` and the parent POM's enforcer `includes`, after the human agrees. The enforcer fails the build on anything else, transitive dependencies too.
 
@@ -84,3 +85,22 @@ A Tool never imports another Tool's code. It calls one of the other Tool's opera
 - JUnit 5. One test class per use case or adapter. Group behaviour with `@Nested`, and use `@TempDir` for anything touching files.
 - CLI behaviour is tested in-process with `common`'s test-jar: `CliHarness` runs an executable through the real `Launcher`, with a fixed clock and a `FakeEnvironment` (variables, working directory, home), and captures stdout, stderr and the exit code. Depend on `common` with `<type>test-jar</type>` like `tools/hello` does.
 - Each Tool tests its contract end to end through `CliHarness` with its real `ToolModule`, plus plain unit tests of its domain and use cases.
+
+## Build times
+
+A full `mvn verify` with 2263 tests, measured on 2026-12-29 and 2026-12-30 on an ARM machine with 4 Cortex-A76 cores and 8 GB of memory, each setting in one run:
+
+| Settings | Time |
+|---|---|
+| before: one module, one test JVM | 622 s |
+| `forkCount=3` alone | 596 s |
+| `-T 3` alone | 647 s |
+| `-XX:+UseSerialGC -Xmx512m` alone | 665 s |
+| `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC` in `argLine` alone | 1204 s |
+| `forkCount=3` with SerialGC | 570 s |
+| `-T 3`, `forkCount=2` with SerialGC | 548 s |
+| `-T 2`, `forkCount=2` with SerialGC | 544 s |
+| **now**: `-T 2`, `forkCount=2`, faster start-up of the launchers' JVMs in `assembly` | 539 s (median of five runs in a row, all green, 537 to 542 s) |
+
+- `-XX:TieredStopAtLevel=1` stays out of `argLine`: the tests spend most of their time parsing contracts, which needs the optimising compiler. The JVMs started through the launchers live too short for it, so `assembly/pom.xml` gives it to them through `AGENT_TOOLS_JAVA_OPTS` (one `at-task show`: 2.8 s before, 1.7 s with it; the `assembly` tests with two forks: 105 s and 78 s).
+- More parallel JVMs gain little on this machine, since its memory bandwidth is used up: allocating in 4 JVMs at once takes almost four times as long as in one. Other machines may gain more; try `-T` and `-DforkCount` on the command line.
