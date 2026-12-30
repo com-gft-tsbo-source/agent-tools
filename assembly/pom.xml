@@ -80,6 +80,16 @@
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- For the short-lived JVMs the tests start through the launchers, which argLine does not reach. -->
+          <environmentVariables>
+            <AGENT_TOOLS_JAVA_OPTS>-XX:TieredStopAtLevel=1 -XX:+UseSerialGC</AGENT_TOOLS_JAVA_OPTS>
+          </environmentVariables>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-clean-plugin</artifactId>
         <executions>
           <execution>
