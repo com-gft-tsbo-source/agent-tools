@@ -6,11 +6,13 @@ import com.gft.tsbo.agenttools.common.domain.document.Pins;
 import com.gft.tsbo.agenttools.common.port.References.Resolution;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.ObservedInputs;
+import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -360,11 +362,16 @@ final class PreflightPins {
         return String.valueOf(ref.get("handle") != null ? ref.get("handle") : ref.get("id"));
     }
 
-    /** The Runs named in the Task's History: its own Runs, Preflight and Execute. */
+    /** The Runs named in the Task's History: its own Runs, Preflight and Execute; not those that held its review. */
     private Set<String> ownRuns(Entry t) {
         var runs = new LinkedHashSet<String>();
-        History.parsed(context.tasks().read(t.id()).document().body()).stream().map(History.Entry::run)
-                .filter(Objects::nonNull).forEach(runs::add);
+        var reviews = new HashSet<String>();
+        for (var line : History.parsed(context.tasks().read(t.id()).document().body())) {
+            if (line.run() != null) {
+                (Operations.REVIEW_CLAIM.name().equals(line.operation()) ? reviews : runs).add(line.run());
+            }
+        }
+        runs.removeAll(reviews);
         return runs;
     }
 

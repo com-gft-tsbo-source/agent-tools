@@ -304,6 +304,7 @@ paths:
       description: |
         Called by prompt-runner (or a human). aborted (cause outside the Task) costs no attempt; failed
         counts one, and above the attempts limit raises a Blocker. Not an Agent Command.
+        A Task whose review a Run holds (review claim) stays in-review, and its review is due again.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Run'
@@ -323,7 +324,7 @@ paths:
     post:
       operationId: recover
       tags: [at-task]
-      summary: Release every running Task whose Lease has expired, as aborted.
+      summary: Release every running Task and claimed review whose Lease has expired, as aborted.
       responses:
         '200':
           description: The released Tasks.
@@ -337,8 +338,8 @@ paths:
       tags: [at-task]
       summary: Reopen done or in-review Tasks and, transitively, what depends on them.
       description: |
-        Running Tasks are released (aborted) first. Redoing a Set or Loop cancels the Loops' instances and
-        opens them again for a new production and expansion. Approved outputs stay frozen; the next finish
+        Running Tasks and claimed reviews are released (aborted) first. Redoing a Set or Loop cancels the Loops'
+        instances and opens them again for a new production and expansion. Approved outputs stay frozen; the next finish
         produces superseding Documents. --dry-run lists the whole chain without changing anything.
         --to draft sends the Task given with --entry back to draft, to be detailed again (by its Preflight if it
         has one);
@@ -576,7 +577,7 @@ paths:
       operationId: blocker.add
       tags: [at-task]
       x-agent: true
-      summary: Raise a Blocker; it ends a running Run and stops the line.
+      summary: Raise a Blocker; it ends a running Run, one that holds the Task's review too, and stops the line.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: question
@@ -634,6 +635,37 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/review-claim:
+    post:
+      operationId: review.claim
+      tags: [at-task]
+      summary: Claim the review of an in-review Task for a Run; the Task stays in-review.
+      description: |
+        Called by prompt-runner before it starts the reviewing Agent, so that no second Run takes the same review; a
+        review in a session needs no claim. Not an Agent Command. run, started and lease-until are recorded until the
+        Run ends: with review submit or blocker add, with release, or when the Lease expires. After release the
+        review is due again; failed Runs count in attempts, which starts at 0 for each review, and above the attempts
+        limit raise a Blocker. While the review is claimed the Task counts as running: for next (exit 14), and for a
+        Task whose outputs overlap its own, which waits.
+        A review another Run holds is a conflict (exit 4) naming the Run. It is refused (exit 5) for a Task that is
+        not in-review or has a Quality check pending, and with reasons when the review is the human's (see next), a
+        Blocker is open, the Group is disabled, or a running Task has outputs that overlap. Expired Leases are
+        released first.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+        - name: run
+          in: query
+          required: true
+          description: The Run that reviews, recorded in the Task and its History.
+          schema: {type: string}
+        - name: lease-minutes
+          in: query
+          description: How long the Lease lasts, the time limit of the Run plus a margin; default task.lease-minutes.
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}/reviews:
     get:
       operationId: review.list
@@ -676,8 +708,14 @@ paths:
         then the human's. While the Interaction Mode that applies is without the human (interaction.human false),
         human and agent+human count as agent; the stored value stays. An Agent's approval given before the mode
         changed does not count again: submit an approving Report anew.
+        Either verdict ends the claim of a Run on the review (review claim) and resets attempts. While one Run holds
+        it, a submit by another Run is a conflict (exit 4); one without a Run is accepted.
       parameters:
         - $ref: '#/components/parameters/Task'
+        - name: run
+          in: query
+          description: The Run that submits; default common.run, which the prompt-runner sets for its Agent.
+          schema: {type: string}
         - name: revision
           in: query
           required: true
@@ -749,7 +787,8 @@ paths:
         Execute, and its dependants that are done stay done. A Run that ends without finish returns it to the
         pending check. While the check is pending, review request, review submit, preflight and quality-check
         are refused (exit 5); redo and cancel drop it. Without a block, on an open Task never finished, waiting
-        for rework or with its Quality check already due, or in any other status, it is rejected (exit 5).
+        for rework or with its Quality check already due, or in any other status, it is rejected (exit 5), and so
+        it is while a Run holds the Task's review.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -800,19 +839,21 @@ paths:
         Mode is without the human. A review is an Agent's where review submit accepts an Agent's approval: always
         without the human, with the human under review agent, and under agent+human until an Agent has approved.
         The human's are in waiting-for-human. A disabled Group hands out neither. A Ready Task has no action.
+        A review is not handed out while a running Task has outputs that overlap those of the Task.
 
         --group limits all of it to one Group: its Tasks are handed out, its Sets, Loops and Update Tasks run,
-        exit 14 is for a Task of it in progress and exit 11 when nothing of it is left. Only an open
-        Blocker stops it from any Group. A Task of it that waits for one of another Group is listed in
+        exit 14 is for a Task of it in progress or whose review a Run holds, and exit 11 when nothing of it is left.
+        Only an open Blocker stops it from any Group. A Task of it that waits for one of another Group is listed in
         waiting-for-human as {task, kind waiting, waits-for: [<Handle>…], reason}: for a dependency, a Loop or Set
-        it reads that is not done, or a running Task whose outputs overlap its own.
+        it reads that is not done, or a running Task whose outputs overlap its own; an Agent's
+        review waits for the last only.
 
         The Task it would hand out is refused (exit 5) while it still has the legacy preflight-pin, naming
         at-migrate preflight-pins.
         Stops instead (one 'stopped' line): exit 10 when a Blocker is open or only human work remains,
         exit 11 when nothing is left (no draft, no Task awaiting approval or the human, in review or open), exit 14
-        while a
-        Task is in progress. An open Blocker stops the line with waiting-for-human: one {task, kind blocked,
+        while a Task is in progress or a Run holds its review (review claim), named in running.
+        An open Blocker stops the line with waiting-for-human: one {task, kind blocked,
         blocker, reason, ticket?} per open Blocker, reason its question, ticket the first one it names. When
         only human work remains, waiting-for-human lists one {task, kind, reason} per Task a human can act on,
         kind draft (one without a Preflight), awaiting-approval or in-review; one {task, kind awaiting-human,
@@ -856,7 +897,8 @@ paths:
       x-agent: true
       summary: All Ready Tasks in Planned Order (Parallel Mode).
       description: |
-        Stops like next when none is ready. An approval or review an Agent may do is not handed out here but listed in
+        Stops like next when none is ready. A Task whose outputs overlap those of a running one, or of one whose
+        review a Run holds, is left out. An approval or review an Agent may do is not handed out here but listed in
         waiting-for-human; next hands it out.
       responses:
         '200':

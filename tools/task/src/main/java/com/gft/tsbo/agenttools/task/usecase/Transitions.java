@@ -124,7 +124,10 @@ final class Transitions {
         return Optional.empty();
     }
 
-    /** {@code approve} or {@code review} when that is the Task's next step and an Agent may do it. */
+    /**
+     * {@code approve} or {@code review} when that is the Task's next step and an Agent may do it; no review that
+     * {@code review claim} would refuse, since a Run holds it or a running Task changes its outputs.
+     */
     private Optional<String> agentAction(Entry t, Map<String, Entry> byId, PlannedOrder order) {
         if (!t.isTask()) {
             return Optional.empty();
@@ -132,8 +135,8 @@ final class Transitions {
         return switch (t.state()) {
             case AWAITING_APPROVAL -> context.interaction(t, byId, order).human() ? Optional.empty()
                     : Optional.of("approve");
-            case IN_REVIEW -> context.agentReviews(t, byId, order) ? Optional.of("review")
-                    : Optional.empty();
+            case IN_REVIEW -> context.agentReviews(t, byId, order) && !t.reviewClaimed()
+                    && readiness.overlapping(t, order).isEmpty() ? Optional.of("review") : Optional.empty();
             default -> Optional.empty();
         };
     }
@@ -189,7 +192,7 @@ final class Transitions {
         if (!ready.isEmpty()) {
             return Result.ok(ready, read.objects(ReadModel.LISTED, fields));
         }
-        var running = order.tasks().stream().filter(t -> t.isTask() && t.state() == TaskState.IN_PROGRESS).toList();
+        var running = order.tasks().stream().filter(Entry::running).toList();
         if (!running.isEmpty()) {
             return Result.stopped(StopReason.BUSY, Map.of("running", handles(running)));
         }
@@ -218,7 +221,7 @@ final class Transitions {
     /**
      * Stop the line: an open Blocker anywhere (exit 10), each listed as kind {@code blocked} of
      * {@code waiting-for-human} with the first ticket its question names (phase 1 of the two-phase stop, ADR 0010);
-     * with {@code busy}, a running Task in {@code scope} (exit 14).
+     * with {@code busy}, a running Task or claimed review in {@code scope} (exit 14).
      */
     private Optional<Result> stopped(boolean busy, Predicate<Entry> scope) {
         var all = context.order().tasks();
@@ -235,8 +238,7 @@ final class Transitions {
         if (!blocked.isEmpty()) {
             return Optional.of(Result.stopped(StopReason.WAITING_FOR_HUMAN, Map.of("waiting-for-human", blocked)));
         }
-        var running = all.stream().filter(scope).filter(t -> t.isTask() && t.state() == TaskState.IN_PROGRESS)
-                .toList();
+        var running = all.stream().filter(scope).filter(Entry::running).toList();
         if (busy && !running.isEmpty()) {
             return Optional.of(Result.stopped(StopReason.BUSY, Map.of("running", handles(running))));
         }
@@ -312,7 +314,8 @@ final class Transitions {
                 case DRAFT -> !t.hasPreflight() && TaskReadiness.dependencies(order).open(t, byId).isEmpty()
                         ? "a draft without a Preflight: detail it, then release it with approve" : null;
                 case AWAITING_APPROVAL -> "its Preflight changed it: approve it";
-                case IN_REVIEW -> "waits for its review";
+                // An Agent's review that waits for a running Task is listed as waiting above.
+                case IN_REVIEW -> outside.isEmpty() ? "waits for its review" : null;
                 default -> null;
             };
             if (reason != null) {
@@ -549,9 +552,7 @@ final class Transitions {
         var pin = pins.advanced(t);
         return change(t, t.revision(), Operations.FINISH, history, fm -> {
             TaskStatus.move(fm, s -> s.finish(qualityCheck, review));
-            if (qualityCheck) {
-                fm.put("attempts", 0L); // a successful Stage
-            }
+            fm.put("attempts", 0L); // a successful Stage; the Quality check and the review get their own
             TaskListContext.LEASE.end(fm);
             fm.remove("enriched");
             pin.ifPresent(refs -> fm.put("refs", refs));
@@ -963,6 +964,8 @@ final class Transitions {
             if (TaskListContext.LEASE.claimed(fm)) {
                 TaskStatus.move(fm, TaskStatus::back);
                 TaskListContext.LEASE.end(fm);
+            } else if (t.reviewClaimed()) {
+                TaskListContext.leaseOf(t).end(fm);
             }
         }, null, false));
     }
@@ -1031,21 +1034,69 @@ final class Transitions {
         return change(t, revision, Operations.REVIEW_REQUEST, history, fm -> {
             TaskStatus.move(fm, TaskStatus::review);
             fm.put("review", review);
+            fm.put("attempts", 0L); // the review gets its own
             fm.remove("agent-approval");
         });
     }
 
     /**
+     * {@code review claim} (The loop of at-prompt-runner item 3): a Run takes the review of an {@code in-review} Task
+     * an Agent may review, under a Lease while the status stays, so no second Run takes it. A session reviews without
+     * a claim. The review follows the mode that applies at its end, so none is recorded.
+     *
+     * @param leaseMinutes how long the Lease lasts; {@code null} for {@code task.lease-minutes}
+     */
+    Map<String, Object> claimReview(String ref, long revision, String run, Long leaseMinutes) {
+        recovery.releaseExpired();
+        var t = context.task(ref);
+        if (t.reviewClaimed()) {
+            String holder = t.string("run").orElseThrow();
+            throw new ToolException(Problem.conflict("The review of " + t.handle() + " is held by " + holder
+                    + t.string(Lease.LEASE_UNTIL).map(u -> " until " + u).orElse("") + ".").with("run", holder));
+        }
+        Revisions.require(t.handle(), t.revision(), revision);
+        if (t.state() != TaskState.IN_REVIEW) {
+            throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-review."));
+        }
+        refusePendingCheck(t);
+        var entries = context.entries();
+        var order = new PlannedOrder(entries);
+        var reasons = new ArrayList<String>();
+        if (!context.agentReviews(t, context.byIdOrHandle(entries), order)) {
+            reasons.add("its review is the human's.");
+        }
+        if (!t.openBlockers().isEmpty()) {
+            reasons.add(t.handle() + " has an open Blocker.");
+        }
+        order.group(t.group()).filter(Entry::disabled)
+                .ifPresent(g -> reasons.add("Group " + g.handle() + " is disabled."));
+        readiness.overlapping(t, order).forEach(r -> reasons.add(TaskReadiness.overlap(r) + "."));
+        if (!reasons.isEmpty()) {
+            throw new ToolException(Problem.rejected("The review of " + t.handle() + " cannot be claimed.")
+                    .with("reasons", reasons));
+        }
+        return change(t, revision, Operations.REVIEW_CLAIM, "claimed the review", fm -> TaskListContext.leaseOf(t)
+                .claim(fm, run, context.clock().instant(), Duration.ofMinutes(leaseMinutes != null ? leaseMinutes
+                        : context.settings().leaseMinutes())));
+    }
+
+    /**
+     * Ends the claim of a Run on the review, whatever the verdict; the attempts of the next Stage start anew.
+     *
+     * @param run            the Run that submits; another one than holds the review is refused, {@code null} for none
      * @param reportRevision the Review Report's revision its caller read
      * @param reopenTo       {@code draft} or {@code open} for this call in place of the Report's {@code reopen-to},
      *                       or null
      */
-    Map<String, Object> submitReview(String ref, String reportRef, long reportRevision, String reopenTo) {
+    Map<String, Object> submitReview(String ref, String run, String reportRef, long reportRevision, String reopenTo) {
         var t = context.task(ref);
         if (t.state() != TaskState.IN_REVIEW) {
             throw new ToolException(Problem.rejected(t.handle() + " is " + t.status() + ", not in-review."));
         }
         refusePendingCheck(t);
+        if (t.reviewClaimed()) {
+            TaskListContext.leaseOf(t).checkRelease("The review of " + t.handle(), t.fm(), run);
+        }
         var report = context.documents().find(reportRef).orElseThrow(() -> new ToolException(
                 Problem.notFound("No Review Report " + reportRef + ".")));
         if (!"review-report".equals(report.type())) {
@@ -1076,14 +1127,20 @@ final class Transitions {
                             + report.handle() + " is by " + report.author() + "."));
                 }
                 return change(t, t.revision(), Operations.REVIEW_SUBMIT, "approved by an Agent in " + report.handle()
-                        + "; waiting for the human", f -> f.put("agent-approval", reportId));
+                        + "; waiting for the human", f -> {
+                    f.put("agent-approval", reportId);
+                    endReview(t, f);
+                });
             }
             if (bothNeeded && t.string("agent-approval").isEmpty()) {
                 throw new ToolException(Problem.rejected(t.handle() + " is reviewed by an Agent, then by the human; "
                         + "no Agent has approved it yet."));
             }
             return change(t, t.revision(), Operations.REVIEW_SUBMIT, "approved in " + report.handle(),
-                    f -> TaskStatus.move(f, TaskStatus::accept));
+                    f -> {
+                        TaskStatus.move(f, TaskStatus::accept);
+                        endReview(t, f);
+                    });
         }
         if (!"changes-requested".equals(verdict)) {
             throw new ToolException(Problem.rejected(report.handle() + " has the verdict '" + verdict
@@ -1099,7 +1156,14 @@ final class Transitions {
             reopen(f, toDraft, rework, "review", Entry.ordered("name", "review", "id", reportId, "min-status",
                     "draft"), "Changes were requested " + rework + " times; decide how to go on.");
             f.remove("agent-approval");
+            endReview(t, f);
         });
+    }
+
+    /** A review that ended with a verdict: its Run, if it had one, is over, and its failed Runs count no longer. */
+    private static void endReview(Entry t, Map<String, Object> fm) {
+        TaskListContext.leaseOf(t).end(fm);
+        fm.put("attempts", 0L);
     }
 
     /**
@@ -1119,6 +1183,10 @@ final class Transitions {
                     + "block first."));
         }
         refusePendingCheck(t);
+        if (t.reviewClaimed()) {
+            throw new ToolException(Problem.rejected(t.string("run").orElseThrow() + " holds the review of "
+                    + t.handle() + "; let it end first."));
+        }
         if (t.state() == TaskState.OPEN) {
             if (t.taskStatus().isQualityCheck()) {
                 throw new ToolException(Problem.rejected(t.handle() + "'s Quality check is already due."));

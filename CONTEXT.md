@@ -331,7 +331,7 @@ One recorded execution of an Agent, or of a Command Task's command, by the promp
 _Avoid_: session, call, execution
 
 **Review Run**:
-A Run in which an Agent with a fresh context reviews an In Review Task and gives its verdict; it holds the review, so no second Agent takes it, and is no Stage of the Task.
+A Run in which an Agent with a fresh context reviews an In Review Task and gives its verdict; it claims the review with `at-task review claim`, so no second Run takes it and the Task counts as running meanwhile, and is no Stage of the Task.
 _Avoid_: Quality check (a Stage inside the Task's own context), review session
 
 **Preflight Run**:
@@ -355,7 +355,7 @@ A Run that ended without success for a reason inside its Task or Agent (time or 
 _Avoid_: broken run, error run
 
 **Lease**:
-The time until which a started Task, or a claimed ticket, is considered actively worked on; once it expires, the Task or ticket is released as if its Run had been aborted.
+The time until which a started Task, a Task whose review a Run claimed, or a claimed ticket, is considered actively worked on; once it expires, the Task or ticket is released as if its Run had been aborted, a claimed review staying In Review.
 _Avoid_: lock, timeout
 
 **Parallel Mode**:

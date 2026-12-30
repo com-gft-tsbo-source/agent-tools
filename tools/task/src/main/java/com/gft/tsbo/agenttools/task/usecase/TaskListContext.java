@@ -51,6 +51,15 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
     static final Lease LEASE = new Lease(new Lease.Fields(TaskState.IN_PROGRESS.text(), TaskState.OPEN.text(),
             "started"));
 
+    /** The Lease of a claimed review, whose Task stays in-review (The loop of at-prompt-runner item 3). */
+    private static final Lease REVIEW_LEASE = new Lease(new Lease.Fields(TaskState.IN_REVIEW.text(),
+            TaskState.IN_REVIEW.text(), "started"));
+
+    /** The Lease a Run holds, or would take, on the Task as it is: of its review while in review, else of a Stage. */
+    static Lease leaseOf(Entry task) {
+        return task.state() == TaskState.IN_REVIEW ? REVIEW_LEASE : LEASE;
+    }
+
     List<Entry> entries() {
         return tasks.index().entries().stream().map(Entry::new).toList();
     }

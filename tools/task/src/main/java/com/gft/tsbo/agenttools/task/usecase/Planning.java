@@ -539,7 +539,12 @@ final class Planning {
             throw new ToolException(Problem.rejected(e.handle() + " is done; it cannot be cancelled."));
         }
         return read.detail(context.leaving(e, revision, Operations.CANCEL, "cancelled"
-                + (reason == null ? "" : ": " + reason), fm -> TaskListContext.put(e, fm, TaskStatus.cancel())));
+                + (reason == null ? "" : ": " + reason), fm -> {
+                    TaskListContext.put(e, fm, TaskStatus.cancel());
+                    if (e.reviewClaimed()) {
+                        TaskListContext.leaseOf(e).end(fm);
+                    }
+                }));
     }
 
     /**

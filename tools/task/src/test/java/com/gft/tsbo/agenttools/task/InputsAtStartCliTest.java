@@ -476,6 +476,23 @@ class InputsAtStartCliTest {
         }
     }
 
+    @Test
+    void aRunThatHeldTheReviewIsNoRunOfTheTask() throws IOException {
+        task("create", "--body", TASK.formatted(", \"review\": \"agent\""));
+        start("--run", "RUN-0001");
+        task("finish", "T-0001");
+        start("--run", "RUN-0002");
+        revise(lexer, "--run", "RUN-0002");
+        var inReview = task("finish", "T-0001");
+        task("review", "claim", "T-0001", "--revision", String.valueOf(inReview.get("revision")), "--run", "RUN-0003");
+        revise(parser, "--run", "RUN-0003");
+        var report = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "changes-requested")
+                .get("handle");
+        ok(doc, "at-review", "submit", report, "--revision", "1");
+
+        assertTrue(stale().contains(parser + " r1→r2"));
+    }
+
     /** The Task as a {@code start} before the record left it. */
     private void withoutRecord() throws IOException {
         var file = ws.resolve(String.valueOf(task("show", "T-0001").get("path")));

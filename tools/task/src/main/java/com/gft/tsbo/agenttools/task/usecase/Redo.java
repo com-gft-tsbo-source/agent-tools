@@ -143,7 +143,7 @@ final class Redo {
                     plan.reset().add(e);
                     cancelInstances(e, order, plan);
                 }
-            } else if (e.state() == TaskState.IN_PROGRESS) {
+            } else if (e.running()) {
                 plan.release().add(e);
                 plan.reopen().add(e);
             } else if (e.state() == TaskState.DONE || e.state() == TaskState.IN_REVIEW
@@ -196,7 +196,7 @@ final class Redo {
 
     private static void cancelInstances(Entry loop, PlannedOrder order, Plan plan) {
         for (var instance : order.instancesOf(loop)) {
-            if (instance.isTask() && instance.state() == TaskState.IN_PROGRESS) {
+            if (instance.running()) {
                 plan.release().add(instance);
             }
             if (instance.state() != TaskState.CANCELLED) {
