@@ -3,11 +3,11 @@ id: PLAN-01MB0T0DK4B8183V00Z45AD92G
 handle: PLAN-0004
 type: transformation-plan
 title: agent-tools framework
-status: approved
-revision: 4
-content-revision: 2
+status: superseded
+revision: 5
+content-revision: 5
 created: 2026-12-29T11:47:12.105837779Z
-updated: 2026-12-29T13:27:28.745213791Z
+updated: 2026-12-30T18:59:13.233929679Z
 author: human:brunko
 refs:
   - id: T-01M9TAPBBQMZTD3VMY6QWNWQT2
@@ -28,6 +28,11 @@ approved:
   by: human:brunko
   at: 2026-12-29T13:27:28.744994792Z
   revision: 4
+superseded:
+  by: human:brunko
+  at: 2026-12-30T18:59:13.233572605Z
+  revision: 5
+  successor: PLAN-01MB44YQRVJ3ST8PNNR68KYSBD
 ---
 
 ## Purpose
@@ -157,6 +162,7 @@ This Plan is superseded only when the Group list changes: a Group added, removed
 - 2026-12-29T13:23:15.256314316Z r2 agent:meta revise content — revised
 - 2026-12-29T13:23:36.457605914Z r3 agent:meta [draft → review] submit lifecycle — submitted
 - 2026-12-29T13:27:28.745213791Z r4 human:brunko [review → approved] approve lifecycle — approved
+- 2026-12-30T18:59:13.233929679Z r5 human:brunko [approved → superseded] supersede content — superseded by PLAN-0005
 
 <!-- Link definitions generated from refs and evidence; do not edit. -->
 [brief]: <../brief/BRIEF-0001-agent-tools-framework.md> "BRIEF-0001"

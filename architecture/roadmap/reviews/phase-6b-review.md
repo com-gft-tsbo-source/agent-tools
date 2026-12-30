@@ -142,26 +142,26 @@ No phase file names the last one (finding 5):
 T-0149 promises only the phase file, this file, P7's phase file, VISION and `CLAUDE.md` as outputs. Its Preflight has to add the files of findings 6, 8 and 9 that the human assigns to it.
 
 1. **The Transformation Plan has no Group `p6b`.** Source: Drift row 2; known for the closing. Proposed: **fix in P6b**, in T-0149: supersede PLAN-0004 with `p6b` between `p6` and `p7`, `p7` depending on it. Reason: 0183 item 13 decides it. The superseding and the approval are the human's.
-   Decision:
+   Decision: fix in P6b, done in T-0149 (PLAN-0004 superseded by PLAN-0005 with the Group `p6b`).
 2. **P7's phase file lacks the review Run, and what Parallel Mode does with an Agent's steps.** Source: Drift row 3; the review Run is known for the closing. Proposed: **fix in P6b**, in T-0149: both as points under P7's "To add detail". Reason: 0184 item 16 decides the first. The second is stated only in T-0143's finish summary, which Detail P7 does not read.
-   Decision:
+   Decision: fix in P6b, done in T-0149 (P7's phase file).
 3. **No Agent has worked without the human yet.** Source: Done when 9 and 10. The Tools and Prompts are tested, but `detailing`, its refusal of a ticket or a Map, the keywords and the loop over a Group were never used: the Group's rules exclude it for P6b. Proposed: **defer** to P7: its phase file says that the first ordinary Task of `p7` is worked with "Complete T-NNNN" before a Group keyword is used, and that the human then reads its Clarifications and its Review Report. Reason: P6b was placed before P7 for this use, and one Task shows a weak Prompt at little cost.
-   Decision:
+   Decision: defer to P7 (its phase file).
 4. **CI is not required for a merge.** Source: Done when 13. T-0151 left it to the human; `main` has no branch protection and no ruleset. Proposed: **fix in P6b**: the human makes the check `verify` required in the repository settings, or accepts it as it is. Reason: the rules in `tools/CLAUDE.md` rely on a green `main`; they check the run on the commit, so a red `main` is noticed, but only afterwards.
-   Decision:
+   Decision: fix in P6b, done: the human made `verify` a required status check of the ruleset `to-main` on 2026-12-30.
 5. **TICKET-0196 has no phase.** Source: the open tickets, above. Proposed: **fix in P6b**, in T-0149: name it in P7's phase file. Reason: [Closing P2](../../../roadmap/ticket/TICKET-0073-closing-p2.md) has every open ticket named by a later phase.
-   Decision:
+   Decision: fix in P6b, done in T-0149 (P7's phase file).
 6. **README's directory tree lacks `detailing`, `.github/` and `.mvn/`.** Source: Drift row 7. Proposed: **fix in P6b**, in T-0149. Reason: three short lines, and the tree is README's map of the repository.
-   Decision:
+   Decision: fix in P6b, done in T-0149.
 7. **The phase file does not name seven of the tickets resolved while building.** Source: Drift row 1. Proposed: **fix in P6b**, in T-0149. Reason: three of them amend 0184, so a reader of the phase file misses changed rules; the P6 review had the same finding.
-   Decision:
+   Decision: fix in P6b, done in T-0149.
 8. **VISION, P9 and P10 do not know the Interaction Modes and `review-task`.** Source: Drift rows 4 to 6. Proposed: **fix in P6b**, in T-0149: VISION's steps 4 and 5 and one sentence on the modes; in P9 that `meta/detail-group` keeps the rules without the human, in P9 and P10 that the review templates may replace `review-task`. Reason: decided already, only the files are behind.
-   Decision:
+   Decision: fix in P6b, done in T-0149.
 9. **The tracker doc of the setup skill is behind its installed copy.** Source: Drift row 8. Proposed: **fix in P6b**, in T-0149: bring the three points over, the link to this repository's ticket left out, record it in `ADAPTATIONS.md` and run `scripts/skills/refresh.sh`. Reason: another Workspace that runs the setup gets the old text. It is older than P6b, but T-0142 wrote down that both must agree.
-   Decision:
+   Decision: fix in P6b, done in T-0149.
 10. **The Detail tickets of P6b carry no marks.** Source: Done when 6. [TICKET-0186](../../../roadmap/ticket/TICKET-0186-detailing-what-interaction-shows.md), [TICKET-0188](../../../roadmap/ticket/TICKET-0188-detailing-the-mode-of-a-run.md) and [TICKET-0190](../../../roadmap/ticket/TICKET-0190-detailing-which-reviews-an-agent-does.md) were resolved without `--session`. Proposed: **accept**. Reason: a resolved ticket is frozen, `--session` is optional (0189 item 3), and the Preflight Prompt has named it since T-0145.
-    Decision:
+    Decision: accept.
 11. **Nothing P6b built has run on Windows.** Source: Done when 11 and 14. CI runs on Linux only (0194 item 4: "Windows may follow"), and T-0152 names Windows as not checked. New there are the parallel modules and test JVMs and the contracts shared in a JVM. Proposed: **fix in P6b**: the human runs `mvn verify` once on Windows before T-0149 writes the Status line; a failure becomes a fix Task. Reason: Windows is a supported platform, and the same run after P6 found 10 failures from three causes (T-0137).
-    Decision:
+    Decision: fix in P6b, done in T-0155: the human's `mvn verify` failed at `8971a7e` in one test of `prompt-runner`, which expected the Linux form of a command; after the fix (`ae73669`) it is green.
 12. **Five Tasks were added during the phase, three of them for the build and not for the Interaction Modes.** Source: the Tasks, above (T-0151, T-0152 and T-0154; T-0153 speeds up the Tools too). Proposed: **accept**. Reason: each was settled with the human in a ticket and has its line in the phase file, and the build takes about a third of the time it took.
-    Decision:
+    Decision: accept.

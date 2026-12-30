@@ -2,6 +2,8 @@
 
 **Goal**: the human chooses how much the work on Tasks and Groups involves them, from every question to none, and sees afterwards which decisions were theirs.
 
+**Status**: done. Reviewed by the human on 2026-12-30 ([P6b review](reviews/phase-6b-review.md), REVIEW-0150), all outcomes as proposed. Fixed in P6b: findings 1, 2 and 5 to 9 in T-0149 (PLAN-0004 superseded by PLAN-0005 with the Group `p6b`; the review Run, the Agent's steps in Parallel Mode and [TICKET-0196](../../roadmap/ticket/TICKET-0196-the-human-s-report-after-an-agent-s-appr.md) in P7's phase file; README's directory tree; the tickets settled while building named here; the Interaction Modes in VISION, P9 and P10; the setup skill's tracker doc); 4 by the human, who made the CI check `verify` required for a merge; 11 in the fix Task T-0155 (REVIEW-0151). Windows: the human's `mvn verify` at `8971a7e` failed in one test, which expected the Linux form of a command; after T-0155 it is green. Deferred to [P7](phase-7-orchestration-tools.md): finding 3, no Agent has worked without the human yet. Choices accepted at the review: the Detail tickets of P6b carry no marks (10); five Tasks were added during the phase, three of them for the build (12). Added after [Detailing P6b](../../roadmap/ticket/TICKET-0185-detailing-p6b.md): the Tasks T-0150 to T-0155.
+
 Inserted between P6 and P7 as P2b and P5b were, nothing renumbered, by [Interaction Modes](../../roadmap/ticket/TICKET-0183-interaction-modes.md), which holds the rules. It comes before P7 so that P7 can already be worked in the new modes. P6b itself is worked in the way before it.
 
 **Scope (outline)**:
@@ -13,7 +15,9 @@ Inserted between P6 and P7 as P2b and P5b were, nothing renumbered, by [Interact
 
 **Detailed** in [Detailing P6b](../../roadmap/ticket/TICKET-0185-detailing-p6b.md) (the cut, the order, the Prompts, the keywords), with the decisions in [Interaction Modes in the Tools](../../roadmap/ticket/TICKET-0184-interaction-modes-in-the-tools.md): the names of the command and the fields, the Agent's approval and review, the marks, `at-task next` for a Group, the next Group in `at-prompt-runner next`, the Prompt `review-task`. The Prompts of a headless Run stay with P9 ([The Task Prompts in a headless Run](../../roadmap/ticket/TICKET-0166-the-task-prompts-in-a-headless-run.md)); the review Run of the loop goes to P7.
 
-**Closing**: the Transformation Plan has to be superseded for the Group `p6b`, by the human.
+**Settled while building**, besides the tickets named under "Deliverables": [TICKET-0186](../../roadmap/ticket/TICKET-0186-detailing-what-interaction-shows.md), [TICKET-0188](../../roadmap/ticket/TICKET-0188-detailing-the-mode-of-a-run.md) and [TICKET-0190](../../roadmap/ticket/TICKET-0190-detailing-which-reviews-an-agent-does.md) detail 0184; [TICKET-0187](../../roadmap/ticket/TICKET-0187-consult-levels-without-the-human.md) (Consult Levels without the human), [TICKET-0189](../../roadmap/ticket/TICKET-0189-marks-checked-when-a-detail-ticket-is-re.md) (the marks checked when a Detail ticket is resolved) and [TICKET-0191](../../roadmap/ticket/TICKET-0191-a-transformation-plan-next-cannot-read.md) (a Transformation Plan `next` cannot read) amend it; [TICKET-0193](../../roadmap/ticket/TICKET-0193-clarifications-in-a-grilling-session.md) has a grilling session record a Task's decisions as Clarifications.
+
+**Closing**: PLAN-0005 supersedes the Transformation Plan PLAN-0004 for the Group `p6b`.
 
 **Next**: [P7](phase-7-orchestration-tools.md), whose loop may take over working through a Group (item 10).
 

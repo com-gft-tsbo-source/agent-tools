@@ -11,4 +11,10 @@ Formerly the Tool part of P5 (Orchestration), brought forward by [Tools first: r
 - [A new glob match created by a Task's own Run](../../roadmap/ticket/TICKET-0161-a-new-glob-match-created-by-a-task-s-own.md) (finding 11), together with TICKET-0176 below: a needless Preflight costs the loop a Run.
 - [Run records for the commands of Sets and Loops](../../roadmap/ticket/TICKET-0181-run-records-for-the-commands-of-sets-and.md) (finding 10): the loop runs these commands unattended.
 
+From the [P6b review](reviews/phase-6b-review.md):
+- **A review Run** (finding 2): the loop needs a Run that reviews a Task without the human, which `at-prompt-runner run` does not have ([Interaction Modes in the Tools](../../roadmap/ticket/TICKET-0184-interaction-modes-in-the-tools.md) item 16). Its Prompt, `review-task`, exists.
+- **An Agent's steps in Parallel Mode** (finding 2): `at-task ready` lists the approvals and reviews an Agent may do as waiting for the human; decide what Parallel Mode does with them.
+- [The human's report after an Agent's approval](../../roadmap/ticket/TICKET-0196-the-human-s-report-after-an-agent-s-appr.md) (finding 5): under `review: agent+human` the human's report is refused while the Agent's is open, which the review Run makes the normal case.
+- **First use without the human** (finding 3): the keywords, the skill `detailing` and the loop over a Group have not been used yet. The first ordinary Task of `p7` is worked with "Complete T-NNNN" before a Group keyword is used, and the human then reads its Clarifications and its Review Report.
+
 **Impact handling**: charted in T-0133 and placed in [P8b](phase-8b-impact-tools.md); the loop needs no Impacts. Two of its tickets are decided in Detail P7: [Do research and errand tickets become Tasks?](../../roadmap/ticket/TICKET-0175-do-research-and-errand-tickets-become-ta.md), which shapes the loop and `next`, and [An input that changes during its Task's Preflight](../../roadmap/ticket/TICKET-0176-an-input-that-changes-during-its-task-s.md), which headless loops and Parallel Mode make likelier.
