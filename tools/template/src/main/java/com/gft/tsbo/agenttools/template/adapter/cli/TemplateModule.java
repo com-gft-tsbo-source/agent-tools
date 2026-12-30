@@ -55,9 +55,11 @@ public final class TemplateModule implements ToolModule {
      * The template name, the placeholder values and, with {@code --task}, the Task's data, with {@code --ticket} the
      * ticket's; for a Preflight Prompt also the Execute Prompt it includes as {@code execute}; for a Task awaiting
      * the human the Prompt of the Stage that consulted, which the Dialogue's Prompt includes as
-     * {@code consulted.prompt}.
+     * {@code consulted.prompt}; for a Task whose review an Agent does the Task's own Prompt, which the review's Prompt
+     * includes as {@code review.prompt}.
      */
-    private record Call(String name, Map<String, String> fields, Input input, Included execute, Included consulted) {
+    private record Call(String name, Map<String, String> fields, Input input, Included execute, Included consulted,
+                        Included reviewed) {
     }
 
     /**
@@ -75,6 +77,7 @@ public final class TemplateModule implements ToolModule {
         var tasks = ServiceLoader.load(TaskPrompts.class).findFirst();
         Included execute = null;
         Included consulted = null;
+        Included reviewed = null;
         if (request.string("stage").isPresent() && request.string("task").isEmpty()) {
             throw ToolException.usage("--stage chooses the Stage of a Task; give the Task with --task.");
         }
@@ -102,6 +105,9 @@ public final class TemplateModule implements ToolModule {
                 }
                 var stageFields = withRole(fields, stage.role());
                 consulted = new Included(stage.template(), stageFields, included(stage.execute(), stageFields));
+            }
+            if (prompt.reviewed() != null && prompt.reviewed().template() != null) {
+                reviewed = new Included(prompt.reviewed().template(), withRole(fields, prompt.reviewed().role()), null);
             }
         } else {
             if (request.string("ticket").isPresent()) {
@@ -151,7 +157,7 @@ public final class TemplateModule implements ToolModule {
         for (var assignment : request.parameter("set").map(v -> (List<?>) v).orElse(List.of())) {
             overridden.add(Overrides.set(data, String.valueOf(assignment)));
         }
-        return new Call(name, fields, new Input(data, sources, overridden), execute, consulted);
+        return new Call(name, fields, new Input(data, sources, overridden), execute, consulted, reviewed);
     }
 
     /** The Execute Prompt a Preflight Prompt includes, or {@code null} for any other Stage. */
@@ -188,8 +194,12 @@ public final class TemplateModule implements ToolModule {
             var stage = call.consulted();
             var stageInput = stage.execute() == null ? input : withExecute(input,
                     templates.render(stage.execute().name(), stage.execute().fields(), asExecute(input)).get("prompt"));
-            input = withConsulted(input, templates.render(stage.name(), stage.fields(), embedded(stageInput))
-                    .get("prompt"));
+            input = withPrompt(input, "consulted", templates.render(stage.name(), stage.fields(),
+                    embedded(stageInput)).get("prompt"));
+        }
+        if (call.reviewed() != null) {
+            input = withPrompt(input, "review", templates.render(call.reviewed().name(), call.reviewed().fields(),
+                    embedded(input)).get("prompt"));
         }
         if (call.execute() != null) {
             input = withExecute(input, templates.render(call.execute().name(), call.execute().fields(),
@@ -234,12 +244,15 @@ public final class TemplateModule implements ToolModule {
         return new Input(data, input.sources(), input.overridden());
     }
 
-    /** The data of a Dialogue's Prompt: the consulting Stage's Prompt as {@code consulted.prompt}. */
-    private static Input withConsulted(Input input, Object prompt) {
+    /**
+     * The data of a Prompt that includes another one as {@code <key>.prompt}: a Dialogue's with the consulting Stage's
+     * as {@code consulted.prompt}, a review's with the Task's own as {@code review.prompt}.
+     */
+    private static Input withPrompt(Input input, String key, Object prompt) {
         var data = new LinkedHashMap<String, Object>(input.data());
-        var consulted = new LinkedHashMap<String, Object>(map(data.get("consulted")));
-        consulted.put("prompt", prompt);
-        data.put("consulted", consulted);
+        var including = new LinkedHashMap<String, Object>(map(data.get(key)));
+        including.put("prompt", prompt);
+        data.put(key, including);
         return new Input(data, input.sources(), input.overridden());
     }
 

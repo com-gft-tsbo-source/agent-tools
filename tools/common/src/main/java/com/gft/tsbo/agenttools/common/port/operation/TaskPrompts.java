@@ -29,13 +29,17 @@ public interface TaskPrompts {
      * @param execute   for the Preflight Stage, the Execute Stage its Prompt includes; else {@code null}
      * @param consulted for a Task awaiting the human, the Prompt of the Stage that consulted, which the Dialogue's
      *                  {@code template} receives rendered as {@code consulted.prompt}; else {@code null}
+     * @param reviewed  for a Task whose review an Agent does, the Task's own Prompt, which the review's
+     *                  {@code template} receives rendered as {@code review.prompt}, or not at all when it has no
+     *                  template; else {@code null}
      */
     record PromptData(Map<String, Object> data, Map<String, String> sources, String template, String group,
-                      String role, String stage, Execute execute, PromptData consulted) {
+                      String role, String stage, Execute execute, PromptData consulted,
+                      PromptData reviewed) {
 
         public PromptData(Map<String, Object> data, Map<String, String> sources, String template, String group,
                 String role, String stage, Execute execute) {
-            this(data, sources, template, group, role, stage, execute, null);
+            this(data, sources, template, group, role, stage, execute, null, null);
         }
     }
 

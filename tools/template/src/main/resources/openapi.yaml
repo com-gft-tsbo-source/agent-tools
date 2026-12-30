@@ -130,7 +130,11 @@ components:
         a running Preflight, or an open Task whose Preflight Pin is missing or stale), with the Task's own
         Prompt included as execute; its Quality-check block's template while a Quality check is pending or
         running; the built-in dialogue/consult while the Task is awaiting-human, with the consulting Stage's
-        Prompt included as consulted.prompt; else the Task's template.
+        Prompt included as consulted.prompt; the built-in review-task, looked up with the role reviewer, while the
+        Task is in-review and its review is an Agent's step (what at-task next hands out with action: review), with
+        the History since the Task last entered Execute as review.history and the Task's own Prompt included as
+        review.prompt, absent for a Task without a template; else the Task's template. --stage execute renders the
+        Task's own Prompt in any status.
       schema: {type: string}
     Ticket:
       name: ticket

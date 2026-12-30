@@ -117,6 +117,31 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
         return interaction(task, byIdOrHandle(entries), new PlannedOrder(entries)).human();
     }
 
+    /**
+     * Whether the next step of the Task is a review an Agent does: it is in review, no Quality check is pending on it,
+     * and an Agent's approving Review Report is what its review needs next (Interaction Modes in the Tools items 11
+     * and 14).
+     */
+    boolean agentReviews(Entry t, Map<String, Entry> byId, PlannedOrder order) {
+        if (!t.isTask() || t.state() != TaskState.IN_REVIEW || t.pendingManualCheck()) {
+            return false;
+        }
+        try {
+            String review = review(t, byId, order);
+            return review.equals("agent") || review.equals("agent+human") && t.string("agent-approval").isEmpty();
+        } catch (RenderException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Who reviews the Task: without the human an Agent, whatever {@code review} stores (Interaction Modes in the Tools
+     * item 7).
+     */
+    String review(Entry t, Map<String, Entry> byId, PlannedOrder order) {
+        return interaction(t, byId, order).human() ? render(t.fm(), "", order).review() : "agent";
+    }
+
     RenderTask renderer() {
         return new RenderTask(settings.configVars(), documents::briefVars);
     }
