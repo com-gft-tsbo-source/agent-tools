@@ -63,7 +63,7 @@ The human-authored Document stating a Transformation's kind, goals, constraints,
 _Avoid_: Migration Brief, requirements, guidelines, project config
 
 **Stop Summary**:
-The Orchestrator's short report to the human whenever processing stops: what is done, what is blocked and why, and what is needed.
+The short report to the human whenever the prompt-runner's loop stops, from a template or written by the Orchestrator: what is done, what is blocked and why, and what is needed.
 _Avoid_: status report, log
 
 **Test Project**:
@@ -330,6 +330,10 @@ _Avoid_: verify, review
 One recorded execution of an Agent, or of a Command Task's command, by the prompt-runner Tool.
 _Avoid_: session, call, execution
 
+**Review Run**:
+A Run in which an Agent with a fresh context reviews an In Review Task and gives its verdict; it holds the review, so no second Agent takes it, and is no Stage of the Task.
+_Avoid_: Quality check (a Stage inside the Task's own context), review session
+
 **Preflight Run**:
 The Run of a Task's Preflight Stage, started by `start` on a Draft with a Preflight (`in-progress · preflight`); it may change the Task only through `refine`, and its `finish` checks no outputs, writes the Preflight Pin and moves the Task to `open`, or to Awaiting Approval when `refine` changed it under `approve: human`. A failed, aborted or released Preflight Run, or a Blocker during it, returns the Task to `draft`.
 _Avoid_: preflight session, detailing run
@@ -355,7 +359,7 @@ The time until which a started Task, or a claimed ticket, is considered actively
 _Avoid_: lock, timeout
 
 **Parallel Mode**:
-An explicit human permission to run several Agents at once; without it, Agents run strictly one after another.
+An explicit human permission to run several Agents at once, up to a given number, for one call of the prompt-runner's loop, for one Group or all; without it, Agents run strictly one after another.
 
 ## Governance
 

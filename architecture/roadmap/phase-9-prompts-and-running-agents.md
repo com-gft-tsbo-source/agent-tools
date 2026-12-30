@@ -16,6 +16,7 @@ Formerly part of P3b (Running Agents: analysis and authoring), which [Tools firs
 
 From the [P6b review](reviews/phase-6b-review.md) (finding 8), for the [Interaction Modes](../../roadmap/ticket/TICKET-0183-interaction-modes.md):
 - `meta/detail-group` keeps the rules for detailing a Group without the human, today in `prompts/_partials/group-task.md`: a `group-detail` Task under `automatic` runs without them.
+- The loop of [P7](phase-7-orchestration-tools.md) stops at a Group to create (exit 10) until a Prompt can describe its Detail Task; decide with `meta/detail-group` whether the loop then creates it ([The loop of at-prompt-runner](../../roadmap/ticket/TICKET-0197-the-loop-of-at-prompt-runner.md) item 2).
 - `reviewer/review-document` may replace the built-in `review-task` for Documents ([Interaction Modes in the Tools](../../roadmap/ticket/TICKET-0184-interaction-modes-in-the-tools.md) item 14).
 
 **Impact handling**: the skills and Prompts on the Tools of [P8b](phase-8b-impact-tools.md), which P9 follows: assessing what a change reached, a Preflight that knows the open Impacts of its Task, corrections through existing Tasks and tickets. Fog on the Map ("Impact skills and prompts"), sharp once [The Impact Document](../../roadmap/ticket/TICKET-0180-the-impact-document.md) is decided.
