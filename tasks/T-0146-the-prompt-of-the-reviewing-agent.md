@@ -3,10 +3,10 @@ id: T-01MB139JY7AA8FTA6EFP8XN7SZ
 handle: T-0146
 type: task
 title: The Prompt of the reviewing Agent
-status: in-review
-revision: 10
+status: done
+revision: 11
 created: 2026-12-29T14:29:29.675514038Z
-updated: 2026-12-30T09:33:45.931994330Z
+updated: 2026-12-30T09:34:40.085081233Z
 author: agent:meta
 refs:
   - id: T-01MB305A47PMZ1RC08P27K79W2
@@ -218,3 +218,4 @@ Builds on Task 2 of the Group and on the inputs `review` and `prompts`. Tests: r
 - 2026-12-30T09:23:15.982406058Z r9 agent:coder [open → in-progress] start lifecycle — started
 - 2026-12-30T09:27:04.814552274Z agent:coder log lifecycle — review-task written, picked by at-template through the rule of at-task next (TaskListContext.agentReviews); tests in ReviewPromptCliTest; contract, README and tools/CLAUDE.md follow
 - 2026-12-30T09:33:45.931394624Z r10 agent:coder [in-progress → in-review] finish lifecycle — finished: at-template render --task gives an Agent the Prompt review-task for a Task whose review is its step, by the same rule as at-task next. Look beyond the outputs at TaskListContext.agentReviews (moved from Transitions), ReadModel.promptData and ReviewPromptCliTest, which follows the Prompt's commands to done and through two reworks. TICKET-0196 is new and undecided: the human's report after an Agent's approval under agent+human; waiting for review
+- 2026-12-30T09:34:40.084756324Z r11 human:brunko [in-review → done] review submit lifecycle — approved in REVIEW-0147
