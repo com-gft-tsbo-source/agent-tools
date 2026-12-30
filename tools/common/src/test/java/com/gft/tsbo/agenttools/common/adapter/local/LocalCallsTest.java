@@ -7,8 +7,11 @@ import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.contract.Contract;
+import com.gft.tsbo.agenttools.common.domain.contract.InvalidContractException;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +31,7 @@ import java.util.Optional;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,7 +51,8 @@ class LocalCallsTest {
     private LocalCalls calls(Optional<Path> configFile, String... chain) {
         var scope = new LocalCalls.Scope(new FakeEnvironment(ws, dir.resolve("home")), new NioTextFiles(),
                 new SnakeYamlCodec(), new GsonJsonCodec(), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
-                Optional.of(new Workspace(ws)), configFile, tool -> Logger.getLogger("com.gft.tsbo.agenttools." + tool));
+                Optional.of(new Workspace(ws)), configFile, tool -> Logger.getLogger("com.gft.tsbo.agenttools." + tool),
+                CliHarness.CONTRACTS);
         return new LocalCalls(() -> List.of(new SampleModule(), new CallsModule()), scope, List.of(chain));
     }
 
@@ -71,6 +76,25 @@ class LocalCallsTest {
                 drawing(Map.of("open", "fill:#000", "closed", "fill:#111"))), null, List.of());
 
         assertEquals(Map.of("open", "fill:#fff", "closed", "fill:#111"), calls.graphClasses());
+    }
+
+    @Test
+    void contractsAreThoseOfAllToolsLoadedOnce() {
+        var contracts = calls().contracts();
+
+        assertEquals(List.of("sample", "calls"), contracts.stream().map(Contract::tool).toList());
+        assertSame(contracts.get(0), calls().contracts().get(0));
+        assertThrows(UnsupportedOperationException.class, contracts::clear);
+    }
+
+    @Test
+    void anInvalidContractIsReportedByContractsAsItIs() {
+        var scope = new LocalCalls.Scope(null, null, null, null, null, Optional.empty(), Optional.empty(), null,
+                CliHarness.CONTRACTS);
+        var calls = new LocalCalls(() -> List.of(new SampleModule("contracts/broken.yaml")), scope, List.of());
+
+        assertThrows(InvalidContractException.class, calls::contracts);
+        assertThrows(InvalidContractException.class, calls::contracts);
     }
 
     private ToolException failure(LocalCalls calls, String executable, String operation, Map<String, Object> parameters,

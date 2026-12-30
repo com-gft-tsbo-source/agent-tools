@@ -33,7 +33,7 @@ public class SampleModule implements ToolModule {
         this("contracts/sample.yaml");
     }
 
-    SampleModule(String resource) {
+    public SampleModule(String resource) {
         this.resource = resource;
     }
 

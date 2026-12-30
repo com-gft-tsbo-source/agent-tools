@@ -16,9 +16,9 @@ import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationRequest;
 import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
+import com.gft.tsbo.agenttools.common.usecase.Contracts;
 import com.gft.tsbo.agenttools.common.usecase.DiscoverWorkspace;
 import com.gft.tsbo.agenttools.common.usecase.LoadConfig;
-import com.gft.tsbo.agenttools.common.usecase.LoadContract;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -38,7 +38,7 @@ import java.util.logging.Logger;
 /**
  * One Tool calling another in the same JVM through its contract (ADR 0006): finds the Tool that exposes the
  * executable, checks the request against the operation, runs its handler with a context of its own and returns
- * the response body as a plain JSON tree. Contracts are loaded once per instance, i.e. per invocation of the caller.
+ * the response body as a plain JSON tree. Contracts are loaded through the {@link Contracts} of the JVM.
  */
 public final class LocalCalls {
 
@@ -47,9 +47,11 @@ public final class LocalCalls {
      *
      * @param configFile the caller's {@code --config}, absolute
      * @param loggers    the logger of a Tool by its name; it writes through the caller's log handlers
+     * @param contracts  the contracts loaded in this JVM
      */
     public record Scope(Environment environment, TextFiles files, YamlCodec yaml, JsonCodec json, Clock clock,
-                        Optional<Workspace> workspace, Optional<Path> configFile, Function<String, Logger> loggers) {
+                        Optional<Workspace> workspace, Optional<Path> configFile, Function<String, Logger> loggers,
+                        Contracts contracts) {
     }
 
     private record Callee(ToolModule module, Contract contract) {
@@ -87,7 +89,7 @@ public final class LocalCalls {
     /** The context of the Tool making these calls, moved to another Workspace ({@link InvocationContext#in}). */
     public InvocationContext in(Workspace workspace, ToolModule caller) {
         var moved = new Scope(scope.environment(), scope.files(), scope.yaml(), scope.json(), scope.clock(),
-                Optional.of(workspace), scope.configFile(), scope.loggers());
+                Optional.of(workspace), scope.configFile(), scope.loggers(), scope.contracts());
         var calls = new LocalCalls(modules, moved, chain, callees, leaf);
         return calls.new Context(caller, calls);
     }
@@ -197,11 +199,9 @@ public final class LocalCalls {
     /** The executables of every Tool on the class path, as their contracts declare them. */
     public Set<String> executables() {
         var executables = new TreeSet<String>();
-        var loader = new LoadContract(scope.yaml());
         for (var module : modules.get()) {
             try {
-                executables.addAll(loader.load(module.contract(), module.contractLocation().toString())
-                        .executables());
+                executables.addAll(load(module).executables());
             } catch (InvalidContractException e) {
                 throw new ToolException(Problem.internal(e.getMessage()).with("violations", e.violations()));
             }
@@ -209,16 +209,28 @@ public final class LocalCalls {
         return executables;
     }
 
+    /**
+     * The contracts of every Tool on the class path.
+     *
+     * @throws InvalidContractException for the first one that is invalid
+     */
+    public List<Contract> contracts() {
+        return modules.get().stream().map(this::load).toList();
+    }
+
+    private Contract load(ToolModule module) {
+        return scope.contracts().load(module.contract(), module.contractLocation().toString());
+    }
+
     private Callee callee(String executable) {
         var known = callees.get(executable);
         if (known != null) {
             return known;
         }
-        var loader = new LoadContract(scope.yaml());
         for (var module : modules.get()) {
             Contract contract;
             try {
-                contract = loader.load(module.contract(), module.contractLocation().toString());
+                contract = load(module);
             } catch (InvalidContractException e) {
                 throw new ToolException(Problem.internal(e.getMessage()).with("violations", e.violations()));
             }
@@ -318,6 +330,11 @@ public final class LocalCalls {
         @Override
         public Set<String> executables() {
             return calls.executables();
+        }
+
+        @Override
+        public List<Contract> contracts() {
+            return calls.contracts();
         }
     }
 }

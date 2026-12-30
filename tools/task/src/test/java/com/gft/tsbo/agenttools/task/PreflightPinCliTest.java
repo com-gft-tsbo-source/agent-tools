@@ -810,7 +810,7 @@ class PreflightPinCliTest {
         var services = new Cli.Services(cli.environment(), files, new SnakeYamlCodec(), new GsonJsonCodec(),
                 new ByteArrayInputStream(new byte[0]), new PrintStream(new ByteArrayOutputStream(), true,
                 StandardCharsets.UTF_8), new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
-                Clock.fixed(CliHarness.NOW, ZoneOffset.UTC));
+                Clock.fixed(CliHarness.NOW, ZoneOffset.UTC), CliHarness.CONTRACTS);
         return Launcher.launch("at-task", List.of(args), List.of(new TaskModule()), services);
     }
 

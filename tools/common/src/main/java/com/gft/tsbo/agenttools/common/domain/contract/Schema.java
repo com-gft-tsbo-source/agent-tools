@@ -1,5 +1,6 @@
 package com.gft.tsbo.agenttools.common.domain.contract;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -7,7 +8,8 @@ import java.util.Map;
 
 /**
  * The part of a JSON Schema the dispatcher needs to derive flags and convert values.
- * Keywords it does not use are ignored.
+ * Keywords it does not use are ignored. No part of it can be modified, so that a loaded contract can be shared
+ * (TICKET-0195).
  *
  * @param type        {@code string}, {@code integer}, {@code number}, {@code boolean}, {@code object},
  *                    {@code array}, or {@code null} when not given
@@ -35,7 +37,8 @@ public record Schema(String type, String description, Map<String, Schema> proper
     public Schema {
         properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
         required = List.copyOf(required);
-        enumValues = List.copyOf(enumValues);
+        enumValues = enumValues.stream().map(Schema::unmodifiable).toList();
+        defaultValue = unmodifiable(defaultValue);
         anyOf = List.copyOf(anyOf);
     }
 
@@ -57,6 +60,21 @@ public record Schema(String type, String description, Map<String, Schema> proper
     public Schema(String type, String description, Map<String, Schema> properties, List<String> required,
                   Schema items, List<Object> enumValues, Object defaultValue, String cliName, boolean cliMap) {
         this(type, description, properties, required, items, enumValues, defaultValue, cliName, cliMap, null, false);
+    }
+
+    /** A parsed value whose lists and maps, at every level, are unmodifiable copies; {@code null} stays allowed. */
+    private static Object unmodifiable(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            var copy = new LinkedHashMap<Object, Object>();
+            map.forEach((k, v) -> copy.put(k, unmodifiable(v)));
+            return Collections.unmodifiableMap(copy);
+        }
+        if (value instanceof List<?> list) {
+            var copy = new ArrayList<Object>(list.size());
+            list.forEach(v -> copy.add(unmodifiable(v)));
+            return Collections.unmodifiableList(copy);
+        }
+        return value;
     }
 
     public static Schema ofType(String type) {
