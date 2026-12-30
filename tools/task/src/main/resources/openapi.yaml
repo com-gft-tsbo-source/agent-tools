@@ -622,6 +622,24 @@ paths:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}/reviews:
+    get:
+      operationId: review.list
+      tags: [at-task]
+      x-leaf: true
+      summary: List the Review Reports linked to a Task by review submit, whatever their verdict.
+      description: |
+        One entry per review submit, oldest first, from the Task's History. A linked Review Report no longer counts
+        as open for the rule that a Task has one open Review Report; at-doc and at-review call this to apply it. It
+        calls no Tool.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+      responses:
+        '200':
+          description: '{task, reviews: [{report, submitted, author, message}]}: the Report by its Handle, and who linked it when.'
+          content:
+            application/json:
+              schema: {type: object}
+        default: {$ref: '#/components/responses/Problem'}
     post:
       operationId: review.submit
       tags: [at-task]

@@ -222,11 +222,35 @@ class ReviewCliTest {
 
             fails(4, first, "at-review", "create", "--task", T13, "--verdict", "approved");
             fails(4, first, "at-review", "create", "--task", T13_ID, "--verdict", "approved");
-            ok("at-review", "submit", first, "--revision", "1");
+            ok("at-doc", "submit", first, "--revision", "1");
             fails(4, first, "at-review", "create", "--task", T13, "--verdict", "approved");
 
             ok("at-review", "approve", first, "--revision", "2");
             assertEquals("REVIEW-0002", report("changes-requested"));
+        }
+
+        @Test
+        void aReportLinkedToItsTaskIsNoLongerOpen() {
+            var linked = report("changes-requested");
+            ok("at-review", "submit", linked, "--revision", "1");
+            assertEquals("review", fm(linked).get("status"));
+
+            var second = report("approved");
+
+            assertEquals("review", fm(linked).get("status"));
+            fails(4, second, "at-review", "create", "--task", T13, "--verdict", "approved");
+        }
+
+        @Test
+        void aLinkedReportSentBackToDraftStaysOutOfTheRule() {
+            var linked = report("changes-requested");
+            ok("at-review", "submit", linked, "--revision", "1");
+            ok("at-review", "rework", linked, "--revision", "2");
+
+            var second = report("approved");
+
+            assertEquals(List.of(), lint("at-doc", linked));
+            assertEquals(List.of(), lint("at-doc", second));
         }
 
         @Test
@@ -639,9 +663,48 @@ class ReviewCliTest {
             assertEquals(List.of(), lint("at-review", first));
             assertEquals(List.of("error: T-0013 already has the open Review Report " + first + " (draft); a Task "
                     + "has one open Review Report."), lint("at-doc", second));
-            ok("at-review", "submit", first, "--revision", "1");
+            ok("at-doc", "submit", first, "--revision", "1");
             assertEquals(List.of("error: T-0013 already has the open Review Report " + first + " (review); a Task "
                     + "has one open Review Report."), lint("at-review", second));
+        }
+
+        @Test
+        void aLinkedReportDoesNotCount() {
+            var linked = report("changes-requested");
+            var second = genericReport(T13);
+            ok("at-review", "submit", linked, "--revision", "1");
+
+            for (var executable : List.of("at-doc", "at-review")) {
+                assertEquals(List.of(), lint(executable, linked));
+                assertEquals(List.of(), lint(executable, second));
+            }
+            assertTrue(FakeTaskModule.calls().contains("review.list " + T13), FakeTaskModule.calls().toString());
+            var third = genericReport(T13);
+            assertEquals(List.of("error: T-0013 already has the open Review Report " + second + " (draft); a Task "
+                    + "has one open Review Report."), lint("at-doc", third));
+            ok("at-doc", "submit", second, "--revision", "1");
+        }
+
+        @Test
+        void aNewerReportThatIsLinkedIsClean() {
+            cli.at(CliHarness.NOW.plusSeconds(60));
+            var linked = report("changes-requested");
+            ok("at-review", "submit", linked, "--revision", "1");
+            cli.at(CliHarness.NOW);
+            var older = genericReport(T13);
+
+            assertEquals(List.of(), lint("at-doc", linked));
+            assertEquals(List.of(), lint("at-doc", older));
+        }
+
+        @Test
+        void ofATaskAtTaskDoesNotKnowNoReportIsLinked() {
+            var first = report("approved");
+            var second = genericReport(T13);
+            FakeTaskModule.reset();
+
+            assertTrue(lint("at-doc", second).contains("error: T-0013 already has the open Review Report " + first
+                    + " (draft); a Task has one open Review Report."), lint("at-doc", second).toString());
         }
 
         @Test

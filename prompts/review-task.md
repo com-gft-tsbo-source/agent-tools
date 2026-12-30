@@ -61,8 +61,10 @@ Set `AGENT_TOOLS_COMMON_AUTHOR=agent:reviewer` for every call.
 
 1. `at-doc create --type review-report --title "Review of {{ $task }}" --ref reviews={{ $task }}@{{ .task.revision }} --field verdict=<approved|changes-requested>`
    creates the draft and returns its Handle and path. `@{{ .task.revision }}` is the revision of the Task this Prompt shows.
-   If an earlier Review Report of the Task is still in `draft` or `review`, add `--ref supersedes=<its Handle>`, of
-   several the newest: a Task has only one open Review Report, and yours is refused without it.
+   If an earlier Review Report of the Task is still in `draft` or `review` and was never handed to the Task as in
+   step 5, add `--ref supersedes=<its Handle>`, of several the newest: a Task has only one open Review Report, and
+   without the reference step 4 refuses yours and names the open one. A report the Task already got, such as the one
+   that requested the last changes, no longer counts as open and needs no reference.
 2. Write the report in that file, in place of whatever text its sections already hold: under Summary what you checked,
    which tests you ran and the verdict in one sentence; under Findings each finding with its place; under Requested
    changes what has to change, concretely enough to be done without asking you, or "None."

@@ -18,19 +18,21 @@ import java.util.Objects;
 
 /**
  * A stand-in for {@code at-task} in the doc Tool's tests, found by the {@code ServiceLoader} like a real Tool: the
- * Tasks it knows and their states, the calls it got ({@code resolve} not counted), and a refusal
+ * Tasks it knows and their states, the reports its {@code review submit} linked, the calls it got ({@code resolve} not counted), and a refusal
  * {@code review submit} throws once. The doc Tool
  * cannot depend on the task Tool, not even in its tests; the real crossing is tested in the task Tool.
  */
 public final class FakeTaskModule implements ToolModule {
 
     private static final Map<String, Map<String, Object>> TASKS = new LinkedHashMap<>();
+    private static final Map<String, List<String>> LINKED = new LinkedHashMap<>();
     private static final List<String> CALLS = new ArrayList<>();
     private static ToolException refusal;
 
     /** Forgets every Task, call and refusal. */
     public static void reset() {
         TASKS.clear();
+        LINKED.clear();
         CALLS.clear();
         refusal = null;
     }
@@ -80,6 +82,12 @@ public final class FakeTaskModule implements ToolModule {
                     CALLS.add("show " + task);
                     return Result.ok(known(task));
                 },
+                "review.list", (request, context) -> {
+                    var task = request.string("task").orElseThrow();
+                    CALLS.add("review.list " + task);
+                    return Result.ok(Map.of("task", task, "reviews", LINKED.getOrDefault(String.valueOf(known(task)
+                            .get("handle")), List.of()).stream().map(r -> Map.of("report", r)).toList()));
+                },
                 "review.submit", (request, context) -> {
                     var task = request.string("task").orElseThrow();
                     var report = request.string("report").orElseThrow();
@@ -89,6 +97,8 @@ public final class FakeTaskModule implements ToolModule {
                         refusal = null;
                         throw e;
                     }
+                    LINKED.computeIfAbsent(String.valueOf(known(task).get("handle")), t -> new ArrayList<>())
+                            .add(report);
                     var done = new LinkedHashMap<>(known(task));
                     done.put("state", "done");
                     return Result.ok(done);

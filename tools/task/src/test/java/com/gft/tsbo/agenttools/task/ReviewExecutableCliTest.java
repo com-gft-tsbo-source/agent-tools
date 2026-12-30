@@ -195,6 +195,73 @@ class ReviewExecutableCliTest {
     }
 
     @Test
+    void theHumansOwnReportWorksAtOnceAfterTheAgentsApproval() {
+        inReview("agent+human");
+        reviewer("agent:reviewer");
+        // an Agent's way: at-doc leaves its approving report in review
+        var agents = (String) ok(doc, "at-doc", "create", "--type", "review-report", "--title", "Review", "--ref",
+                "reviews=T-0001@3", "--field", "verdict=approved").get("handle");
+        ok(doc, "at-doc", "submit", agents, "--revision", "1");
+        reviewer("human:boss");
+        fails(4, agents, doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved");
+        task.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "agent:reviewer");
+        assertEquals("in-review", ok(task, "at-task", "review", "submit", "T-0001", "--report", agents,
+                "--revision", "2").get("status"));
+
+        var mine = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved")
+                .get("handle");
+        fails(4, mine, doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved");
+        assertEquals(0L, ok(doc, "at-doc", "lint").get("errors"));
+        ok(doc, "at-review", "submit", mine, "--revision", "1");
+
+        assertEquals("done", ok(task, "at-task", "show", "T-0001").get("status"));
+        assertEquals("review", status(agents));
+        assertEquals("approved", status(mine));
+        assertEquals(0L, ok(doc, "at-doc", "lint").get("errors"));
+    }
+
+    @Test
+    void reviewListNamesTheLinkedReportsOnly() {
+        inReview("agent+human");
+        assertEquals(List.of(), ok(task, "at-task", "review", "list", "T-0001").get("reviews"));
+        ok(task, "at-task", "log", "T-0001", "--message", "approved in REVIEW-0009");
+        reviewer("agent:reviewer");
+        ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved");
+        assertEquals(List.of(), ok(task, "at-task", "review", "list", "T-0001").get("reviews"));
+        ok(doc, "at-review", "submit", "REVIEW-0001", "--revision", "1");
+        ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "changes-requested");
+        ok(doc, "at-review", "submit", "REVIEW-0002", "--revision", "1");
+
+        var listed = ok(task, "at-task", "review", "list", "T-0001");
+
+        assertEquals("T-0001", listed.get("task"));
+        assertEquals(List.of("REVIEW-0001", "REVIEW-0002"), ((List<?>) listed.get("reviews")).stream()
+                .map(r -> ((Map<?, ?>) r).get("report")).toList());
+        var md = task.run("at-task", "review", "list", "T-0001", "--format", "md").stdout();
+        assertTrue(md.contains("| REVIEW-0002 | 2026-11-10T09:00:00.000000000Z | agent:reviewer | changes requested in "
+                + "REVIEW-0002 "), md);
+        fails(3, "T-0042", task, "at-task", "review", "list", "T-0042");
+    }
+
+    @Test
+    void aReportOnAReworkedTaskNeedsNoSupersedesRef() {
+        inReview("agent");
+        reviewer("agent:reviewer");
+        var first = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "changes-requested")
+                .get("handle");
+        ok(doc, "at-review", "submit", first, "--revision", "1");
+        ok(task, "at-task", "next", "--claim");
+        ok(task, "at-task", "finish", "T-0001");
+
+        var second = (String) ok(doc, "at-review", "create", "--task", "T-0001", "--verdict", "approved")
+                .get("handle");
+        ok(doc, "at-review", "submit", second, "--revision", "1");
+
+        assertEquals("done", ok(task, "at-task", "show", "T-0001").get("status"));
+        assertEquals("review", status(first));
+    }
+
+    @Test
     void agentPlusHumanRenewsThePinAfterTheAgentsLink() throws IOException {
         inReview("agent+human");
         reviewer("agent:reviewer");

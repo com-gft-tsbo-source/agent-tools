@@ -214,6 +214,11 @@ public final class TaskList {
         return transitions.requestReview(ref, revision, review, reason);
     }
 
+    /** The Review Reports {@code review submit} has linked to the Task; it calls no Tool. */
+    public Map<String, Object> reviews(String ref) {
+        return read.reviews(ref);
+    }
+
     public Map<String, Object> submitReview(String ref, String reportRef, long reportRevision, String reopenTo) {
         return transitions.submitReview(ref, reportRef, reportRevision, reopenTo);
     }

@@ -200,7 +200,8 @@ paths:
         otherwise), evidence pointing at Documents and Finding Kinds (kind-mismatch, the same severities as
         stale-evidence). A Review Report has exactly one reviews ref, to a Task, and a Task
         has one open Review Report (an error on the newer of two in draft or review, by created, then Handle;
-        a supersedes chain counts as one).
+        a supersedes chain counts as one, and a report at-task review submit has linked to the Task no longer
+        counts).
         With errors the report is still the response, in the requested format, with exit 5.
       parameters:
         - $ref: '#/components/parameters/Documents'
@@ -646,7 +647,9 @@ paths:
         --reopen-to draft, which writes the field reopen-to; it is refused (exit 5) with the verdict approved, for
         either value, and beside --field reopen-to=.
         Asks at-task for the Task first: refused (exit 5) unless it is in-review, and (exit 4) when it already has
-        a Review Report in draft or review, which the message names. A ref to a Document missing from the store or
+        a Review Report in draft or review that is not linked to it yet, which the message names. A report
+        at-task review submit has linked, such as an Agent's approval under review agent+human, no longer counts
+        and stays as it is. A ref to a Document missing from the store or
         a break of the type's schema is rejected (exit 5). Nothing is written then.
       requestBody:
         required: true
@@ -676,8 +679,8 @@ paths:
       description: |
         The checks of at-doc lint, for Review Reports only; without arguments all of them. A Review Report has
         exactly one reviews ref, to a Task, and a Task has one open Review Report (an error on the newer of two in
-        draft or review). A type outside its subset is refused (exit 2) naming the Frontend that covers it, if
-        any, and at-doc.
+        draft or review; a report linked to the Task no longer counts). A type outside its subset is refused
+        (exit 2) naming the Frontend that covers it, if any, and at-doc.
       parameters:
         - $ref: '#/components/parameters/Documents'
       responses:
