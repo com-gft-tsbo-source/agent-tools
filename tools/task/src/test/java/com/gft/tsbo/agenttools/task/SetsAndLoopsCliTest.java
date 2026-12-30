@@ -99,6 +99,53 @@ class SetsAndLoopsCliTest {
         assertTrue(Files.exists(ws.resolve("tasks/S-0001-sources.items.1.jsonl")));
     }
 
+    /** The message of an entry's only History line of the operation. */
+    private String line(String handle, String operation) {
+        var lines = ((List<?>) json("show", handle).get("history")).stream().map(String::valueOf)
+                .filter(l -> l.contains(" " + operation + " — ")).toList();
+        assertEquals(1, lines.size(), lines.toString());
+        return lines.get(0).substring(lines.get(0).indexOf(" — ") + 3);
+    }
+
+    /** A Loop with one step over the values a, b and c. */
+    private void loopOverThree(String forEach) {
+        create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"list\": [\"a\", \"b\", \"c\"]}}");
+        create("{\"type\": \"loop\", \"title\": \"Each\", \"for-each\": {\"set\": \"S-0001\"" + forEach + "}, "
+                + "\"do\": [{\"title\": \"Item\"}]}");
+        json("next");
+    }
+
+    @Test
+    void aLoopsHistoryHasItsFilterCommandAndTheItemsKeptAndSkipped() {
+        Bash.required();
+        loopOverThree(", \"filter\": {\"command\": \"test {{ .item.value }} != b\"}");
+        assertEquals("expanded 2 rounds of S-0001 snapshot 1 (3 items, 2 kept, 1 skipped) into 2 instances; "
+                + "filter command test {{ .item.value }} != b", line("L-0001", "expand lifecycle"));
+    }
+
+    @Test
+    void aLoopsHistoryHasNoCommandForATemplateFilter() {
+        loopOverThree(", \"filter\": \"{{ eq .item.value \\\"b\\\" }}\"");
+        assertEquals("expanded 1 rounds of S-0001 snapshot 1 (3 items, 1 kept, 2 skipped) into 1 instances",
+                line("L-0001", "expand lifecycle"));
+    }
+
+    @Test
+    void aLoopsHistoryHasNoCommandWithoutAFilter() {
+        loopOverThree("");
+        assertEquals("expanded 3 rounds of S-0001 snapshot 1 (3 items, 3 kept, 0 skipped) into 3 instances",
+                line("L-0001", "expand lifecycle"));
+    }
+
+    @Test
+    void aSetsHistoryHasItsCommandExitCodeAndOutputHash() {
+        Bash.required();
+        create("{\"type\": \"set\", \"title\": \"Items\", \"generator\": {\"command\": \"echo a\"}}");
+        cli.run("at-task", "next");
+        assertEquals("produced snapshot 1: 1 items via command echo a, exit 0, "
+                + "sha256:11b5c05c3be8c6a412ebe654cd0dd033a61512a15bf51b03189c83f6d16217ec", line("S-0001", "produce content"));
+    }
+
     @Test
     void anUpdateTaskChangesOnlyLoopsExpandedAfterIt() {
         json("group", "create", "--body", "{\"key\": \"g\", \"title\": \"G\", \"vars\": {\"items\": \"a\\nb\"}}");

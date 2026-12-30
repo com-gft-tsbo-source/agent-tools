@@ -9,7 +9,7 @@
       "enum": ["finished", "blocked", "consult", "aborted", "failed"],
       "description": "Run outcome. consult: the Run opened a Dialogue with the human, attempt not counted; aborted: cause outside the Task, attempt not counted; failed: cause in the Task or Agent, attempt counted."
     },
-    "task": {"type": "string", "description": "Document ID of the Task List entry (Task or Set) the Run executed."},
+    "task": {"type": "string", "description": "Document ID of the Task the Run worked on."},
     "stage": {
       "type": "string",
       "enum": ["preflight", "execute", "quality-check"],
@@ -36,18 +36,11 @@
     "cost-usd": {"type": "number", "description": "The cost of this Run alone, for a resumed session too; absent when it is not reported or cannot be told."},
     "reason": {"type": "string", "description": "Why the Run was released, as given to release --reason."},
     "template": {"type": "string", "description": "The Prompt Template file render resolved."},
-    "command": {"type": "string", "description": "The full command run (Command Task, Set generator), recorded verbatim."},
-    "generator": {"type": "string", "description": "For a Set production: the generator kind (command, task, template, list, outputs-of)."},
+    "command": {"type": "string", "description": "The full command of a Command Task, recorded verbatim."},
     "exit-code": {"type": "integer", "description": "Exit code of the command or AI CLI."},
-    "output-hash": {"type": "string", "description": "sha256:<hex> of a Set generator's output."},
-    "changed-files": {
-      "type": "array",
-      "description": "Files changed during the Run (partial outputs stay after aborted or failed Runs).",
-      "items": {"type": "string"}
-    },
     "warnings": {
       "type": "array",
-      "description": "Warnings about the Run, e.g. undeclared writes outside the Task's output globs.",
+      "description": "Warnings about the Run, e.g. that it had already ended when the AI CLI ended badly.",
       "items": {"type": "string"}
     }
   },

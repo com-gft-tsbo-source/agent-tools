@@ -332,10 +332,14 @@ final class Iteration {
             throw new Failure("expanding " + loop.handle() + " failed after " + created.size() + " instances: "
                     + e.getMessage());
         }
+        // The History is the only record of a filter command (Run records for the commands of Sets and Loops); it has
+        // the command as defined, since each item renders its own.
+        String command = forEach.get("filter") instanceof Map<?, ?> filter
+                ? "; filter command " + String.valueOf(filter.get("command")).strip() : "";
         var current = context.entry(loop.id());
         context.change(current, current.revision(), Operations.EXPAND, "expanded " + rounds.size() + " rounds of "
                 + set.handle() + " snapshot " + snapshots(set).size() + " (" + items.size() + " items, " + kept.size()
-                + " kept) into " + total + " instances",
+                + " kept, " + (items.size() - kept.size()) + " skipped) into " + total + " instances" + command,
                 f -> f.put("status", TaskState.IN_PROGRESS.text()), null, false);
     }
 
