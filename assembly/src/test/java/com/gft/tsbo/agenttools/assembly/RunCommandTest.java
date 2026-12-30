@@ -20,9 +20,11 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,7 +50,7 @@ class RunCommandTest {
     @BeforeAll
     static void install() throws IOException, URISyntaxException {
         dist = shared.resolve("dist");
-        ScratchDist.create(dist, "at-task");
+        ScratchDist.create(dist, "at-task", "at-prompt-runner");
     }
 
     @BeforeEach
@@ -89,7 +91,7 @@ class RunCommandTest {
     }
 
     private CliHarness.Run run(String... more) {
-        var args = new java.util.ArrayList<>(List.of("run", "--task", "T-0001"));
+        var args = new ArrayList<>(List.of("run", "--task", "T-0001"));
         args.addAll(List.of(more));
         return cli(new PromptRunnerModule(), "at-prompt-runner", args.toArray(String[]::new));
     }
@@ -111,18 +113,18 @@ class RunCommandTest {
     @Test
     void aCommandThatSucceedsFinishesItsTask() throws IOException {
         create("echo building\necho {{ .vars.what }} > out.txt\necho careful >&2",
-                Map.of("vars", Map.of("what", "héllo"), "outputs", List.of(Map.of("path", "out.txt"))));
+                Map.of("vars", Map.of("what", "hello"), "outputs", List.of(Map.of("path", "out.txt"))));
 
         var held = run(0, "finished", "done");
 
-        assertEquals("héllo", Files.readString(ws.resolve("out.txt")).strip());
+        assertEquals("hello", Files.readString(ws.resolve("out.txt")).strip());
         var record = record(held);
         var fields = record.frontmatter();
         assertEquals("exec", fields.get("adapter"));
         assertEquals("execute", fields.get("stage"));
         assertEquals("finished", fields.get("status"));
         assertEquals(task().get("id"), fields.get("task"));
-        assertEquals("echo building\necho héllo > out.txt\necho careful >&2", fields.get("command"));
+        assertEquals("echo building\necho hello > out.txt\necho careful >&2", fields.get("command"));
         assertEquals(0L, fields.get("exit-code"));
         assertEquals("human:tester", fields.get("author"));
         assertNull(fields.get("model"));
@@ -131,10 +133,30 @@ class RunCommandTest {
         assertEquals("building", Files.readString(ws.resolve("runs/RUN-0001/stdout.txt")).strip());
         assertEquals("careful", Files.readString(ws.resolve("runs/RUN-0001/stderr.txt")).strip());
         var history = task().get("history").toString();
-        assertTrue(history.contains("human:tester run RUN-0001 log lifecycle — command: echo building echo héllo"),
+        assertTrue(history.contains("human:tester run RUN-0001 log lifecycle — command: echo building echo hello"),
                 history);
         assertTrue(history.contains("human:tester run RUN-0001 [in-progress → done] finish lifecycle — finished: the "
                 + "command exited 0"), history);
+    }
+
+    /** Through the launcher, whose JVM runs under UTF-8 whatever the locale of the build. */
+    @Test
+    void aCommandKeepsTextOutsideAscii() throws Exception {
+        create("echo {{ .vars.what }} > out.txt",
+                Map.of("vars", Map.of("what", "héllo → 漢字"), "outputs", List.of(Map.of("path", "out.txt"))));
+        var argv = new ArrayList<>(ScratchDist.launcher(dist, "at-prompt-runner"));
+        argv.addAll(List.of("run", "--task", "T-0001"));
+        var log = dir.resolve("log");
+        var builder = new ProcessBuilder(argv).directory(ws.toFile()).redirectErrorStream(true)
+                .redirectOutput(log.toFile());
+        builder.environment().put("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
+
+        var process = builder.start();
+
+        assertTrue(process.waitFor(90, TimeUnit.SECONDS));
+        assertEquals(0, process.exitValue(), Files.readString(log));
+        assertEquals("héllo → 漢字", Files.readString(ws.resolve("out.txt")).strip());
+        assertEquals("done", task().get("status"));
     }
 
     @Test

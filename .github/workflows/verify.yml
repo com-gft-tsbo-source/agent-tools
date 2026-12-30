@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      LC_ALL: C.UTF-8 # the launcher tests pass non-ASCII arguments
+      LC_ALL: C # the tests pass non-ASCII text whatever the locale of the build
     steps:
       - uses: actions/checkout@v7
         with:

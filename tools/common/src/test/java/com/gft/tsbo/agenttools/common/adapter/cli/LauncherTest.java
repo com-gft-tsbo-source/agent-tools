@@ -69,6 +69,13 @@ class LauncherTest {
     }
 
     @Test
+    void theArgumentTextOfLauncherCmdIsReadAsUtf8AndSplit() throws IOException {
+        var file = Files.writeString(dir.resolve("args"), " log T-0001 --message \"→ ✓ 漢字\" ");
+
+        assertEquals(List.of("log", "T-0001", "--message", "→ ✓ 漢字"), Launcher.handedOverAsLine(file));
+    }
+
+    @Test
     void aMissingArgumentsFileCannotBeRead() {
         assertThrows(IOException.class, () -> Launcher.handedOver(dir.resolve("gone")));
     }

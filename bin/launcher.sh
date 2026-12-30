@@ -6,11 +6,31 @@ dist=$(cd "$(dirname "$0")/.." && pwd -P)
 # The JVM decodes its command line in the platform charset: on Windows the ANSI code page, which
 # turns an arrow or CJK text into '?'. So the arguments go to the JVM unchanged as UTF-8 in a file,
 # each ended by a NUL, named in AGENT_TOOLS_ARGS_FILE; the launcher removes it when the JVM ends.
-args=$(mktemp) || { echo "@EXECUTABLE@: cannot create a temporary file for the arguments (TMPDIR)" >&2; exit 1; }
+# Without a writable TMPDIR (or /tmp) it goes to the next writable directory, never to the command line.
+arguments_file() {
+  mktemp 2>/dev/null && return
+  for dir in "$TEMP" "$HOME" "$dist"; do
+    [ -n "$dir" ] && mktemp "$dir/agent-tools-args.XXXXXX" 2>/dev/null && return
+  done
+  return 1
+}
+args=$(arguments_file) || {
+  echo "@EXECUTABLE@: cannot create a file for the arguments; set TMPDIR to a writable directory" >&2
+  exit 1
+}
 trap 'rm -f "$args"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-if [ $# -gt 0 ]; then printf '%s\0' "$@" >"$args" || exit 1; fi
+# launcher.cmd passes no arguments but their unsplit text in AGENT_TOOLS_ARGS_LINE; the JVM splits it as Windows
+# does. It is unset, so that no launcher the Tool starts takes it for its own.
+form=nul
+if [ $# -gt 0 ]; then
+  printf '%s\0' "$@" >"$args" || exit 1
+elif [ -n "$AGENT_TOOLS_ARGS_LINE" ]; then
+  form=line
+  printf '%s' "$AGENT_TOOLS_ARGS_LINE" >"$args" || exit 1
+fi
+unset AGENT_TOOLS_ARGS_LINE
 # Git Bash / Cygwin run a Windows JVM, which needs Windows paths.
 case "$(uname -s)" in CYGWIN*|MINGW*|MSYS*) dist=$(cygpath -m "$dist"); args=$(cygpath -m "$args") ;; esac
 # The JVM decodes file names and the like in the locale's charset; under a non-UTF-8 one (LC_ALL=C)
@@ -21,5 +41,5 @@ fi
 if [ -n "$JAVA_HOME" ]; then java="$JAVA_HOME/bin/java"; else java=java; fi
 # shellcheck disable=SC2086
 AGENT_TOOLS_ARGS_FILE=$args "$java" $AGENT_TOOLS_JAVA_OPTS -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
-  "-Dagent-tools.home=$dist" -cp "$dist/lib/*" com.gft.tsbo.agenttools.common.adapter.cli.Launcher @EXECUTABLE@
+  "-Dagent-tools.home=$dist" "-Dagent-tools.args=$form" -cp "$dist/lib/*" com.gft.tsbo.agenttools.common.adapter.cli.Launcher @EXECUTABLE@
 exit $?
