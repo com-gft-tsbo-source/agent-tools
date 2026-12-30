@@ -171,6 +171,11 @@ class OwnerReferencesTest {
             }
 
             @Override
+            public List<com.gft.tsbo.agenttools.common.domain.contract.Contract> contracts() {
+                return List.of();
+            }
+
+            @Override
             public String stdin() {
                 throw new UnsupportedOperationException();
             }

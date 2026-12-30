@@ -94,6 +94,11 @@ class InvocationContextTest {
             public java.util.Set<String> executables() {
                 return java.util.Set.of();
             }
+
+            @Override
+            public java.util.List<com.gft.tsbo.agenttools.common.domain.contract.Contract> contracts() {
+                return java.util.List.of();
+            }
         };
     }
 

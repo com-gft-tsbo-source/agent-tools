@@ -14,7 +14,6 @@ import com.gft.tsbo.agenttools.common.port.operation.Result;
 import com.gft.tsbo.agenttools.common.port.operation.TaskPrompts;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
-import com.gft.tsbo.agenttools.common.usecase.LoadContract;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.template.adapter.roadmap.AtRoadmapTickets;
@@ -296,7 +295,7 @@ public final class TemplateModule implements ToolModule {
         var extra = request.string("template-path").map(List::of).orElse(List.of());
         var path = new TemplateSearchPath(context.files(), base(context), context.environment().installation(),
                 TemplateSearchPath.configured(context.config()), extra);
-        return new PromptTemplates(context.files(), codec, path, commands());
+        return new PromptTemplates(context.files(), codec, path, commands(context));
     }
 
     private static Path base(InvocationContext context) {
@@ -309,11 +308,9 @@ public final class TemplateModule implements ToolModule {
     }
 
     /** Every command of every Tool on the class path: executable → operation words → is an Agent Command. */
-    private Map<String, Map<String, Boolean>> commands() {
+    private Map<String, Map<String, Boolean>> commands(InvocationContext context) {
         var commands = new HashMap<String, Map<String, Boolean>>();
-        var loader = new LoadContract(yaml);
-        for (var module : ServiceLoader.load(ToolModule.class)) {
-            var contract = loader.load(module.contract(), module.contractLocation().toString());
+        for (var contract : context.contracts()) {
             for (var executable : contract.executables()) {
                 for (var op : contract.operationsOf(executable)) {
                     commands.computeIfAbsent(executable, k -> new HashMap<>())

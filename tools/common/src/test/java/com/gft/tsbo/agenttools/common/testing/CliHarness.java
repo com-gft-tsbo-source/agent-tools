@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.usecase.Contracts;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -25,6 +26,9 @@ import java.util.Map;
 public final class CliHarness {
 
     public static final Instant NOW = Instant.parse("2026-11-10T09:00:00Z");
+
+    /** The contracts loaded in this test JVM, shared by all its tests (TICKET-0195). */
+    public static final Contracts CONTRACTS = new Contracts(new SnakeYamlCodec());
 
     private final ToolModule module;
     private final FakeEnvironment environment;
@@ -57,7 +61,7 @@ public final class CliHarness {
         var services = new Cli.Services(environment, new NioTextFiles(), new SnakeYamlCodec(), new GsonJsonCodec(),
                 new ByteArrayInputStream(stdin.getBytes(StandardCharsets.UTF_8)),
                 new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8),
-                Clock.fixed(now, ZoneOffset.UTC));
+                Clock.fixed(now, ZoneOffset.UTC), CONTRACTS);
         int exit = Launcher.launch(executable, List.of(args), List.of(module), services);
         return new Run(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
     }

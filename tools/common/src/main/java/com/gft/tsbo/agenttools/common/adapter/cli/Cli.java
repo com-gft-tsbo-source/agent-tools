@@ -23,6 +23,7 @@ import com.gft.tsbo.agenttools.common.port.Environment;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.port.YamlCodec;
+import com.gft.tsbo.agenttools.common.usecase.Contracts;
 import com.gft.tsbo.agenttools.common.usecase.DiscoverWorkspace;
 import com.gft.tsbo.agenttools.common.usecase.LoadConfig;
 
@@ -48,9 +49,14 @@ import java.util.logging.Logger;
  */
 public final class Cli {
 
-    /** Everything the dispatcher touches outside the process; replaced in tests. */
+    /**
+     * Everything the dispatcher touches outside the process; replaced in tests.
+     *
+     * @param contracts the contracts loaded in this JVM, through which every contract is loaded
+     */
     public record Services(Environment environment, TextFiles files, YamlCodec yaml, JsonCodec json,
-                           InputStream stdin, PrintStream stdout, PrintStream stderr, Clock clock) {
+                           InputStream stdin, PrintStream stdout, PrintStream stderr, Clock clock,
+                           Contracts contracts) {
     }
 
     private final ToolModule module;
@@ -100,7 +106,7 @@ public final class Cli {
             var configFile = line.config().map(c -> services.environment().workingDirectory().resolve(c).normalize());
             var calls = new LocalCalls(LocalCalls::serviceLoader, new LocalCalls.Scope(services.environment(),
                     services.files(), services.yaml(), services.json(), services.clock(), workspace, configFile,
-                    logging::logger), List.of(executable));
+                    logging::logger, services.contracts()), List.of(executable));
             if (op.leaf()) {
                 calls = calls.forLeaf(executable + " " + String.join(" ", op.words()));
             }
@@ -376,6 +382,11 @@ public final class Cli {
         @Override
         public Set<String> executables() {
             return calls.executables();
+        }
+
+        @Override
+        public List<Contract> contracts() {
+            return calls.contracts();
         }
 
         @Override

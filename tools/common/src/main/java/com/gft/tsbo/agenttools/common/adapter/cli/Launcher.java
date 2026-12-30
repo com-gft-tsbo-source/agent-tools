@@ -8,7 +8,7 @@ import com.gft.tsbo.agenttools.common.adapter.system.SystemEnvironment;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.contract.InvalidContractException;
-import com.gft.tsbo.agenttools.common.usecase.LoadContract;
+import com.gft.tsbo.agenttools.common.usecase.Contracts;
 
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
@@ -40,8 +40,10 @@ public final class Launcher {
     public static void main(String[] args) {
         var stdout = new PrintStream(new FileOutputStream(FileDescriptor.out), false, StandardCharsets.UTF_8);
         var stderr = new PrintStream(new FileOutputStream(FileDescriptor.err), true, StandardCharsets.UTF_8);
-        var services = new Cli.Services(new SystemEnvironment(), new NioTextFiles(), new SnakeYamlCodec(),
-                new GsonJsonCodec(), System.in, stdout, stderr, Clock.systemUTC());
+        var yaml = new SnakeYamlCodec();
+        var services = new Cli.Services(new SystemEnvironment(), new NioTextFiles(), yaml,
+                new GsonJsonCodec(), System.in, stdout, stderr, Clock.systemUTC(),
+                new Contracts(yaml));
         if (args.length == 0) {
             stderr.println(services.json().write(Problem.internal(
                     "The launcher must pass the executable name as the first argument.").toTree()));
@@ -92,12 +94,11 @@ public final class Launcher {
             services.stderr().println(services.json().write(problem.toTree()));
             return problem.exit().code();
         }
-        var loader = new LoadContract(services.yaml());
         var broken = new ArrayList<String>();
         var violations = new ArrayList<String>();
         for (var module : modules) {
             try {
-                var contract = loader.load(module.contract(), module.contractLocation().toString());
+                var contract = services.contracts().load(module.contract(), module.contractLocation().toString());
                 if (contract.executables().contains(executable)) {
                     return new Cli(module, contract, services).run(executable, args);
                 }

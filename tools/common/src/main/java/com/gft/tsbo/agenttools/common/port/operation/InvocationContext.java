@@ -3,10 +3,13 @@ package com.gft.tsbo.agenttools.common.port.operation;
 import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
+import com.gft.tsbo.agenttools.common.domain.contract.Contract;
+import com.gft.tsbo.agenttools.common.domain.contract.InvalidContractException;
 import com.gft.tsbo.agenttools.common.port.Environment;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -52,6 +55,13 @@ public interface InvocationContext {
 
     /** The executables of all installed Tools, as their contracts declare them: the possible owners of a type. */
     Set<String> executables();
+
+    /**
+     * The contracts of all installed Tools, unmodifiable and shared by everyone in this JVM (TICKET-0195).
+     *
+     * @throws InvalidContractException for the first one that is invalid
+     */
+    List<Contract> contracts();
 
     /** Who acts: {@code common.author}, else {@code human:} and the user name ({@code USERNAME}, {@code USER}). */
     default String author() {
