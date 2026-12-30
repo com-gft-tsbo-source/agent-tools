@@ -49,3 +49,4 @@ Two items need the human: the check of the launchers on Windows with the command
 ## History
 
 - 2026-12-30T19:29:20.106629665Z r1 agent:meta create content — created
+- 2026-12-30T22:45:54.877686752Z agent:coder log lifecycle — Done when 14: the human checked the launchers of T-0157 on Windows on 2026-12-30, on main after PR #282, and reported that every step worked as expected: launcher.cmd through Git Bash with non-ASCII text, a wildcard, --body @file and the exit code; the sh launcher with an unwritable TMPDIR; launcher.cmd without Git Bash; and, as CLAUDE.md warns, --body @file through bash from PowerShell fails
