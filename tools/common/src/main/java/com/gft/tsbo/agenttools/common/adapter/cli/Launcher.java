@@ -34,6 +34,15 @@ public final class Launcher {
     /** Names the file in which the launcher script hands the arguments over; {@code argv} then holds the executable only. */
     public static final String ARGS_FILE = "AGENT_TOOLS_ARGS_FILE";
 
+    /**
+     * The system property that says what the file holds: {@value #LINE} for the unsplit argument text of
+     * {@code launcher.cmd}, otherwise the arguments, each ended by a NUL. A property, since the processes a Tool
+     * starts do not inherit it.
+     */
+    static final String ARGS_FORM = "agent-tools.args";
+
+    private static final String LINE = "line";
+
     private Launcher() {
     }
 
@@ -53,7 +62,8 @@ public final class Launcher {
         var file = services.environment().variable(ARGS_FILE).filter(name -> !name.isEmpty());
         if (file.isPresent()) {
             try {
-                arguments = handedOver(Path.of(file.get()));
+                var path = Path.of(file.get());
+                arguments = LINE.equals(System.getProperty(ARGS_FORM)) ? handedOverAsLine(path) : handedOver(path);
             } catch (IOException | InvalidPathException e) {
                 stderr.println(services.json().write(Problem.internal("The arguments cannot be read from "
                         + ARGS_FILE + " (" + file.get() + "): " + e).toTree()));
@@ -81,6 +91,11 @@ public final class Launcher {
             arguments.add(text.substring(start));
         }
         return arguments;
+    }
+
+    /** The arguments in the text {@code launcher.cmd} was called with, which the sh launcher wrote as UTF-8 (TICKET-0157). */
+    static List<String> handedOverAsLine(Path file) throws IOException {
+        return WindowsArguments.split(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
     }
 
     /** Runs {@code executable} with the Tool that declares it; a broken contract is an internal error. */

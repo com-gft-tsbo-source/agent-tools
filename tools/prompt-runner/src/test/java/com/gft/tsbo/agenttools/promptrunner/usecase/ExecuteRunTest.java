@@ -93,7 +93,9 @@ class ExecuteRunTest {
         var adapter = new StubAdapter(new AdapterConfig(Optional.empty(), List.of(file.toString()), Optional.empty(),
                 Map.of()), Optional.of(home), new GsonJsonCodec());
         var request = RunRequest.of(prompt, ws, AccessLevel.EDIT_FILES, Duration.ofMinutes(1))
-                .withModel(Optional.of("asked"));
+                .withModel(Optional.of("asked"))
+                // As the launcher sets it, so that the stub's JVM passes text on whatever the locale of the build.
+                .withEnvironment(Map.of("LC_ALL", "C.UTF-8"));
         var records = records();
         return new ExecuteRun(records, new JdkProcessLauncher(Interruption.none()), CLOCK, "human:tester").run(records.reserve(),
                 subject, adapter, resume.map(request::resuming).orElse(request),
