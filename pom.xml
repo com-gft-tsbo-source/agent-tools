@@ -33,9 +33,9 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <!-- The test JVMs, read by surefire; override with -DforkCount=1 etc. Together with -T in .mvn/maven.config at
-         most 2 x 2 of them run at once. No TieredStopAtLevel=1 here: it doubles the test time (tools/CLAUDE.md). -->
+         most 2 x 2 of them run at once. TieredStopAtLevel=1 saves a fifth of the build time (tools/CLAUDE.md). -->
     <forkCount>2</forkCount>
-    <argLine>-Xmx512m</argLine>
+    <argLine>-Xmx512m -XX:TieredStopAtLevel=1</argLine>
   </properties>
 
   <dependencyManagement>
