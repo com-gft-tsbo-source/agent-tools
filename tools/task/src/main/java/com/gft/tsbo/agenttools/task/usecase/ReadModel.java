@@ -56,6 +56,10 @@ import java.util.function.Supplier;
 /** The views of the Task List: summaries with the derived state, details, progress, lint and the Prompt data. */
 final class ReadModel {
 
+    /** The built-in Prompt of the Agent that reviews a Task, and the role it is looked up with. */
+    private static final String REVIEW_TEMPLATE = "review-task";
+    private static final String REVIEWER = "reviewer";
+
     private final TaskListContext context;
     private final TaskReadiness readiness;
 
@@ -652,11 +656,21 @@ final class ReadModel {
      * Prompt of its Dialogue, {@code dialogue/consult}, with the Prompt of the Stage that consulted to include and
      * {@code consulted}: the History lines since the Task entered that Stage and the last Dialogue entry (Drafts and
      * Consult Levels item 10); {@code requested} renders the Stage's own Prompt instead.
+     * A Task in review whose review an Agent does gets {@link #REVIEW_TEMPLATE} the same way, with the Task's own Prompt
+     * to include and {@code review.history}, the History lines since the Task last entered Execute (Interaction Modes
+     * in the Tools item 14).
      */
     PromptData promptData(String ref, String requested) {
         var t = context.task(ref);
         var prompt = stagePrompt(t, stage(t, requested));
-        if (requested != null || t.state() != TaskState.AWAITING_HUMAN) {
+        if (requested != null) {
+            return prompt;
+        }
+        var all = context.entries();
+        if (context.agentReviews(t, context.byIdOrHandle(all), new PlannedOrder(all))) {
+            return reviewPrompt(t, prompt);
+        }
+        if (t.state() != TaskState.AWAITING_HUMAN) {
             return prompt;
         }
         var body = context.tasks().read(t.id()).document().body();
@@ -667,7 +681,15 @@ final class ReadModel {
         var data = new LinkedHashMap<>(prompt.data());
         data.put("consulted", consulted);
         return new PromptData(data, prompt.sources(), Consult.TEMPLATE, prompt.group(), prompt.role(), prompt.stage(),
-                null, prompt);
+                null, prompt, null);
+    }
+
+    private PromptData reviewPrompt(Entry t, PromptData own) {
+        var data = new LinkedHashMap<>(own.data());
+        data.put("review", Map.of("history",
+                TaskHistory.linesSinceStageEntry(context.tasks().read(t.id()).document().body())));
+        return new PromptData(data, own.sources(), REVIEW_TEMPLATE, own.group(), REVIEWER, own.stage(), null, null,
+                own);
     }
 
     private PromptData stagePrompt(Entry t, String stage) {

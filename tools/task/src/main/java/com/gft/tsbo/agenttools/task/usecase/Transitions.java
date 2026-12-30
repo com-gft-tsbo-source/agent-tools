@@ -131,28 +131,10 @@ final class Transitions {
         return switch (t.state()) {
             case AWAITING_APPROVAL -> context.interaction(t, byId, order).human() ? Optional.empty()
                     : Optional.of("approve");
-            case IN_REVIEW -> !t.pendingManualCheck() && agentReviews(t, byId, order) ? Optional.of("review")
+            case IN_REVIEW -> context.agentReviews(t, byId, order) ? Optional.of("review")
                     : Optional.empty();
             default -> Optional.empty();
         };
-    }
-
-    /** Whether an Agent's approving Review Report is what the review of the Task needs next. */
-    private boolean agentReviews(Entry t, Map<String, Entry> byId, PlannedOrder order) {
-        try {
-            String review = review(t, byId, order);
-            return review.equals("agent") || review.equals("agent+human") && t.string("agent-approval").isEmpty();
-        } catch (RenderException e) {
-            return false;
-        }
-    }
-
-    /**
-     * Who reviews the Task: without the human an Agent, whatever {@code review} stores (Interaction Modes in the Tools
-     * item 7).
-     */
-    private String review(Entry t, Map<String, Entry> byId, PlannedOrder order) {
-        return context.interaction(t, byId, order).human() ? context.render(t.fm(), "", order).review() : "agent";
     }
 
     /**
@@ -1062,7 +1044,7 @@ final class Transitions {
         String verdict = String.valueOf(report.verdict());
         boolean byHuman = String.valueOf(report.author()).startsWith("human:");
         var entries = context.entries();
-        String review = review(t, context.byIdOrHandle(entries), new PlannedOrder(entries));
+        String review = context.review(t, context.byIdOrHandle(entries), new PlannedOrder(entries));
         String reportId = report.id();
         if ("approved".equals(verdict)) {
             if (reopenTo != null) {
