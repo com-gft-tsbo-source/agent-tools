@@ -277,6 +277,10 @@ paths:
         One a human asked for on an in-review or done Task (quality-check) is handed out the same way; start
         keeps the status it came from in check-return.
         The Interaction Mode that applies is recorded as run-mode until the Run ends; finish and consult follow it.
+        Every start records the inputs as they are in inputs-at-start {revisions, matches, details}, also until the
+        Run ends: the revision of each Document and ticket a Preflight Pin covers, the Documents and tickets the
+        input globs match, and the Detail tickets naming the Task. finish pins it after a Preflight and compares
+        with it after Execute.
         A Task that still has the legacy preflight-pin is refused (exit 5), naming at-migrate preflight-pins.
         A Task that is not ready is refused (exit 5)
         with reasons, among them each unresolved ticket that concerns it: one it awaits, one an input glob
@@ -429,20 +433,29 @@ paths:
         A Task with a Quality check that is due (always true: after every Execute; false: after the first
         successful finish only) goes to open with stage quality-check instead, attempts reset, the History
         message ending '; Quality check due'.
+        The finish of an Execute Run names in its History line the inputs changed since its start, '; inputs
+        changed since the start: <change>, …', each as next lists it in stale; there is no rework for it. Changes
+        and new matches written by the Task's own Runs (the runs in its History) are not named, and a Run whose
+        start recorded no inputs-at-start names nothing.
         A pinned ticket, and under policy v2 a pinned Document, whose changes since its Preflight Pin were all
-        written by the Task's own Runs (the runs in
-        its History) has that Pin moved to its current revision on each of its refs; the rest stay as pinned.
+        written by the Task's own Runs has that Pin moved to its current revision on each of its refs; the rest
+        stay as pinned. A new match of an input glob that one of these Runs created (its first History line, of
+        revision 1, has that run) gets an input ref with its Pin.
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
         changed it under approve human, in every Interaction Mode, otherwise to open for Execute; attempts is
         reset. Either way it
         writes the Preflight Pin in the same write: preflight-validation {revision, policy: v2, run} (the
-        revision it writes, run where the Run has one) and a Pin pins.preflight {revision} with the target's
-        revision on refs: on each awaits ref, on an input ref per Document an id input names and per Document or
+        revision it writes, run where the Run has one) and a Pin pins.preflight {revision} with the revision
+        its start observed (inputs-at-start), or refine for an input it added, on refs: on each awaits ref, on an input ref per Document an id input names and per Document or
         ticket the input globs match, its via the kinds of selection (id, glob), and on a detailed-by ref per
         Detail ticket naming the Task in any status. The input and detailed-by refs of the last Preflight are
-        replaced, the other refs kept, and a legacy preflight-pin is removed. A
+        replaced, the other refs kept, and a legacy preflight-pin is removed. A change by one of the Task's own
+        Runs moves the Pin, and a match or Detail ticket one of them created is pinned too. Any other change
+        since the start never refuses finish: it leaves the Pin stale, so the next start sends the Task to a new
+        Preflight. When an observed target no longer exists, or has an older revision now, preflight-validation
+        is not written and the History line names the target: the Task has no Pin. A
         Preflight Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
         A Quality-check Run (stage quality-check) checks its own output: the finding Documents of kind
         quality-check with a derives-from reference to the Task written since the Run's start, drafts and
@@ -759,6 +772,8 @@ paths:
         nothing writes nothing. A Task it changed under approve human waits for approve after
         finish; otherwise finish moves it to open for Execute. --input and --remove-input change one input
         each, after the inputs of the body. consult is refused (exit 5): the Consult Levels are the human's.
+        What changed inputs or awaits newly select is added to inputs-at-start at its revision now, and what they
+        no longer select is dropped from it, so finish pins what the Preflight read.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -816,7 +831,8 @@ paths:
         or ticket, a new or vanished glob match (the input refs with glob in via against the matches now), a new
         Detail ticket naming the Task, a vanished pinned target, or no Pin (no preflight-validation; a legacy
         preflight-pin is not read); a status change is none, and so is a ticket's content line written by one of
-        the Task's own Runs (a run of its History). Under policy v2 a Document's History is read the same way,
+        the Task's own Runs (a run of its History), or a new match one of them created. A match that vanished
+        always is one. Under policy v2 a Document's History is read the same way,
         a revision since the Pin without a History line of its own counting as a change; under v1 a Document
         changes with its content-revision.
       parameters:

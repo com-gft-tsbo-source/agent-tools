@@ -20,6 +20,7 @@ import com.gft.tsbo.agenttools.task.domain.Decision;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.InteractionMode;
+import com.gft.tsbo.agenttools.task.domain.ObservedInputs;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
@@ -507,13 +508,18 @@ final class Planning {
             probe.put("outputs", body.get("outputs"));
             checkOutputs(context.testRender(probe, stored.body(), context.order()).maps("outputs"));
         }
-        return change(e, revision, Operations.REFINE, changed, "refined", fm -> changed.forEach(key -> {
-            if (key.equals(Entry.AWAITS)) {
-                replaceRefs(fm, Entry.AWAITS, awaits);
-            } else if (!key.equals("description")) {
-                fm.put(key, body.get(key));
-            }
-        }), changed.contains("description") ? (String) body.get("description") : null, true);
+        return change(e, revision, Operations.REFINE, changed, "refined", fm -> {
+            changed.forEach(key -> {
+                if (key.equals(Entry.AWAITS)) {
+                    replaceRefs(fm, Entry.AWAITS, awaits);
+                } else if (!key.equals("description")) {
+                    fm.put(key, body.get(key));
+                }
+            });
+            // What it newly selects is observed now, since start could not (Inputs a Preflight adds, creates or loses).
+            new PreflightPins(context).refined(e, stored.frontmatter(), fm)
+                    .ifPresent(observed -> fm.put(ObservedInputs.FIELD, observed.toTree()));
+        }, changed.contains("description") ? (String) body.get("description") : null, true);
     }
 
     /** The body with the input flags applied over the Task's stored inputs; an {@code id} value names a Document. */

@@ -19,6 +19,7 @@ import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Interaction;
 import com.gft.tsbo.agenttools.task.domain.InteractionMode;
+import com.gft.tsbo.agenttools.task.domain.ObservedInputs;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
@@ -384,12 +385,15 @@ final class Transitions {
                 && !TaskHistory.finishedOnce(context.tasks().read(t.id()).document().body());
         String history = qualityCheck ? TaskHistory.QUALITY_CHECK_STARTED : "started";
         String mode = context.interaction(t, context.byIdOrHandle(entries), order).mode().text();
+        var observed = pins.observe(t).toTree();
         return change(t, revision, Operations.START, history, fm -> {
             if (record) {
                 fm.put("enriched", enriched);
             }
             // finish follows the mode of the Run; a change of the mode reaches the next one only.
             fm.put(InteractionMode.RUN_FIELD, mode);
+            // finish pins this state, or names what changed since (An input that changes during its Task's Preflight).
+            fm.put(ObservedInputs.FIELD, observed);
             // The claim writes in-progress; edited settles it into the Stage the Task's status is the entry of.
             TaskListContext.LEASE.claim(fm, run, now, Duration.ofMinutes(
                     leaseMinutes != null ? leaseMinutes : context.settings().leaseMinutes()));
@@ -535,7 +539,11 @@ final class Transitions {
         // A due Quality check follows the output checks (Stages and Dialogues in the one value item 1).
         boolean qualityCheck = QualityCheck.due(t.index().type(), stored.document().frontmatter(),
                 TaskHistory.finishedOnce(body));
+        // Named for the reviewer, before the ending TaskHistory reads; no rework follows (An input that changes during
+        // its Task's Preflight item 3).
+        var changed = pins.changedSinceStart(t);
         String history = "finished" + (summary == null ? "" : ": " + summary)
+                + (changed.isEmpty() ? "" : "; inputs changed since the start: " + String.join(", ", changed))
                 + (qualityCheck ? TaskHistory.QUALITY_CHECK_DUE : review ? "; waiting for review" : "");
         // What the Task's own Runs wrote moves into the Pin (A Task's own writes and its Preflight Pin).
         var pin = pins.advanced(t);
@@ -788,6 +796,10 @@ final class Transitions {
      * successful Stage resets {@code attempts} (Detailing P3 item 5). Either way it writes the Preflight
      * Pin at the revision of this write, so the Run's own {@code refine} lies within it: the Pins in the refs and the
      * Preflight Validation Record, which replaces a legacy {@code preflight-pin} (Reference-native Preflight Pins).
+     * The inputs are pinned as {@code start} observed them, so a change by somebody else meanwhile is found by the next
+     * {@code start}; it never refuses {@code finish}. When an
+     * observed target is gone it writes no record, so the Task has no Pin (Inputs a Preflight adds, creates or loses
+     * item 2).
      */
     private Map<String, Object> finishPreflight(Entry t, String summary) {
         var written = pins.pin(t, t.revision() + 1);
@@ -802,12 +814,18 @@ final class Transitions {
                 .anyMatch(e -> Operations.REFINE.name().equals(e.operation()));
         boolean approval = refined && Preflight.humanApproves(t.fm());
         String history = "finished the Preflight" + (summary == null ? "" : ": " + summary)
+                + (written.gone().isEmpty() ? "" : "; no Preflight Pin, gone since the start: "
+                        + String.join(", ", written.gone()))
                 + (approval ? "; waiting for approval" : "");
         return change(t, t.revision(), Operations.FINISH, history, fm -> {
             TaskStatus.move(fm, s -> s.endPreflight(approval));
             fm.put("attempts", 0L);
             fm.put("refs", written.refs());
-            fm.put(Preflight.VALIDATION, written.validation());
+            if (written.validation() != null) {
+                fm.put(Preflight.VALIDATION, written.validation());
+            } else {
+                fm.remove(Preflight.VALIDATION);
+            }
             fm.remove(Preflight.PIN);
             TaskListContext.LEASE.end(fm);
         });

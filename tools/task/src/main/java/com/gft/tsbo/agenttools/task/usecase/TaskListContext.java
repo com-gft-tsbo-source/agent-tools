@@ -18,6 +18,7 @@ import com.gft.tsbo.agenttools.task.domain.Dialogue;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Interaction;
 import com.gft.tsbo.agenttools.task.domain.InteractionMode;
+import com.gft.tsbo.agenttools.task.domain.ObservedInputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.TaskBody;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
@@ -332,6 +333,7 @@ record TaskListContext(Workspace workspace, DocumentStore tasks, Documents docum
                 TaskStatus.settle(doc.frontmatter(), fm);
                 if (!TaskState.IN_PROGRESS.text().equals(fm.get("status"))) {
                     fm.remove(InteractionMode.RUN_FIELD); // the Run ended, in whatever way
+                    fm.remove(ObservedInputs.FIELD);
                 }
             }
             String body = bodyEdit.apply(doc.body());
