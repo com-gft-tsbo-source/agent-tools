@@ -161,7 +161,7 @@ class RunTaskTest {
             }
             return new Prompt("Do it", "prompts/work-on-task.md");
         }, records, executor, new ClaudeAdapter(claude, json),
-                c -> new ExecAdapter("sh", ShellFinder.system(), c), new RunnerConfig("claude",
+                c -> new ExecAdapter("sh", new ShellFinder(false, Map.of(), f -> false), c), new RunnerConfig("claude",
                 Map.of("claude", claude), Duration.ofMinutes(30)), Interruption.none(), ws, Map.of("PATH", "/tools/bin")).run("T-0001");
     }
 
