@@ -133,8 +133,8 @@ public final class DocModule implements ToolModule {
     private Lifecycle lifecycle(InvocationContext context, String run) {
         var store = store(context);
         return new Lifecycle(store, new Checks(store, context.files(), codec, context.environment()
-                .workingDirectory()), context.requireWorkspace().root().resolve("docs"), context.author(),
-                run, context.clock());
+                .workingDirectory(), new AtTaskTasks(context)), context.requireWorkspace().root().resolve("docs"),
+                context.author(), run, context.clock());
     }
 
     private Reviews reviews(InvocationContext context) {
@@ -176,7 +176,8 @@ public final class DocModule implements ToolModule {
     }
 
     private Checks checks(InvocationContext context) {
-        return new Checks(store(context), context.files(), codec, context.environment().workingDirectory());
+        return new Checks(store(context), context.files(), codec, context.environment().workingDirectory(),
+                new AtTaskTasks(context));
     }
 
     /**

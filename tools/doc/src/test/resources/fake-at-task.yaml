@@ -19,6 +19,16 @@ paths:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}/reviews:
+    get:
+      operationId: review.list
+      tags: [at-task]
+      x-leaf: true
+      summary: List the linked Review Reports.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
     post:
       operationId: review.submit
       tags: [at-task]

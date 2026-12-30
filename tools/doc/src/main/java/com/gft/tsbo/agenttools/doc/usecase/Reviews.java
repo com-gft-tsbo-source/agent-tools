@@ -15,11 +15,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The reviewer's task in {@code at-review} (The review Executable): a Review Report is written for the Task under
- * review, one open report per Task, and {@code submit} hands its verdict to {@code at-task review submit}, approving
- * an approving draft on the way (Faster approvals with at-review). The other
+ * review, one open report per Task (one linked to it is no longer open), and {@code submit} hands its verdict to
+ * {@code at-task review submit}, approving an approving draft on the way (Faster approvals with at-review). The other
  * lifecycle commands are {@link Lifecycle}'s within {@link Scope#REVIEW}.
  */
 public final class Reviews {
@@ -54,8 +55,8 @@ public final class Reviews {
      * given and the verdict; the title defaults to {@code Review of <Handle>}.
      *
      * @throws ToolException rejected (exit 5) for a Task not in review, conflict (exit 4) when the Task has a Review
-     *                       Report in draft or review, the Task's not found (exit 3), and whatever {@code create}
-     *                       refuses; nothing is written then
+     *                       Report in draft or review that is not linked to it yet, the Task's
+     *                       not found (exit 3), and whatever {@code create} refuses; nothing is written then
      */
     public Map<String, Object> create(NewReview review) {
         if (review.fields().containsKey("verdict")) {
@@ -76,11 +77,13 @@ public final class Reviews {
                 .filter(e -> TYPE.equals(e.type()) && List.of("draft", "review").contains(status(e)))
                 .filter(e -> reviewed(e.frontmatter()).stream()
                         .anyMatch(id -> id.equals(task.id()) || id.equals(task.handle())))
-                .findFirst();
-        if (open.isPresent()) {
-            var handle = open.get().handle();
+                .toList();
+        var linked = open.isEmpty() ? Set.<String>of() : tasks.linkedReports(task.handle());
+        var unlinked = open.stream().filter(e -> !linked.contains(e.handle().toString())).findFirst();
+        if (unlinked.isPresent()) {
+            var handle = unlinked.get().handle();
             throw new ToolException(Problem.conflict(task.handle() + " already has the open Review Report " + handle
-                    + " (" + status(open.get()) + "); edit and revise it, or rework it from review.")
+                    + " (" + status(unlinked.get()) + "); edit and revise it, or rework it from review.")
                     .with("report", handle.toString()));
         }
         var refs = new ArrayList<>(review.ref());

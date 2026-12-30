@@ -4,6 +4,8 @@ import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.domain.document.History.Change;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** What the changes of a Task's {@link History} mean: starts, finishes and Failed Runs over {@link TaskState}. */
 public final class TaskHistory {
@@ -12,6 +14,14 @@ public final class TaskHistory {
     public static final String QUALITY_CHECK_STARTED = "started the Quality check";
     /** The end of the message of an Execute finish that leads to a Quality check. */
     public static final String QUALITY_CHECK_DUE = "; Quality check due";
+
+    /** What {@code review submit} writes for each verdict, up to the report's Handle. */
+    private static final Pattern LINKED = Pattern.compile("(?:approved|approved by an Agent|changes requested) in "
+            + "([A-Z0-9-]+)(?:;.*)?");
+
+    /** A {@code review submit}: the Handle of the Review Report it linked and the History line. */
+    public record Review(String report, History.Entry line) {
+    }
 
     private TaskHistory() {
     }
@@ -164,6 +174,16 @@ public final class TaskHistory {
     public static boolean dialogueInStage(String body) {
         return sinceStageEntry(body).stream().anyMatch(l -> Operations.CONSULT.name().equals(l.operation())
                 || Operations.DIALOGUE.name().equals(l.operation()));
+    }
+
+    /**
+     * The {@code review submit}s of the Task, oldest first: each linked a Review Report to it, which no longer counts
+     * as open from then on (The human's report after an Agent's approval).
+     */
+    public static List<Review> reviews(String body) {
+        return History.parsed(body).stream().filter(l -> Operations.REVIEW_SUBMIT.name().equals(l.operation()))
+                .flatMap(l -> Optional.of(LINKED.matcher(l.text())).filter(Matcher::matches).stream()
+                        .map(m -> new Review(m.group(1), l))).toList();
     }
 
     /** Whether a {@code finish} of the Task ever succeeded, to done or into review. */

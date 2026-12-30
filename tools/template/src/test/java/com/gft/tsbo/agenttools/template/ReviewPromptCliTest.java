@@ -362,11 +362,11 @@ class ReviewPromptCliTest {
 
             work("Built it better");
             assertEquals(1, earlier().size());
-            assertEquals("open", review("changes-requested", "--ref", "supersedes=REVIEW-0001").get("status"));
+            assertEquals("open", review("changes-requested").get("status"));
 
             work("Built it best");
             assertEquals(2, earlier().size());
-            assertEquals("done", review("approved", "--ref", "supersedes=REVIEW-0002").get("status"));
+            assertEquals("done", review("approved").get("status"));
         }
 
         @Test
@@ -405,6 +405,13 @@ class ReviewPromptCliTest {
             at(HUMAN, "update", "T-0001", "--revision", revision(), "--description", "Build it well.");
             assertEquals(4, run(task, REVIEWER, "at-task", "review", "submit", "T-0001", "--report", "REVIEW-0001",
                     "--revision", "2").exit());
+            // never handed to the Task, it is still open: the refusal names it, as the Prompt says
+            String second = String.valueOf(report("approved", "--ref", "reviews=T-0001@" + revision()).get("handle"));
+            var refused = run(doc, REVIEWER, "at-doc", "submit", second, "--revision", "1");
+            assertEquals(5, refused.exit(), refused.stderr());
+            assertTrue(refused.stderr().contains("already has the open Review Report REVIEW-0001"),
+                    refused.stderr());
+            Files.delete(ws.resolve(String.valueOf(ok(doc, REVIEWER, "at-doc", "show", second).get("path"))));
             assertEquals("done", review("approved", "--ref", "supersedes=REVIEW-0001").get("status"));
         }
     }

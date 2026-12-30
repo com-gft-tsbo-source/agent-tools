@@ -15,6 +15,7 @@ import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore.Skipped;
+import com.gft.tsbo.agenttools.doc.port.Tasks;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -40,13 +41,16 @@ public final class Checks {
     private final TextFiles files;
     private final DocumentCodec codec;
     private final Path workingDirectory;
+    private final Tasks tasks;
 
     /** @param workingDirectory what {@code validate} resolves file arguments against */
-    public Checks(DocumentStore store, TextFiles files, DocumentCodec codec, Path workingDirectory) {
+    public Checks(DocumentStore store, TextFiles files, DocumentCodec codec, Path workingDirectory,
+            Tasks tasks) {
         this.store = store;
         this.files = files;
         this.codec = codec;
         this.workingDirectory = workingDirectory;
+        this.tasks = tasks;
     }
 
     /**
@@ -250,9 +254,11 @@ public final class Checks {
     /**
      * A Task has one open Review Report (Detailing the human Frontends): of two in {@code draft} or {@code review}
      * with a {@code reviews} ref to the same Task, the newer one, by {@code created} and then by Handle, is an error.
-     * The reports of one {@code supersedes} chain count as one. The Task is compared as the refs name it.
+     * The reports of one {@code supersedes} chain count as one, and one linked to the Task no longer counts (The
+     * human's report after an Agent's approval). The Task is compared as the refs name it, and {@code at-task} asked
+     * for it only when two reports collide.
      */
-    private static List<DocumentIssue> secondOpenReport(Entry entry, DocumentIndex index) {
+    private List<DocumentIssue> secondOpenReport(Entry entry, DocumentIndex index) {
         var current = index.get(entry.id()).orElse(entry);
         if (!open(current)) {
             return List.of();
@@ -260,16 +266,27 @@ public final class Checks {
         var reviewed = Reviews.reviewed(current.frontmatter());
         var chain = chain(index, current);
         Comparator<Entry> order = Comparator.comparing(Checks::created).thenComparing(Entry::handle);
-        return index.entries().stream()
+        var older = index.entries().stream()
                 .filter(e -> Reviews.TYPE.equals(e.type()) && open(e) && order.compare(e, current) < 0)
                 .filter(e -> !chain.contains(e.id()))
-                .filter(e -> Reviews.reviewed(e.frontmatter()).stream().anyMatch(reviewed::contains))
-                .min(order)
-                .map(older -> List.of(DocumentIssue.error(entry.handle().toString(), Reviews.reviewed(
-                        older.frontmatter()).stream().filter(reviewed::contains).findFirst().orElseThrow()
-                        + " already has the open Review Report " + older.handle() + " (" + older.frontmatter()
-                        .get("status") + "); a Task has one open Review Report.")))
-                .orElse(List.of());
+                .sorted(order).toList();
+        for (var task : new LinkedHashSet<>(reviewed)) {
+            var colliding = older.stream().filter(e -> Reviews.reviewed(e.frontmatter()).contains(task)).toList();
+            if (colliding.isEmpty()) {
+                continue;
+            }
+            var linked = tasks.linkedReports(task);
+            if (linked.contains(current.handle().toString())) {
+                continue;
+            }
+            var first = colliding.stream().filter(e -> !linked.contains(e.handle().toString())).findFirst();
+            if (first.isPresent()) {
+                return List.of(DocumentIssue.error(entry.handle().toString(), task + " already has the open Review "
+                        + "Report " + first.get().handle() + " (" + first.get().frontmatter().get("status")
+                        + "); a Task has one open Review Report."));
+            }
+        }
+        return List.of();
     }
 
     /** The ids of the Documents linked to {@code entry} by {@code supersedes} refs, either way, and its own. */

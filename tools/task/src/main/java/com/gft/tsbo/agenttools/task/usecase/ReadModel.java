@@ -533,6 +533,23 @@ final class ReadModel {
         return Map.of("entries", (long) result.index().entries().size(), "skipped", result.skipped());
     }
 
+    /** {@code {task, reviews: [{report, submitted, author, message}]}}, oldest first; it calls no Tool. */
+    Map<String, Object> reviews(String ref) {
+        var t = context.task(ref);
+        var reviews = TaskHistory.reviews(context.tasks().read(t.id()).document().body()).stream().map(r -> {
+            var row = new LinkedHashMap<String, Object>();
+            row.put("report", r.report());
+            row.put("submitted", r.line().instant());
+            row.put("author", r.line().author());
+            row.put("message", r.line().text());
+            return row;
+        }).toList();
+        var out = new LinkedHashMap<String, Object>();
+        out.put("task", t.handle().toString());
+        out.put("reviews", reviews);
+        return out;
+    }
+
     /** The answer of the Task List's index for each ref, in the order given; it calls no Tool. */
     List<Resolution> resolve(List<String> refs) {
         return context.tasks().resolve(refs);

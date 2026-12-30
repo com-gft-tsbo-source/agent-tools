@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.doc.port;
 
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The Task List, which {@code at-task} owns: {@code at-review} reads the reviewed Task's state and hands the verdict
@@ -21,6 +22,14 @@ public interface Tasks {
      * @throws com.gft.tsbo.agenttools.common.domain.ToolException when there is no such Task
      */
     Task show(String ref);
+
+    /**
+     * The Handles of the Review Reports {@code at-task review submit} has linked to the Task, whatever their verdict:
+     * they no longer count as open (The human's report after an Agent's approval).
+     *
+     * @param task a Handle or Document ID; one {@code at-task} does not know has none
+     */
+    Set<String> linkedReports(String task);
 
     /**
      * Links the Review Report to the Task; its verdict decides done or rework ({@code at-task review submit}).
