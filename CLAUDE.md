@@ -4,13 +4,42 @@ A small agentic framework for source-code **Transformations** (legacy migration,
 
 **"Work on T-NNNN"** (or "Process T-NNNN", "Führe T-NNNN aus") means: `dist/bin/at-template render --task T-NNNN --format text` prints the Prompt of the Task's current Stage (its description, its Group's working rules, its inputs and outputs, the Agent Commands). While a Preflight is due, that is the Preflight Prompt: it checks the Task with you first and then goes on with the Task's own Prompt, included at its end, two Runs in one session. For an `awaiting-human` Task it is `dialogue/consult`: a session, not a Run, that holds with the human the Dialogue a Run opened with `consult`, records it with `dialogue` and hands the Task back to its Stage with `resume`. Follow that Prompt. It is complete by design: what it lacks belongs in the Task, its Group or the template, not in the human's request.
 
+**The keywords**: the human chooses by keyword how much a Task or Group involves them, its Interaction Mode ([Interaction Modes](roadmap/ticket/TICKET-0183-interaction-modes.md) item 4):
+
+| Keyword | Mode | What runs |
+|---|---|---|
+| "Work on T-NNNN" | `co-work` for the Task | the Task, with the human in its Preflight, approval and review |
+| "Complete T-NNNN" | `automatic` for the Task | all its Stages without the human, the review by a second Agent |
+| "Work on group `<key>`" | `supported` for the Group | the Group; the human takes part in its detailing, review and closing |
+| "Complete group `<key>`" | `automatic` for the Group | the Group without the human |
+| "Detail T-NNNN" | unchanged | only the Task's Preflight, ahead of time (below) |
+
+- First compare the mode that applies (`interaction.mode` in `at-task show T-NNNN` or `at-task group show <key>`) with the keyword's. Only when they differ, run `dist/bin/at-task workmode <T-NNNN|key> <mode> --revision <n> --reason "<keyword>"`, `n` being the revision of the Task or Group. A `roadmap` Task stays `co-work` whatever the keyword: leave its mode alone and work it with the human.
+- Only the human's own message is a keyword. A Task that `next` hands out, or that a subagent gets, is worked by its rendered Prompt in the mode that applies; never change a mode for it.
+- "Complete" and the Group keywords are also the human's request for the subagents they need. Blockers reach the human in every mode.
+- "Complete T-NNNN": render and follow the Prompt as for "Work on". Once the Task is `in-review`, a subagent with a fresh context reviews it, following the Prompt that `at-template render --task T-NNNN --format text` then prints (`review-task`); never review your own work. When it requests changes, work on the Task again and have a new subagent review it, until the Task is `done` or a Blocker stops it.
+
+**Running a Group** ("Work on group `<key>`", "Complete group `<key>`"; [Interaction Modes](roadmap/ticket/TICKET-0183-interaction-modes.md) item 10): the main session works on the Group's branch ("Git workflow") and repeats `dist/bin/at-task next --group <key>` until it stops:
+
+- Exit 0 with `action: approve`: run `at-task approve` at once, a formality without a new check. With `action: review`: a subagent with a fresh context reviews the Task, never the one that did the work.
+- Exit 0 without `action`: `interaction.human` in `at-task show T-NNNN` says who takes part. `false`: a subagent with a fresh context works on the Task. `true`: work on it in the main session, stop where it needs the human's answer, approval or review, and go on with the loop once they have given it.
+- Give a subagent the rendered Prompt to follow (`at-template render --task T-NNNN --format text`), not a keyword, and tell it to stay on the current branch, to commit nothing and to return after `finish` or its verdict.
+- Exit 10: stop and tell the human what `waiting-for-human` lists: a Blocker, their step on a Task, or a Task of another Group this one waits for. Go on with the loop once that is done; in a new session the same keyword resumes the Group on its branch.
+- Exit 14: a Task of the Group is being worked on elsewhere; stop and say so. Exit 11: the Group is finished; open its PR.
+- If the Group does not exist yet, run `at-prompt-runner next`. When it shows this Group, create it as described under "Creating a Group", on the Group's branch, set the mode and start the loop. Otherwise create nothing and say why.
+
 **What comes next**: `dist/bin/at-prompt-runner next` shows the one next item over the Task List and the Roadmap, with the reason ([One next across Tasks and tickets](roadmap/ticket/TICKET-0117-one-next-across-tasks-and-tickets.md), [The order and the stops of at-prompt-runner next](roadmap/ticket/TICKET-0169-the-order-and-the-stops-of-at-prompt-run.md), [Interaction Modes in the Tools](roadmap/ticket/TICKET-0184-interaction-modes-in-the-tools.md) item 12); it starts and claims nothing. `--help` has the order and the stops. What to do with its answer:
 
-- Exit 0, a Task: "Work on" it. A ticket is agent-driven: claim and work it. A Group (`kind: group`, once the Task List is empty) is the next one of the Transformation Plan to create, in one go, on a branch and PR of their own: `at-task group create` with the item's key and title, then its Task "Detail <key>" (`at-task create --group <key> --task-type group-detail --role meta --labels no-code`) with the Plan and the phase file the Plan links for that Group as inputs. `next` then hands out that Task.
+- Exit 0, a Task: render its Prompt and follow it, in the mode that applies. With `action: approve` run `at-task approve`; with `action: review` follow the rendered Prompt only if you did not do the work, else have a subagent with a fresh context review it. A ticket is agent-driven: claim and work it. A Group (`kind: group`, once the Task List is empty): create it, as below, on a branch and PR of its own; `next` then hands out its Detail Task.
 - Exit 10, `waiting-for-human` lists what the human has to do: resolve a Blocker, decide a `grilling` or `prototype` ticket, review or approve a Task, "Work on" an `awaiting-human` Task to hold its Dialogue, supersede a Transformation Plan `next` cannot read ([A Transformation Plan next cannot read](roadmap/ticket/TICKET-0191-a-transformation-plan-next-cannot-read.md)). For a Map, the human graduates fog into tickets, derives the next phase or reaches the Map. The human may take a ticket earlier.
 - Exit 14: a Task or ticket is being worked on. Exit 11: nothing is left.
 
-**"Detail T-NNNN"** (or "Detailliere T-NNNN") prepares a Task so that "Work on T-NNNN" needs nothing else ([Complete Task Prompts](roadmap/ticket/TICKET-0032-complete-task-prompts.md)). It is Detailing, part of working the Task List, not deciding ([An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md)). Detailing is the Task's Preflight, whose Prompt (`prompts/preflight-task.md`) is its one written procedure: it settles the open points with the human by level and records them in the Task (`refine`), in one ticket of kind `detail` (the Tasks in `tasks`, a `details` ref to each decision ticket it pins down) and in one `grilling` ticket with `amends`. "Work on T-NNNN" runs that Preflight anyway when a Task is due for one ([Enforcing Preflight and ticket waits in at-task](roadmap/ticket/TICKET-0120-enforcing-preflight-and-ticket-waits-in.md) item 9), so "Detail T-NNNN" is optional: it runs the Preflight ahead of time, in a session and a PR of its own. Act as `agent:meta`; change no code.
+**Creating a Group** that `at-prompt-runner next` shows, in one go ([Interaction Modes](roadmap/ticket/TICKET-0183-interaction-modes.md) items 8 and 11):
+
+1. `at-task group create --key <key> --title "<title>"` with the item's key and title. The Detail Task completes its description.
+2. Its first Task, "Detail <key>": `at-task create --group <key> --title "Detail <key>" --task-type group-detail --role meta --template work-on-task --review human --labels no-code --body @<file>`. The body has the `inputs`, the Plan (`{"name": "plan", "id": "PLAN-NNNN"}`, the item's `plan`) and the phase file the Plan links for the Group (`{"name": "phase", "glob": "architecture/roadmap/phase-N-*.md"}`), the phase file as an output (`{"path": "…"}`), and a `description` modelled on [Detail P7](tasks/T-0136-detail-p7.md): derive the Group's Tasks from the phase file, with Deliverables and a "done when" list in it; complete the Group's working rules in its description; settle every open ticket the phase file gives to the Group; end with a `group-review` and a `group-close` Task; detail no other Group.
+
+**"Detail T-NNNN"** (or "Detailliere T-NNNN") prepares a Task so that "Work on T-NNNN" needs nothing else ([Complete Task Prompts](roadmap/ticket/TICKET-0032-complete-task-prompts.md)). It is Detailing, part of working the Task List, not deciding ([An uninterrupted Task List](roadmap/ticket/TICKET-0116-an-uninterrupted-task-list.md)). Detailing is the Task's Preflight, whose Prompt (`prompts/preflight-task.md`) is its one written procedure: it settles the open points by level, with the human or, where the Interaction Mode is without them, on its own, and records them in the Task (`refine`), in one ticket of kind `detail` (the Tasks in `tasks`, a `details` ref to each decision ticket it pins down) and in one `grilling` ticket with `amends`. "Work on T-NNNN" runs that Preflight anyway when a Task is due for one ([Enforcing Preflight and ticket waits in at-task](roadmap/ticket/TICKET-0120-enforcing-preflight-and-ticket-waits-in.md) item 9), so "Detail T-NNNN" is optional: it runs the Preflight ahead of time, in a session and a PR of its own. Act as `agent:meta`; change no code.
 
 1. For an `open` Task, ask the human to run `! dist/bin/at-task preflight T-NNNN --revision <n>`, which puts it into `draft`; a Task in `draft` is due already.
 2. Branch `<phase>/plan-<short-name>` off main (`<phase>` is the Task's Group, e.g. `p3`).
@@ -50,7 +79,13 @@ Tend the Map (`/agent-tools-core:wayfinder MAP-0001`) and add a new ticket that 
 
 ## Git workflow
 
-Work branch off `main` → commits → PR to `main`. Create the PR with the `gh` CLI at `C:\Users\tsbo\Apps\gh\bin\gh.exe` (not on `PATH`): push the branch, write the body to a file in the scratchpad, then `& "C:\Users\tsbo\Apps\gh\bin\gh.exe" pr create --base main --title '…' --body-file <file>`. Check first with `gh pr list --head <branch>`, since the user may already have opened one.
+Work branch off `main` → commits → PR to `main`, which the human merges. The branch rule ([Interaction Modes](roadmap/ticket/TICKET-0183-interaction-modes.md) item 12):
+
+- **A single Task** has its own branch and PR. With "Work on T-NNNN", commit and open the PR when the human has reviewed the Task and asks for it. With "Complete T-NNNN", commit, push and open the PR without asking once the reviewing Agent has approved.
+- **A Group keyword** uses one branch, `<key>/group` off the current `main`, for the whole Group: one commit per Task, made by the main session once the Task is `done`, and one PR when `at-task next --group <key>` exits 11, earlier only when the human asks. When the loop stops before that, leave the changes of the unfinished Task uncommitted and tell the human the branch and what is needed.
+- With "Complete" or a Group keyword, these rules come before what the Group's description (in every Task's Prompt under "Working in this Group") says about branch, commit, PR and stopping after `finish`.
+
+Create the PR with the `gh` CLI at `C:\Users\tsbo\Apps\gh\bin\gh.exe` (not on `PATH`): push the branch, write the body to a file in the scratchpad, then `& "C:\Users\tsbo\Apps\gh\bin\gh.exe" pr create --base main --title '…' --body-file <file>`. Check first with `gh pr list --head <branch>`, since the user may already have opened one.
 
 ## Environment gotchas (Windows)
 

@@ -4,9 +4,9 @@ handle: T-0149
 type: task
 title: Close P6b
 status: draft
-revision: 2
+revision: 3
 created: 2026-12-29T14:29:42.832367920Z
-updated: 2026-12-30T08:16:40.703386589Z
+updated: 2026-12-30T09:58:42.260936745Z
 author: agent:meta
 refs:
   - id: T-01MB139V141TZHFG80PT80JEQA
@@ -49,6 +49,7 @@ outputs:
 rework: 0
 attempts: 0
 blockers: []
+task-type: group-close
 ---
 Close P6b as [Reviewing a phase](roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides (input `method`), with the outcomes the human decided for the findings of `architecture/roadmap/reviews/phase-6b-review.md` (input `review`). No code changes.
 
@@ -63,3 +64,4 @@ No Task details the next phase: 'Detail P7' (T-0136) waits for this one in the G
 
 - 2026-12-29T14:29:42.788832375Z r1 agent:meta create content — created
 - 2026-12-30T08:16:40.702665012Z r2 agent:meta update content {depends-on} — updated
+- 2026-12-30T09:58:42.260324225Z r3 agent:meta update content {task-type} — updated
