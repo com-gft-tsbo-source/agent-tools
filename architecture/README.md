@@ -16,6 +16,8 @@ agent-tools/
 │   ├── README.md           this file
 │   └── roadmap/            phase files, reviews/
 ├── research/               research notes behind tickets and phases, <slug>.md (planning input, not decisions)
+├── .github/workflows/      verify.yml: the full `mvn verify` in CI, on every PR and on `main`
+├── .mvn/maven.config       options of every Maven call (parallel modules)
 ├── tools/
 │   ├── CLAUDE.md           working notes for agents: build, adding a Tool, tests
 │   ├── common/             shared module (its test-jar shares the CLI test harness)
@@ -39,7 +41,8 @@ agent-tools/
 ├── facts/                  Scans of at-source-inventory — gitignored
 ├── .claude-plugin/marketplace.json   the agent-tools marketplace: plugins agent-tools-core and agent-tools-framework
 ├── plugins/
-│   ├── core/               agent-tools-core: skills/<name>/ adapted from upstream (source of truth),
+│   ├── core/               agent-tools-core: skills/<name>/ adapted from upstream (source of truth)
+│   │                       and detailing/, the framework's own;
 │   │                       THIRD-PARTY-NOTICES.md (generated); no launchers until the release step,
 │   │                       the skills call at-roadmap and at-doc from dist/bin or the PATH
 │   └── framework/          agent-tools-framework: plugin manifest only so far; Prompt Templates, Types, Agents

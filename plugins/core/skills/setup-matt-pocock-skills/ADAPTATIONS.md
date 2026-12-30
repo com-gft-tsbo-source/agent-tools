@@ -41,3 +41,7 @@ The adaptation follows ticket 107 items 8 to 10 (Detailing the setup, wayfinder 
 ## Who decided (T-0142)
 
 - **Tracker doc, `ticket resolve --session` and `--decided-by agent`**: a Detail ticket resolved with a session ends each numbered item of its Resolution in `[user]` or `[agent]`, and a ticket the Agent decided without the human is marked. Why: `at-roadmap` gained the marks (TICKET-0184 item 9, TICKET-0189), and the doc must agree with `docs/agents/issue-tracker.md`.
+
+## Agreement with the installed copy (T-0149)
+
+- **Tracker doc, a claimed ticket edited by hand; `reindex` after switching branches; what `ticket update` changes**: three points that `docs/agents/issue-tracker.md` has had since T-0086 and T-0088. Why: another Workspace that runs the setup got the old text (P6b review finding 9). The link to agent-tools' own ticket stays out, since that Workspace does not have it.
