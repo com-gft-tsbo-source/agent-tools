@@ -91,12 +91,27 @@
       "enum": ["co-work", "supported", "automatic"],
       "description": "The Interaction Mode of the Run in progress, set by start and removed whenever the Run ends; a change of the mode during the Run does not touch it. Absent on a running Task, the Run counts as co-work."
     },
+    "inputs-at-start": {
+      "type": "object",
+      "description": "Tool field: what start observed of the inputs a Preflight Pin covers (Documents of id inputs, Documents and tickets the input globs match, awaited tickets, Detail tickets naming the Task), removed whenever the Run ends. A Preflight's finish pins it, an Execute Run's finish names what changed since; refine adds what it newly selects. Absent on a running Task, its finish takes the inputs as it finds them.",
+      "properties": {
+        "revisions": {
+          "type": "object",
+          "description": "The revision of each of them, by Handle.",
+          "additionalProperties": {"type": "integer"}
+        },
+        "matches": {"type": "array", "description": "The Handles the input globs match.", "items": {"type": "string"}},
+        "details": {"type": "array", "description": "The Handles of the Detail tickets naming the Task.", "items": {"type": "string"}}
+      },
+      "required": ["revisions", "matches", "details"],
+      "additionalProperties": false
+    },
     "rework": {"type": "integer", "default": 0, "description": "Changes-requested Reviews so far; above the limit (default 2) a Blocker is raised."},
     "agent-approval": {"type": "string", "description": "With review agent+human and an Interaction Mode with the human: the Agent's approving Review Report; the human approves after it."},
-    "attempts": {"type": "integer", "default": 0, "description": "Failed Runs so far; above the limit (default 2) a Blocker is raised."},
-    "run": {"type": "string", "description": "The current Run, set by start --run and removed whenever the Run ends (finish, Failed Run, Blocker, release); present only while in-progress."},
-    "started": {"type": "string", "format": "date-time", "description": "ISO-8601 instant of the current Run's start; the Lease is counted from it."},
-    "lease-until": {"type": "string", "format": "date-time", "description": "ISO-8601 instant recorded by start; once expired the Task is released as aborted."},
+    "attempts": {"type": "integer", "default": 0, "description": "Failed Runs of the current Stage or review so far, reset when it succeeds; above the limit (default 2) a Blocker is raised."},
+    "run": {"type": "string", "description": "The current Run, set by start --run or review claim and removed whenever the Run ends (finish, review submit, Failed Run, Blocker, release); present only while in-progress, and while in-review when a Run holds the review."},
+    "started": {"type": "string", "format": "date-time", "description": "ISO-8601 instant of the current Run's start, or of its claim of the review; the Lease is counted from it."},
+    "lease-until": {"type": "string", "format": "date-time", "description": "ISO-8601 instant recorded by start or review claim; once expired the Task is released as aborted, a claimed review staying in-review."},
     "enriched": {"type": "object", "description": "Recorded by the first start: the revision of each enrich output before it, by Document ID; finish checks that it rose until the first successful finish, which removes it."},
     "display": {"type": "string", "description": "Rendered. Shown instead of title in logs, progress and Stop Summaries."},
     "labels": {

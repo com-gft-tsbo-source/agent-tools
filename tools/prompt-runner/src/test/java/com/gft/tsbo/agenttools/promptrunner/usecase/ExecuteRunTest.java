@@ -13,6 +13,7 @@ import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
+import com.gft.tsbo.agenttools.common.domain.document.TypeRegistry;
 import com.gft.tsbo.agenttools.common.testing.FakeEnvironment;
 import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
@@ -70,14 +71,18 @@ class ExecuteRunTest {
         Files.createDirectories(ws.resolve(".agent-tools"));
     }
 
+    private static TypeRegistry types() {
+        return new LoadTypes(new NioTextFiles(), new GsonJsonCodec()).require(
+                Optional.of(FakeEnvironment.repositoryRoot()), Optional.empty(),
+                Set.of("at-doc", "at-task", "at-prompt-runner", "at-roadmap"));
+    }
+
     private DocumentStore store() {
         var workspace = new Workspace(ws);
         var json = new GsonJsonCodec();
-        var types = new LoadTypes(new NioTextFiles(), json).require(Optional.of(FakeEnvironment.repositoryRoot()),
-                Optional.empty(), Set.of("at-doc", "at-task", "at-prompt-runner", "at-roadmap"));
         return new DocumentStore(workspace, RunRecords.INDEX, List.of(RunRecords.directory(workspace)),
                 RunRecords.POLICY, new NioTextFiles(),
-                new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser()), json, types, CLOCK,
+                new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser()), json, types(), CLOCK,
                 new SecureRandom(), own -> own);
     }
 
@@ -142,6 +147,7 @@ class ExecuteRunTest {
             actual.keySet().retainAll(expected.keySet());
             assertEquals(expected, actual);
             assertEquals("Do it\n", read.body());
+            assertEquals(List.of(), store().lint(store().read("RUN-0001")));
             assertTrue(Files.readString(ws.resolve("runs/RUN-0001/stdout.txt")).contains("漢字 ✓"));
             assertEquals("", Files.readString(ws.resolve("runs/RUN-0001/stderr.txt")));
         }
@@ -154,6 +160,16 @@ class ExecuteRunTest {
             run(TASK, "{}", Optional.empty(), prompt, RunOutcome.Status.FINISHED);
 
             assertEquals(prompt, store().read("RUN-0001").document().body());
+        }
+
+        @Test
+        void hasNoFieldForTheCommandsOfSetsAndLoopsWhichTheHistoryRecords() {
+            var type = types().type("run").orElseThrow();
+
+            assertTrue(type.declares("command"));
+            for (var field : List.of("generator", "output-hash", "changed-files")) {
+                assertFalse(type.declares(field), field);
+            }
         }
 
         @Test

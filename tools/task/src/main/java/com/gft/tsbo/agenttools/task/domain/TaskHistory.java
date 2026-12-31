@@ -15,9 +15,14 @@ public final class TaskHistory {
     /** The end of the message of an Execute finish that leads to a Quality check. */
     public static final String QUALITY_CHECK_DUE = "; Quality check due";
 
+    /** How the message of a {@code review submit} begins, by its verdict; the Handle of the report follows. */
+    public static final String APPROVED_IN = "approved in ";
+    public static final String APPROVED_BY_AGENT_IN = "approved by an Agent in ";
+    public static final String CHANGES_REQUESTED_IN = "changes requested in ";
+
     /** What {@code review submit} writes for each verdict, up to the report's Handle. */
-    private static final Pattern LINKED = Pattern.compile("(?:approved|approved by an Agent|changes requested) in "
-            + "([A-Z0-9-]+)(?:;.*)?");
+    private static final Pattern LINKED = Pattern.compile("(?:" + APPROVED_IN + "|" + APPROVED_BY_AGENT_IN + "|"
+            + CHANGES_REQUESTED_IN + ")([A-Z0-9-]+)(?:;.*)?");
 
     /** A {@code review submit}: the Handle of the Review Report it linked and the History line. */
     public record Review(String report, History.Entry line) {

@@ -3,13 +3,17 @@ package com.gft.tsbo.agenttools.promptrunner.domain;
 import java.util.Objects;
 
 /**
- * What a Run works on: a Task in one of its Stages, or a ticket, which has none.
+ * What a Run works on: a Task in one of its Stages, the review of a Task, or a ticket, which has no Stage.
  *
  * @param id     the Document ID
  * @param handle the Handle, for the record's title
- * @param stage  {@code preflight}, {@code execute} or {@code quality-check}; {@code null} for a ticket
+ * @param stage  {@code preflight}, {@code execute}, {@code quality-check} or {@link #REVIEW}; {@code null} for a
+ *               ticket
  */
 public record RunSubject(Kind kind, String id, String handle, String stage) {
+
+    /** The {@code stage} of a review Run, though a review is no Stage of the Task (The loop of at-prompt-runner). */
+    public static final String REVIEW = "review";
 
     public enum Kind {
         TASK("task"), TICKET("ticket");

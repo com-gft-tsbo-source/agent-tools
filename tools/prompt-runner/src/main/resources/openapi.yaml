@@ -13,24 +13,34 @@ info:
     wall-clock limit of a Run, a number of seconds or like 30s, 10m, 1h; default 30m) and adapters.<name> with
     command, args (a list added to the command line), model (default: the AI CLI's own) and access, a mapping
     from role to read-only, edit-files or full-auto, whose key default covers every other role (default
-    edit-files). The role of a ticket's Run is the ticket's kind, e.g. research.
+    edit-files). The role of a ticket's Run is the ticket's kind, e.g. research. Its key loop holds the limits of
+    loop: max-runs, max-duration (as timeout) and max-cost-usd, each off unless set.
 tags:
   - name: at-prompt-runner
-    description: The prompt runner; shows what comes next, runs Agents on Tasks and tickets, runs Command Tasks and keeps the Run records.
+    description: The prompt runner; shows what comes next, runs Agents on Tasks and tickets, one by one or in a loop,
+      runs Command Tasks and keeps the Run records.
 paths:
   /runs:
     post:
       operationId: run
       tags: [at-prompt-runner]
-      summary: Run a Task in its current Stage or a roadmap ticket, one Run by an Agent or, for a Command Task, its command.
+      summary: Run a Task in its current Stage, its review or a roadmap ticket, one Run by an Agent or, for a Command
+        Task, its command.
       description: |
         Takes one of --task and --ticket.
 
-        --task renders the Prompt of the Task's current Stage (Preflight, Execute or Quality check), starts the Task for a
-        new Run and gives the Prompt to the configured AI CLI, with the Workspace root as working directory and the
+        --task renders the Prompt of the Task's current Stage (Preflight, Execute or Quality check), starts the Task for
+        a new Run and gives the Prompt to the configured AI CLI, with the Workspace root as working directory and the
         access level of the Stage's role. When its preconditions changed since its Preflight, the Run is a new
         Preflight. The Task must be ready, as for at-task start; an open Blocker on another Task or another running
         Task does not hold it up. An Update Task is refused (exit 5): at-task next does its work.
+
+        For a Task in review without a pending Quality check, --task holds a review Run, a Run of stage review: it
+        claims the review with at-task review claim, renders the Prompt review-task and gives it to a new session of the
+        AI CLI, with the author agent:reviewer and the access level of the role reviewer; a Command Task is reviewed so
+        too. The Task stays in review until the verdict. A review that is the human's, or that cannot be claimed for
+        another reason, is refused (exit 5; exit 4 when another Run holds it). When the Prompt does not render, the
+        review is released as aborted and no Run is recorded.
 
         The Agent finds in its environment AGENT_TOOLS_COMMON_RUN (its Run, the default of --run),
         AGENT_TOOLS_COMMON_AUTHOR (agent:<role>), AGENT_TOOLS_WORKSPACE and the launchers first on the PATH.
@@ -39,7 +49,9 @@ paths:
         of its finish failed; aborted when somebody else ended the Run. How the AI CLI ended after that is only a
         warning. A Task still running when the AI CLI has ended is released: failed, costing an attempt, after the
         timeout (reason timeout), an error or an end without any of these commands; aborted when the AI CLI could not
-        be started, the API refused the call or the runner was interrupted (Ctrl-C).
+        be started, the API refused the call or the runner was interrupted (Ctrl-C). A review Run is finished with the
+        reviewer's review submit, whatever the verdict, and blocked with its blocker add; one that ended with neither
+        is released in the same way, and the review is due again.
 
         A Command Task has no Prompt and needs no AI CLI: its rendered command runs in the shell task.shell (default
         bash) with an empty stdin, in the Workspace root and the environment above, its author agent:command. It is
@@ -70,7 +82,8 @@ paths:
 
         Exit 0 for finished, blocked and consult; 5 for failed and aborted, with the same output; 13 with one
         'stopped' line holding it when the usage or credit limit ended the Run. When the Task cannot be started or
-        the ticket claimed, the exit code of at-task start or at-roadmap claim, and no Run is recorded.
+        the ticket claimed, the exit code of at-task start, at-task review claim or at-roadmap claim, and no Run is
+        recorded. A Ctrl-C before the Run is held starts nothing: exit 130.
       parameters:
         - name: task
           in: query
@@ -91,7 +104,8 @@ paths:
     get:
       operationId: next
       tags: [at-prompt-runner]
-      summary: The one next item over the Task List and the Roadmap, a Task, a ticket, a Group to create or a Map; only shown.
+      summary: The one next item over the Task List and the Roadmap, a Task, a ticket, a Group to create or a Map; only
+        shown.
       description: |
         The first of these that there is:
         1. a ticket an open Blocker names;
@@ -119,15 +133,126 @@ paths:
         Update Tasks run, a Task that does not render gets a Blocker, and one whose preconditions changed since its
         Preflight goes back to draft.
 
-        Stops with one 'stopped' line. Exit 10: waiting-for-human, a list of items as below with driver human; a Task's
-        item has its blocker and the ticket it names, or the stage and the dialogue entry it holds; the list
-        is empty when Tasks are left that nobody can act on now. Exit 14: running, the Tasks in progress, or claimed,
-        the claimed tickets, when nothing else is left to wait for. Exit 11: the Task List is empty and no Map is
-        active. Where there are any, the data also has claimed, disabled-groups, blocked ([{handle, open-blockers}],
-        open tickets blocked from outside their Map) and skipped ([{handle, reason}], tickets whose expired Lease
-        stayed over a hand edit).
+        Stops with one 'stopped' line. Exit 10: waiting-for-human, a list of items as below with driver human; a
+        Task's item has its blocker and the ticket it names, or its task-status (draft, awaiting-approval,
+        awaiting-human with the stage and the dialogue entry it holds, or in-review), or in waits-for the Tasks
+        outside the Group it waits for (only loop --group); the list is empty when Tasks are left that nobody can act
+        on now. Exit 14: running, the Tasks in progress, or claimed, the claimed tickets, when nothing else is left to
+        wait for. Exit 11: the Task List is empty and no Map is active. Where there are any, the data also has
+        claimed, disabled-groups, blocked ([{handle, open-blockers}], open tickets blocked from outside their Map) and
+        skipped ([{handle, reason}], tickets whose expired Lease stayed over a hand edit).
       responses:
         '200': {$ref: '#/components/responses/Next'}
+        default: {$ref: '#/components/responses/Problem'}
+  /loops:
+    post:
+      operationId: loop
+      tags: [at-prompt-runner]
+      x-cli-stream: ndjson
+      summary: Work through the Task List and the Roadmap, one step after another, until the human is needed or nothing
+        is left.
+      description: |
+        Repeats asking next and doing the one step it hands out:
+        - a Ready Task: a Run as run --task holds it;
+        - action approve: the Task is approved, without an Agent; its author is yours, and a line in the Task's
+          History says that the loop gave it;
+        - action review: a review Run, as run --task holds it;
+        - a ticket an Agent drives: a Run as run --ticket holds it.
+
+        A failed Run does not stop it: the Task is handed out again until its attempts reach the limit and it gets a
+        Blocker. An aborted Run costs no attempt and stops the loop at once. A step refused before its Run is held,
+        e.g. since the Task changed meanwhile, makes the loop ask next again; refused a second time with no other step
+        done in between, it stops the loop. So does a step that comes again and again in this call without a
+        Blocker: a ticket after task.attempts-limit + 1 Runs, a Task's Stage, approval or review after
+        (task.attempts-limit + 1) x (task.rework-limit + 1) times.
+
+        Every stop, an error included, writes the Stop Summary to runs/stop-summary.md, in place of the last one: what
+        is done, what is blocked and why, and what you have to do, with the commands to run, last the one that goes on
+        with this call's --group and the limits given by flag, but without --parallel. Its text is the template
+        stop-summary, which the Workspace may override along template.search-path. When it cannot be written, the
+        event says so in warnings and the exit code stays.
+
+        Three limits stop it, each from its flag or else from prompt-runner.loop in the configuration, off when neither
+        is set: max-runs, the Runs of this call, failed ones, reviews and those of tickets included; max-duration, how
+        long the loop has run; max-cost-usd, the cost its Runs reported. They are checked only before a Run starts, so
+        they never cut one short and may be exceeded by the last one; when next stops or hands out an approval, that
+        comes first.
+
+        --group limits the loop to one Group, as at-task next --group: only its Tasks are run, approved and reviewed.
+        It starts no ticket: one that a Task of the Group awaits, an input glob of it matches or an open Blocker of any
+        Group names is listed in waiting-for-human, with driver agent when run --ticket can take it. A Task that
+        waits for one of another Group is listed there too, waits-for naming that one. When nothing of the Group is
+        left it stops with exit 11, whatever else there is to do.
+
+        --parallel <n> grants Parallel Mode for this call only: up to n Runs of Tasks are active at once, their
+        Preflights, Quality checks and reviews included, and a free place is filled when a Run ends, with what
+        at-task ready returns; with --group, only of that Group. No configuration sets it, and an Agent as author is
+        refused (exit 5). Runs with overlapping outputs are never active together. These run alone:
+        - a ticket, once no Task is running;
+        - an Execute Run of a Task that declares no outputs. It comes after the other work that is ready.
+
+        The risk is yours: all Agents work in the same files at the same time. Only the outputs the Tasks declare are
+        compared. What else an Agent changes, or two builds or test runs in the same directory, can disturb the
+        others.
+
+        When a Blocker is raised, a Run is aborted, a limit is reached or anything else stops the loop while Runs are
+        active, nothing new starts, those Runs finish, and then it stops and reports them all. What stopped it first
+        gives the cause and the exit code; an open Blocker is in waiting-for-human also when a Run was aborted. Active
+        Runs count for max-runs, the cost of a Run only once it has ended. Only Ctrl-C, and an error of the JVM, ends
+        the active Runs.
+
+        Writes one event per line, {ts, event, data}:
+        - run-started: {run, task, stage, title}, for a ticket {run, ticket, title}; run tells the Runs apart that
+          are active at once;
+        - run-ended: what run answers, with title, duration-ms and, when reported, tokens and cost-usd; usage-limit
+          true when the usage or credit limit ended the Run;
+        - approved: {task, title, task-status};
+        - stopped, always the last, with its reason beside data: {cause, detail, summary, runs, totals} and what next
+          reported with its stop, such as waiting-for-human. cause is next, group (one to create), aborted-run,
+          repeated, refused, interrupted or the limit reached, max-runs, max-duration or max-cost-usd; detail says it
+          in a sentence. For repeated and refused, task or ticket is the Handle of the step. summary is the path of the
+          Stop Summary; warnings, a list, stands in its place when it could not be written. runs has the data of each
+          run-ended, in that order; totals has the number of runs, duration-ms (how long the loop ran), tokens and
+          cost-usd, a Run that reports none counting as 0, and runs-without-cost, how many reported no cost. With
+          --group the data has group, its key.
+
+        Exit 10: the human is needed: next says so, a Group has to be created, a Run was aborted, or a step is refused
+        or repeated. Exit 11: nothing is left. Exit 12: max-runs is reached. Exit 13: max-duration or max-cost-usd is
+        reached, or the usage or credit limit ended a Run; the loop does not wait for its reset. Exit 14: what is left
+        is being worked on elsewhere. Exit 130: Ctrl-C, once each active Run is ended and released, at no attempt; one
+        that comes before the loop has begun starts nothing. An error of next ends the loop with its own exit code, its
+        problem with runs and totals. An error of the JVM, such as no more memory, does so with exit 1 and ends the
+        active Runs like Ctrl-C.
+      parameters:
+        - name: parallel
+          in: query
+          description: Hold up to this many Runs of Tasks at once, above 0, all in this working tree; without it one
+            after another.
+          schema: {type: integer}
+        - name: group
+          in: query
+          description: Only this Group, by key, Handle or Document ID.
+          schema: {type: string}
+        - name: max-runs
+          in: query
+          description: Start no further Run after this many, above 0; in place of prompt-runner.loop.max-runs.
+          schema: {type: integer}
+        - name: max-duration
+          in: query
+          description: Start no Run once the loop has run this long, a number of seconds or like 30s, 10m, 1h; in place
+            of prompt-runner.loop.max-duration.
+          schema: {type: string}
+        - name: max-cost-usd
+          in: query
+          description: Start no Run once the reported cost reaches this, above 0; in place of
+            prompt-runner.loop.max-cost-usd.
+          schema: {type: number}
+      responses:
+        '200':
+          description: run-started, run-ended and approved events, then stopped.
+          content:
+            application/x-ndjson:
+              schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
   /resolutions:
     get:
@@ -168,17 +293,23 @@ components:
         exit: {type: integer}
   responses:
     Next:
-      description: '{kind, handle, title, driver, reason, stage, action, plan}: kind task, ticket or group (map and plan only in a stop), handle a Group''s key, driver agent, reason why it is next, stage only for a Ready Task, action (approve or review) only for a Task whose approval or review an Agent does, plan (the Transformation Plan''s Handle) only for a Group.'
+      description: '{kind, handle, title, driver, reason, stage, action, plan}: kind task, ticket or group (map and plan
+        only in a stop), handle a Group''s key, driver agent, reason why it is next, stage only for a Ready Task, action
+        (approve or review) only for a Task whose approval or review an Agent does, plan (the Transformation Plan''s
+        Handle) only for a Group.'
       content:
         application/json:
           schema: {type: object}
     Run:
-      description: '{run, task, stage, outcome, reason, task-status, record, warnings}, for a ticket {run, ticket, outcome, reason, record, warnings}; reason only for failed and aborted, record the path of the Run record.'
+      description: '{run, task, stage, outcome, reason, task-status, record, warnings}, for a ticket {run, ticket,
+        outcome, reason, record, warnings}; stage preflight, execute, quality-check or review, reason only for failed
+        and aborted, record the path of the Run record.'
       content:
         application/json:
           schema: {type: object}
     Resolutions:
-      description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, id, type, stub} | {ref, missing}]}, one per ref in the order given.'
+      description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, id, type, stub} | {ref,
+        missing}]}, one per ref in the order given.'
       content:
         application/json:
           schema: {type: object}

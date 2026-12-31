@@ -10,7 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Recovering from aborted Runs: {@code release} returns a running Task to {@code open}. An {@code aborted} Run
+ * Recovering from aborted Runs: {@code release} returns a running Task to {@code open}; one whose review a Run holds
+ * stays {@code in-review}, its review due again (The loop of at-prompt-runner item 3). An {@code aborted} Run
  * (cause outside the Task) costs no attempt; a {@code failed} one counts, with a Blocker above the attempts
  * limit. Tasks whose Lease expired are released as aborted by {@code next}, {@code ready} and {@code start}, or
  * explicitly by {@code recover}; no daemon is needed. The Lease itself is {@code common}'s.
@@ -33,11 +34,13 @@ final class Recovery {
     Map<String, Object> release(Operation operation, String ref, String run, String outcome, String reason) {
         Lease.requireOutcome(outcome);
         var t = context.task(ref);
-        TaskListContext.LEASE.checkRelease(t.handle().toString(), t.fm(), run);
+        // An in-review Task no Run holds is refused as not in-progress.
+        var lease = t.reviewClaimed() ? TaskListContext.leaseOf(t) : TaskListContext.LEASE;
+        lease.checkRelease(t.handle().toString(), t.fm(), run);
         return read.detail(releaseNow(t, operation, outcome, reason == null ? "no reason given" : reason));
     }
 
-    /** Releases every in-progress Task whose Lease has expired; returns their Handles. */
+    /** Releases every running Task and claimed review whose Lease has expired; returns their Handles. */
     List<String> releaseExpired() {
         return releaseExpired(Operations.EXPIRE);
     }
@@ -46,7 +49,7 @@ final class Recovery {
         var released = new ArrayList<String>();
         Instant now = context.clock().instant();
         for (var t : context.order().tasks()) {
-            if (TaskListContext.LEASE.expired(t.fm(), now)) {
+            if (t.running() && TaskListContext.leaseOf(t).expired(t.fm(), now)) {
                 releaseNow(t, operation, "aborted", Lease.EXPIRED);
                 released.add(t.handle().toString());
             }
@@ -62,8 +65,8 @@ final class Recovery {
         long limit = context.settings().attemptsLimit();
         String run = t.string("run").orElse(null);
         return context.change(t, t.revision(), operation, Lease.releaseLine(outcome, reason), fm -> {
-            // The release writes open; edited settles a released Preflight Run back into draft.
-            var released = TaskListContext.LEASE.release(fm, outcome, limit);
+            // The release of a Stage's Run writes open; edited settles a released Preflight Run back into draft.
+            var released = TaskListContext.leaseOf(t).release(fm, outcome, limit);
             if (released.overLimit()) {
                 fm.put("blockers", context.withBlocker(Entry.maps(fm.get("blockers")), "at-task",
                         "Failed " + released.attempts() + " times" + (run == null ? "" : "; last Run " + run) + ": "

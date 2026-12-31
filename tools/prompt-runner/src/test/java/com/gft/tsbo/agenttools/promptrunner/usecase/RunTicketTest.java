@@ -20,7 +20,9 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.ClaudeAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
+import com.gft.tsbo.agenttools.promptrunner.adapter.system.ShutdownInterruption;
 import com.gft.tsbo.agenttools.promptrunner.domain.AccessLevel;
+import com.gft.tsbo.agenttools.promptrunner.domain.LoopLimits;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult.End;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig;
@@ -62,6 +64,7 @@ class RunTicketTest {
     private RuntimeException renderFails;
     private ProcessResult process = new ProcessResult(0, OK, "", Duration.ofSeconds(1));
     private Runnable agent = () -> { };
+    private Interruption interruption = Interruption.none();
     private List<String> argv;
     private Map<String, String> environment;
     private String stdin;
@@ -140,7 +143,8 @@ class RunTicketTest {
             agent.run();
             return process;
         }, new ClaudeAdapter(claude, json), new RunnerConfig("claude", Map.of("claude", claude),
-                Duration.ofMinutes(30)), Interruption.none(), ws, Map.of("PATH", "/tools/bin")).run("TICKET-0001",
+                Duration.ofMinutes(30), LoopLimits.NONE), interruption, ws,
+                Map.of("PATH", "/tools/bin")).run("TICKET-0001",
                 interactive);
     }
 
@@ -278,5 +282,30 @@ class RunTicketTest {
         assertThrows(IllegalStateException.class, () -> run(false));
 
         assertEquals("release RUN-0001 aborted: the prompt-runner failed: broken", calls.get(calls.size() - 1));
+    }
+
+    /** Such as no more memory: the Agent's process is gone with the launcher's failure, so nobody else ends the Run. */
+    @Test
+    void anErrorOfTheJvmReleasesItToo() {
+        agent = () -> {
+            throw new StackOverflowError();
+        };
+
+        assertThrows(StackOverflowError.class, () -> run(false));
+
+        assertEquals("release RUN-0001 aborted: the prompt-runner failed: StackOverflowError", calls.getLast());
+    }
+
+    /** Once the JVM is ending nobody waits for a Run, so none may begin. */
+    @Test
+    void nothingBeginsOnceTheRunnerIsAskedToEnd() {
+        interruption = new ShutdownInterruption();
+        interruption.request();
+
+        var refused = assertThrows(ToolException.class, () -> run(false)).problem();
+
+        assertEquals(ExitCode.INTERRUPTED, refused.exit());
+        assertTrue(calls.stream().noneMatch(c -> c.startsWith("start") || c.startsWith("claim")), calls.toString());
+        assertFalse(Files.exists(ws.resolve("runs/RUN-0001")));
     }
 }

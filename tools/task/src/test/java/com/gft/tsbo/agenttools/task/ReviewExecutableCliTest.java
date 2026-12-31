@@ -218,6 +218,8 @@ class ReviewExecutableCliTest {
         assertEquals("review", status(agents));
         assertEquals("approved", status(mine));
         assertEquals(0L, ok(doc, "at-doc", "lint").get("errors"));
+        assertEquals(List.of(agents, mine), ((List<?>) ok(task, "at-task", "review", "list", "T-0001").get("reviews"))
+                .stream().map(r -> ((Map<?, ?>) r).get("report")).toList());
     }
 
     @Test

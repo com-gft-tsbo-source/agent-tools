@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.usecase.Readiness;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
@@ -82,22 +83,40 @@ final class TaskReadiness {
         }
         // An unresolved ticket that concerns it makes it wait on its own (Enforcing Preflight and ticket waits item 8).
         waits.of(task, inputs).forEach(w -> reasons.add(w.reason()));
-        var outputs = rendered.maps("outputs");
-        for (var running : order.tasks()) {
-            if (running.isTask() && running.state() == TaskState.IN_PROGRESS
-                    && Overlap.overlaps(outputs, outputs(running, order))) {
-                reasons.add("its outputs overlap with those of the running " + running.handle() + ".");
-            }
+        for (var running : overlapping(task, rendered.maps("outputs"), order)) {
+            reasons.add(overlap(running) + ".");
         }
         return reasons;
     }
 
     /**
+     * The other running Tasks whose outputs overlap with those of {@code task}; one under review by a Run counts as
+     * running, so nobody changes its outputs meanwhile (The loop of at-prompt-runner item 13).
+     */
+    List<Entry> overlapping(Entry task, PlannedOrder order) {
+        return overlapping(task, outputs(task, order), order);
+    }
+
+    private List<Entry> overlapping(Entry task, List<Map<String, Object>> outputs, PlannedOrder order) {
+        return order.tasks().stream().filter(t -> t.running() && !t.id().equals(task.id()))
+                .filter(t -> Overlap.overlaps(outputs, outputs(t, order))).toList();
+    }
+
+    static String overlap(Entry running) {
+        return "its outputs overlap with those of the running " + running.handle();
+    }
+
+    /**
      * What an entry not yet started waits for outside {@code scope}, by Handle with the reason: its dependencies, the
-     * Loops and Sets it reads and the running Tasks its outputs overlap with. A callable Task waits for nothing.
+     * Loops and Sets it reads and the running Tasks its outputs overlap with. A callable Task waits for nothing; a
+     * review an Agent does waits only for the running Tasks.
      */
     Map<String, String> outside(Entry e, Map<String, Entry> byId, PlannedOrder order, Predicate<Entry> scope) {
         var outside = new LinkedHashMap<String, String>();
+        if (context.agentReviews(e, byId, order)) {
+            runningOutside(e, order, scope, outside);
+            return outside;
+        }
         if (e.callable() || e.state() != TaskState.OPEN && e.state() != TaskState.DRAFT) {
             return outside;
         }
@@ -119,15 +138,13 @@ final class TaskReadiness {
         }
         awaited.stream().filter(scope.negate()).forEach(a -> outside.putIfAbsent(a.handle().toString(),
                 "waits for " + a.handle() + " of Group " + a.group() + ", which is " + order.derivedStatus(a)));
-        var outputs = outputs(e, order);
-        for (var running : order.tasks()) {
-            if (!scope.test(running) && running.isTask() && running.state() == TaskState.IN_PROGRESS
-                    && Overlap.overlaps(outputs, outputs(running, order))) {
-                outside.putIfAbsent(running.handle().toString(), "its outputs overlap with those of the running "
-                        + running.handle() + " of Group " + running.group());
-            }
-        }
+        runningOutside(e, order, scope, outside);
         return outside;
+    }
+
+    private void runningOutside(Entry e, PlannedOrder order, Predicate<Entry> scope, Map<String, String> outside) {
+        overlapping(e, order).stream().filter(scope.negate()).forEach(running -> outside.putIfAbsent(
+                running.handle().toString(), overlap(running) + " of Group " + running.group()));
     }
 
     private static Optional<Entry> undone(Object ref, Map<String, Entry> byId, PlannedOrder order) {
@@ -146,6 +163,32 @@ final class TaskReadiness {
         } catch (RenderException e) {
             return List.of();
         }
+    }
+
+    /**
+     * Whether the Task's Run, active or next, is an Execute Run without declared outputs: the overlap rule cannot see
+     * what it writes, so in Parallel Mode it runs alone (The loop of at-prompt-runner item 13). Not so the Run that
+     * reviews it.
+     */
+    boolean runsAlone(Entry task, PlannedOrder order) {
+        return task.stage().filter(Preflight.EXECUTE::equals).isPresent() && outputs(task, order).isEmpty();
+    }
+
+    /**
+     * The active Runs that keep a Task's next Run from {@code ready} because one of the two runs alone, by Handle of
+     * their Task with the reason; overlapping outputs are not looked at.
+     */
+    Map<String, String> heldBack(Entry task, PlannedOrder order) {
+        boolean alone = runsAlone(task, order);
+        var held = new LinkedHashMap<String, String>();
+        for (var running : order.tasks()) {
+            if (running.running() && (alone || runsAlone(running, order))) {
+                held.put(running.handle().toString(), (alone ? "it declares no outputs and runs alone, not beside "
+                        : "it cannot run beside one that declares no outputs, ") + "the running " + running.handle()
+                        + " of Group " + running.group());
+            }
+        }
+        return held;
     }
 
     /** Ready to start; a Task that does not render is not. */

@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.promptrunner.adapter.task;
 
 import com.gft.tsbo.agenttools.common.domain.ExitCode;
+import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.History;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
@@ -44,8 +45,30 @@ public final class AtTaskTasks implements Tasks {
     }
 
     @Override
+    public void claimReview(String task, long revision, String run, long leaseMinutes) {
+        call("review.claim", Map.of("task", task, "revision", revision, "run", run, "lease-minutes", leaseMinutes));
+    }
+
+    @Override
+    public boolean holds(String task, String run) {
+        return run.equals(call("show", Map.of("task", task)).get("run"));
+    }
+
+    @Override
     public void release(String task, String run, String outcome, String reason) {
         call("release", Map.of("task", task, "run", run, "outcome", outcome, "reason", reason));
+    }
+
+    /** {@code at-task} refuses a step of the human's only to an Agent, and the caller may be the human. */
+    @Override
+    public String approve(String task) {
+        var shown = call("show", Map.of("task", task));
+        if (!"awaiting-approval".equals(shown.get("status")) || !(shown.get("interaction") instanceof Map<?, ?> mode)
+                || !Boolean.FALSE.equals(mode.get("human"))) {
+            throw new ToolException(Problem.rejected("The approval of " + task + " is no Agent's step any more."));
+        }
+        return String.valueOf(call("approve", Map.of("task", task, "revision",
+                ((Number) shown.get("revision")).longValue())).get("status"));
     }
 
     @Override

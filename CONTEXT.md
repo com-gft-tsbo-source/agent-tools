@@ -315,7 +315,7 @@ The Stage before Execute that checks whether a Task is described well enough for
 _Avoid_: refinement, pre-review, review
 
 **Preflight Pin**:
-The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked, written at that Run's end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input` and `detailed-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote; under the comparison rules `v2` a Document's change likewise, while a revision without a History line of its own counts.
+The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked: as they were at that Run's `start` (an input `refine` added: at that `refine`), written at its end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input` and `detailed-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote; under the comparison rules `v2` the same holds for a Document's change, while a revision without a History line of its own counts. A new match one of the Task's own Runs created joins the Pin; a vanished one always makes it stale.
 _Avoid_: preflight snapshot, precondition hash
 
 **Preflight Validation Record**:
@@ -331,7 +331,7 @@ One recorded execution of an Agent, or of a Command Task's command, by the promp
 _Avoid_: session, call, execution
 
 **Review Run**:
-A Run in which an Agent with a fresh context reviews an In Review Task and gives its verdict; it holds the review, so no second Agent takes it, and is no Stage of the Task.
+A Run in which an Agent with a fresh context reviews an In Review Task and gives its verdict; it claims the review with `at-task review claim`, so no second Run takes it and the Task counts as running meanwhile. It ends with the reviewer's `review submit`, whatever the verdict, or `blocker add`; without either it is released and the review is due again. Its Run record has the stage `review`, though a review is no Stage of the Task.
 _Avoid_: Quality check (a Stage inside the Task's own context), review session
 
 **Preflight Run**:
@@ -355,11 +355,12 @@ A Run that ended without success for a reason inside its Task or Agent (time or 
 _Avoid_: broken run, error run
 
 **Lease**:
-The time until which a started Task, or a claimed ticket, is considered actively worked on; once it expires, the Task or ticket is released as if its Run had been aborted.
+The time until which a started Task, a Task whose review a Run claimed, or a claimed ticket, is considered actively worked on; once it expires, the Task or ticket is released as if its Run had been aborted, a claimed review staying In Review.
 _Avoid_: lock, timeout
 
 **Parallel Mode**:
-An explicit human permission to run several Agents at once, up to a given number, for one call of the prompt-runner's loop, for one Group or all; without it, Agents run strictly one after another.
+An explicit human permission to run several Agents at once, up to a given number, for one call of the prompt-runner's loop, for one Group or all; without it, Agents run strictly one after another. Their Runs share one working tree, and only declared outputs are compared: two Runs with overlapping outputs are never active together, and a ticket or an Execute Run of a Task without declared outputs runs alone. No configuration sets it, and an Agent cannot grant it.
+_Avoid_: concurrency, multi-agent mode
 
 ## Governance
 
@@ -394,7 +395,7 @@ An operation that calls no other Tool (`x-leaf` in its contract), so another Too
 _Avoid_: pure operation, terminal call
 
 **Orchestrator**:
-The Agent that drives a Transformation: it delegates tasks to sub-agents via Tools, has Meta-Agents build those tasks, and loops in the human when information is missing, a blocker is raised, or a review state is reached.
+The Agent the prompt-runner's loop calls for the judgement calls of a Transformation, such as what to do after a failed Run. It does not drive the loop: a Tool hands out the work, runs the Agents and stops for the human.
 _Avoid_: controller, scheduler
 
 **Meta-Agent**:

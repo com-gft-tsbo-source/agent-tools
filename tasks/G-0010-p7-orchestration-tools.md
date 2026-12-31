@@ -4,9 +4,9 @@ handle: G-0010
 type: group
 title: P7 - Orchestration Tools
 status: enabled
-revision: 2
+revision: 3
 created: 2026-12-29T14:04:34.988234578Z
-updated: 2026-12-30T19:28:35.238122581Z
+updated: 2026-12-30T22:50:46.477553789Z
 author: agent:wayfinder
 refs: []
 key: p7
@@ -14,6 +14,7 @@ vars:
   phase: P7
 defaults:
   template: work-on-task
+interaction-mode: automatic
 ---
 The prompt-runner loops a Transformation headlessly over both stores and stops when the human is needed, as [The loop of at-prompt-runner](roadmap/ticket/TICKET-0197-the-loop-of-at-prompt-runner.md) decides. See architecture/roadmap/phase-7-orchestration-tools.md and the Detail ticket of P7 that each Task names as an input.
 
@@ -30,3 +31,7 @@ How to work on a Task of this Group:
 - Help texts (the contracts) cite no tickets; javadoc cites decision tickets only, never Detail tickets.
 {{ end }}- Name in the finish summary what a reviewer should look at beyond the Task's outputs.
 - After finish, stop: commit and open the PR only when the human has reviewed the Task and asks for it.
+
+## History
+
+- 2026-12-30T22:50:46.476372470Z r3 human:brunko workmode lifecycle — automatic: Complete group p7

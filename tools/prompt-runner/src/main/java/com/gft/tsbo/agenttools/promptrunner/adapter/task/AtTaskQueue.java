@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** {@link TaskQueue} on {@code at-task}, called in this JVM. */
@@ -18,23 +19,43 @@ public final class AtTaskQueue implements TaskQueue {
     private static final String AT_TASK = "at-task";
     /** The tickets a Task awaits are read with {@link #waits()}, those of the Tasks still waiting included. */
     private static final String AWAITS = "awaits";
+    private static final String WAITS_FOR = "waits-for";
 
     private final InvocationContext context;
+    private final Optional<String> group;
+    private final boolean parallel;
 
-    public AtTaskQueue(InvocationContext context) {
+    /** @param group the key of the Group to be limited to (Interaction Modes in the Tools item 10); empty for all */
+    public AtTaskQueue(InvocationContext context, Optional<String> group) {
+        this(context, group, false);
+    }
+
+    /**
+     * @param parallel whether {@link #next} gives what can run beside the running Tasks, the first of
+     *                 {@code at-task ready} (The loop of at-prompt-runner item 11), not of {@code at-task next}
+     */
+    public AtTaskQueue(InvocationContext context, Optional<String> group, boolean parallel) {
         this.context = context;
+        this.group = group;
+        this.parallel = parallel;
+    }
+
+    /** The key of the Group given by key, Handle or Document ID; fails as {@code at-task} does for an unknown one. */
+    public static String groupKey(InvocationContext context, String ref) {
+        return text((Map<?, ?>) context.call(AT_TASK, "group.show", Map.of("group", ref), null), "key");
     }
 
     @Override
     public Answer next() {
-        return switch (context.callOrStop(AT_TASK, "next", Map.of(), null)) {
+        var limited = group.<Map<String, Object>>map(g -> Map.of("group", g)).orElse(Map.of());
+        return switch (context.callOrStop(AT_TASK, parallel ? "ready" : "next", limited, null)) {
             case Result.Ok ok -> {
-                var task = (Map<?, ?>) ok.body();
+                var task = parallel ? maps(ok.body()).getFirst() : (Map<?, ?>) ok.body();
                 yield new Ready(text(task, "handle"), text(task, "title"), text(task, "stage"),
                         text(task, "action"), strings(task.get("stale")));
             }
             case Result.Stopped stopped -> stopped(stopped);
-            case Result.Report report -> throw new IllegalStateException("at-task next reports nothing.");
+            case Result.Report report -> throw new IllegalStateException("at-task reports nothing here.");
         };
     }
 
@@ -46,16 +67,22 @@ public final class AtTaskQueue implements TaskQueue {
             case WAITING_FOR_HUMAN -> new Waiting(maps(data.get("waiting-for-human")).stream()
                     .filter(e -> !AWAITS.equals(e.get("kind"))).map(AtTaskQueue::entry).toList(),
                     strings(data.get("disabled-groups")));
-            default -> throw new IllegalStateException("at-task next stopped with " + stopped.reason().slug() + ".");
+            default -> throw new IllegalStateException("at-task stopped with " + stopped.reason().slug() + ".");
         };
     }
 
     private static Entry entry(Map<?, ?> given) {
-        var more = new LinkedHashMap<String, String>();
+        var more = new LinkedHashMap<String, Object>();
         for (var key : List.of("ticket", "stage", "dialogue")) {
             if (given.get(key) != null) {
                 more.put(key, text(given, key));
             }
+        }
+        // The kind of an entry is what the Task waits as: with a Blocker, for one outside the Group, else its status.
+        if (given.get(WAITS_FOR) != null) {
+            more.put(WAITS_FOR, strings(given.get(WAITS_FOR)));
+        } else if (given.get("blocker") == null) {
+            more.put("task-status", text(given, "kind"));
         }
         return new Entry(text(given, "task"), text(given, "reason"), text(given, "blocker"), more);
     }
@@ -64,13 +91,16 @@ public final class AtTaskQueue implements TaskQueue {
     public List<Wait> waits() {
         var waits = new ArrayList<Wait>();
         var list = (Map<?, ?>) context.call(AT_TASK, "list", Map.of(), null);
-        for (var group : maps(list.get("groups"))) {
-            for (var listed : maps(group.get("tasks"))) {
+        for (var listedGroup : maps(list.get("groups"))) {
+            boolean within = group.isEmpty() || group.get().equals(text(listedGroup, "key"));
+            for (var listed : maps(listedGroup.get("tasks"))) {
                 String handle = text(listed, "handle");
                 var task = (Map<?, ?>) context.call(AT_TASK, "show", Map.of("task", handle), null);
                 for (var w : maps(task.get("waits-on"))) {
-                    waits.add(new Wait(handle, text(w, "ticket"), Via.valueOf(text(w, "via").toUpperCase(Locale.ROOT)),
-                            text(w, "source")));
+                    var via = Via.valueOf(text(w, "via").toUpperCase(Locale.ROOT));
+                    if (within || via == Via.BLOCKER) {
+                        waits.add(new Wait(handle, text(w, "ticket"), via, text(w, "source")));
+                    }
                 }
             }
         }

@@ -141,6 +141,16 @@ public record Entry(DocumentIndex.Entry index) {
                 && taskStatus().isQualityCheck();
     }
 
+    /** Whether a Run holds the review of the Task ({@code review claim}), under a Lease while the status stays. */
+    public boolean reviewClaimed() {
+        return isTask() && state() == TaskState.IN_REVIEW && string("run").isPresent();
+    }
+
+    /** Whether a Run works on the Task: one of its Stages, or one that holds its review. */
+    public boolean running() {
+        return isTask() && state() == TaskState.IN_PROGRESS || reviewClaimed();
+    }
+
     /** Document IDs (or hand-written Handles) of the Tasks this one depends on. */
     public List<String> dependsOn() {
         var ids = new ArrayList<String>();

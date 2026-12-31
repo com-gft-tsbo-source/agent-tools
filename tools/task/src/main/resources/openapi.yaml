@@ -53,7 +53,8 @@ paths:
       parameters:
         - name: draft
           in: query
-          description: Create the Task as a draft; one with a Preflight is released by its Preflight Run, one without by approve.
+          description: Create the Task as a draft; one with a Preflight is released by its Preflight Run, one without by
+            approve.
           schema: {type: boolean}
         - name: preflight
           in: query
@@ -97,7 +98,8 @@ paths:
           schema: {type: boolean}
         - name: filter
           in: query
-          description: A Filter Expression over the fields of Tasks, Sets and Loops and the Virtual Fields (repeatable, combined with and), e.g. "group = p2 and state <= in-review".
+          description: A Filter Expression over the fields of Tasks, Sets and Loops and the Virtual Fields (repeatable,
+            combined with and), e.g. "group = p2 and state <= in-review".
           x-cli-values: task-filter
           schema:
             type: array
@@ -106,7 +108,9 @@ paths:
         - $ref: '#/components/parameters/Offset'
       responses:
         '200':
-          description: '{groups: [{handle, key, title, status, total, tasks}]}; total counts all matching Tasks of the Group, tasks only those within --limit/--offset (counted across Groups). Groups without Tasks there are left out.'
+          description: '{groups: [{handle, key, title, status, total, tasks}]}; total counts all matching Tasks of the
+            Group, tasks only those within --limit/--offset (counted across Groups). Groups without Tasks there are left
+            out.'
           content:
             application/json:
               schema: {type: object}
@@ -234,7 +238,8 @@ paths:
         - $ref: '#/components/parameters/Revision'
         - name: reason
           in: query
-          description: Recorded in the History; for an Agent the human's keyword, e.g. "Complete T-0140". Required for an Agent.
+          description: Recorded in the History; for an Agent the human's keyword, e.g. "Complete T-0140". Required for
+            an Agent.
           schema: {type: string}
       responses:
         '200': {$ref: '#/components/responses/Task'}
@@ -277,6 +282,10 @@ paths:
         One a human asked for on an in-review or done Task (quality-check) is handed out the same way; start
         keeps the status it came from in check-return.
         The Interaction Mode that applies is recorded as run-mode until the Run ends; finish and consult follow it.
+        Every start records the inputs as they are in inputs-at-start {revisions, matches, details}, also until the
+        Run ends: the revision of each Document and ticket a Preflight Pin covers, the Documents and tickets the
+        input globs match, and the Detail tickets naming the Task. finish pins it after a Preflight and compares
+        with it after Execute.
         A Task that still has the legacy preflight-pin is refused (exit 5), naming at-migrate preflight-pins.
         A Task that is not ready is refused (exit 5)
         with reasons, among them each unresolved ticket that concerns it: one it awaits, one an input glob
@@ -300,6 +309,7 @@ paths:
       description: |
         Called by prompt-runner (or a human). aborted (cause outside the Task) costs no attempt; failed
         counts one, and above the attempts limit raises a Blocker. Not an Agent Command.
+        A Task whose review a Run holds (review claim) stays in-review, and its review is due again.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Run'
@@ -319,7 +329,7 @@ paths:
     post:
       operationId: recover
       tags: [at-task]
-      summary: Release every running Task whose Lease has expired, as aborted.
+      summary: Release every running Task and claimed review whose Lease has expired, as aborted.
       responses:
         '200':
           description: The released Tasks.
@@ -333,8 +343,8 @@ paths:
       tags: [at-task]
       summary: Reopen done or in-review Tasks and, transitively, what depends on them.
       description: |
-        Running Tasks are released (aborted) first. Redoing a Set or Loop cancels the Loops' instances and
-        opens them again for a new production and expansion. Approved outputs stay frozen; the next finish
+        Running Tasks and claimed reviews are released (aborted) first. Redoing a Set or Loop cancels the Loops'
+        instances and opens them again for a new production and expansion. Approved outputs stay frozen; the next finish
         produces superseding Documents. --dry-run lists the whole chain without changing anything.
         --to draft sends the Task given with --entry back to draft, to be detailed again (by its Preflight if it
         has one);
@@ -401,7 +411,8 @@ paths:
           schema: {type: string, enum: [user, agent]}
         - name: session
           in: query
-          description: 'The kind of session it was made in: grilling with the human, detailing without them (only with --decided-by agent).'
+          description: 'The kind of session it was made in: grilling with the human, detailing without them (only with
+            --decided-by agent).'
           schema: {type: string, enum: [grilling, detailing]}
         - name: question
           in: query
@@ -429,20 +440,29 @@ paths:
         A Task with a Quality check that is due (always true: after every Execute; false: after the first
         successful finish only) goes to open with stage quality-check instead, attempts reset, the History
         message ending '; Quality check due'.
+        The finish of an Execute Run names in its History line the inputs changed since its start, '; inputs
+        changed since the start: <change>, …', each as next lists it in stale; there is no rework for it. Changes
+        and new matches written by the Task's own Runs (the runs in its History) are not named, and a Run whose
+        start recorded no inputs-at-start names nothing.
         A pinned ticket, and under policy v2 a pinned Document, whose changes since its Preflight Pin were all
-        written by the Task's own Runs (the runs in
-        its History) has that Pin moved to its current revision on each of its refs; the rest stay as pinned.
+        written by the Task's own Runs has that Pin moved to its current revision on each of its refs; the rest
+        stay as pinned. A new match of an input glob that one of these Runs created (its first History line, of
+        revision 1, has that run) gets an input ref with its Pin.
         A failed check is a Failed Run (exit 5): attempts is raised, the Task returns to open with the violations
         in its History, and above the attempts limit a Blocker is raised.
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
         changed it under approve human, in every Interaction Mode, otherwise to open for Execute; attempts is
         reset. Either way it
         writes the Preflight Pin in the same write: preflight-validation {revision, policy: v2, run} (the
-        revision it writes, run where the Run has one) and a Pin pins.preflight {revision} with the target's
-        revision on refs: on each awaits ref, on an input ref per Document an id input names and per Document or
-        ticket the input globs match, its via the kinds of selection (id, glob), and on a detailed-by ref per
-        Detail ticket naming the Task in any status. The input and detailed-by refs of the last Preflight are
-        replaced, the other refs kept, and a legacy preflight-pin is removed. A
+        revision it writes, run where the Run has one) and a Pin pins.preflight {revision} with the revision
+        its start observed (inputs-at-start), or refine for an input it added, on refs: on each awaits ref, on an input
+        ref per Document an id input names and per Document or ticket the input globs match, its via the kinds of
+        selection (id, glob), and on a detailed-by ref per Detail ticket naming the Task in any status. The input and
+        detailed-by refs of the last Preflight are replaced, the other refs kept, and a legacy preflight-pin is removed.
+        A change by one of the Task's own Runs moves the Pin, and a match or Detail ticket one of them created is pinned
+        too. Any other change since the start never refuses finish: it leaves the Pin stale, so the next start sends the
+        Task to a new Preflight. When an observed target no longer exists, or has an older revision now,
+        preflight-validation is not written and the History line names the target: the Task has no Pin. A
         Preflight Run that ends otherwise (a Blocker, release, an expired Lease) returns the Task to draft.
         A Quality-check Run (stage quality-check) checks its own output: the finding Documents of kind
         quality-check with a derives-from reference to the Task written since the Run's start, drafts and
@@ -491,7 +511,8 @@ paths:
         - name: questions
           in: query
           required: true
-          description: File (relative to the working directory, - for stdin) with the questions in the grilling format, each with its context, the options and a recommendation.
+          description: File (relative to the working directory, - for stdin) with the questions in the grilling format,
+            each with its context, the options and a recommendation.
           schema: {type: string}
         - name: progress
           in: query
@@ -500,7 +521,8 @@ paths:
           schema: {type: string}
         - name: condition
           in: query
-          description: 'Why a Dialogue is due: grilling, when:<n> (the n-th when sentence of the Stage, from 1) or prompt:"<quote>"; required under tentative.'
+          description: 'Why a Dialogue is due: grilling, when:<n> (the n-th when sentence of the Stage, from 1) or
+            prompt:"<quote>"; required under tentative.'
           schema: {type: string}
       responses:
         '200': {$ref: '#/components/responses/Task'}
@@ -563,7 +585,7 @@ paths:
       operationId: blocker.add
       tags: [at-task]
       x-agent: true
-      summary: Raise a Blocker; it ends a running Run and stops the line.
+      summary: Raise a Blocker; it ends a running Run, one that holds the Task's review too, and stops the line.
       parameters:
         - $ref: '#/components/parameters/Task'
         - name: question
@@ -621,6 +643,37 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
+  /tasks/{task}/review-claim:
+    post:
+      operationId: review.claim
+      tags: [at-task]
+      summary: Claim the review of an in-review Task for a Run; the Task stays in-review.
+      description: |
+        Called by prompt-runner before it starts the reviewing Agent, so that no second Run takes the same review; a
+        review in a session needs no claim. Not an Agent Command. run, started and lease-until are recorded until the
+        Run ends: with review submit or blocker add, with release, or when the Lease expires. After release the
+        review is due again; failed Runs count in attempts, which starts at 0 for each review, and above the attempts
+        limit raise a Blocker. While the review is claimed the Task counts as running: for next (exit 14), and for a
+        Task whose outputs overlap its own, which waits.
+        A review another Run holds is a conflict (exit 4) naming the Run. It is refused (exit 5) for a Task that is
+        not in-review or has a Quality check pending, and with reasons when the review is the human's (see next), a
+        Blocker is open, the Group is disabled, or a running Task has outputs that overlap. Expired Leases are
+        released first.
+      parameters:
+        - $ref: '#/components/parameters/Task'
+        - $ref: '#/components/parameters/Revision'
+        - name: run
+          in: query
+          required: true
+          description: The Run that reviews, recorded in the Task and its History.
+          schema: {type: string}
+        - name: lease-minutes
+          in: query
+          description: How long the Lease lasts, the time limit of the Run plus a margin; default task.lease-minutes.
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        default: {$ref: '#/components/responses/Problem'}
   /tasks/{task}/reviews:
     get:
       operationId: review.list
@@ -635,7 +688,8 @@ paths:
         - $ref: '#/components/parameters/Task'
       responses:
         '200':
-          description: '{task, reviews: [{report, submitted, author, message}]}: the Report by its Handle, and who linked it when.'
+          description: '{task, reviews: [{report, submitted, author, message}]}: the Report by its Handle, and who
+            linked it when.'
           content:
             application/json:
               schema: {type: object}
@@ -655,16 +709,22 @@ paths:
         History lines written since the Pin. The message says how to renew the Pin in the Report's status: revise
         a draft, rework one in review first, supersede an approved one.
         A changes-requested Report sends the Task back to open by default, or to draft for a new Preflight when
-        it carries reopen-to: draft (at-review create --reopen-to draft) or the Task's Preflight has always true. --reopen-to decides it for this call
-        instead, whatever the Report carries; the Report stays as it is. It is refused (exit 5) when the Report's
-        verdict is approved, for either value. While a Quality check a human asked for is pending
-        (in-review · quality-check) it is refused (exit 5).
+        it carries reopen-to: draft (at-review create --reopen-to draft) or the Task's Preflight has always true.
+        --reopen-to decides it for this call instead, whatever the Report carries; the Report stays as it is. It is
+        refused (exit 5) when the Report's verdict is approved, for either value. While a Quality check a human asked
+        for is pending (in-review · quality-check) it is refused (exit 5).
         The Task's review says whose approval makes it done: agent, human, or agent+human, the Agent's first and
         then the human's. While the Interaction Mode that applies is without the human (interaction.human false),
         human and agent+human count as agent; the stored value stays. An Agent's approval given before the mode
         changed does not count again: submit an approving Report anew.
+        Either verdict ends the claim of a Run on the review (review claim) and resets attempts. While one Run holds
+        it, a submit by another Run is a conflict (exit 4); one without a Run is accepted.
       parameters:
         - $ref: '#/components/parameters/Task'
+        - name: run
+          in: query
+          description: The Run that submits; default common.run, which the prompt-runner sets for its Agent.
+          schema: {type: string}
         - name: revision
           in: query
           required: true
@@ -736,7 +796,8 @@ paths:
         Execute, and its dependants that are done stay done. A Run that ends without finish returns it to the
         pending check. While the check is pending, review request, review submit, preflight and quality-check
         are refused (exit 5); redo and cancel drop it. Without a block, on an open Task never finished, waiting
-        for rework or with its Quality check already due, or in any other status, it is rejected (exit 5).
+        for rework or with its Quality check already due, or in any other status, it is rejected (exit 5), and so
+        it is while a Run holds the Task's review.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -759,6 +820,8 @@ paths:
         nothing writes nothing. A Task it changed under approve human waits for approve after
         finish; otherwise finish moves it to open for Execute. --input and --remove-input change one input
         each, after the inputs of the body. consult is refused (exit 5): the Consult Levels are the human's.
+        What changed inputs or awaits newly select is added to inputs-at-start at its revision now, and what they
+        no longer select is dropped from it, so finish pins what the Preflight read.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -785,38 +848,42 @@ paths:
         Mode is without the human. A review is an Agent's where review submit accepts an Agent's approval: always
         without the human, with the human under review agent, and under agent+human until an Agent has approved.
         The human's are in waiting-for-human. A disabled Group hands out neither. A Ready Task has no action.
+        A review is not handed out while a running Task has outputs that overlap those of the Task.
+        ready returns all of them that can run at once.
 
         --group limits all of it to one Group: its Tasks are handed out, its Sets, Loops and Update Tasks run,
-        exit 14 is for a Task of it in progress and exit 11 when nothing of it is left. Only an open
-        Blocker stops it from any Group. A Task of it that waits for one of another Group is listed in
+        exit 14 is for a Task of it in progress or whose review a Run holds, and exit 11 when nothing of it is left.
+        Only an open Blocker stops it from any Group. A Task of it that waits for one of another Group is listed in
         waiting-for-human as {task, kind waiting, waits-for: [<Handle>…], reason}: for a dependency, a Loop or Set
-        it reads that is not done, or a running Task whose outputs overlap its own.
+        it reads that is not done, or a running Task whose outputs overlap its own; an Agent's
+        review waits for the last only.
 
         The Task it would hand out is refused (exit 5) while it still has the legacy preflight-pin, naming
         at-migrate preflight-pins.
         Stops instead (one 'stopped' line): exit 10 when a Blocker is open or only human work remains,
         exit 11 when nothing is left (no draft, no Task awaiting approval or the human, in review or open), exit 14
-        while a
-        Task is in progress. An open Blocker stops the line with waiting-for-human: one {task, kind blocked,
+        while a Task is in progress or a Run holds its review (review claim), named in running.
+        An open Blocker stops the line with waiting-for-human: one {task, kind blocked,
         blocker, reason, ticket?} per open Blocker, reason its question, ticket the first one it names. When
         only human work remains, waiting-for-human lists one {task, kind, reason} per Task a human can act on,
         kind draft (one without a Preflight), awaiting-approval or in-review; one {task, kind awaiting-human,
         stage, dialogue, reason} per Task holding a Dialogue, dialogue its entry D<n>, reason 'a Dialogue in its
         <stage> waits for the human: Work on <task>'; and one {task, kind awaits,
         ticket, reason} per Task and unresolved ticket it awaits or an input glob matches, reason
-        'awaits <Handle> (<status>)' or 'input <glob> matches <Handle> (<status>)', <Handle> being the ticket's; a draft or waiting
-        Task whose predecessors are not done is not
+        'awaits <Handle> (<status>)' or 'input <glob> matches <Handle> (<status>)', <Handle> being the ticket's; a draft
+        or waiting Task whose predecessors are not done is not
         listed. A Task awaiting-human never stops the line: next hands out the Ready Tasks beside it, and only
         its dependants wait. disabled-groups names the disabled Groups.
         A Task is skipped while a ticket that concerns it is unresolved: one it awaits, one an input glob
         matches, one an open Blocker names; its dependants wait through depends-on.
-        The Task to hand out, when open with a Preflight and bound for Execute, has its Preflight Pin checked: stale (or missing), it
-        goes to draft and is handed out for its Preflight, with stale: [<change>…]. A
+        The Task to hand out, when open with a Preflight and bound for Execute, has its Preflight Pin checked: stale (or
+        missing), it goes to draft and is handed out for its Preflight, with stale: [<change>…]. A
         change is a precondition line of the Task's History since the Pin, a content change of a pinned Document
         or ticket, a new or vanished glob match (the input refs with glob in via against the matches now), a new
         Detail ticket naming the Task, a vanished pinned target, or no Pin (no preflight-validation; a legacy
         preflight-pin is not read); a status change is none, and so is a ticket's content line written by one of
-        the Task's own Runs (a run of its History). Under policy v2 a Document's History is read the same way,
+        the Task's own Runs (a run of its History), or a new match one of them created. A match that vanished
+        always is one. Under policy v2 a Document's History is read the same way,
         a revision since the Pin without a History line of its own counting as a change; under v1 a Document
         changes with its content-revision.
       parameters:
@@ -838,13 +905,35 @@ paths:
       tags: [at-task]
       x-cli-objects: true
       x-agent: true
-      summary: All Ready Tasks in Planned Order (Parallel Mode).
+      summary: The approvals and reviews an Agent may do and the Ready Tasks that can run at once (Parallel Mode).
       description: |
-        Stops like next when none is ready. An approval or review an Agent may do is not handed out here but listed in
-        waiting-for-human; next hands it out.
+        First the Tasks whose next step is an approval or a review that an Agent may do, as next hands them out, with
+        action: approve or action: review; then the Ready Tasks, which have no action. Both are in Planned Order.
+        Nothing is started.
+
+        Everything returned can be started at once. Left out, and still due, is a review or Ready Task
+        - whose outputs overlap those of a running Task, of one whose review a Run holds, or of a review or Ready
+          Task before it in the list;
+        - whose next Run is Execute and that declares no outputs, while any other Run is active or stands before it
+          in the list. It is returned as the only Run, and while it runs no other Run is returned.
+        An approval is no Run: it is always returned and keeps nothing out.
+
+        Before that, the Sets, Loops and Update Tasks that are due run, whatever approval or review waits; one that
+        fails stops it with exit 10.
+
+        Stops like next when there is nothing to return: exit 10, 11 or 14. Unlike next, it returns what can run
+        beside a running Task; exit 14 only says that nothing can. An open Blocker stops it (exit 10).
+        --group limits it to one Group as it limits next: exit 14 is for a running Task or claimed review of the
+        Group, and a Task that waits for a Run of another Group is listed in waiting-for-human as kind waiting with
+        waits-for, also when it is left out because one of the two declares no outputs.
+      parameters:
+        - name: group
+          in: query
+          description: Only this Group, by key, Handle or Document ID.
+          schema: {type: string}
       responses:
         '200':
-          description: The Ready Tasks.
+          description: The approvals and reviews with their action, then the Ready Tasks.
           content:
             application/json:
               schema: {type: array, items: {type: object}}
@@ -872,7 +961,8 @@ paths:
       parameters:
         - name: filter
           in: query
-          description: A Filter Expression over the fields of Groups and the Virtual Fields (repeatable, combined with and), e.g. "status = disabled".
+          description: A Filter Expression over the fields of Groups and the Virtual Fields (repeatable, combined with
+            and), e.g. "status = disabled".
           x-cli-values: group-filter
           schema:
             type: array
@@ -976,12 +1066,15 @@ paths:
       tags: [at-task]
       x-cli-text: mermaid
       x-cli-fence: mermaid
-      summary: Draw Tasks, Sets and Loops, their dependencies and, on request, their inputs and outputs as a Mermaid flowchart.
-      description: Groups are subgraphs, nodes are styled by state; entries outside the filter that an edge needs are stubs. Styles are overridden per class by common.graph.styles.<class> in the config.
+      summary: Draw Tasks, Sets and Loops, their dependencies and, on request, their inputs and outputs as a Mermaid
+        flowchart.
+      description: Groups are subgraphs, nodes are styled by state; entries outside the filter that an edge needs are
+        stubs. Styles are overridden per class by common.graph.styles.<class> in the config.
       parameters:
         - name: filter
           in: query
-          description: A Filter Expression selecting the Tasks, Sets and Loops to draw (repeatable, combined with and), as in list.
+          description: A Filter Expression selecting the Tasks, Sets and Loops to draw (repeatable, combined with and),
+            as in list.
           x-cli-values: task-filter
           schema:
             type: array
@@ -1008,7 +1101,8 @@ paths:
     get:
       operationId: progress
       tags: [at-task]
-      summary: Counts per state, Group and label; open Blockers; Tasks in Review; decisions per user and agent; latest log entries.
+      summary: Counts per state, Group and label; open Blockers; Tasks in Review; decisions per user and agent; latest
+        log entries.
       responses:
         '200':
           description: The progress report.
@@ -1039,8 +1133,8 @@ paths:
       description: |
         Each ref is a Handle or Document ID. Found: {ref, id, handle, type, title, status, revision}; otherwise
         {ref, missing: true}, a ref to another Tool's type too. revision is what a Pin on the Task (a reviews ref)
-        is compared with: every write raises it except log. Other Tools call it to resolve refs into the Task List; it calls no
-        Tool.
+        is compared with: every write raises it except log. Other Tools call it to resolve refs into the Task List; it
+        calls no Tool.
       parameters:
         - name: refs
           in: query
@@ -1052,7 +1146,8 @@ paths:
             items: {type: string}
       responses:
         '200':
-          description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, missing}]}, one per ref in the order given.'
+          description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, missing}]}, one per ref in
+            the order given.'
           content:
             application/json:
               schema: {type: object}
@@ -1062,7 +1157,17 @@ paths:
       operationId: lint
       tags: [at-task]
       summary: Check entries of the Task List; errors exit 5 with the report.
-      description: Without arguments, every entry. The rules of at-doc lint for refs are errors here too, among them a Pin of the Pin Context preflight outside 1 to its target's revision, a second ref per rel and target, an input ref to a type of neither at-doc nor at-roadmap or a detailed-by ref to anything but a ticket, via on a rel other than input, and refs of the rels input and detailed-by changed by hand, which only at-task writes (every write is refused until they are restored). A stage stored outside in-progress and a pending Quality check, or missing on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the next write repairs it. A stage quality-check without a quality-check block is an error that no write repairs; give the Task a block with update, or remove the stage by hand. A Task that still has the legacy preflight-pin is an error, naming at-migrate preflight-pins, which alone reads the field. Dependencies and Groups are resolved against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a Backlog) is a warning.
+      description: Without arguments, every entry. The rules of at-doc lint for refs are errors here too, among them a
+        Pin of the Pin Context preflight outside 1 to its target's revision, a second ref per rel and target, an input
+        ref to a type of neither at-doc nor at-roadmap or a detailed-by ref to anything but a ticket, via on a rel other
+        than input, and refs of the rels input and detailed-by changed by hand, which only at-task writes (every write
+        is refused until they are restored). A stage stored outside in-progress and a pending Quality check, or missing
+        on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the
+        next write repairs it. A stage quality-check without a quality-check block is an error that no write repairs;
+        give the Task a block with update, or remove the stage by hand. A Task that still has the legacy preflight-pin
+        is an error, naming at-migrate preflight-pins, which alone reads the field. Dependencies and Groups are resolved
+        against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a
+        Backlog) is a warning.
       parameters:
         - name: entries
           in: query
@@ -1073,7 +1178,8 @@ paths:
             items: {type: string}
       responses:
         '200':
-          description: '{documents, errors, warnings, infos, issues: [{severity, document, message}]}; documents counts the entries checked, document is a Handle; the response also with exit 5 for errors.'
+          description: '{documents, errors, warnings, infos, issues: [{severity, document, message}]}; documents counts
+            the entries checked, document is a Handle; the response also with exit 5 for errors.'
           content:
             application/json:
               schema: {type: object}
@@ -1101,14 +1207,16 @@ components:
     Input:
       name: input
       in: query
-      description: <name>=<value> adds the input or replaces the one of that name. A value with *, ? or / is a glob, any other the Handle or ID of a Document (exit 5 if there is none; name a ticket by its file's glob).
+      description: <name>=<value> adds the input or replaces the one of that name. A value with *, ? or / is a glob, any
+        other the Handle or ID of a Document (exit 5 if there is none; name a ticket by its file's glob).
       schema:
         type: array
         items: {type: string}
     RemoveInput:
       name: remove-input
       in: query
-      description: Removes the input of that name; a name the Task has no input of is exit 5, one also given to --input exit 2.
+      description: Removes the input of that name; a name the Task has no input of is exit 5, one also given to --input
+        exit 2.
       schema:
         type: array
         items: {type: string}
@@ -1120,7 +1228,8 @@ components:
     OwnRun:
       name: run
       in: query
-      description: The Run executing the Task, recorded in its History; default common.run, which the prompt-runner sets for its Agent.
+      description: The Run executing the Task, recorded in its History; default common.run, which the prompt-runner sets
+        for its Agent.
       schema: {type: string}
     Limit:
       name: limit
@@ -1138,7 +1247,8 @@ components:
       required: [title]
       properties:
         title: {type: string, description: Fixed title; never rendered.}
-        description: {type: string, description: 'The body; rendered on read. A line ## Clarifications followed by a heading ### C<n> — … is refused (exit 2), here and on update and refine.'}
+        description: {type: string, description: 'The body; rendered on read. A line ## Clarifications followed by a
+          heading ### C<n> — … is refused (exit 2), here and on update and refine.'}
         group: {type: string, description: Group key; the Default Group when absent.}
         role: {type: string, enum: [analyst, author, coder, reviewer, meta]}
         template: {type: string, description: Prompt Template name or path:<file>.}
@@ -1151,12 +1261,14 @@ components:
         vars: {type: object, x-cli-map: true, x-cli-name: var, description: Task layer of vars.*.}
         render: {type: boolean, description: false switches rendering off.}
         delims: {type: array, items: {type: string}, description: '[left, right] instead of {{ }}.'}
-        command: {type: string, description: 'Makes a Command Task (no role, no template); a shell command, templated like outputs, its values put in without quoting.'}
+        command: {type: string, description: 'Makes a Command Task (no role, no template); a shell command, templated
+          like outputs, its values put in without quoting.'}
         callable: {type: boolean, description: A Command Task only a Set's task generator runs.}
         task-type:
           type: string
           enum: [group-detail, group-review, group-close, roadmap]
-          description: 'Marks a special Task: the one that details, reviews or closes its Group, or a session on the Map. A Task only; absent on an ordinary one.'
+          description: 'Marks a special Task: the one that details, reviews or closes its Group, or a session on the
+            Map. A Task only; absent on an ordinary one.'
         update: {type: string, description: Makes an Update Task that recalculates this Set when next reaches it.}
         preflight: {$ref: '#/components/schemas/PreflightBlock'}
         quality-check: {$ref: '#/components/schemas/QualityCheckBlock'}
@@ -1200,7 +1312,8 @@ components:
             - {type: 'null'}
         preflight: {$ref: '#/components/schemas/PreflightBlock'}
         quality-check:
-          description: The Quality-check block, merged over the Task's; null removes it, unless a Quality check is pending.
+          description: The Quality-check block, merged over the Task's; null removes it, unless a Quality check is
+            pending.
           anyOf:
             - {$ref: '#/components/schemas/QualityCheckBlock'}
             - {type: 'null'}
@@ -1225,7 +1338,8 @@ components:
       description: The Preflight block; a field left out is preflight-task, the Task's role, human and false.
       properties:
         template: {type: string, description: The Prompt Template of the Preflight Run.}
-        role: {type: string, enum: [analyst, author, coder, reviewer, meta], description: The role of the Preflight Run.}
+        role: {type: string, enum: [analyst, author, coder, reviewer, meta], description: The role of the Preflight
+          Run.}
         approve: {type: string, enum: [agent, human], description: Who approves a Task its Preflight changed.}
         always: {type: boolean, description: 'true: every rework entry into open goes to draft for a new Preflight.'}
     QualityCheckBlock:
@@ -1234,7 +1348,8 @@ components:
       description: The Quality-check block; it needs a template, role is the Task's and always false unless set.
       properties:
         template: {type: string, description: The Prompt Template of the Quality-check Run.}
-        role: {type: string, enum: [analyst, author, coder, reviewer, meta], description: The role of the Quality-check Run.}
+        role: {type: string, enum: [analyst, author, coder, reviewer, meta], description: The role of the Quality-check
+          Run.}
         always: {type: boolean, description: 'true: after every Execute; false: after the first only.'}
     ConsultBlock:
       type: object
@@ -1249,7 +1364,8 @@ components:
       description: The Consult Level of one Stage.
       properties:
         level: {type: string, description: 'forbidden, tentative, allowed or required (exit 5 otherwise).'}
-        when: {type: array, items: {type: string}, description: Sentences naming when a Dialogue is called for; rendered.}
+        when: {type: array, items: {type: string}, description: Sentences naming when a Dialogue is called for;
+          rendered.}
     NewGroup:
       type: object
       required: [key, title]

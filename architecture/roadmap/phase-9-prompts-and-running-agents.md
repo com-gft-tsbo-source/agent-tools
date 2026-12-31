@@ -19,4 +19,8 @@ From the [P6b review](reviews/phase-6b-review.md) (finding 8), for the [Interact
 - The loop of [P7](phase-7-orchestration-tools.md) stops at a Group to create (exit 10) until a Prompt can describe its Detail Task; decide with `meta/detail-group` whether the loop then creates it ([The loop of at-prompt-runner](../../roadmap/ticket/TICKET-0197-the-loop-of-at-prompt-runner.md) item 2).
 - `reviewer/review-document` may replace the built-in `review-task` for Documents ([Interaction Modes in the Tools](../../roadmap/ticket/TICKET-0184-interaction-modes-in-the-tools.md) item 14).
 
+From the [P7 review](reviews/phase-7-review.md):
+- [The Task Prompts in a headless Run](../../roadmap/ticket/TICKET-0166-the-task-prompts-in-a-headless-run.md) covers `review-task` too (finding 13): it says "This session is no Run of the Task", which is untrue in a review Run of the loop.
+- Decide [Stale-pin warnings on linked Review Reports](../../roadmap/ticket/TICKET-0207-stale-pin-warnings-on-linked-review-repo.md) before the first real Agent Runs (finding 14): every report an Agent writes leaves a lasting warning in `at-doc lint`.
+
 **Impact handling**: the skills and Prompts on the Tools of [P8b](phase-8b-impact-tools.md), which P9 follows: assessing what a change reached, a Preflight that knows the open Impacts of its Task, corrections through existing Tasks and tickets. Fog on the Map ("Impact skills and prompts"), sharp once [The Impact Document](../../roadmap/ticket/TICKET-0180-the-impact-document.md) is decided.

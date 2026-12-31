@@ -19,6 +19,8 @@ public final class Operations {
     public static final Operation BLOCKER_ADD = Operation.lifecycle("blocker add");
     public static final Operation BLOCKER_RESOLVE = Operation.lifecycle("blocker resolve");
     public static final Operation REVIEW_REQUEST = Operation.lifecycle("review request");
+    /** A Run that takes the review of an {@code in-review} Task (The loop of at-prompt-runner item 3). */
+    public static final Operation REVIEW_CLAIM = Operation.lifecycle("review claim");
     public static final Operation REVIEW_SUBMIT = Operation.lifecycle("review submit");
     public static final Operation RELEASE = Operation.lifecycle("release");
     public static final Operation RECOVER = Operation.lifecycle("recover");

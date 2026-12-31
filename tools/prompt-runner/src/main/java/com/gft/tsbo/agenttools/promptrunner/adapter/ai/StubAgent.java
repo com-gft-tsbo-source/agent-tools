@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * The process of the {@code stub} adapter. It reads the Prompt from stdin, waits, runs the Agent Commands of its
@@ -22,8 +24,12 @@ import java.util.Map;
  *  "tokens": {"input": 1, "output": 2, "cache-read": 3, "cache-write": 4}, "cost-usd": 0.5}
  * }</pre>
  *
- * A command goes to its launcher in the installation's {@code bin/}, or to the {@code PATH} when there is none. What
- * it prints goes to stderr with its exit code; the script goes on after a command that failed, as an Agent may.
+ * A command goes to its launcher in the installation's {@code bin/}, or to the {@code PATH} when there is none; one
+ * given as a path, such as {@code C:\Git\bin\bash.exe}, is started as it is. What it prints goes to stderr with its
+ * exit code; the script goes on after a command that failed, as an Agent may.
+ *
+ * <p>The script may also be a directory, for a prompt-runner that holds several Runs: it replays the
+ * {@code <Run>.json} in it, such as {@code RUN-0002.json}, else {@code default.json}.
  *
  * <p>With a second argument, the first message of an interactive session, it leaves stdin alone and prints the message
  * and the bare {@code answer}.
@@ -32,6 +38,9 @@ public final class StubAgent {
 
     /** The system property naming the installation, as the launchers pass it. */
     static final String HOME = "agent-tools.home";
+
+    /** With a separator or a drive letter, as Windows or any other system writes a path. */
+    private static final Pattern PATH = Pattern.compile("[/\\\\]|^[A-Za-z]:");
 
     private StubAgent() {
     }
@@ -49,7 +58,7 @@ public final class StubAgent {
         }
         Map<?, ?> script;
         try {
-            script = (Map<?, ?>) new GsonJsonCodec().parse(Files.readString(Path.of(args[0])));
+            script = (Map<?, ?>) new GsonJsonCodec().parse(Files.readString(script(Path.of(args[0]))));
         } catch (IOException | IllegalArgumentException | ClassCastException e) {
             System.err.println("Cannot read the script " + args[0] + ": " + e);
             System.exit(2);
@@ -67,6 +76,14 @@ public final class StubAgent {
         System.exit((int) number(script.get("exit")));
     }
 
+    private static Path script(Path given) {
+        if (!Files.isDirectory(given)) {
+            return given;
+        }
+        var own = given.resolve(System.getenv("AGENT_TOOLS_COMMON_RUN") + ".json");
+        return Files.exists(own) ? own : given.resolve("default.json");
+    }
+
     private static void call(List<String> command) throws IOException, InterruptedException {
         var argv = new ArrayList<>(command);
         argv.set(0, launcher(command.get(0)));
@@ -76,16 +93,23 @@ public final class StubAgent {
         System.err.println("[" + String.join(" ", command) + "] exit " + process.waitFor());
     }
 
-    private static String launcher(String executable) {
-        boolean windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
-        String home = System.getProperty(HOME);
-        if (home != null) {
-            var file = Path.of(home, "bin", windows ? executable + ".cmd" : executable);
-            if (Files.isRegularFile(file)) {
-                return file.toString();
-            }
+    private static String launcher(String command) {
+        return launcher(command, System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows"),
+                System.getProperty(HOME), Files::isRegularFile);
+    }
+
+    /**
+     * What to start for the first word of a command. A path is not looked up, and is told from a name by its text:
+     * {@code Path} refuses the drive letter of a path resolved against another one.
+     *
+     * @param home the installation, or null
+     */
+    static String launcher(String command, boolean windows, String home, Predicate<Path> isFile) {
+        if (home == null || PATH.matcher(command).find()) {
+            return command;
         }
-        return executable;
+        var file = Path.of(home, "bin", windows ? command + ".cmd" : command);
+        return isFile.test(file) ? file.toString() : command;
     }
 
     private static Map<String, Object> answer(Map<?, ?> script) {

@@ -33,6 +33,7 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +41,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -181,6 +184,9 @@ public final class Cli {
 
     private static final String PRINT = "print";
 
+    /** How long a streaming operation that ends by itself when interrupted may take for it. */
+    private static final Duration INTERRUPTED_LIMIT = Duration.ofSeconds(60);
+
     /**
      * The Print Template of {@code --format print:}, parsed: inline, {@code @<file>} relative to the working
      * directory, or {@code -} for stdin.
@@ -283,8 +289,18 @@ public final class Cli {
     }
 
     private int stream(OperationHandler handler, OperationRequest request, Context context) {
-        var interrupted = new Thread(() -> context.stop(ExitCode.INTERRUPTED.slug(), null));
-        Runtime.getRuntime().addShutdownHook(interrupted);
+        var done = new CountDownLatch(1);
+        var interrupted = new Thread(() -> {
+            context.awaitOwnEnd(done);
+            context.stop(ExitCode.INTERRUPTED.slug(), null);
+        });
+        try {
+            Runtime.getRuntime().addShutdownHook(interrupted);
+        } catch (IllegalStateException shuttingDown) {
+            // The signal came before the operation began, which nobody would wait for now.
+            context.stop(ExitCode.INTERRUPTED.slug(), null);
+            return ExitCode.INTERRUPTED.code();
+        }
         try {
             var result = handler.handle(request, context);
             if (!(result instanceof Result.Stopped stopped)) {
@@ -300,6 +316,7 @@ public final class Cli {
             context.stop(ExitCode.INTERNAL.slug(), null);
             throw e;
         } finally {
+            done.countDown();
             try {
                 Runtime.getRuntime().removeShutdownHook(interrupted);
             } catch (IllegalStateException shuttingDown) {
@@ -323,6 +340,7 @@ public final class Cli {
         private final OutputFormat format;
         private final LocalCalls calls;
         private boolean stopped;
+        private volatile boolean endsWhenInterrupted;
         private String stdin;
 
         Context(Config config, Optional<Workspace> workspace, boolean workspaceNamed, Logger logger,
@@ -424,6 +442,22 @@ public final class Cli {
             }
             if (!stopped) {
                 write(event, null, data);
+            }
+        }
+
+        @Override
+        public void endsWhenInterrupted() {
+            endsWhenInterrupted = true;
+        }
+
+        /** Waits for the end of an operation that ends by itself when interrupted, not at all for another. */
+        void awaitOwnEnd(CountDownLatch done) {
+            if (endsWhenInterrupted) {
+                try {
+                    done.await(INTERRUPTED_LIMIT.toSeconds(), TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
         }
 

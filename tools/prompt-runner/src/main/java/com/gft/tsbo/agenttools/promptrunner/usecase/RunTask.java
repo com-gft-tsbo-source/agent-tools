@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.promptrunner.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Durations;
+import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
@@ -33,6 +34,10 @@ import java.util.function.Function;
  * The Prompt is rendered before the Task is started, so one that does not render leaves the Task alone. What the Agent
  * did decides the outcome; a Task it left running is released. A Command Task (item 6) has no Prompt: its command runs
  * in the shell, and the runner calls the {@code finish} an Agent would.
+ *
+ * <p>For an {@code in-review} Task it is a review Run (The loop of at-prompt-runner item 3). It claims the review and
+ * renders after that: the claim raises the Task's revision, and a Review Report counts only for the revision its
+ * reviewer read. {@code at-task} alone says whether an Agent may do the review.
  */
 public final class RunTask {
 
@@ -46,6 +51,9 @@ public final class RunTask {
 
     /** The author of what a command writes: no role, and never the human who started the runner. */
     static final String COMMAND_AUTHOR = "agent:command";
+
+    /** The role of the Agent that reviews, whatever the Task's own. */
+    private static final String REVIEWER = "reviewer";
 
     private final Tasks tasks;
     private final Prompts prompts;
@@ -78,29 +86,78 @@ public final class RunTask {
         this.environment = Map.copyOf(environment);
     }
 
-    /** @param prompt empty for a Command Task */
-    private record Started(RunTarget task, Optional<Prompts.Prompt> prompt) {
+    /**
+     * @param stage  the Stage of the Run, or {@link RunSubject#REVIEW}
+     * @param role   the role of its Agent
+     * @param prompt empty for the command of a Command Task
+     */
+    private record Started(RunTarget task, String stage, Optional<String> role, Optional<Prompts.Prompt> prompt) {
+
+        boolean review() {
+            return RunSubject.REVIEW.equals(stage);
+        }
     }
 
-    /** @throws ToolException when the Task cannot be started; no Run was held then and none is recorded */
+    /**
+     * @throws ToolException when the Task cannot be started or its review claimed, or a Prompt does not render; no Run
+     *                       was held then and none is recorded
+     */
     public Held run(String ref) {
+        return run(ref, RunStarted.NOBODY);
+    }
+
+    /** @param listener is told once the Run is held, before its Agent starts */
+    public Held run(String ref, RunStarted listener) {
         var task = tasks.read(ref);
-        if (task.update()) {
+        if (task.update() && !task.reviewDue()) {
             throw new ToolException(Problem.rejected(task.handle() + " is an Update Task; at-task next does its work "
                     + "when it reaches it."));
         }
         var timeout = timeout(task);
         return interruption.guard(() -> {
+            refuseOnceInterrupted(interruption);
             var handle = records.reserve();
-            Started started;
-            try {
-                started = start(task, handle, timeout);
-            } catch (RuntimeException e) {
-                records.giveBack(handle);
-                throw e;
-            }
-            return hold(handle, started, timeout);
+            return task.reviewDue() ? review(task, handle, timeout, listener)
+                    : stage(task, handle, timeout, listener);
         });
+    }
+
+    /** The runner is asked to end before the Run is held: what began now, nobody would wait for. */
+    static void refuseOnceInterrupted(Interruption interruption) {
+        if (interruption.requested()) {
+            throw new ToolException(Problem.of(ExitCode.INTERRUPTED,
+                    "The prompt-runner was interrupted before it held the Run."));
+        }
+    }
+
+    private Held stage(RunTarget task, Handle run, Duration timeout, RunStarted listener) {
+        Started started;
+        try {
+            started = start(task, run, timeout);
+        } catch (RuntimeException e) {
+            records.giveBack(run);
+            throw e;
+        }
+        return hold(run, started, timeout, listener);
+    }
+
+    private Held review(RunTarget task, Handle run, Duration timeout, RunStarted listener) {
+        try {
+            tasks.claimReview(task.handle(), task.revision(), run.toString(), leaseMinutes(timeout));
+        } catch (RuntimeException e) {
+            records.giveBack(run);
+            throw e;
+        }
+        Prompts.Prompt prompt;
+        try {
+            prompt = prompts.of(task.handle());
+        } catch (RuntimeException | Error e) {
+            // The Handle is not given back: the Task's History names it now.
+            releaseAfter(e, task.handle(), run.toString(), "the review Prompt does not render");
+            throw e;
+        }
+        return hold(run, new Started(task, RunSubject.REVIEW, Optional.of(REVIEWER), Optional.of(prompt)), timeout,
+                listener);
     }
 
     private Duration timeout(RunTarget task) {
@@ -132,39 +189,40 @@ public final class RunTask {
     private Started start(RunTarget task, Handle run, long lease) throws StalePreflight {
         var prompt = task.command().isPresent() ? Optional.<Prompts.Prompt>empty()
                 : Optional.of(prompts.of(task.handle()));
-        return new Started(tasks.start(task.handle(), task.revision(), run.toString(), lease), prompt);
+        var started = tasks.start(task.handle(), task.revision(), run.toString(), lease);
+        return new Started(started, started.stage().orElseThrow(), started.role(), prompt);
     }
 
-    private Held hold(Handle run, Started started, Duration timeout) {
+    private Held hold(Handle run, Started started, Duration timeout, RunStarted listener) {
         var task = started.task();
-        String stage = task.stage().orElseThrow();
-        String role = task.role().orElse(RunnerConfig.DEFAULT_ROLE);
+        String role = started.role().orElse(RunnerConfig.DEFAULT_ROLE);
         var variables = new LinkedHashMap<>(environment);
         variables.put(RUN_VARIABLE, run.toString());
         var command = started.prompt().isPresent() ? Optional.<String>empty() : task.command();
-        variables.put(AUTHOR_VARIABLE, command.isPresent() ? COMMAND_AUTHOR : "agent:" + task.role().orElse("agent"));
+        variables.put(AUTHOR_VARIABLE, command.isPresent() ? COMMAND_AUTHOR : "agent:" + started.role().orElse("agent"));
         // A command gets an empty stdin and does what it does; no access level holds it.
         var request = (command.isPresent() ? RunRequest.of("", root, AccessLevel.FULL_AUTO, timeout)
                 : RunRequest.of(started.prompt().get().text(), root, config.chosen().access(role), timeout)
                         .withModel(config.chosen().model())).withEnvironment(variables);
-        var subject = RunSubject.task(task.id(), task.handle(), stage);
+        var subject = RunSubject.task(task.id(), task.handle(), started.stage());
         var verdict = new Verdict[1];
         var limit = new boolean[1];
         ExecuteRun.Executed executed;
         try {
+            listener.started(run.toString(), subject);
             command.ifPresent(c -> tasks.log(task.handle(), "command: " + c));
             executed = executor.run(run, subject,
                     command.map(exec).orElse(adapter), request, started.prompt().map(Prompts.Prompt::template), command,
                     result -> {
                         verdict[0] = command.isPresent() ? judgeCommand(task.handle(), run.toString(), result)
-                                : judge(task.handle(), run.toString(), result);
+                                : judge(task.handle(), run.toString(), result, started.review());
                         limit[0] = verdict[0].outcome().status() == RunOutcome.Status.ABORTED
                                 && RunEnding.atLimit(result);
                         return verdict[0];
                     });
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             if (verdict[0] == null) {
-                releaseAfter(e, task.handle(), run.toString());
+                releaseAfter(e, task.handle(), run.toString(), "the prompt-runner failed");
             }
             throw e;
         }
@@ -172,25 +230,31 @@ public final class RunTask {
                 limit[0]);
     }
 
-    /** The runner itself failed before it could judge the Run: the Task does not stay running. */
-    private void releaseAfter(RuntimeException cause, String task, String run) {
+    /** The runner itself failed before it could judge the Run: the Task does not stay running, or its review claimed. */
+    private void releaseAfter(Throwable cause, String task, String run, String what) {
         try {
-            tasks.release(task, run, RunOutcome.Status.ABORTED.key(), "the prompt-runner failed: " + cause.getMessage());
+            tasks.release(task, run, RunOutcome.Status.ABORTED.key(), what + ": " + why(cause));
         } catch (ToolException e) {
             cause.addSuppressed(e);
         }
+    }
+
+    /** Its message, or its name when it has none, as many an {@link Error}. */
+    static String why(Throwable cause) {
+        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
     }
 
     /**
      * What the Agent Commands of the Run say, whatever became of the AI CLI after them, which is a warning then; else
      * the Task still runs and is released.
      */
-    private Verdict judge(String task, String run, RunResult result) {
-        var recorded = RunEnding.recorded(tasks.read(task).history(), run);
+    private Verdict judge(String task, String run, RunResult result, boolean review) {
+        var history = tasks.read(task).history();
+        var recorded = review ? RunEnding.recordedOfReview(history, run) : RunEnding.recorded(history, run);
         if (recorded.isPresent()) {
             return new Verdict(recorded.get(), afterwards("AI CLI", RunEnding.problem(result)));
         }
-        return release(task, run, RunEnding.unended(result));
+        return release(task, run, review ? RunEnding.unreviewed(result) : RunEnding.unended(result));
     }
 
     /** As {@link #judge}, but a command that exited 0 and left the Task running finishes it. */

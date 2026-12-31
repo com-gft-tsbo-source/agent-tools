@@ -46,12 +46,22 @@ public final class JdkProcessLauncher implements ProcessLauncher, Terminal {
         } catch (IOException e) {
             return notStarted(command, e, start);
         }
+        try {
+            return serve(process, stdin, timeout, start);
+        } catch (RuntimeException | Error e) {
+            kill(process);
+            throw e;
+        }
+    }
+
+    /** Whatever fails here, the caller kills the process: no Agent works on without its runner. */
+    private ProcessResult serve(Process process, String stdin, Duration timeout, long start) {
         // The process may print before it has read all of stdin, or never read it, so all three streams are served
         // beside the waiting.
         var stdout = new Collector(process.getInputStream());
         var stderr = new Collector(process.getErrorStream());
         daemon("stdin", () -> write(process, stdin));
-        interruption.onRequest(() -> kill(process));
+        var withdraw = interruption.onRequest(() -> kill(process));
         boolean exited;
         try {
             exited = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
@@ -63,6 +73,8 @@ public final class JdkProcessLauncher implements ProcessLauncher, Terminal {
             kill(process);
             Thread.currentThread().interrupt();
             return new ProcessResult(130, stdout.text(), stderr.text(), since(start), End.INTERRUPTED);
+        } finally {
+            withdraw.run();
         }
         var end = interruption.requested() ? End.INTERRUPTED : exited ? End.EXITED : End.TIMED_OUT;
         return new ProcessResult(process.exitValue(), stdout.text(), stderr.text(), since(start), end);
@@ -82,13 +94,24 @@ public final class JdkProcessLauncher implements ProcessLauncher, Terminal {
         } catch (IOException e) {
             return notStarted(command, e, start);
         }
-        interruption.onRequest(() -> kill(process));
+        try {
+            return waitFor(process, start);
+        } catch (RuntimeException | Error e) {
+            kill(process);
+            throw e;
+        }
+    }
+
+    private ProcessResult waitFor(Process process, long start) {
+        var withdraw = interruption.onRequest(() -> kill(process));
         try {
             process.waitFor();
         } catch (InterruptedException e) {
             kill(process);
             Thread.currentThread().interrupt();
             return new ProcessResult(130, "", "", since(start), End.INTERRUPTED);
+        } finally {
+            withdraw.run();
         }
         return new ProcessResult(process.exitValue(), "", "", since(start),
                 interruption.requested() ? End.INTERRUPTED : End.EXITED);

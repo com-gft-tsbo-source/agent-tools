@@ -164,8 +164,8 @@ public final class TaskList {
         return transitions.next(claim, run, group);
     }
 
-    public Result ready() {
-        return transitions.ready();
+    public Result ready(String group) {
+        return transitions.ready(group);
     }
 
     public Map<String, Object> start(String ref, long revision, String run, Long leaseMinutes) {
@@ -219,8 +219,15 @@ public final class TaskList {
         return read.reviews(ref);
     }
 
-    public Map<String, Object> submitReview(String ref, String reportRef, long reportRevision, String reopenTo) {
-        return transitions.submitReview(ref, reportRef, reportRevision, reopenTo);
+    /** @param leaseMinutes how long the Lease lasts; {@code null} for {@code task.lease-minutes} */
+    public Map<String, Object> claimReview(String ref, long revision, String run, Long leaseMinutes) {
+        return transitions.claimReview(ref, revision, run, leaseMinutes);
+    }
+
+    /** @param run the Run that submits, or {@code null} */
+    public Map<String, Object> submitReview(String ref, String run, String reportRef, long reportRevision,
+            String reopenTo) {
+        return transitions.submitReview(ref, run, reportRef, reportRevision, reopenTo);
     }
 
     public Map<String, Object> approve(String ref, long revision, boolean asAgent) {

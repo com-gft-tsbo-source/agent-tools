@@ -18,9 +18,9 @@ import java.util.Objects;
 
 /**
  * A stand-in for {@code at-task} in the doc Tool's tests, found by the {@code ServiceLoader} like a real Tool: the
- * Tasks it knows and their states, the reports its {@code review submit} linked, the calls it got ({@code resolve} not counted), and a refusal
- * {@code review submit} throws once. The doc Tool
- * cannot depend on the task Tool, not even in its tests; the real crossing is tested in the task Tool.
+ * Tasks it knows and their states, the reports its {@code review submit} linked, the calls it got ({@code resolve} not
+ * counted), and a refusal {@code review submit} throws once. The doc Tool cannot depend on the task Tool, not even in
+ * its tests; the real crossing is tested in the task Tool.
  */
 public final class FakeTaskModule implements ToolModule {
 

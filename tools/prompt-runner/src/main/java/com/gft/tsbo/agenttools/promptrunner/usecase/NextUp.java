@@ -22,7 +22,8 @@ import java.util.Set;
  * at-prompt-runner next; Interaction Modes in the Tools): the tickets an open Blocker names, a Task an Agent approves
  * or reviews, a Ready Task, the tickets that otherwise concern a Task, once the Task List is empty the next Group of
  * the Transformation Plan, then the frontier, last the Maps. Within a step an agent-driven ticket goes out before
- * a human-driven one. Which Task is ready and which ticket takeable is the stores' own answer.
+ * a human-driven one. Which Task is ready and which ticket takeable is the stores' own answer. Limited to one Group
+ * it hands out nothing but the Group's Tasks (Tickets in a loop over one Group).
  */
 public final class NextUp {
 
@@ -42,11 +43,18 @@ public final class NextUp {
     private final TaskQueue tasks;
     private final Roadmap roadmap;
     private final Plans plans;
+    private final boolean oneGroup;
 
     public NextUp(TaskQueue tasks, Roadmap roadmap, Plans plans) {
+        this(tasks, roadmap, plans, false);
+    }
+
+    /** @param oneGroup whether {@code tasks} is one Group: a ticket is then shown and never handed out */
+    public NextUp(TaskQueue tasks, Roadmap roadmap, Plans plans, boolean oneGroup) {
         this.tasks = tasks;
         this.roadmap = roadmap;
         this.plans = plans;
+        this.oneGroup = oneGroup;
     }
 
     public Outcome next() {
@@ -54,6 +62,7 @@ public final class NextUp {
             case TaskQueue.Ready ready -> new HandOut(task(ready));
             case TaskQueue.Running running -> new Stop(StopReason.BUSY, Map.of("running", running.handles()));
             case TaskQueue.Waiting waiting -> waiting(waiting);
+            case TaskQueue.Empty empty when oneGroup -> new Stop(StopReason.DONE, Map.of());
             case TaskQueue.Empty empty -> nextGroup().orElseGet(this::frontier);
         };
     }
@@ -77,21 +86,21 @@ public final class NextUp {
         var concerning = new Concerning(roadmap.frontier(null));
         concerning.visit(reasons(waiting, blocked));
         var agentDriven = concerning.agentDriven();
-        if (agentDriven != null) {
+        if (agentDriven != null && !oneGroup) {
             return new HandOut(agentDriven);
         }
         var titles = waiting.entries().isEmpty() ? Map.<String, String>of()
                 : tasks.titles(waiting.entries().stream().map(TaskQueue.Entry::task).distinct().toList());
         var human = new ArrayList<NextItem>();
         for (var e : waiting.entries()) {
-            var more = new LinkedHashMap<String, String>();
+            var more = new LinkedHashMap<String, Object>();
             if (e.blocker() != null) {
                 more.put("blocker", e.blocker());
             }
             more.putAll(e.more());
             human.add(new NextItem(Kind.TASK, e.task(), titles.get(e.task()), NextItem.HUMAN, e.reason(), more));
         }
-        human.addAll(concerning.humanDriven());
+        human.addAll(concerning.left());
         var data = new LinkedHashMap<String, Object>();
         // Claimed tickets are only worth waiting for when the human can act on nothing.
         boolean busy = human.isEmpty() && !concerning.claimed.isEmpty();
@@ -109,8 +118,8 @@ public final class NextUp {
         var reasons = new LinkedHashMap<String, Set<String>>();
         if (blocked) {
             for (var e : waiting.entries()) {
-                if (e.more().get("ticket") != null) {
-                    add(reasons, e.more().get("ticket"), named(e.blocker(), e.task()));
+                if (e.more().get("ticket") instanceof String ticket) {
+                    add(reasons, ticket, named(e.blocker(), e.task()));
                 }
             }
         }
@@ -280,10 +289,11 @@ public final class NextUp {
             return items().stream().filter(NextItem::agentDriven).findFirst().orElse(null);
         }
 
-        List<NextItem> humanDriven() {
-            var human = new ArrayList<>(items());
-            human.addAll(stuck);
-            return human;
+        /** All that no Agent gets now, an agent-driven ticket only where none is handed out. */
+        List<NextItem> left() {
+            var left = new ArrayList<>(items());
+            left.addAll(stuck);
+            return left;
         }
     }
 }
