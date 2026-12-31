@@ -196,7 +196,7 @@ One decision about a Task, kept with its question, answer, reason and Decision M
 _Avoid_: Dialogue (an exchange the Consult Levels govern), Q&A
 
 **Special Task**:
-A Task its `task-type` marks: the one that details (`group-detail`), reviews (`group-review`) or closes (`group-close`) its Group, or one that is itself a session on the Map (`roadmap`). `supported` keeps the human for the first three, and a `roadmap` Task is always `co-work`. Every other Task is an ordinary one. A `group-detail` Task that depends on a Task of its own Group details another Group; the mode of the Group it is in does not apply to it.
+A Task its `task-type` marks: the one that details (`group-detail`), reviews (`group-review`) or closes (`group-close`) its Group, or one that is itself a session on the Map (`roadmap`). A Group that has been detailed has a review and a closing, unless it opts out of both. `supported` keeps the human for the first three, and a `roadmap` Task is always `co-work`. Every other Task is an ordinary one. A `group-detail` Task that depends on a Task of its own Group details another Group; the mode of the Group it is in does not apply to it.
 _Avoid_: meta task, task kind
 
 **Detailing**:
