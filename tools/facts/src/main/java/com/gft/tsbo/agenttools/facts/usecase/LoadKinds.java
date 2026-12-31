@@ -6,6 +6,7 @@ import com.gft.tsbo.agenttools.common.domain.contract.Schema;
 import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.facts.domain.Extractor;
+import com.gft.tsbo.agenttools.facts.domain.FactsConfig;
 import com.gft.tsbo.agenttools.facts.domain.KindRegistry;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,13 +37,20 @@ public final class LoadKinds {
     }
 
     /**
-     * @param workspace empty for the built-in kinds alone
-     * @throws ToolException usage (exit 2) naming the declaration that is wrong
+     * @param workspace empty for the shipped kinds alone
+     * @param disabled  the shipped Extractors left out, whose names the Workspace may use
+     * @throws ToolException usage (exit 2) naming the declaration that is wrong, or a disabled Extractor that is none
      */
-    public KindRegistry load(Optional<Workspace> workspace) {
+    public KindRegistry load(Optional<Workspace> workspace, List<String> disabled) {
+        // One without rules only declares kinds, which others share.
+        var names = shipped.stream().filter(e -> !e.rules().isEmpty()).map(Extractor::name).toList();
+        disabled.stream().filter(name -> !names.contains(name)).findFirst().ifPresent(name -> {
+            throw ToolException.usage("Configuration " + FactsConfig.SECTION + "." + FactsConfig.DISABLED + " names '"
+                    + name + "', which is none of the shipped Extractors " + names + ".");
+        });
         var tools = new LinkedHashMap<String, Extractor>();
         tools.put("the built-in Extractor", shipped.getFirst());
-        shipped.stream().skip(1).forEach(e -> tools.put("the shipped Extractor '" + e.name() + "'", e));
+        shipped.stream().skip(1).filter(e -> !disabled.contains(e.name())).forEach(e -> tools.put("the shipped Extractor '" + e.name() + "'", e));
         var extractors = new LinkedHashMap<String, Extractor>();
         for (var file : workspace.map(w -> files.list(w.marker().resolve("extractors"))).orElse(List.of())) {
             var fileName = file.getFileName().toString();

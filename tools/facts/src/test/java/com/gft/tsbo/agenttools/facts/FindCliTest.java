@@ -65,7 +65,7 @@ class FindCliTest {
                 ids("--kind", "build-unit"));
         assertEquals(5, ids("--kind", "build-unit", "--kind", "directory").size());
         assertEquals(List.of("directory:legacy/src", "file:legacy/src/A.java", "file:legacy/src/Big.java"),
-                ids("--path", "legacy/src{,/**}"));
+                ids("--path", "legacy/src{,/**}", "--kind", "directory", "--kind", "file"));
         assertEquals(List.of("file:legacy/src/Big.java"), ids("--path", "legacy/src/*", "--filter",
                 "attrs.language = Java and attrs.line-count > 1"));
         assertEquals(List.of("file:legacy/src/Big.java"), ids("--filter", "attrs.language = Java", "--filter",
@@ -87,7 +87,7 @@ class FindCliTest {
     @Test
     void wrongKindsAndFieldsAreUsageErrors() {
         assertEquals("--kind 'contains' is a relation, and find returns entities only; the entity kinds are file, "
-                + "directory, build-unit, chunk.", usage("find", "--kind", "contains"));
+                + "directory, build-unit, chunk, symbol.", usage("find", "--kind", "contains"));
         assertTrue(usage("find", "--kind", "table").contains("no declared kind"));
         for (var filter : List.of("attrs.langage = Java", "colour = red", "attrs.size > big", "name > a",
                 "kind = table")) {
@@ -114,8 +114,8 @@ class FindCliTest {
         usage("find", "--kind", "rule", "--filter", "attrs.level = medium");
 
         var kinds = (List<?>) ws.ok("kinds").get("kinds");
-        assertEquals(8, kinds.size());
-        var rule = (Map<?, ?>) kinds.get(6);
+        assertEquals(12, kinds.size());
+        var rule = (Map<?, ?>) kinds.get(10);
         assertEquals(List.of("rule", "entity", "x@1", "A rule.", true), List.of(rule.get("name"), rule.get("type"),
                 rule.get("extractor"), rule.get("description"), rule.get("other-attributes")));
         assertEquals(List.of("level low|high true", "tags text list false"), ((List<?>) rule.get("attributes")).stream()
@@ -144,7 +144,7 @@ class FindCliTest {
         var fresh = new ScanWorkspace(Files.createDirectories(dir.resolve("fresh")));
         Files.createDirectories(fresh.root.resolve(".agent-tools"));
 
-        assertEquals(6L, fresh.ok("kinds").get("total"));
+        assertEquals(10L, fresh.ok("kinds").get("total"));
         assertEquals(3, fresh.at("find").exit());
         assertEquals(0, fresh.at("kinds", "--format", "md").exit());
     }

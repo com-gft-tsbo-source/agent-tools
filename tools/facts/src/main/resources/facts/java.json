@@ -1,0 +1,168 @@
+{
+  "name": "java",
+  "version": "1",
+  "kinds": [],
+  "nesting": "braces",
+  "parts": {
+    "ws": "(?:\\s|/\\*[\\s\\S]*?\\*/|//.*)",
+    "string": "(?:\"\"\"(?:[^\"\\\\]|\\\\[\\s\\S]|\"(?!\"\"))*+\"\"\"|\"(?:[^\"\\\\\\n]|\\\\.)*+\")",
+    "args": "\\((?:[^()\"]|${string}|\\((?:[^()\"]|${string}|\\((?:[^()\"]|${string}|\\([^()]*+\\))*+\\))*+\\))*+\\)",
+    "generics": "<(?:[^<>(){};]|<(?:[^<>(){};]|<(?:[^<>(){};]|<[^<>(){};]*+>)*+>)*+>)*+>",
+    "annotation": "@(?!interface\\b)\\w[\\w.]*+(?:\\s*+${args})?+",
+    "head": "(?=[@\\w$<])(?<![\\w.$@])(?<annotations>${annotation}(?:${ws}*+${annotation})*+)?+${ws}*+(?<modifiers>(?:(?=[pasfnd])(?:public|protected|private|static|final|abstract|sealed|non-sealed|strictfp|native|synchronized|default)\\b${ws}++)*+)",
+    "notype": "(?:public|protected|private|static|final|abstract|sealed|strictfp|native|synchronized|default|return|new|else|throw|throws|case|assert|yield|await|package|import|do|try|instanceof|extends|implements|class|interface|enum|record(?=\\s+\\w+\\s*+[(<]))\\b",
+    "type": "(?!${notype})[\\w$]++(?:\\.(?!new\\b)[\\w$]++)*+(?:\\s*+${generics})?+(?:\\.(?!new\\b)[\\w$]++(?:${generics})?+)*+(?:\\s*+(?:${annotation}\\s*+)?+\\[\\s*+\\])*+",
+    "tail": "(?:\\s*+\\[\\s*+\\])*+${ws}*+(?:throws\\s[^{;]*+)?+(?:default\\s[^;]*+)?+[{;]",
+    "control": "(?:if|for|while|switch|catch|synchronized|try|else|do|finally|static|return|new|super|this)\\b"
+  },
+  "ignore": [
+    {"files": {"language": ["Java"]}, "regex": "/\\*[\\s\\S]*?\\*/"},
+    {"files": {"language": ["Java"]}, "regex": "//.*"},
+    {"files": {"language": ["Java"]}, "regex": "${string}"},
+    {"files": {"language": ["Java"]}, "regex": "'(?:[^'\\\\\\n]|\\\\.)++'"}
+  ],
+  "rules": [
+    {
+      "files": {"language": ["Java"]},
+      "regex": "${head}(?<form>class|interface|enum)\\s++(?<name>[\\w$]++)\\s*+(?<types>${generics})?+${ws}*+(?<bases>(?:extends|implements|permits)\\b[^{;]*+)?+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "${form}",
+          "container": "${container}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "bases": "${bases}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "${head}@interface\\s++(?<name>[\\w$]++)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "annotation",
+          "container": "${container}",
+          "annotations": "${annotations}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "${head}record\\s++(?<name>[\\w$]++)\\s*+(?<types>${generics})?+\\s*+(?<params>${args})${ws}*+(?<bases>implements\\b[^{;]*+)?+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "record",
+          "container": "${container}",
+          "signature": "${params}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "bases": "${bases}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "${head}(?<types>${generics})?+${ws}*+(?:${annotation}${ws}*+)*+${type}(?:${ws}++|(?<=[>\\]]))(?<name>(?!${control})[\\w$]++)\\s*+(?<params>${args})${tail}",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${params}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "(?=[@\\w$<])(?<![\\w.$@])(?=@|(?:(?=[pasfnd])(?:public|protected|private|static|final|abstract|sealed|non-sealed|strictfp|native|synchronized|default)\\b${ws}++)*+(?:<|[\\w$]++\\s*+${args}${ws}*+(?:throws\\b|\\{)))(?<![\\w$>\\]][ \\t]{1,99})(?<!^[^\\n/*]{0,200}[\\w$>\\]][ \\t]{0,3}\\n[ \\t]{0,99})${head}(?<types>${generics})?+\\s*+(?<name>(?!${control}|${notype})[A-Za-z_$][\\w$]*+)\\s*+(?<params>\\(${ws}*+\\)|(?=\\([^()\"]*?[\\w>\\].]\\s++[\\w$]++(?:\\s*+\\[\\s*+\\])*+\\s*+[,)]|\\(\\s*+(?:final\\b|@))${args})${ws}*+(?:throws\\s[^{;]*+)?+\\{(?<![,{/)]\\s{0,99}[A-Z][A-Z0-9_]{0,60}\\s{0,9}\\(\\s{0,9}\\)\\s{0,9}\\{)",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "constructor",
+          "container": "${container}",
+          "signature": "${params}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "${head}(?<name>[A-Z][\\w$]*+)\\s*+\\{(?<=(?:[;{}/]|\\b(?:public|protected|private))\\s{0,99}[A-Z][\\w$]{0,99}\\s{0,9}\\{)(?<![,{/)]\\s{0,99}[A-Z][A-Z0-9_]{0,60}\\s{0,9}\\{)",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "constructor",
+          "container": "${container}",
+          "annotations": "${annotations}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "\\bnew\\s++(?<type>[\\w$]++(?:\\.[\\w$]++)*+)\\s*+(?:${generics})?+\\s*+${args}\\s*+\\{",
+      "container": "<${type}>"
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "(?=[A-Z])(?<![\\w$.@])(?=[A-Z][A-Z0-9_]++\\s*+[({])(?<=[,{/)]\\s{0,99})(?<name>[A-Z][A-Z0-9_]++)\\b(?!\\s*+\\([^()\"]*?[\\w>\\]]\\s++[\\w$]++\\s*+[,)])\\s*+(?:${args})?+\\s*+\\{",
+      "container": "<${name}>"
+    },
+    {
+      "files": {"glob": ["**/module-info.java"]},
+      "regex": "^\\s*+(?:open\\s++)?+module\\s++(?<name>[\\w.]++)\\s*+\\{",
+      "entity": {"kind": "symbol", "name": "${name}", "key": "${file.path}#${name}", "attrs": {"form": "module"}},
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "^\\s*+import\\s++(?!static\\b)(?<type>(?<outer>\\w++(?:\\.\\w++(?=\\s*+\\.))*+)\\s*+\\.\\s*+\\w++)\\s*+;",
+      "relation": {"kind": "imports", "from": "file", "to": {"path": ["${type:path}.java", "${outer:path}.java"]}}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "^\\s*+import\\s++static\\s++(?<type>(?<outer>\\w++(?:\\.\\w++(?=\\.\\w++\\.))*+)(?:\\.\\w++(?=\\.))?+)\\.(?:\\w++|\\*)\\s*+;",
+      "relation": {"kind": "imports", "from": "file", "to": {"path": ["${type:path}.java", "${outer:path}.java"]}}
+    },
+    {
+      "files": {"language": ["Java"]},
+      "regex": "^\\s*+import\\s++(?!static\\b)(?<package>\\w++(?:\\.\\w++)*+)\\.\\*\\s*+;",
+      "relation": {"kind": "imports", "from": "file", "to": {"path": ["${package:path}/", "${package:path}.java"]}}
+    }
+  ]
+}

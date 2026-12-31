@@ -1,0 +1,44 @@
+{
+  "name": "symbols",
+  "version": "1",
+  "kinds": [
+    {
+      "name": "symbol",
+      "type": "entity",
+      "description": "A type or function a source file declares; its id has the chain of its containers, and its signature where the language has overloads.",
+      "attrs": {
+        "type": "object",
+        "properties": {
+          "form": {"type": "string", "description": "What is declared, e.g. class, interface, method, function."},
+          "signature": {"type": "string", "description": "Its parameters, and what it returns when that is written behind them."},
+          "container": {"type": "string", "description": "The chain of the symbols around it; <...> for one without a name."},
+          "annotations": {"type": "string", "description": "Annotations or decorators, as written."},
+          "type-parameters": {"type": "string", "description": "As written, e.g. <T extends Order>."},
+          "bases": {"type": "string", "description": "What a type extends or implements, as written."},
+          "modifiers": {"type": "string", "description": "As written, e.g. public static."}
+        }
+      }
+    },
+    {
+      "name": "defines",
+      "type": "relation",
+      "description": "A file and the symbols it declares.",
+      "from": ["file"],
+      "to": ["symbol"]
+    },
+    {
+      "name": "imports",
+      "type": "relation",
+      "description": "A file and the file or directory it imports or includes.",
+      "from": ["file"],
+      "to": ["file", "directory", "symbol"]
+    },
+    {
+      "name": "calls",
+      "type": "relation",
+      "description": "A symbol that calls another one. No shipped Extractor finds it; external ones may.",
+      "from": ["symbol"],
+      "to": ["symbol"]
+    }
+  ]
+}

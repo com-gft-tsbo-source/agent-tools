@@ -83,7 +83,8 @@ class IngestCliTest {
         assertEquals(List.of(1L, 1L, 0L, 0L), List.of(answer.get("entities"), answer.get("relations"),
                 answer.get("replaced-entities"), answer.get("replaced-relations")));
         assertEquals(before.getFileName().toString(), ws.manifest().get("based-on"));
-        assertEquals(List.of(Map.of("name", "builtin", "version", "1"), Map.of("name", "sql", "version", "1")),
+        assertEquals(List.of(Map.of("name", "builtin", "version", "1"), Map.of("name", "python", "version", "1"),
+                        Map.of("name", "sql", "version", "1")),
                 ws.manifest().get("extractors"));
         assertEquals(entities + 1, ws.entities().size());
         assertEquals(relations + 1, ws.relations().size());
@@ -129,12 +130,14 @@ class IngestCliTest {
         assertEquals(List.of("sql@2", 1L, 0L, 1L, 1L), List.of(again.get("extractor"), again.get("entities"),
                 again.get("relations"), again.get("replaced-entities"), again.get("replaced-relations")));
         assertEquals(List.of("items"), ws.ids("table"));
-        assertEquals(List.of(Map.of("name", "builtin", "version", "1"), Map.of("name", "sql", "version", "2")),
+        assertEquals(List.of(Map.of("name", "builtin", "version", "1"), Map.of("name", "python", "version", "1"),
+                        Map.of("name", "sql", "version", "2")),
                 ws.manifest().get("extractors"));
 
         ok(ws.ingest("sql", ""));
         assertEquals(List.of(), ws.ids("table"));
-        assertEquals(1L, ((List<?>) ws.ok("summary").get("extractors")).size());
+        assertEquals(List.of("python@1", "sql@2"), ((List<?>) ws.ok("summary").get("extractors")).stream()
+                .map(e -> ((Map<?, ?>) e).get("extractor")).toList());
     }
 
     @Test

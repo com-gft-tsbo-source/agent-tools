@@ -1,0 +1,219 @@
+{
+  "name": "python",
+  "version": "1",
+  "kinds": [],
+  "nesting": "indentation",
+  "parts": {
+    "string": "(?:\"(?:[^\"\\\\\\n]|\\\\[\\s\\S])*+\"|'(?:[^'\\\\\\n]|\\\\[\\s\\S])*+')",
+    "atom": "[^()\\[\\]{}\"'#]|${string}|#.*",
+    "group": "[(\\[{](?:${atom}|[(\\[{](?:${atom}|[(\\[{](?:${atom}|[(\\[{](?:${atom})*+[)\\]}])*+[)\\]}])*+[)\\]}])*+[)\\]}]",
+    "decorator": "@[^\\n(#]++(?:(?=\\()${group})?+[^\\n]*+\\n(?:[ \\t]*+(?:#.*)?+\\n)*+[ \\t]*+",
+    "head": "^[ \\t]*+(?<annotations>(?:${decorator})++)?+(?<modifiers>async\\s++)?+def\\s++(?<name>\\w++)\\s*+(?<types>(?=\\[)${group})?+\\s*+(?<signature>(?=\\()${group}(?:\\s*+->\\s*+(?:${string}|(?=[(\\[{])${group}|[^\\s:(\\[{\"\\']|[ \\t])++)?+)\\s*+:",
+    "method": "(?:@[^\\n]*+\\n\\s*+)*?(?:@staticmethod\\b|(?:async\\s++)?+def\\s++\\w++\\s*+(?:\\[[^\\]]*+\\])?+\\s*+\\(\\s*+(?:self|cls|mcs|metacls)\\b)"
+  },
+  "ignore": [
+    {"files": {"language": ["Python"]}, "regex": "#.*"},
+    {"files": {"language": ["Python"]}, "regex": "\"\"\"(?:[^\"\\\\]|\\\\[\\s\\S]|\"(?!\"\"))*+\"\"\""},
+    {"files": {"language": ["Python"]}, "regex": "'''(?:[^'\\\\]|\\\\[\\s\\S]|'(?!''))*+'''"},
+    {"files": {"language": ["Python"]}, "regex": "(?!\"\"\"|\\'\\'\\')${string}"}
+  ],
+  "rules": [
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+(?<annotations>(?:${decorator})++)?+class\\s++(?<name>\\w++)\\s*+(?<types>(?=\\[)${group})?+\\s*+(?<bases>(?=\\()${group})?+\\s*+:",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "class",
+          "container": "${container}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "bases": "${bases}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "(?=^[ \\t]*+${method})${head}",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "(?!^[ \\t]*+${method})${head}",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+(?<name>\\w++)\\s*+(?::[^=\\n]++)?+=\\s*+(?<signature>lambda\\b[^:\\n]*+):",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "lambda", "container": "${container}", "signature": "${signature}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+type\\s++(?<name>\\w++)\\s*+(?<types>(?=\\[)${group})?+\\s*+=(?!=)",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "type", "container": "${container}", "type-parameters": "${types}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+(?<name>\\w++)\\s*+:\\s*+(?:\\w++\\.)?+TypeAlias\\s*+=",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "type", "container": "${container}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "(?:^[ \\t]*+import|(?!\\A)\\G(?:\\s++as\\s++\\w++)?+[ \\t]*+,)[ \\t]*+(?:(?<dotted>\\w++(?:\\.\\w++)++)|(?<plain>\\w++))",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {"path": ["${dotted:path}.py", "${dotted:path}/__init__.py", "${plain}.py"], "near": ["${plain}/__init__.py"]}
+      }
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+from\\s++(?<module>\\w++(?:\\.\\w++)++)\\s++import\\s*+\\(?+\\s*+(?:(?<name>\\w++)|\\*)",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {
+          "path": [
+            "${module:path}/${name}.py",
+            "${module:path}/${name}/__init__.py",
+            "${module:path}.py",
+            "${module:path}/__init__.py"
+          ]
+        }
+      }
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+from\\s++(?<module>\\w++)\\s++import\\s*+\\(?+\\s*+(?:(?<name>\\w++)|\\*)",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {
+          "path": ["${module}/${name}.py", "${module}/${name}/__init__.py", "${module}.py"],
+          "near": ["${module}/__init__.py"]
+        }
+      }
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+from\\s++\\.\\s*+(?<module>\\w++(?:\\.\\w++)*+)\\s++import\\s*+\\(?+\\s*+(?:(?<name>\\w++)|\\*)",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {
+          "path": [
+            "./${module:path}/${name}.py",
+            "./${module:path}/${name}/__init__.py",
+            "./${module:path}.py",
+            "./${module:path}/__init__.py"
+          ]
+        }
+      }
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "(?:^[ \\t]*+from\\s++\\.\\s*+import\\s*+\\(?+|(?!\\A)\\G(?:\\s++as\\s++\\w++)?+\\s*+,)(?:[\\s\\\\]|#.*)*+(?:(?<name>\\w++)|\\*)",
+      "relation": {"kind": "imports", "from": "file", "to": {"path": ["./${name}.py", "./${name}/__init__.py", "./__init__.py"]}}
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+from\\s++\\.\\s*+\\.\\s*+(?<module>\\w++(?:\\.\\w++)*+)\\s++import\\s*+\\(?+\\s*+(?:(?<name>\\w++)|\\*)",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {
+          "path": [
+            "../${module:path}/${name}.py",
+            "../${module:path}/${name}/__init__.py",
+            "../${module:path}.py",
+            "../${module:path}/__init__.py"
+          ]
+        }
+      }
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "(?:^[ \\t]*+from\\s++\\.\\s*+\\.\\s*+import\\s*+\\(?+|(?!\\A)\\G(?:\\s++as\\s++\\w++)?+\\s*+,)(?:[\\s\\\\]|#.*)*+(?:(?<name>\\w++)|\\*)",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {"path": ["../${name}.py", "../${name}/__init__.py", "../__init__.py"]}
+      }
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "^[ \\t]*+from\\s++\\.\\s*+\\.\\s*+\\.\\s*+(?<module>\\w++(?:\\.\\w++)*+)\\s++import\\s*+\\(?+\\s*+(?:(?<name>\\w++)|\\*)",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {
+          "path": [
+            "../../${module:path}/${name}.py",
+            "../../${module:path}/${name}/__init__.py",
+            "../../${module:path}.py",
+            "../../${module:path}/__init__.py"
+          ]
+        }
+      }
+    },
+    {
+      "files": {"language": ["Python"]},
+      "regex": "(?:^[ \\t]*+from\\s++\\.\\s*+\\.\\s*+\\.\\s*+import\\s*+\\(?+|(?!\\A)\\G(?:\\s++as\\s++\\w++)?+\\s*+,)(?:[\\s\\\\]|#.*)*+(?:(?<name>\\w++)|\\*)",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {"path": ["../../${name}.py", "../../${name}/__init__.py", "../../__init__.py"]}
+      }
+    }
+  ]
+}

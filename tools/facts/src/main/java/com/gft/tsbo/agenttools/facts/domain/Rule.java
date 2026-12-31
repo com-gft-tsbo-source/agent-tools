@@ -1,11 +1,17 @@
 package com.gft.tsbo.agenttools.facts.domain;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A rule of an Extractor: the Facts every match of a regex in the selected files yields (Extractors and chunks item 3).
@@ -15,8 +21,13 @@ import java.util.regex.PatternSyntaxException;
  * @param ignores  whether a match that starts in a region of its Extractor's {@link Ignore}s is dropped
  * @param entity   what it emits, or {@code null}
  * @param relation what it emits, or {@code null}
+ * @param container how what is inside the match's body names it in the chain of its containers, or {@code null} when it
+ *                  has no body
  */
-public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRule entity, RelationRule relation) {
+public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRule entity, RelationRule relation,
+                   FactTemplate container) {
+
+    private static final Pattern PART = Pattern.compile("\\$\\{([^}]*)}");
 
     /** The parts of a file no rule looks into, such as comments and strings. */
     public record Ignore(FileSelection files, Pattern regex) {
@@ -25,7 +36,7 @@ public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRu
     /**
      * The entity of a match.
      *
-     * @param key what identifies it, {@code null} for the file's path, {@code #} and the name
+     * @param key what identifies it, {@code null} for the file's path, {@code #}, the containers and the name
      */
     public record EntityRule(String kind, FactTemplate name, FactTemplate key, Map<String, FactTemplate> attrs) {
 
@@ -56,25 +67,53 @@ public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRu
         /** The one entity of a kind and name, wherever it was found. */
         record Named(String kind, FactTemplate name) implements End {
         }
+
+        /**
+         * A file or directory by candidate paths, looked for by {@link PathIndex}.
+         *
+         * @param near     further ones, looked for near the file only
+         * @param anywhere whether one without a directory part is looked for anywhere too
+         */
+        record ByPath(List<FactTemplate> candidates, List<FactTemplate> near, boolean anywhere) implements End {
+
+            /** The kinds it may lead to: a directory has a slash at its end. */
+            Set<String> kinds() {
+                return Stream.concat(candidates.stream(), near.stream())
+                        .map(c -> c.text().endsWith("/") ? Kind.DIRECTORY : Kind.FILE)
+                        .collect(Collectors.toCollection(TreeSet::new));
+            }
+        }
     }
 
-    /** @throws IllegalArgumentException for what its schema cannot tell */
-    static Rule of(Map<?, ?> tree) {
-        var regex = regex(tree);
-        var groups = regex.namedGroups().keySet();
+    /**
+     * @param parts  the regexes its own may refer to as {@code ${name}}
+     * @param nested whether its Extractor finds containers
+     * @throws IllegalArgumentException for what its schema cannot tell
+     */
+    static Rule of(Map<?, ?> tree, Map<String, String> parts, boolean nested) {
+        var regex = regex(tree, parts);
+        var groups = new HashSet<>(regex.namedGroups().keySet());
+        groups.addAll(List.of(FactTemplate.FILE_PATH, FactTemplate.FILE_NAME));
+        if (nested) {
+            groups.addAll(List.of(FactTemplate.CONTAINER, FactTemplate.CONTAINER_DOT));
+        }
         var entity = tree.get("entity") instanceof Map<?, ?> e ? entity(e, groups) : null;
         var relation = tree.get("relation") instanceof Map<?, ?> r ? new RelationRule((String) r.get("kind"),
                 end(r.get("from"), entity, groups), end(r.get("to"), entity, groups), attrs(r, groups)) : null;
-        if (entity == null && relation == null) {
+        var container = tree.get("container") instanceof String c ? FactTemplate.of(c, groups) : null;
+        if (container != null && !nested) {
+            throw new IllegalArgumentException("container needs the nesting of the Extractor.");
+        }
+        if (entity == null && relation == null && container == null) {
             throw new IllegalArgumentException("emits neither an entity nor a relation.");
         }
         return new Rule(FileSelection.of((Map<?, ?>) tree.get("files")), regex,
-                !Boolean.FALSE.equals(tree.get("ignore")), entity, relation);
+                !Boolean.FALSE.equals(tree.get("ignore")), entity, relation, container);
     }
 
     /** @throws IllegalArgumentException for what its schema cannot tell */
-    static Ignore ignore(Map<?, ?> tree) {
-        return new Ignore(FileSelection.of((Map<?, ?>) tree.get("files")), regex(tree));
+    static Ignore ignore(Map<?, ?> tree, Map<String, String> parts) {
+        return new Ignore(FileSelection.of((Map<?, ?>) tree.get("files")), regex(tree, parts));
     }
 
     private static EntityRule entity(Map<?, ?> tree, Set<String> groups) {
@@ -83,6 +122,10 @@ public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRu
     }
 
     private static End end(Object raw, EntityRule entity, Set<String> groups) {
+        if (raw instanceof Map<?, ?> path && path.containsKey("path")) {
+            return new End.ByPath(templates(path.get("path"), groups), templates(path.get("near"), groups),
+                    Boolean.TRUE.equals(path.get("anywhere")));
+        }
         if (raw instanceof Map<?, ?> named) {
             return new End.Named((String) named.get("kind"), FactTemplate.of((String) named.get("name"), groups));
         }
@@ -93,6 +136,11 @@ public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRu
             throw new IllegalArgumentException("'entity' needs an entity the rule emits.");
         }
         return new End.OfEntity();
+    }
+
+    private static List<FactTemplate> templates(Object raw, Set<String> groups) {
+        return raw instanceof List<?> list ? list.stream().map(t -> FactTemplate.of((String) t, groups)).toList()
+                : List.of();
     }
 
     private static Map<String, FactTemplate> attrs(Map<?, ?> tree, Set<String> groups) {
@@ -109,11 +157,28 @@ public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRu
     }
 
     /** Only a line feed ends a line, as for the lines of a location. */
-    private static Pattern regex(Map<?, ?> tree) {
+    private static Pattern regex(Map<?, ?> tree, Map<String, String> parts) {
         try {
-            return Pattern.compile((String) tree.get("regex"), Pattern.MULTILINE | Pattern.UNIX_LINES);
+            return Pattern.compile(expand((String) tree.get("regex"), parts), Pattern.MULTILINE | Pattern.UNIX_LINES);
         } catch (PatternSyntaxException e) {
             throw new IllegalArgumentException("regex: " + e.getMessage().replaceAll("\\s+", " ") + ".");
         }
+    }
+
+    /**
+     * The regex with every {@code ${name}} replaced by the part of that name, as a group; a regex has no other use for
+     * these characters.
+     *
+     * @throws IllegalArgumentException for a part that does not exist
+     */
+    static String expand(String regex, Map<String, String> parts) {
+        return PART.matcher(regex).replaceAll(m -> {
+            var part = parts.get(m.group(1));
+            if (part == null) {
+                throw new IllegalArgumentException("'${" + m.group(1) + "}' names none of the parts " + parts.keySet()
+                        + ".");
+            }
+            return Matcher.quoteReplacement("(?:" + part + ")");
+        });
     }
 }

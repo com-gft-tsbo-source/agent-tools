@@ -103,7 +103,7 @@ class RulesCliTest {
                         imports.get(0).get("extractor")));
         assertEquals(Map.of(), answer.get("relations-left-out"));
         assertEquals(List.of(), answer.get("warnings"));
-        assertEquals(List.of("builtin", "shipped", "toy"), ((List<?>) ws.manifest().get("extractors")).stream()
+        assertEquals(List.of("builtin", "toy"), ((List<?>) ws.manifest().get("extractors")).stream()
                 .map(e -> ((Map<?, ?>) e).get("name")).toList());
     }
 

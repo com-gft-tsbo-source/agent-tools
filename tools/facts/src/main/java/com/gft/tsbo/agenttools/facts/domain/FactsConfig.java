@@ -18,8 +18,19 @@ public record FactsConfig(List<String> roots, List<String> exclude, Map<String, 
                           Map<String, String> manifests) {
 
     public static final String SECTION = "facts";
+    public static final String DISABLED = "disabled-extractors";
     private static final List<String> ROOTS = List.of("legacy");
     private static final List<String> EXCLUDE = List.of("**/node_modules/**", "**/target/**");
+
+    /**
+     * {@code disabled-extractors}, the names of shipped Extractors that do not run (Detailing the Extractors for source
+     * languages item 4). Apart from the others: every command needs the Extractors, only {@code scan} the rest.
+     *
+     * @throws ToolException usage (exit 2) for a wrong value
+     */
+    public static List<String> disabledExtractors(Config config) {
+        return texts(config, DISABLED, List.of());
+    }
 
     /** @throws ToolException usage (exit 2) naming the key of a wrong value */
     public static FactsConfig of(Config config) {

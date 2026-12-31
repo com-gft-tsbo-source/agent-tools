@@ -30,6 +30,8 @@
         }
       }
     },
+    "parts": {"type": "object", "description": "Regexes by name that others, those below included, refer to as ${name}."},
+    "nesting": {"type": "string", "enum": ["braces", "indentation"], "description": "How the body of a container is found."},
     "ignore": {
       "type": "array",
       "description": "What the rules do not look into, such as comments and strings.",
@@ -92,6 +94,7 @@
           },
           "regex": {"type": "string", "description": "A Java regex with named groups, over the whole text of a file."},
           "ignore": {"type": "boolean", "description": "false: also find what starts in an ignored part."},
+          "container": {"type": "string", "description": "Its name in the ${container} of what is inside its body."},
           "entity": {
             "type": "object",
             "required": ["kind", "name"],
@@ -120,6 +123,16 @@
                       "kind": {"type": "string"},
                       "name": {"type": "string"}
                     }
+                  },
+                  {
+                    "type": "object",
+                    "required": ["path"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "path": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                      "near": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                      "anywhere": {"type": "boolean"}
+                    }
                   }
                 ]
               },
@@ -133,6 +146,16 @@
                     "properties": {
                       "kind": {"type": "string"},
                       "name": {"type": "string"}
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": ["path"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "path": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                      "near": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                      "anywhere": {"type": "boolean"}
                     }
                   }
                 ]

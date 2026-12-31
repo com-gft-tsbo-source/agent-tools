@@ -144,10 +144,6 @@ public final class ScanSources {
         /** Adds what the rules find, and to {@code ran} whose they are. */
         private Map<String, LeftOut> runRules(KindRegistry kinds, List<ExtractorId> ran) {
             var rules = new RunRules(kinds, warnings::add);
-            if (rules.extractors().isEmpty()) {
-                return Map.of();
-            }
-            rules.extractors().forEach(e -> ran.add(e.id()));
             withDeepStack(() -> {
                 for (var file : List.copyOf(entities)) {
                     if (file.kind().equals(Kind.FILE) && !file.attrs().containsKey("binary")) {
@@ -155,6 +151,7 @@ public final class ScanSources {
                     }
                 }
             });
+            rules.ran().forEach(e -> ran.add(e.id()));
             var found = rules.finish(entities);
             entities.addAll(found.entities());
             relations.addAll(found.relations());

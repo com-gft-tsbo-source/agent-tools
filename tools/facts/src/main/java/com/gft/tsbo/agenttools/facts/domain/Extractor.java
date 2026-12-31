@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.domain.contract.Schema;
 import com.gft.tsbo.agenttools.common.domain.contract.SchemaTrees;
 import com.gft.tsbo.agenttools.common.domain.contract.SchemaValidation;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -14,9 +15,11 @@ import java.util.regex.Pattern;
  *
  * @param kinds  the kinds of Facts it declares; it may write those of the shipped Extractors too
  * @param ignore the parts of a file its rules do not look into
+ * @param nesting how it finds the containers of what its rules emit; {@code null} when it does not
  * @param rules  what {@code scan} runs to find its Facts; empty for a command whose Facts are ingested
  */
-public record Extractor(String name, String version, List<Kind> kinds, List<Rule.Ignore> ignore, List<Rule> rules) {
+public record Extractor(String name, String version, List<Kind> kinds, List<Rule.Ignore> ignore,
+                        Nesting.By nesting, List<Rule> rules) {
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9]*(-[a-z0-9]+)*");
 
@@ -28,7 +31,7 @@ public record Extractor(String name, String version, List<Kind> kinds, List<Rule
 
     /** An Extractor without rules. */
     public Extractor(String name, String version, List<Kind> kinds) {
-        this(name, version, kinds, List.of(), List.of());
+        this(name, version, kinds, List.of(), null, List.of());
     }
 
     public ExtractorId id() {
@@ -57,15 +60,33 @@ public record Extractor(String name, String version, List<Kind> kinds, List<Rule
         if (version.isBlank() || version.contains("@")) {
             violations.add("version must be a text without '@', not '" + version + "'.");
         }
-        var ignore = numbered(root.get("ignore"), "ignore", Rule::ignore, violations);
-        var rules = numbered(root.get("rules"), "rule", Rule::of, violations);
+        var parts = parts(root.get("parts"), violations);
+        var nesting = Nesting.By.of(root.get("nesting"));
+        var ignore = numbered(root.get("ignore"), "ignore", tree -> Rule.ignore(tree, parts), violations);
+        var rules = numbered(root.get("rules"), "rule", tree -> Rule.of(tree, parts, nesting != null), violations);
         if (root.containsKey("ignore") && !root.containsKey("rules")) {
             violations.add("ignore needs rules.");
         }
         if (!violations.isEmpty()) {
             throw new IllegalArgumentException(String.join(" ", violations));
         }
-        return new Extractor(name, version, kinds, ignore, rules);
+        return new Extractor(name, version, kinds, ignore, nesting, rules);
+    }
+
+    /** The parts by name, each with those before it put in. */
+    private static Map<String, String> parts(Object raw, List<String> violations) {
+        var parts = new LinkedHashMap<String, String>();
+        if (raw instanceof Map<?, ?> map) {
+            map.forEach((name, regex) -> {
+                try {
+                    parts.put(String.valueOf(name), Rule.expand((String) regex, parts));
+                } catch (IllegalArgumentException | ClassCastException e) {
+                    violations.add("part '" + name + "': " + (e instanceof ClassCastException ? "must be a regex."
+                            : e.getMessage()));
+                }
+            });
+        }
+        return parts;
     }
 
     private static <T> List<T> numbered(Object raw, String what, Function<Map<?, ?>, T> read, List<String> violations) {

@@ -4,14 +4,14 @@ handle: T-0176
 type: task
 title: Extractors for SQL, endpoints, configuration and entry points
 status: draft
-revision: 1
+revision: 2
 created: 2026-12-31T15:21:53.755125565Z
-updated: 2026-12-31T15:21:53.755125565Z
+updated: 2026-12-31T20:42:24.796017033Z
 author: agent:meta
 refs:
-  - id: T-01MB6B2W9NNC68AYCAHBSAEBWR
+  - id: T-01MB6XD7VCKMKPPKMN7QPQ4XK5
     rel: depends-on
-    handle: T-0175
+    handle: T-0189
 group: p8
 role: coder
 template: work-on-task
@@ -38,3 +38,4 @@ Tests: a fixture per kind; a Set generated from `find --kind table --format json
 ## History
 
 - 2026-12-31T15:21:53.701530977Z r1 agent:meta create content — created
+- 2026-12-31T20:42:24.795418496Z r2 agent:coder update content {depends-on} — updated

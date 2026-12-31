@@ -140,7 +140,7 @@ class ScansCliTest {
                 "app maven legacy/pom.xml 1 2 [legacy/lib/pom.xml]", "web npm legacy/web/package.json null 2 []"),
                 ((List<?>) summary.get("build-units")).stream().map(u -> (Map<?, ?>) u)
                         .map(u -> String.join(" ", u.values().stream().map(String::valueOf).toList())).toList());
-        assertEquals(List.of(), summary.get("extractors"));
+        assertEquals(List.of(Map.of("extractor", "java@1", "entities", 1L, "relations", 1L)), summary.get("extractors"));
         var md = ws.at("summary", "--format", "md").stdout();
         assertTrue(md.contains("| Java ") && md.contains("| legacy/lib/pom.xml "), md);
     }

@@ -10,20 +10,25 @@ import com.gft.tsbo.agenttools.facts.domain.KindRegistry;
 import com.gft.tsbo.agenttools.facts.domain.LeftOut;
 import com.gft.tsbo.agenttools.facts.domain.Location;
 import com.gft.tsbo.agenttools.facts.domain.MeteredText;
+import com.gft.tsbo.agenttools.facts.domain.Nesting;
+import com.gft.tsbo.agenttools.facts.domain.PathIndex;
 import com.gft.tsbo.agenttools.facts.domain.Paths;
 import com.gft.tsbo.agenttools.facts.domain.Relation;
 import com.gft.tsbo.agenttools.facts.domain.Rule;
 import com.gft.tsbo.agenttools.facts.domain.Rule.End;
 import com.gft.tsbo.agenttools.facts.domain.SourceText;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -41,15 +46,32 @@ final class RunRules {
     }
 
     /** What a rule found at one place; the relation's ends are looked up at the end. */
-    private record Match(int start, int rule, Entity entity, Pending relation) {
+    private record Match(Entity entity, Pending relation) {
     }
 
     private record Pending(String kind, Target from, Target to, Location location, String extractor,
                            Map<String, Object> attrs) {
     }
 
-    /** An entity by its id, or, when that is {@code null}, by kind and name. */
-    private record Target(String id, String kind, String name) {
+    /** The end of a relation as a rule names it. */
+    private sealed interface Target {
+
+        record Id(String id) implements Target {
+        }
+
+        record Named(String kind, String name) implements Target {
+        }
+
+        record ByPath(String file, List<String> candidates, List<String> near, boolean anywhere) implements Target {
+        }
+    }
+
+    /** What the regex of a rule matched, without whitespace at its edges. */
+    private record Hit(Rule rule, int number, int start, int end, Map<String, String> groups) {
+    }
+
+    /** A container whose body is still open while the hits of a file are gone through. */
+    private record Open(Nesting.Body body, String chain) {
     }
 
     /** Matches whose attributes break the rules of their kind. */
@@ -67,6 +89,7 @@ final class RunRules {
     /** By Extractor, so that the first match of an id is that of the first Extractor. */
     private final Map<Extractor, List<Match>> matches = new LinkedHashMap<>();
     private final Map<String, Misfits> misfits = new LinkedHashMap<>();
+    private final Set<Extractor> ran = new HashSet<>();
 
     /** @param warnings takes what a rule could not do */
     RunRules(KindRegistry kinds, Consumer<String> warnings) {
@@ -76,8 +99,9 @@ final class RunRules {
         extractors.forEach(e -> matches.put(e, new ArrayList<>()));
     }
 
-    List<Extractor> extractors() {
-        return extractors;
+    /** The Extractors with a rule for one of the files read. */
+    List<Extractor> ran() {
+        return extractors.stream().filter(ran::contains).toList();
     }
 
     /** Whether any rule is for the file, so that it has to be read. */
@@ -91,7 +115,9 @@ final class RunRules {
         }
     }
 
+    /** @param others the entities found without rules, every file and directory among them */
     Found finish(Collection<Entity> others) {
+        var paths = new PathIndex(paths(others, Kind.FILE), paths(others, Kind.DIRECTORY));
         var entities = new LinkedHashMap<String, Entity>();
         matches.values().forEach(list -> list.stream().map(Match::entity).filter(e -> e != null)
                 .forEach(e -> entities.putIfAbsent(e.id(), e)));
@@ -102,8 +128,8 @@ final class RunRules {
         var relations = new LinkedHashSet<Relation>();
         var leftOut = new TreeMap<String, LeftOut>();
         matches.values().forEach(list -> list.stream().map(Match::relation).filter(r -> r != null).forEach(r -> {
-            var from = ids(r.from(), named);
-            var to = ids(r.to(), named);
+            var from = ids(r.from(), named, paths);
+            var to = ids(r.to(), named, paths);
             if (from.size() == 1 && to.size() == 1) {
                 relations.add(new Relation(r.kind(), from.getFirst(), to.getFirst(), r.location(), r.extractor(),
                         r.attrs()));
@@ -117,9 +143,16 @@ final class RunRules {
         return new Found(List.copyOf(entities.values()), List.copyOf(relations), leftOut);
     }
 
-    private static List<String> ids(Target target, Map<List<String>, List<String>> named) {
-        return target.id() != null ? List.of(target.id())
-                : named.getOrDefault(List.of(target.kind(), target.name()), List.of());
+    private static List<String> paths(Collection<Entity> entities, String kind) {
+        return entities.stream().filter(e -> e.kind().equals(kind)).map(e -> e.location().path()).toList();
+    }
+
+    private static List<String> ids(Target target, Map<List<String>, List<String>> named, PathIndex paths) {
+        return switch (target) {
+            case Target.Id id -> List.of(id.id());
+            case Target.Named n -> named.getOrDefault(List.of(n.kind(), n.name()), List.of());
+            case Target.ByPath p -> paths.find(p.file(), p.candidates(), p.near(), p.anywhere());
+        };
     }
 
     /** One Extractor over one file. */
@@ -143,8 +176,12 @@ final class RunRules {
             if (extractor.rules().stream().noneMatch(r -> r.files().selects(path, language))) {
                 return;
             }
+            ran.add(extractor);
             var ignored = ignored();
-            var found = new ArrayList<Match>();
+            if (ignored == null && extractor.nesting() != null) {
+                return;
+            }
+            var hits = new ArrayList<Hit>();
             for (int i = 0; i < extractor.rules().size(); i++) {
                 var rule = extractor.rules().get(i);
                 if (!rule.files().selects(path, language) || rule.ignores() && ignored == null) {
@@ -152,11 +189,35 @@ final class RunRules {
                 }
                 int number = i + 1;
                 var regions = rule.ignores() ? ignored : new TreeMap<Integer, Integer>();
-                bounded(what("rule", number), "finds nothing there", () -> matches(rule, number, regions))
-                        .ifPresent(found::addAll);
+                bounded(what("rule", number), "finds nothing there", () -> hits(rule, number, regions))
+                        .ifPresent(hits::addAll);
             }
-            found.sort(Comparator.comparingInt(Match::start).thenComparingInt(Match::rule));
-            matches.get(extractor).addAll(found);
+            hits.sort(Comparator.comparingInt(Hit::start).thenComparingInt(Hit::number));
+            var nesting = extractor.nesting() == null ? null : new Nesting(extractor.nesting(), text, ignored);
+            var open = new ArrayDeque<Open>();
+            var anonymous = new HashMap<String, Integer>();
+            for (var hit : hits) {
+                while (!open.isEmpty() && open.peek().body().end() <= hit.start()) {
+                    open.pop();
+                }
+                // One in the head of a container, such as an annotation's argument, is not inside it.
+                var chain = open.stream().filter(o -> o.body().contains(hit.start())).findFirst().map(Open::chain)
+                        .orElse(null);
+                var values = values(hit, chain);
+                match(hit, values).ifPresent(matches.get(extractor)::add);
+                if (hit.rule().container() != null) {
+                    var body = nesting.body(hit.start(), hit.end());
+                    hit.rule().container().fill(values).filter(n -> body != null && !n.isEmpty()).ifPresent(name ->
+                            open.push(new Open(body, (chain == null ? "" : chain + ".") + (hit.rule().entity() != null
+                                    ? name : numbered(name, anonymous.merge(chain + "." + name, 1, Integer::sum))))));
+                }
+            }
+        }
+
+        /** The name of a container that is no symbol: the second of a name is {@code <name#2>}. */
+        private static String numbered(String name, int count) {
+            return count == 1 ? name : name.endsWith(">") ? name.substring(0, name.length() - 1) + "#" + count + ">"
+                    : name + "#" + count;
         }
 
         private String what(String part, int number) {
@@ -207,8 +268,9 @@ final class RunRules {
             return out;
         }
 
-        private List<Match> matches(Rule rule, int number, TreeMap<Integer, Integer> ignored) {
-            var out = new ArrayList<Match>();
+        private List<Hit> hits(Rule rule, int number, TreeMap<Integer, Integer> ignored) {
+            var out = new ArrayList<Hit>();
+            var names = rule.regex().namedGroups().keySet();
             var matcher = rule.regex().matcher(new MeteredText(text));
             boolean found = matcher.find();
             while (found) {
@@ -227,25 +289,42 @@ final class RunRules {
                     continue;
                 }
                 if (start < end) {
-                    match(rule, number, matcher, source.location(path, start, end), start).ifPresent(out::add);
+                    var groups = new HashMap<String, String>();
+                    for (var name : names) {
+                        if (matcher.start(name) >= 0) {
+                            groups.put(name, text.substring(matcher.start(name), matcher.end(name)));
+                        }
+                    }
+                    out.add(new Hit(rule, number, start, end, groups));
                 }
                 found = matcher.find();
             }
             return out;
         }
 
-        private Optional<Match> match(Rule rule, int number, Matcher matcher, Location location,
-                                      int start) {
-            Function<String, String> values = name -> switch (name) {
+        /** @param chain the containers around the hit, {@code null} without one */
+        private Function<String, String> values(Hit hit, String chain) {
+            return name -> switch (name) {
                 case FactTemplate.FILE_PATH -> path;
                 case FactTemplate.FILE_NAME -> Paths.name(path);
-                default -> matcher.start(name) < 0 ? null : text.substring(matcher.start(name), matcher.end(name));
+                case FactTemplate.CONTAINER -> chain;
+                case FactTemplate.CONTAINER_DOT -> chain == null ? "" : chain + ".";
+                default -> hit.groups().get(name);
             };
+        }
+
+        private Optional<Match> match(Hit hit, Function<String, String> values) {
+            var rule = hit.rule();
+            if (rule.entity() == null && rule.relation() == null) {
+                return Optional.empty();
+            }
+            var location = source.location(path, hit.start(), hit.end());
             var problems = new ArrayList<String>();
             Entity entity = null;
             if (rule.entity() != null) {
                 var name = rule.entity().name().fill(values).filter(n -> !n.isEmpty()).orElse(null);
-                var key = rule.entity().key() == null ? name == null ? null : path + "#" + name
+                var key = rule.entity().key() == null ? name == null ? null
+                        : path + "#" + values.apply(FactTemplate.CONTAINER_DOT) + name
                         : rule.entity().key().fill(values).filter(k -> !k.isEmpty()).orElse(null);
                 if (name == null || key == null) {
                     return Optional.empty();
@@ -265,30 +344,41 @@ final class RunRules {
                 }
             }
             if (!problems.isEmpty()) {
-                var misfit = misfits.computeIfAbsent(what("rule", number), r -> new Misfits());
+                var misfit = misfits.computeIfAbsent(what("rule", hit.number()), r -> new Misfits());
                 misfit.count++;
                 if (misfit.first == null) {
-                    misfit.first = path + " line " + source.line(start) + ": " + problems.getFirst();
+                    misfit.first = path + " line " + source.line(hit.start()) + ": " + problems.getFirst();
                 }
                 return Optional.empty();
             }
-            return Optional.of(new Match(start, number, entity, relation));
+            return Optional.of(new Match(entity, relation));
         }
 
         private Optional<Target> target(End end, Entity entity, Function<String, String> values) {
             return switch (end) {
-                case End.OfFile f -> Optional.of(new Target(Entity.id(Kind.FILE, path), null, null));
-                case End.OfEntity e -> Optional.of(new Target(entity.id(), null, null));
+                case End.OfFile f -> Optional.of(new Target.Id(Entity.id(Kind.FILE, path)));
+                case End.OfEntity e -> Optional.of(new Target.Id(entity.id()));
                 case End.Named named -> named.name().fill(values).filter(n -> !n.isEmpty())
-                        .map(name -> new Target(null, named.kind(), name));
+                        .map(name -> new Target.Named(named.kind(), name));
+                case End.ByPath p -> {
+                    var candidates = filled(p.candidates(), values);
+                    var near = filled(p.near(), values);
+                    yield candidates.isEmpty() && near.isEmpty() ? Optional.empty()
+                            : Optional.of(new Target.ByPath(path, candidates, near, p.anywhere()));
+                }
             };
+        }
+
+        private static List<String> filled(List<FactTemplate> templates, Function<String, String> values) {
+            return templates.stream().map(t -> t.fill(values)).flatMap(Optional::stream).filter(t -> !t.isEmpty())
+                    .toList();
         }
 
         private Map<String, Object> attrs(String kindName, Map<String, FactTemplate> templates,
                                           Function<String, String> values, List<String> problems) {
             var schema = kinds.kind(kindName).attrs();
             var attrs = new LinkedHashMap<String, Object>();
-            templates.forEach((name, template) -> template.fill(values).ifPresent(text -> attrs.put(name,
+            templates.forEach((name, template) -> template.fill(values).filter(t -> !t.isEmpty()).ifPresent(text -> attrs.put(name,
                     typed(text, schema == null ? null : schema.properties().get(name)))));
             if (schema != null) {
                 problems.addAll(SchemaValidation.validate(schema, attrs, "attrs"));

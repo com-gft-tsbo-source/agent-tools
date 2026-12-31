@@ -177,6 +177,10 @@ _Avoid_: module, project, package
 A named, versioned rule set or command that produces Facts of the kinds it declares.
 _Avoid_: parser, scanner, analyzer
 
+**Container**:
+What encloses a symbol in its source file: a type, a function or one without a name such as an anonymous class. The chain of Containers is part of the symbol's id.
+_Avoid_: scope (the sub-component of a Document or Group), namespace, parent
+
 **Chunk**:
 A part of a large text file, given by its line range; the Chunks of a file do not overlap and together cover it.
 _Avoid_: section, fragment, block

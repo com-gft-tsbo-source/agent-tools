@@ -200,29 +200,29 @@ class ScanCliTest {
         ws.file("legacy/a.c", "");
         var good = """
                 {"name": "calls", "version": "2.1", "kinds": [
-                  {"name": "symbol", "type": "entity", "description": "A function.",
+                  {"name": "proc", "type": "entity", "description": "A function.",
                    "attrs": {"type": "object", "properties": {"static": {"type": "boolean"}}}},
-                  {"name": "calls", "type": "relation", "description": "A call.", "from": ["symbol"], "to": ["symbol", "file"]}]}
+                  {"name": "invokes", "type": "relation", "description": "A call.", "from": ["proc"], "to": ["proc", "file"]}]}
                 """;
         var at = ".agent-tools/extractors/calls.json";
         ws.file(at, good).scan();
         assertEquals(List.of(Map.of("name", "builtin", "version", "1")), ws.manifest().get("extractors"),
                 "a declared Extractor has no Facts in a new Scan");
 
-        declared(good.replace("\"symbol\", \"type\"", "\"file\", \"type\""),
+        declared(good.replace("\"proc\", \"type\"", "\"file\", \"type\""),
                 at + ": the kind 'file' is already declared by the built-in Extractor.");
-        declared(good.replace("\"symbol\", \"file\"", "\"table\""),
-                at + ": the relation 'calls' names 'table', which is no entity kind.");
+        declared(good.replace("\"proc\", \"file\"", "\"table\""),
+                at + ": the relation 'invokes' names 'table', which is no entity kind.");
         declared(good.replace("\"kinds\"", "\"rules\": [], \"kinds\""), "declaration.rules must have at least 1 item");
         declared(good.replace("\"name\": \"calls\", \"version\"", "\"name\": \"call\", \"version\""),
                 at + ": the file of the Extractor 'call' must be called call.json.");
-        declared(good.replace("\"from\": [\"symbol\"], ", ""), "Kind 'calls' is a relation and needs 'from'.");
+        declared(good.replace("\"from\": [\"proc\"], ", ""), "Kind 'invokes' is a relation and needs 'from'.");
         declared(good.replace("\"entity\"", "\"thing\""), "must be one of [entity, relation]");
         declared(good.replace("\"2.1\"", "2.1"), "declaration.version must be a string");
         declared("{", at + ": ");
         ws.file(at, good).file(".agent-tools/extractors/more.json", good.replace("\"name\": \"calls\", \"version\"",
                 "\"name\": \"more\", \"version\""));
-        assertEquals(".agent-tools/extractors/more.json: the kind 'symbol' is already declared by " + at + ".",
+        assertEquals(".agent-tools/extractors/more.json: the kind 'proc' is already declared by " + at + ".",
                 ws.refused(2));
     }
 

@@ -6,21 +6,35 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** A text of a rule with placeholders: {@code ${group}}, {@code ${file.path}} and {@code ${file.name}}. */
+/**
+ * A text of a rule with placeholders: {@code ${group}}, {@code ${file.path}}, {@code ${file.name}} and, for an Extractor
+ * with containers, {@code ${container}} and {@code ${container.}}, the same with a dot behind it or nothing at all.
+ * {@code ${name:path}} has slashes for the dots of the value.
+ */
 public record FactTemplate(String text) {
 
     public static final String FILE_PATH = "file.path";
     public static final String FILE_NAME = "file.name";
+    public static final String CONTAINER = "container";
+    public static final String CONTAINER_DOT = "container.";
+    private static final String AS_PATH = ":path";
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]*)}");
 
-    /** @throws IllegalArgumentException for a placeholder that is neither a group nor of the file */
-    static FactTemplate of(String text, Set<String> groups) {
-        PLACEHOLDER.matcher(text).results().map(m -> m.group(1)).filter(name -> !groups.contains(name)
-                && !name.equals(FILE_PATH) && !name.equals(FILE_NAME)).findFirst().ifPresent(name -> {
-                    throw new IllegalArgumentException("'${" + name + "}' names no group of its regex " + groups
-                            + ", nor " + FILE_PATH + " or " + FILE_NAME + ".");
+    /**
+     * @param names the placeholders it may have
+     * @throws IllegalArgumentException for any other
+     */
+    static FactTemplate of(String text, Set<String> names) {
+        PLACEHOLDER.matcher(text).results().map(m -> m.group(1)).filter(name -> !names.contains(plain(name)))
+                .findFirst().ifPresent(name -> {
+                    throw new IllegalArgumentException("'${" + name + "}' names no group of its regex, but may be one of "
+                            + names.stream().sorted().toList() + ".");
                 });
         return new FactTemplate(text);
+    }
+
+    private static String plain(String name) {
+        return name.endsWith(AS_PATH) ? name.substring(0, name.length() - AS_PATH.length()) : name;
     }
 
     /**
@@ -31,11 +45,13 @@ public record FactTemplate(String text) {
         var out = new StringBuilder();
         var matcher = PLACEHOLDER.matcher(text);
         while (matcher.find()) {
-            var value = values.apply(matcher.group(1));
+            var name = matcher.group(1);
+            var value = values.apply(plain(name));
             if (value == null) {
                 return Optional.empty();
             }
-            matcher.appendReplacement(out, Matcher.quoteReplacement(value));
+            matcher.appendReplacement(out, Matcher.quoteReplacement(name.endsWith(AS_PATH) ? value.replace('.', '/')
+                    : value));
         }
         matcher.appendTail(out);
         return Optional.of(out.toString().replaceAll("\\s+", " ").strip());

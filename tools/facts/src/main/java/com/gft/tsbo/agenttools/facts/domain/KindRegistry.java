@@ -121,15 +121,16 @@ public final class KindRegistry {
     }
 
     private void checkEnd(Kind relation, List<String> allowed, String goes, Rule.End end, Rule rule) {
-        var kind = switch (end) {
-            case Rule.End.OfFile f -> Kind.FILE;
-            case Rule.End.OfEntity e -> rule.entity().kind();
-            case Rule.End.Named named -> named.kind();
+        var kinds = switch (end) {
+            case Rule.End.OfFile f -> List.of(Kind.FILE);
+            case Rule.End.OfEntity e -> List.of(rule.entity().kind());
+            case Rule.End.Named named -> List.of(named.kind());
+            case Rule.End.ByPath path -> path.kinds();
         };
-        if (!allowed.contains(kind)) {
+        kinds.stream().filter(kind -> !allowed.contains(kind)).findFirst().ifPresent(kind -> {
             throw new IllegalArgumentException("the relation '" + relation.name() + "' " + goes + " "
                     + String.join(", ", allowed) + ", not " + kind + ".");
-        }
+        });
     }
 
     /**

@@ -50,7 +50,7 @@ import java.util.stream.Stream;
 public final class FactsModule implements ToolModule {
 
     /** The declarations of the Extractors the Tool ships, {@code facts/<name>.json} in the jar. */
-    private static final List<String> SHIPPED = List.of();
+    private static final List<String> SHIPPED = List.of("symbols", "java", "python");
 
     private final JsonCodec json = new GsonJsonCodec();
     private final List<Object> shipped;
@@ -156,7 +156,8 @@ public final class FactsModule implements ToolModule {
         Schema declaration = SchemaTrees.toSchema(resource("extractor.schema.json"));
         var tools = Stream.concat(Stream.of(resource("builtin.json")), shipped.stream())
                 .map(tree -> Extractor.of(tree, declaration)).toList();
-        return new LoadKinds(context.files(), json, tools, declaration).load(workspace);
+        return new LoadKinds(context.files(), json, tools, declaration).load(workspace,
+                FactsConfig.disabledExtractors(context.config()));
     }
 
     /** A reader for every build system the built-in catalogue names. */
