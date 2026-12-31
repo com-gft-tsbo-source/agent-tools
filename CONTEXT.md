@@ -16,6 +16,10 @@ _Avoid_: Transformation kind, project type
 The file of a Project Kind that says what a new Workspace of that kind starts with: the first Map's Destination, tickets, Groups and Tasks. A Project Kind exists when it has one.
 _Avoid_: init template, scaffold
 
+**Tailoring**:
+The first step of a Transformation with Legacy Source, before any analysis, and its result: which tools of the Legacy Toolchain help, the Extractors that use them, and the Workspace's own additions to the shipped Prompt Templates. The human approves it on the evidence of a trial.
+_Avoid_: customisation, calibration, configuration
+
 **Migration**:
 The Project Kind `migration`: existing source code to a re-architected codebase (something → something).
 _Avoid_: port, rewrite
@@ -176,6 +180,10 @@ _Avoid_: module, project, package
 **Extractor**:
 A named, versioned rule set or command that produces Facts of the kinds it declares.
 _Avoid_: parser, scanner, analyzer
+
+**Legacy Toolchain**:
+The compilers, linkers, build tools and analysers that can process the Legacy Source, on the machine of the Workspace or elsewhere.
+_Avoid_: target system, target tools (the target is the new codebase), Tool (alone, which is one of the framework's own)
 
 **Container**:
 What encloses a symbol in its source file: a type, a function or one without a name such as an anonymous class. The chain of Containers is part of the symbol's id.
