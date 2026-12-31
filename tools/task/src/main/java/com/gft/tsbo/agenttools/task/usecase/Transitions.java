@@ -35,6 +35,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,9 +44,13 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 /** The Agent Commands and the transitions of a Task: the stop rules, Runs, Blockers and Reviews. */
 final class Transitions {
+
+    /** The {@code action} of an approval an Agent does. */
+    private static final String APPROVE = "approve";
 
     private final TaskListContext context;
     private final TaskReadiness readiness;
@@ -74,10 +79,18 @@ final class Transitions {
         return stopped(busy, scope).or(agentStep).or(() -> iteration.advance(scope)).or(() -> stopped(busy, scope));
     }
 
+    /** The entries {@code next} and {@code ready} look at: those of the Group, all when it is {@code null}. */
+    private Predicate<Entry> scope(String groupRef) {
+        if (groupRef == null) {
+            return e -> true;
+        }
+        String group = context.group(groupRef).group();
+        return e -> e.group().equals(group);
+    }
+
     /** @param groupRef the Group {@code next} is limited to; {@code null} for the whole Task List */
     Result next(boolean claim, String run, String groupRef) {
-        String group = groupRef == null ? null : context.group(groupRef).group();
-        Predicate<Entry> scope = e -> group == null || e.group().equals(group);
+        var scope = scope(groupRef);
         var before = prepare(true, scope, () -> agentStep(scope));
         if (before.isPresent()) {
             return before.get();
@@ -102,7 +115,7 @@ final class Transitions {
         }
         // An Agent step left over is of a disabled Group, which the stop names; it waits for no human.
         return stopped(false, scope).orElseGet(() -> nothingReady(order,
-                scope.and(t -> agentAction(t, byId, order).isEmpty()), scope));
+                scope.and(t -> agentAction(t, byId, order).isEmpty()), scope, Map.of()));
     }
 
     /**
@@ -112,16 +125,19 @@ final class Transitions {
     private Optional<Result> agentStep(Predicate<Entry> scope) {
         var entries = context.entries();
         var order = new PlannedOrder(entries);
-        var byId = context.byIdOrHandle(entries);
-        for (var t : order.tasks()) {
-            if (scope.test(t) && order.group(t.group()).filter(Entry::disabled).isEmpty()) {
-                var action = agentAction(t, byId, order);
-                if (action.isPresent()) {
-                    return Optional.of(read.shown(t.id(), Map.of("action", action.get())));
-                }
-            }
-        }
-        return Optional.empty();
+        return agentSteps(scope, context.byIdOrHandle(entries), order).findFirst()
+                .map(step -> read.shown(step.task().id(), Map.of("action", step.action())));
+    }
+
+    /** A Task due for its next step; {@code action} is {@code null} for a Ready Task, which is started. */
+    private record Step(Entry task, String action) {
+    }
+
+    /** The approvals and reviews an Agent does, in Planned Order; a disabled Group has none. */
+    private Stream<Step> agentSteps(Predicate<Entry> scope, Map<String, Entry> byId, PlannedOrder order) {
+        return order.tasks().stream().filter(scope)
+                .filter(t -> order.group(t.group()).filter(Entry::disabled).isEmpty())
+                .flatMap(t -> agentAction(t, byId, order).map(action -> new Step(t, action)).stream());
     }
 
     /**
@@ -134,7 +150,7 @@ final class Transitions {
         }
         return switch (t.state()) {
             case AWAITING_APPROVAL -> context.interaction(t, byId, order).human() ? Optional.empty()
-                    : Optional.of("approve");
+                    : Optional.of(APPROVE);
             case IN_REVIEW -> context.agentReviews(t, byId, order) && !t.reviewClaimed()
                     && readiness.overlapping(t, order).isEmpty() ? Optional.of("review") : Optional.empty();
             default -> Optional.empty();
@@ -164,39 +180,74 @@ final class Transitions {
         return context.entry(t.id());
     }
 
-    Result ready() {
-        Predicate<Entry> all = e -> true;
-        var stop = prepare(false, all, Optional::empty);
+    /**
+     * What can be started at once (Recovering from aborted Runs item 8, The loop of at-prompt-runner items 11 and 13):
+     * the approvals and reviews an Agent does, with their {@code action}, then the Ready Tasks, both in Planned Order.
+     * What conflicts with an active Run or with one before it is skipped and stays due.
+     *
+     * @param groupRef the Group it is limited to; {@code null} for the whole Task List
+     */
+    Result ready(String groupRef) {
+        var scope = scope(groupRef);
+        var stop = prepare(false, scope, Optional::empty);
         if (stop.isPresent()) {
             return stop.get();
         }
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
-        // In Planned Order, a set that is conflict-free among itself; skipped Tasks stay ready.
-        var ready = new ArrayList<Object>();
+        var due = new ArrayList<>(agentSteps(scope, byId, order).toList());
+        order.tasks().stream().filter(scope).filter(t -> selectable(t) && readiness.ready(t, byId, order))
+                .forEach(t -> due.add(new Step(t, null)));
+
+        var views = new ArrayList<Object>();
         var fields = new ArrayList<FieldData>();
-        var claimedOutputs = new ArrayList<Map<String, Object>>();
-        for (var t : order.tasks()) {
-            if (selectable(t) && readiness.ready(t, byId, order)) {
-                var outputs = readiness.outputs(t, order);
-                if (Overlap.overlaps(outputs, claimedOutputs)) {
+        var held = new HashMap<String, Map<String, String>>();
+        var set = new RunSet();
+        for (var step : due) {
+            var t = step.task();
+            // An approval is no Run, so nothing conflicts with it.
+            if (!APPROVE.equals(step.action())) {
+                var by = readiness.heldBack(t, order);
+                if (!by.isEmpty()) {
+                    held.put(t.id(), by);
                     continue;
                 }
-                claimedOutputs.addAll(outputs);
-                var view = read.summary(t, byId, order);
-                ready.add(view);
-                fields.add(read.fields(t, byId, order, () -> view.get("state")));
+                if (!set.add(readiness.outputs(t, order), readiness.runsAlone(t, order))) {
+                    continue;
+                }
             }
+            var view = read.summary(t, byId, order);
+            if (step.action() != null) {
+                view.put("action", step.action());
+            }
+            views.add(view);
+            fields.add(read.fields(t, byId, order, () -> view.get("state")));
         }
-        if (!ready.isEmpty()) {
-            return Result.ok(ready, read.objects(ReadModel.LISTED, fields));
+        if (!views.isEmpty()) {
+            return Result.ok(views, read.objects(ReadModel.LISTED, fields));
         }
-        var running = order.tasks().stream().filter(Entry::running).toList();
-        if (!running.isEmpty()) {
-            return Result.stopped(StopReason.BUSY, Map.of("running", handles(running)));
+        return stopped(true, scope).orElseGet(() -> nothingReady(order, scope.and(
+                t -> held.containsKey(t.id()) || agentAction(t, byId, order).isEmpty()), scope, held));
+    }
+
+    /** The Runs {@code ready} returns together: no two with overlapping outputs, and one that runs alone only alone. */
+    private static final class RunSet {
+
+        private final List<Map<String, Object>> outputs = new ArrayList<>();
+        private boolean empty = true;
+        private boolean closed;
+
+        /** Whether the Run joined the set; otherwise the set is unchanged. */
+        boolean add(List<Map<String, Object>> itsOutputs, boolean alone) {
+            if (closed || alone && !empty || Overlap.overlaps(itsOutputs, outputs)) {
+                return false;
+            }
+            outputs.addAll(itsOutputs);
+            empty = false;
+            closed = alone;
+            return true;
         }
-        return stopped(false, all).orElseGet(() -> nothingReady(order, all, all));
     }
 
     /**
@@ -251,8 +302,10 @@ final class Transitions {
      *
      * @param listed the Tasks {@code waiting-for-human} may list, within {@code scope}
      * @param scope  the Tasks and Groups looked at
+     * @param held   by Document ID, what a Task waits for beyond {@link TaskReadiness#outside}, in the same form
      */
-    private Result nothingReady(PlannedOrder order, Predicate<Entry> listed, Predicate<Entry> scope) {
+    private Result nothingReady(PlannedOrder order, Predicate<Entry> listed, Predicate<Entry> scope,
+            Map<String, Map<String, String>> held) {
         // A Loop in progress waits for its instances, which are listed themselves.
         boolean left = order.tasks().stream().filter(scope).anyMatch(t -> switch (t.state()) {
             case DRAFT, AWAITING_APPROVAL, AWAITING_HUMAN, IN_REVIEW -> true;
@@ -263,7 +316,7 @@ final class Transitions {
             return Result.stopped(StopReason.DONE, Map.of());
         }
         var data = new LinkedHashMap<String, Object>();
-        data.put("waiting-for-human", waitingForHuman(order, listed, scope));
+        data.put("waiting-for-human", waitingForHuman(order, listed, scope, held));
         var disabled = order.groups().stream().filter(scope).filter(Entry::disabled).toList();
         if (!disabled.isEmpty()) {
             data.put("disabled-groups", handles(disabled));
@@ -277,11 +330,11 @@ final class Transitions {
      * {@code awaits} per Task and unresolved ticket it awaits or an input glob matches (Detailing P3 item 8). A
      * draft or waiting Task whose predecessors are not done is left out, since no human can act on it yet. An open
      * Blocker has stopped the line before ({@link #stopped}). An entry that waits for one outside {@code scope}, the
-     * Group {@code next} is limited to, is of kind {@code waiting} and names it in {@code waits-for} (Interaction Modes
+     * Group the call is limited to, is of kind {@code waiting} and names it in {@code waits-for} (Interaction Modes
      * in the Tools item 10).
      */
     private List<Map<String, Object>> waitingForHuman(PlannedOrder order, Predicate<Entry> listed,
-            Predicate<Entry> scope) {
+            Predicate<Entry> scope, Map<String, Map<String, String>> held) {
         var byId = context.byIdOrHandle(context.entries());
         var waiting = new ArrayList<Map<String, Object>>();
         for (var t : order.tasks()) {
@@ -289,6 +342,7 @@ final class Transitions {
                 continue;
             }
             var outside = readiness.outside(t, byId, order, scope);
+            held.getOrDefault(t.id(), Map.of()).forEach(outside::putIfAbsent);
             if (!outside.isEmpty()) {
                 waiting.add(Entry.ordered("task", t.handle().toString(), "kind", "waiting", "waits-for",
                         List.copyOf(outside.keySet()), "reason", String.join("; ", outside.values())));

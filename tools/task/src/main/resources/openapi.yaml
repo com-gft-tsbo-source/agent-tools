@@ -840,6 +840,7 @@ paths:
         without the human, with the human under review agent, and under agent+human until an Agent has approved.
         The human's are in waiting-for-human. A disabled Group hands out neither. A Ready Task has no action.
         A review is not handed out while a running Task has outputs that overlap those of the Task.
+        ready returns all of them that can run at once.
 
         --group limits all of it to one Group: its Tasks are handed out, its Sets, Loops and Update Tasks run,
         exit 14 is for a Task of it in progress or whose review a Run holds, and exit 11 when nothing of it is left.
@@ -895,14 +896,35 @@ paths:
       tags: [at-task]
       x-cli-objects: true
       x-agent: true
-      summary: All Ready Tasks in Planned Order (Parallel Mode).
+      summary: The approvals and reviews an Agent may do and the Ready Tasks that can run at once (Parallel Mode).
       description: |
-        Stops like next when none is ready. A Task whose outputs overlap those of a running one, or of one whose
-        review a Run holds, is left out. An approval or review an Agent may do is not handed out here but listed in
-        waiting-for-human; next hands it out.
+        First the Tasks whose next step is an approval or a review that an Agent may do, as next hands them out, with
+        action: approve or action: review; then the Ready Tasks, which have no action. Both are in Planned Order.
+        Nothing is started.
+
+        Everything returned can be started at once. Left out, and still due, is a review or Ready Task
+        - whose outputs overlap those of a running Task, of one whose review a Run holds, or of a review or Ready
+          Task before it in the list;
+        - whose next Run is Execute and that declares no outputs, while any other Run is active or stands before it
+          in the list. It is returned as the only Run, and while it runs no other Run is returned.
+        An approval is no Run: it is always returned and keeps nothing out.
+
+        Before that, the Sets, Loops and Update Tasks that are due run, whatever approval or review waits; one that
+        fails stops it with exit 10.
+
+        Stops like next when there is nothing to return: exit 10, 11 or 14. Unlike next, it returns what can run
+        beside a running Task; exit 14 only says that nothing can. An open Blocker stops it (exit 10).
+        --group limits it to one Group as it limits next: exit 14 is for a running Task or claimed review of the
+        Group, and a Task that waits for a Run of another Group is listed in waiting-for-human as kind waiting with
+        waits-for, also when it is left out because one of the two declares no outputs.
+      parameters:
+        - name: group
+          in: query
+          description: Only this Group, by key, Handle or Document ID.
+          schema: {type: string}
       responses:
         '200':
-          description: The Ready Tasks.
+          description: The approvals and reviews with their action, then the Ready Tasks.
           content:
             application/json:
               schema: {type: array, items: {type: object}}

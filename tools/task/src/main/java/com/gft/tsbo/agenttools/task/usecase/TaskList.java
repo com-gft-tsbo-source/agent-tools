@@ -164,8 +164,8 @@ public final class TaskList {
         return transitions.next(claim, run, group);
     }
 
-    public Result ready() {
-        return transitions.ready();
+    public Result ready(String group) {
+        return transitions.ready(group);
     }
 
     public Map<String, Object> start(String ref, long revision, String run, Long leaseMinutes) {

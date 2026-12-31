@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.usecase.Readiness;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.Overlap;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
+import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
 import java.util.ArrayList;
@@ -162,6 +163,32 @@ final class TaskReadiness {
         } catch (RenderException e) {
             return List.of();
         }
+    }
+
+    /**
+     * Whether the Task's Run, active or next, is an Execute Run without declared outputs: the overlap rule cannot see
+     * what it writes, so in Parallel Mode it runs alone (The loop of at-prompt-runner item 13). Not so the Run that
+     * reviews it.
+     */
+    boolean runsAlone(Entry task, PlannedOrder order) {
+        return task.stage().filter(Preflight.EXECUTE::equals).isPresent() && outputs(task, order).isEmpty();
+    }
+
+    /**
+     * The active Runs that keep a Task's next Run from {@code ready} because one of the two runs alone, by Handle of
+     * their Task with the reason; overlapping outputs are not looked at.
+     */
+    Map<String, String> heldBack(Entry task, PlannedOrder order) {
+        boolean alone = runsAlone(task, order);
+        var held = new LinkedHashMap<String, String>();
+        for (var running : order.tasks()) {
+            if (running.running() && (alone || runsAlone(running, order))) {
+                held.put(running.handle().toString(), (alone ? "it declares no outputs and runs alone, not beside "
+                        : "it cannot run beside one that declares no outputs, ") + "the running " + running.handle()
+                        + " of Group " + running.group());
+            }
+        }
+        return held;
     }
 
     /** Ready to start; a Task that does not render is not. */

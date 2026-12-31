@@ -396,14 +396,6 @@ class NextForAGroupCliTest {
         }
 
         @Test
-        void readyStillListsThemAsWaiting() {
-            String task = inReview("a", "--review", "agent");
-            var run = cli.run("at-task", "ready");
-            assertEquals(10, run.exit());
-            assertTrue(run.stdout().contains(task), run.stdout());
-        }
-
-        @Test
         void theMarkdownShowsTheAction() {
             inReview("a", "--review", "agent");
             assertTrue(cli.run("at-task", "next", "--format", "md").stdout().contains("action"));

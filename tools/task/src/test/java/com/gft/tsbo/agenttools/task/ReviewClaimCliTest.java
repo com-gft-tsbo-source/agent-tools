@@ -363,7 +363,7 @@ class ReviewClaimCliTest {
             var waiting = (Map<?, ?>) ((List<?>) stop(10, "next", "--group", "b").get("waiting-for-human")).get(0);
             assertEquals(List.of(task), waiting.get("waits-for"));
 
-            String free = task("b");
+            String free = task("b", "--body", OUTPUT.replace("out.txt", "free.txt"));
             var ready = cli.run("at-task", "ready");
             assertEquals(0, ready.exit());
             assertTrue(ready.stdout().contains(free) && !ready.stdout().contains("\"handle\": \"" + same + "\""),
