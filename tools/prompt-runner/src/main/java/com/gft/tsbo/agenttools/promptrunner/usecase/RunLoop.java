@@ -3,12 +3,14 @@ package com.gft.tsbo.agenttools.promptrunner.usecase;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.promptrunner.domain.LoopLimits;
 import com.gft.tsbo.agenttools.promptrunner.domain.NextItem;
 import com.gft.tsbo.agenttools.promptrunner.domain.NextItem.Kind;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunUsage;
 import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,10 +27,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * {@code loop} (The loop of at-prompt-runner items 1, 2, 4 and 6): asks {@code next} and does one step, until something
- * stops it. A failed Run lets it go on, since {@code at-task} counts the attempts up to a Blocker; an aborted one,
- * which costs no attempt, stops it. What nothing else counts ends at this loop's own bound (The loop's bound on
- * repeated steps). One object holds one call.
+ * {@code loop} (The loop of at-prompt-runner items 1, 2, 4 to 6 and 8): asks {@code next} and does one step, until
+ * something stops it. A failed Run lets it go on, since {@code at-task} counts the attempts up to a Blocker; an
+ * aborted one, which costs no attempt, stops it. What nothing else counts ends at this loop's own bound (The loop's
+ * bound on repeated steps); the limits are looked at only before a Run starts, so they never cut one short. One object
+ * holds one call.
  */
 public final class RunLoop {
 
@@ -69,7 +72,15 @@ public final class RunLoop {
         }
     }
 
-    /** Why the loop stopped, the {@code cause} of its last event. */
+    /**
+     * What one call of the loop is held to.
+     *
+     * @param group the key of the Group {@code next} is limited to; empty for all
+     */
+    public record Scope(Bounds bounds, LoopLimits limits, Optional<String> group) {
+    }
+
+    /** Why the loop stopped, the {@code cause} of its last event; a limit is its own cause. */
     private enum Cause {
         NEXT("next"), GROUP("group"), ABORTED_RUN("aborted-run"), REPEATED("repeated"), REFUSED("refused"),
         INTERRUPTED("interrupted");
@@ -83,7 +94,7 @@ public final class RunLoop {
 
     private final Supplier<NextUp.Outcome> next;
     private final Steps steps;
-    private final Bounds bounds;
+    private final Scope scope;
     private final Events events;
     private final Interruption interruption;
     private final Clock clock;
@@ -96,11 +107,11 @@ public final class RunLoop {
     private RunUsage used = RunUsage.NONE;
     private Instant started;
 
-    public RunLoop(Supplier<NextUp.Outcome> next, Steps steps, Bounds bounds, Events events, Interruption interruption,
+    public RunLoop(Supplier<NextUp.Outcome> next, Steps steps, Scope scope, Events events, Interruption interruption,
             Clock clock, Logger logger) {
         this.next = next;
         this.steps = steps;
-        this.bounds = bounds;
+        this.scope = scope;
         this.events = events;
         this.interruption = interruption;
         this.clock = clock;
@@ -139,7 +150,7 @@ public final class RunLoop {
         }
         return switch (next.get()) {
             case NextUp.Stop stop -> stop(stop.reason(), Cause.NEXT, switch (stop.reason()) {
-                case DONE -> "Nothing is left to do.";
+                case DONE -> "Nothing is left to do" + scope.group().map(g -> " in the Group " + g).orElse("") + ".";
                 case BUSY -> "What is left is being worked on elsewhere.";
                 default -> "Only the human can go on.";
             }, stop.data());
@@ -155,12 +166,21 @@ public final class RunLoop {
     private Optional<NextUp.Stop> step(NextItem item) {
         String name = name(item);
         long times = done.getOrDefault(name, 0L);
-        if (times >= (item.kind() == Kind.TICKET ? bounds.ticket() : bounds.task())) {
+        if (times >= (item.kind() == Kind.TICKET ? scope.bounds().ticket() : scope.bounds().task())) {
             return waiting(Cause.REPEATED, name + " is next again after " + times + " times in this loop.");
+        }
+        boolean approval = "approve".equals(item.more().get(ACTION));
+        if (!approval) {
+            var reached = scope.limits().reached(runs.size(), took(), used.costUsd().orElse(BigDecimal.ZERO));
+            if (reached.isPresent()) {
+                var limit = reached.get();
+                return stop(limit.reason(), limit.key(), "The limit " + limit.key() + " " + limit.value()
+                        + " is reached; " + name + " was not started.", Map.of());
+            }
         }
         var begun = new Begun(item);
         try {
-            if ("approve".equals(item.more().get(ACTION))) {
+            if (approval) {
                 approve(item);
                 return done(name);
             }
@@ -246,9 +266,14 @@ public final class RunLoop {
     }
 
     private Optional<NextUp.Stop> stop(StopReason reason, Cause cause, String detail, Map<String, Object> reported) {
+        return stop(reason, cause.key, detail, reported);
+    }
+
+    private Optional<NextUp.Stop> stop(StopReason reason, String cause, String detail, Map<String, Object> reported) {
         var data = new LinkedHashMap<String, Object>();
-        data.put("cause", cause.key);
+        data.put("cause", cause);
         data.put("detail", detail);
+        scope.group().ifPresent(g -> data.put("group", g));
         data.putAll(reported);
         data.put("runs", runs);
         data.put("totals", totals());
@@ -259,11 +284,16 @@ public final class RunLoop {
         return problem.with("runs", runs).with("totals", totals());
     }
 
-    /** The time is the loop's own, not the sum of its Runs'. */
+    /** How long the loop has run, not the sum of its Runs. */
+    private Duration took() {
+        return Duration.between(started, clock.instant());
+    }
+
     private Map<String, Object> totals() {
         var totals = new LinkedHashMap<String, Object>();
         totals.put("runs", runs.size());
-        totals.putAll(new RunUsage(Duration.between(started, clock.instant()), used.tokens(), used.costUsd()).toTree());
+        totals.putAll(new RunUsage(took(), used.tokens(), used.costUsd()).toTree());
+        totals.put("runs-without-cost", (int) runs.stream().filter(r -> !r.containsKey("cost-usd")).count());
         return totals;
     }
 

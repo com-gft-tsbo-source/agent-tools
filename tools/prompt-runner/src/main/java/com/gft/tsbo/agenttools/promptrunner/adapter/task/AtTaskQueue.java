@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** {@link TaskQueue} on {@code at-task}, called in this JVM. */
@@ -20,14 +21,23 @@ public final class AtTaskQueue implements TaskQueue {
     private static final String AWAITS = "awaits";
 
     private final InvocationContext context;
+    private final Optional<String> group;
 
-    public AtTaskQueue(InvocationContext context) {
+    /** @param group the key of the Group to be limited to (Interaction Modes in the Tools item 10); empty for all */
+    public AtTaskQueue(InvocationContext context, Optional<String> group) {
         this.context = context;
+        this.group = group;
+    }
+
+    /** The key of the Group given by key, Handle or Document ID; fails as {@code at-task} does for an unknown one. */
+    public static String groupKey(InvocationContext context, String ref) {
+        return text((Map<?, ?>) context.call(AT_TASK, "group.show", Map.of("group", ref), null), "key");
     }
 
     @Override
     public Answer next() {
-        return switch (context.callOrStop(AT_TASK, "next", Map.of(), null)) {
+        var limited = group.<Map<String, Object>>map(g -> Map.of("group", g)).orElse(Map.of());
+        return switch (context.callOrStop(AT_TASK, "next", limited, null)) {
             case Result.Ok ok -> {
                 var task = (Map<?, ?>) ok.body();
                 yield new Ready(text(task, "handle"), text(task, "title"), text(task, "stage"),
@@ -64,13 +74,16 @@ public final class AtTaskQueue implements TaskQueue {
     public List<Wait> waits() {
         var waits = new ArrayList<Wait>();
         var list = (Map<?, ?>) context.call(AT_TASK, "list", Map.of(), null);
-        for (var group : maps(list.get("groups"))) {
-            for (var listed : maps(group.get("tasks"))) {
+        for (var listedGroup : maps(list.get("groups"))) {
+            boolean within = group.isEmpty() || group.get().equals(text(listedGroup, "key"));
+            for (var listed : maps(listedGroup.get("tasks"))) {
                 String handle = text(listed, "handle");
                 var task = (Map<?, ?>) context.call(AT_TASK, "show", Map.of("task", handle), null);
                 for (var w : maps(task.get("waits-on"))) {
-                    waits.add(new Wait(handle, text(w, "ticket"), Via.valueOf(text(w, "via").toUpperCase(Locale.ROOT)),
-                            text(w, "source")));
+                    var via = Via.valueOf(text(w, "via").toUpperCase(Locale.ROOT));
+                    if (within || via == Via.BLOCKER) {
+                        waits.add(new Wait(handle, text(w, "ticket"), via, text(w, "source")));
+                    }
                 }
             }
         }

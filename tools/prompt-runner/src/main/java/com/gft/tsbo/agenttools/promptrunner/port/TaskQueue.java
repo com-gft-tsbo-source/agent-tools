@@ -5,13 +5,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** The Task List as {@code next} reads it: what it hands out, or why it hands out nothing. */
+/** The Task List, or one Group of it, as {@code next} reads it: what it hands out, or why it hands out nothing. */
 public interface TaskQueue {
 
     /** The Task List's own answer; its housekeeping takes place, no Task is claimed. */
     Answer next();
 
-    /** The unresolved tickets that concern the Tasks not done, in Planned Order. */
+    /**
+     * The unresolved tickets that concern the Tasks not done, in Planned Order; those a Blocker names in every Group,
+     * since it stops them all.
+     */
     List<Wait> waits();
 
     /** The titles of Tasks by Handle. */

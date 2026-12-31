@@ -30,6 +30,7 @@ import com.gft.tsbo.agenttools.promptrunner.adapter.system.ShutdownInterruption;
 import com.gft.tsbo.agenttools.promptrunner.adapter.task.AtTaskQueue;
 import com.gft.tsbo.agenttools.promptrunner.adapter.task.AtTaskTasks;
 import com.gft.tsbo.agenttools.promptrunner.adapter.template.AtTemplatePrompts;
+import com.gft.tsbo.agenttools.promptrunner.domain.LoopLimits;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig;
 import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
@@ -48,6 +49,7 @@ import java.security.SecureRandom;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** Composition root of the prompt runner. */
@@ -86,15 +88,16 @@ public final class PromptRunnerModule implements ToolModule {
 
     private Result next(OperationRequest request, InvocationContext context) {
         context.requireWorkspace();
-        return switch (nextUp(context).next()) {
+        return switch (nextUp(context, Optional.empty()).next()) {
             case NextUp.HandOut handOut -> Result.ok(handOut.item().toTree());
             case NextUp.Stop stop -> Result.stopped(stop.reason(), stop.data());
         };
     }
 
-    private static NextUp nextUp(InvocationContext context) {
-        return new NextUp(new AtTaskQueue(context), new AtRoadmapRoadmap(context),
-                new AtDocPlans(context, new CommonmarkMarkdownParser()));
+    /** @param group the key of the one Group to be limited to; empty for all */
+    private static NextUp nextUp(InvocationContext context, Optional<String> group) {
+        return new NextUp(new AtTaskQueue(context, group), new AtRoadmapRoadmap(context),
+                new AtDocPlans(context, new CommonmarkMarkdownParser()), group.isPresent());
     }
 
     private Result run(OperationRequest request, InvocationContext context) {
@@ -134,8 +137,10 @@ public final class PromptRunnerModule implements ToolModule {
             }
         };
         var bounds = RunLoop.Bounds.of(limit(context, "attempts-limit"), limit(context, "rework-limit"));
-        var loop = new RunLoop(nextUp(context)::next, steps, bounds, context::emit, interruption, context.clock(),
-                context.logger());
+        var limits = runs.config().limits().with(LoopLimits.of(request.parameters(), key -> "--" + key));
+        var group = request.string("group").map(ref -> AtTaskQueue.groupKey(context, ref));
+        var loop = new RunLoop(nextUp(context, group)::next, steps, new RunLoop.Scope(bounds, limits, group),
+                context::emit, interruption, context.clock(), context.logger());
         context.endsWhenInterrupted();
         var stop = loop.run();
         return Result.stopped(stop.reason(), stop.data());
@@ -152,8 +157,8 @@ public final class PromptRunnerModule implements ToolModule {
         }).orElse(DEFAULT_LIMIT);
     }
 
-    /** What holds the Runs of this call. */
-    private record Runs(RunTask tasks, RunTicket tickets) {
+    /** What holds the Runs of this call, and the section of the configuration they follow. */
+    private record Runs(RunnerConfig config, RunTask tasks, RunTicket tickets) {
     }
 
     private static Runs runs(InvocationContext context, Interruption interruption) {
@@ -168,8 +173,9 @@ public final class PromptRunnerModule implements ToolModule {
         var executor = new ExecuteRun(records, launcher, context.clock(), context.author());
         var adapter = Adapters.chosen(config, installation, new GsonJsonCodec());
         var environment = environment(workspace, context);
-        return new Runs(new RunTask(new AtTaskTasks(context), new AtTemplatePrompts(context, RunSubject.Kind.TASK),
-                records, executor, adapter, command -> new ExecAdapter(shell, ShellFinder.system(), command), config,
+        return new Runs(config, new RunTask(new AtTaskTasks(context),
+                new AtTemplatePrompts(context, RunSubject.Kind.TASK), records, executor, adapter,
+                command -> new ExecAdapter(shell, ShellFinder.system(), command), config,
                 interruption, workspace.root(), environment),
                 new RunTicket(new AtRoadmapTickets(context), new AtTemplatePrompts(context, RunSubject.Kind.TICKET),
                         records, executor, launcher, adapter, config, interruption, workspace.root(), environment));

@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The section {@code prompt-runner} of the configuration (prompt-runner and source-inventory in P6 item 5), checked
@@ -19,15 +18,17 @@ import java.util.Set;
  * @param adapter  the chosen adapter
  * @param adapters the settings of every built-in adapter, by name
  * @param timeout  the wall-clock limit of a Run
+ * @param limits   what one call of the loop may take
  */
-public record RunnerConfig(String adapter, Map<String, AdapterConfig> adapters, Duration timeout) {
+public record RunnerConfig(String adapter, Map<String, AdapterConfig> adapters, Duration timeout,
+                           LoopLimits limits) {
 
     public static final String SECTION = "prompt-runner";
     public static final String DEFAULT_ADAPTER = "claude";
     public static final String DEFAULT_TIMEOUT = "30m";
     /** The key of {@code access} covering every role not named. */
     public static final String DEFAULT_ROLE = "default";
-    private static final Set<String> ADAPTER_KEYS = Set.of("command", "args", "model", "access");
+    private static final List<String> ADAPTER_KEYS = List.of("command", "args", "model", "access");
 
     /**
      * One adapter's settings.
@@ -79,16 +80,25 @@ public record RunnerConfig(String adapter, Map<String, AdapterConfig> adapters, 
         Object timeout = config.get(SECTION, "timeout").orElse(DEFAULT_TIMEOUT);
         return new RunnerConfig(adapter, Map.copyOf(adapters), Durations.parse(timeout).filter(d -> !d.isZero())
                 .orElseThrow(() -> wrong("timeout", timeout, "must be a number of seconds, or like 30s, 10m, 1h, "
-                        + "above 0")));
+                        + "above 0")), limits(mapping(config.get(SECTION, "loop").orElse(null), "loop")));
+    }
+
+    private static LoopLimits limits(Map<String, Object> settings) {
+        requireKeys(settings, LoopLimits.KEYS, "loop");
+        return LoopLimits.of(settings, key -> "Configuration " + SECTION + ".loop." + key);
+    }
+
+    private static void requireKeys(Map<String, Object> settings, List<String> keys, String at) {
+        for (var key : settings.keySet()) {
+            if (!keys.contains(key)) {
+                throw ToolException.usage(SECTION + "." + at + " has no key '" + key + "'; it takes "
+                        + String.join(", ", keys.subList(0, keys.size() - 1)) + " and " + keys.getLast() + ".");
+            }
+        }
     }
 
     private static AdapterConfig adapter(Map<String, Object> settings, String at) {
-        for (var key : settings.keySet()) {
-            if (!ADAPTER_KEYS.contains(key)) {
-                throw ToolException.usage(SECTION + "." + at + " has no key '" + key
-                        + "'; it takes command, args, model and access.");
-            }
-        }
+        requireKeys(settings, ADAPTER_KEYS, at);
         var args = new ArrayList<String>();
         if (settings.get("args") != null) {
             if (!(settings.get("args") instanceof List<?> list)) {

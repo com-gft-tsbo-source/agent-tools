@@ -22,6 +22,7 @@ import com.gft.tsbo.agenttools.promptrunner.adapter.ai.ClaudeAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
 import com.gft.tsbo.agenttools.promptrunner.domain.AccessLevel;
+import com.gft.tsbo.agenttools.promptrunner.domain.LoopLimits;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult.End;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunTarget;
@@ -178,7 +179,8 @@ class RunTaskTest {
             return new Prompt("Do it", "prompts/work-on-task.md");
         }, records, executor, new ClaudeAdapter(claude, json),
                 c -> new ExecAdapter("sh", new ShellFinder(false, Map.of(), f -> false), c), new RunnerConfig("claude",
-                Map.of("claude", claude), Duration.ofMinutes(30)), Interruption.none(), ws, Map.of("PATH", "/tools/bin")).run("T-0001");
+                Map.of("claude", claude), Duration.ofMinutes(30), LoopLimits.NONE), Interruption.none(), ws,
+                Map.of("PATH", "/tools/bin")).run("T-0001");
     }
 
     private void assertNoRun() {

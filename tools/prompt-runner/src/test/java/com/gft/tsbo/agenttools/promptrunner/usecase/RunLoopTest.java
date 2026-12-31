@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.promptrunner.domain.LoopLimits;
 import com.gft.tsbo.agenttools.promptrunner.domain.NextItem;
 import com.gft.tsbo.agenttools.promptrunner.domain.NextItem.Kind;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome;
@@ -44,6 +45,8 @@ class RunLoopTest {
     private final List<Map<String, Object>> data = new ArrayList<>();
     private RunOutcome outcome = RunOutcome.of(Status.FINISHED);
     private RunUsage usage = USAGE;
+    private LoopLimits limits = LoopLimits.NONE;
+    private Optional<String> group = Optional.empty();
     private RuntimeException refusal;
     private RuntimeException crash;
     private boolean atLimit;
@@ -138,7 +141,7 @@ class RunLoopTest {
     private NextUp.Stop loop() {
         return assertTimeoutPreemptively(Duration.ofSeconds(20), () -> new RunLoop(
                 () -> (answers.size() > 1 ? answers.removeFirst() : answers.getFirst()).get(), steps,
-                RunLoop.Bounds.of(2, 2), (event, tree) -> {
+                new RunLoop.Scope(RunLoop.Bounds.of(2, 2), limits, group), (event, tree) -> {
                     events.add(event);
                     data.add(tree);
                 }, interruption, clock, quiet()).run());
@@ -179,7 +182,7 @@ class RunLoopTest {
         assertEquals(List.of("finished", 2000L, 0.1, "A title"), List.of(data.get(2).get("outcome"),
                 data.get(2).get("duration-ms"), data.get(2).get("cost-usd"), data.get(2).get("title")));
         assertEquals(Map.of("runs", 3, "duration-ms", 9000L, "tokens", Map.of("input", 3L, "output", 6L, "cache-read",
-                9L, "cache-write", 12L), "cost-usd", 0.3), stop.data().get("totals"));
+                9L, "cache-write", 12L), "cost-usd", 0.3, "runs-without-cost", 0), stop.data().get("totals"));
     }
 
     @Test
@@ -191,7 +194,104 @@ class RunLoopTest {
         var stop = loop();
 
         assertFalse(data.get(1).containsKey("cost-usd") || data.get(1).containsKey("tokens"), data.toString());
-        assertEquals(0.0, ((Map<?, ?>) stop.data().get("totals")).get("cost-usd"));
+        assertEquals(List.of(0.0, 1), List.of(total(stop, "cost-usd"), total(stop, "runs-without-cost")));
+    }
+
+    private static Object total(NextUp.Stop stop, String key) {
+        return ((Map<?, ?>) stop.data().get("totals")).get(key);
+    }
+
+    private static LoopLimits limits(Map<String, ?> given) {
+        return LoopLimits.of(given, key -> key);
+    }
+
+    @Test
+    void stopsBeforeTheRunAboveTheNumberOfRuns() {
+        limits = limits(Map.of("max-runs", 2));
+        outcome = new RunOutcome(Status.FAILED, "timeout");
+        execute();
+
+        assertStops(StopReason.ITERATION_LIMIT, "max-runs",
+                "The limit max-runs 2 is reached; T-0001 execute was not started.");
+        assertEquals(2, calls.size());
+    }
+
+    /** Each Run takes 3 s, so the second one begins below the limit and is held to its end. */
+    @Test
+    void stopsBeforeTheRunAfterTheTimeIsUp() {
+        limits = limits(Map.of("max-duration", "4s"));
+        execute();
+
+        assertStops(StopReason.BUDGET_LIMIT, "max-duration",
+                "The limit max-duration 4s is reached; T-0001 execute was not started.");
+        assertEquals(List.of("run-started", "run-ended", "run-started", "run-ended"), events);
+        assertEquals("finished", data.getLast().get("outcome"));
+    }
+
+    @Test
+    void stopsBeforeTheRunOnceTheCostIsReachedExactly() {
+        limits = limits(Map.of("max-cost-usd", 0.3));
+        execute();
+
+        assertStops(StopReason.BUDGET_LIMIT, "max-cost-usd",
+                "The limit max-cost-usd 0.3 is reached; T-0001 execute was not started.");
+        assertEquals(3, calls.size());
+    }
+
+    @Test
+    void aRunWithoutACostDoesNotReachTheCostButIsCounted() {
+        limits = limits(Map.of("max-cost-usd", 0.1));
+        usage = new RunUsage(Duration.ofSeconds(2), Optional.empty(), Optional.empty());
+        execute();
+        answers.add(() -> {
+            usage = USAGE;
+            return new NextUp.HandOut(new NextItem(Kind.TASK, "T-0002", "A title", "agent", "why"));
+        });
+        execute();
+
+        var stop = loop();
+
+        assertEquals("max-cost-usd", stop.data().get("cause"));
+        assertEquals(List.of(2, 0.1, 1), List.of(total(stop, "runs"), total(stop, "cost-usd"),
+                total(stop, "runs-without-cost")));
+    }
+
+    @Test
+    void theFirstOfSeveralLimitsReachedGivesTheReason() {
+        limits = limits(Map.of("max-runs", 1, "max-duration", 1, "max-cost-usd", 0.01));
+        execute();
+
+        assertEquals(StopReason.ITERATION_LIMIT, loop().reason());
+    }
+
+    @Test
+    void aLimitReachedByTheLastRunDoesNotHideThatNothingIsLeft() {
+        limits = limits(Map.of("max-runs", 1));
+        execute();
+        done();
+
+        assertStops(StopReason.DONE, "next", "Nothing is left to do.");
+    }
+
+    @Test
+    void anApprovalIsStillGivenAtALimit() {
+        limits = limits(Map.of("max-runs", 1));
+        execute();
+        next(Kind.TASK, "T-0002", Map.of("action", "approve"));
+        next(Kind.TASK, "T-0002", Map.of("action", "review"));
+
+        assertStops(StopReason.ITERATION_LIMIT, "max-runs",
+                "The limit max-runs 1 is reached; T-0002 review was not started.");
+        assertEquals(List.of("run T-0001", "approve T-0002"), calls);
+    }
+
+    @Test
+    void namesTheGroupItIsLimitedTo() {
+        group = Optional.of("p1");
+        done();
+
+        assertStops(StopReason.DONE, "next", "Nothing is left to do in the Group p1.");
+        assertEquals("p1", loop().data().get("group"));
     }
 
     @Test

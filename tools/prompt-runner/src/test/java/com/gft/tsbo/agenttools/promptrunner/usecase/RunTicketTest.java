@@ -21,6 +21,7 @@ import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.ClaudeAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
 import com.gft.tsbo.agenttools.promptrunner.domain.AccessLevel;
+import com.gft.tsbo.agenttools.promptrunner.domain.LoopLimits;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult.End;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig;
@@ -140,7 +141,8 @@ class RunTicketTest {
             agent.run();
             return process;
         }, new ClaudeAdapter(claude, json), new RunnerConfig("claude", Map.of("claude", claude),
-                Duration.ofMinutes(30)), Interruption.none(), ws, Map.of("PATH", "/tools/bin")).run("TICKET-0001",
+                Duration.ofMinutes(30), LoopLimits.NONE), Interruption.none(), ws,
+                Map.of("PATH", "/tools/bin")).run("TICKET-0001",
                 interactive);
     }
 

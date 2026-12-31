@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
 import com.gft.tsbo.agenttools.common.domain.Config;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,16 @@ class RunnerConfigTest {
         assertEquals(AccessLevel.EDIT_FILES, config.chosen().access("coder"));
     }
 
+    @Test
+    void theLoopHasNoLimitsUnlessTheyAreSet() {
+        assertEquals(LoopLimits.NONE, RunnerConfig.of(Config.empty(), List.of("claude", "stub")).limits());
+        assertEquals(new LoopLimits(Optional.of(3L), Optional.of(Duration.ofMinutes(90)),
+                Optional.of(new BigDecimal("2.5"))),
+                config("{loop: {max-runs: 3, max-duration: 90m, max-cost-usd: 2.5}}").limits());
+        assertEquals(new LoopLimits(Optional.of(3L), Optional.empty(), Optional.empty()),
+                config("{loop: {max-runs: '3', max-duration: null}}").limits(), "as a variable gives it");
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             {adapter: codex}                                       | prompt-runner.adapter
@@ -78,6 +89,14 @@ class RunnerConfigTest {
             {adapters: [claude]}                                   | prompt-runner.adapters
             {timeout: soon}                                        | prompt-runner.timeout
             {timeout: 0}                                           | prompt-runner.timeout
+            {loop: 3}                                              | prompt-runner.loop
+            {loop: {max-run: 3}}                                   | max-run
+            {loop: {max-runs: 0}}                                  | prompt-runner.loop.max-runs
+            {loop: {max-runs: 1.5}}                                | prompt-runner.loop.max-runs
+            {loop: {max-duration: soon}}                           | prompt-runner.loop.max-duration
+            {loop: {max-duration: 0m}}                             | prompt-runner.loop.max-duration
+            {loop: {max-cost-usd: -1}}                             | prompt-runner.loop.max-cost-usd
+            {loop: {max-cost-usd: .nan}}                           | prompt-runner.loop.max-cost-usd
             """)
     void aWrongValueIsAUsageErrorNamingItsKey(String section, String key) {
         var e = assertThrows(ToolException.class, () -> config(section));

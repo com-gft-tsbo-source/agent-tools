@@ -33,7 +33,7 @@ public final class CliHarness {
     private final ToolModule module;
     private final FakeEnvironment environment;
     private String stdin = "";
-    private Instant now = NOW;
+    private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     public CliHarness(ToolModule module, Path workingDirectory, Path userHome) {
         this.module = module;
@@ -51,7 +51,12 @@ public final class CliHarness {
 
     /** The fixed instant of the following runs; {@link #NOW} until set. */
     public CliHarness at(Instant instant) {
-        this.now = instant;
+        return clock(Clock.fixed(instant, ZoneOffset.UTC));
+    }
+
+    /** The clock of the following runs, for one that takes time. */
+    public CliHarness clock(Clock clock) {
+        this.clock = clock;
         return this;
     }
 
@@ -61,7 +66,7 @@ public final class CliHarness {
         var services = new Cli.Services(environment, new NioTextFiles(), new SnakeYamlCodec(), new GsonJsonCodec(),
                 new ByteArrayInputStream(stdin.getBytes(StandardCharsets.UTF_8)),
                 new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8),
-                Clock.fixed(now, ZoneOffset.UTC), CONTRACTS);
+                clock, CONTRACTS);
         int exit = Launcher.launch(executable, List.of(args), List.of(module), services);
         return new Run(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
     }

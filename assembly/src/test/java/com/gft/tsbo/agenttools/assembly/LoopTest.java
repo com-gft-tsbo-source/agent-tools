@@ -20,7 +20,7 @@ import java.lang.reflect.Proxy;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,15 +33,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * {@code at-prompt-runner loop} end to end (The loop of at-prompt-runner items 1, 2, 4 and 6): the real Tools on a
+ * {@code at-prompt-runner loop} end to end (The loop of at-prompt-runner items 1, 2, 4 to 6 and 8): the real Tools on a
  * scratch Workspace, each Agent a process of the {@code stub} adapter that calls its Agent Commands through the
  * launchers of a {@link ScratchDist}. What the loop makes of each answer is {@code RunLoopTest}'s.
  */
 class LoopTest {
 
-    private static final List<String> FINISH = List.of("at-task", "finish", "T-0001", "--summary", "done");
+    private static final List<String> FINISH = finish("T-0001");
+
+    private static List<String> finish(String task) {
+        return List.of("at-task", "finish", task, "--summary", "done");
+    }
 
     @TempDir
     static Path shared;
@@ -82,7 +88,7 @@ class LoopTest {
 
     /** The processes have the real clock, so the harness has it too. */
     private CliHarness.Run cli(ToolModule module, String executable, String... args) {
-        var cli = new CliHarness(module, ws, dir.resolve("home")).at(Instant.now());
+        var cli = new CliHarness(module, ws, dir.resolve("home")).clock(Clock.systemUTC());
         cli.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester").installation(dist);
         cli.environment().set("PATH", System.getenv("PATH"));
         return cli.run(executable, args);
@@ -333,6 +339,170 @@ class LoopTest {
 
         assertEquals("awaiting-approval", task().get("status"));
         assertEquals(List.of("task T-0001 human"), waiting(stopped));
+    }
+
+    /** The limit in the configuration alone, as a flag alone, and as a flag over a higher and a lower one. */
+    @ParameterizedTest
+    @CsvSource({"1,,1", ",1,1", "3,1,1", "1,2,2"})
+    void theNumberOfRunsIsLimited(String configured, String flag, int runs) throws IOException {
+        for (int i = 0; i < 3; i++) {
+            create("--review", "none", "--no-preflight");
+        }
+        for (int i = 1; i <= 2; i++) {
+            script("RUN-000" + i, Map.of(), finish("T-000" + i));
+        }
+        if (configured != null) {
+            config("  loop:\n    max-runs: " + configured + "\n");
+        }
+
+        var stopped = assertStops(flag == null ? loop() : loop("--max-runs", flag), 12, "iteration-limit", "max-runs");
+
+        assertEquals(List.of("T-0001 execute finished", "T-0002 execute finished").subList(0, runs), runs(stopped));
+        assertEquals("The limit max-runs " + runs + " is reached; T-000" + (runs + 1) + " execute was not started.",
+                stopped.get("detail"));
+    }
+
+    /** The Agent works far longer than the limit and still finishes. */
+    @ParameterizedTest
+    @CsvSource({"1s,", ",1s", "1h,1s"})
+    void theTimeIsLimitedBetweenRuns(String configured, String flag) throws IOException {
+        create("--review", "none", "--no-preflight");
+        create("--review", "none", "--no-preflight");
+        script("default", Map.of("delay-ms", 1_500), FINISH);
+        if (configured != null) {
+            config("  loop:\n    max-duration: " + configured + "\n");
+        }
+
+        var stopped = assertStops(flag == null ? loop() : loop("--max-duration", flag), 13, "budget-limit",
+                "max-duration");
+
+        assertEquals(List.of("T-0001 execute finished"), runs(stopped));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0.2,", ",0.2", "5,0.2"})
+    void theCostIsLimitedAndRunsWithoutOneAreCounted(String configured, String flag) throws IOException {
+        for (int i = 0; i < 3; i++) {
+            create("--review", "none", "--no-preflight");
+        }
+        script("RUN-0001", Map.of(), FINISH);
+        script("RUN-0002", Map.of("cost-usd", 0.25), finish("T-0002"));
+        if (configured != null) {
+            config("  loop:\n    max-cost-usd: " + configured + "\n");
+        }
+
+        var stopped = assertStops(flag == null ? loop() : loop("--max-cost-usd", flag), 13, "budget-limit",
+                "max-cost-usd");
+
+        assertEquals(List.of("T-0001 execute finished", "T-0002 execute finished"), runs(stopped));
+        var totals = (Map<?, ?>) stopped.get("totals");
+        assertEquals(List.of(0.25, 1L), List.of(totals.get("cost-usd"), totals.get("runs-without-cost")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"--max-runs,0", "--max-duration,soon", "--max-cost-usd,-1", "--max-cost-usd,NaN"})
+    void aWrongLimitRunsNothing(String flag, String value) {
+        create("--review", "none", "--no-preflight");
+
+        var run = loop(flag + "=" + value);
+
+        assertEquals(2, run.exit(), run.stderr() + run.stdout());
+        assertTrue(run.stderr().contains(flag + " '"), run.stderr());
+        assertEquals("open", task().get("status"));
+    }
+
+    private void group(String key) {
+        atTask("group", "create", "--key", key, "--title", "Group " + key);
+    }
+
+    @Test
+    void aFinishedGroupEndsTheLoopAndLeavesTheOthersAlone() throws IOException {
+        map();
+        ticket("research");
+        group("p1");
+        group("p2");
+        create("--review", "none", "--no-preflight", "--group", "p2");
+        create("--review", "none", "--no-preflight", "--group", "p1");
+        script("default", Map.of(), finish("T-0002"));
+
+        var stopped = assertStops(loop("--group", "G-0001"), 11, "done", "next");
+
+        assertEquals(List.of("T-0002 execute finished"), runs(stopped));
+        assertEquals("p1", stopped.get("group"));
+        assertEquals("open", task().get("status"));
+    }
+
+    @Test
+    void aGroupThatNeedsTheHumanStopsThoughAnotherHasReadyTasks() throws IOException {
+        group("p1");
+        group("p2");
+        create("--review", "human", "--no-preflight", "--group", "p1");
+        create("--review", "none", "--no-preflight", "--group", "p2");
+        atTask("workmode", "T-0001", "co-work", "--revision", "1");
+        script("default", Map.of(), FINISH);
+
+        var stopped = assertStops(loop("--group", "p1"), 10, "waiting-for-human", "next");
+
+        assertEquals(List.of("T-0001 execute finished"), runs(stopped));
+        assertEquals(List.of("task T-0001 human"), waiting(stopped));
+    }
+
+    @Test
+    void aGroupThatWaitsForAnotherOneNamesItsTask() {
+        group("p1");
+        group("p2");
+        create("--review", "none", "--no-preflight", "--group", "p1");
+        create("--review", "none", "--no-preflight", "--group", "p2", "--depends-on", "T-0001");
+
+        var stopped = assertStops(loop("--group", "p2"), 10, "waiting-for-human", "next");
+
+        assertEquals(List.of(), runs(stopped));
+        assertEquals(List.of("task T-0002 human"), waiting(stopped));
+        assertTrue(stopped.get("waiting-for-human").toString().contains("waits for T-0001 of Group p1"),
+                stopped.toString());
+    }
+
+    /** Only what concerns the Group is listed: not the ticket another Group's Task reads. */
+    @Test
+    void aTicketTheGroupReadsIsListedAndNotStarted() throws IOException {
+        map();
+        ticket("research");
+        ticket("research");
+        group("p1");
+        group("p2");
+        create("--review", "none", "--no-preflight", "--group", "p1", "--body",
+                "{\"inputs\": [{\"name\": \"choice\", \"glob\": \"roadmap/ticket/TICKET-0001-*.md\"}]}");
+        create("--review", "none", "--no-preflight", "--group", "p2", "--body",
+                "{\"inputs\": [{\"name\": \"choice\", \"glob\": \"roadmap/ticket/TICKET-0002-*.md\"}]}");
+
+        var stopped = assertStops(loop("--group", "p1"), 10, "waiting-for-human", "next");
+
+        assertEquals(List.of(), runs(stopped));
+        assertEquals(List.of("ticket TICKET-0001 agent"), waiting(stopped));
+    }
+
+    @Test
+    void anotherGroupsBlockerStopsTheGroupAndItsTicketIsNotStarted() throws IOException {
+        map();
+        ticket("research");
+        group("p1");
+        group("p2");
+        create("--review", "none", "--no-preflight", "--group", "p2");
+        create("--review", "none", "--no-preflight", "--group", "p1");
+        atTask("blocker", "add", "T-0001", "--question", "See TICKET-0001?");
+
+        var stopped = assertStops(loop("--group", "p1"), 10, "waiting-for-human", "next");
+
+        assertEquals(List.of(), runs(stopped));
+        assertEquals(List.of("task T-0001 human", "ticket TICKET-0001 agent"), waiting(stopped));
+    }
+
+    @Test
+    void anUnknownGroupIsRefused() {
+        var run = loop("--group", "p9");
+
+        assertEquals(3, run.exit(), run.stderr() + run.stdout());
+        assertTrue(run.stderr().contains("p9"), run.stderr());
     }
 
     @Test

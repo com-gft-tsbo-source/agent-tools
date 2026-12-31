@@ -13,7 +13,8 @@ info:
     wall-clock limit of a Run, a number of seconds or like 30s, 10m, 1h; default 30m) and adapters.<name> with
     command, args (a list added to the command line), model (default: the AI CLI's own) and access, a mapping
     from role to read-only, edit-files or full-auto, whose key default covers every other role (default
-    edit-files). The role of a ticket's Run is the ticket's kind, e.g. research.
+    edit-files). The role of a ticket's Run is the ticket's kind, e.g. research. Its key loop holds the limits of
+    loop: max-runs, max-duration (as timeout) and max-cost-usd, each off unless set.
 tags:
   - name: at-prompt-runner
     description: The prompt runner; shows what comes next, runs Agents on Tasks and tickets, one by one or in a loop, runs Command Tasks and keeps the Run records.
@@ -158,20 +159,51 @@ paths:
         Blocker: a ticket after task.attempts-limit + 1 Runs, a Task's Stage, approval or review after
         (task.attempts-limit + 1) x (task.rework-limit + 1) times.
 
+        Three limits stop it, each from its flag or else from prompt-runner.loop in the configuration, off when neither
+        is set: max-runs, the Runs of this call, failed ones, reviews and those of tickets included; max-duration, how
+        long the loop has run; max-cost-usd, the cost its Runs reported. They are checked only before a Run starts, so
+        they never cut one short and may be exceeded by the last one; when next stops or hands out an approval, that
+        comes first.
+
+        --group limits the loop to one Group, as at-task next --group: only its Tasks are run, approved and reviewed.
+        It starts no ticket: one that a Task of the Group awaits, an input glob of it matches or an open Blocker of any
+        Group names is listed in waiting-for-human, with driver agent when run --ticket can take it. A Task that
+        waits for one of another Group is listed there too, its reason naming that one. When nothing of the Group is
+        left it stops with exit 11, whatever else there is to do.
+
         Writes one event per line, {ts, event, data}:
         - run-started: {run, task, stage, title}, for a ticket {run, ticket, title};
         - run-ended: what run answers, with title, duration-ms and, when reported, tokens and cost-usd;
         - approved: {task, title, task-status};
         - stopped, always the last, with its reason beside data: {cause, detail, runs, totals} and what next reported
-          with its stop, such as waiting-for-human. cause is next, group, aborted-run, repeated, refused or
-          interrupted, detail says it in a sentence, runs has the data of each run-ended, totals has the number of
-          runs, duration-ms (how long the loop ran), tokens and cost-usd, a Run that reports none counting as 0.
+          with its stop, such as waiting-for-human. cause is next, group (one to create), aborted-run, repeated,
+          refused, interrupted or the limit reached, max-runs, max-duration or max-cost-usd; detail says it in a
+          sentence. runs has the data of each run-ended, totals has the number of runs, duration-ms (how long the loop
+          ran), tokens and cost-usd, a Run that reports none counting as 0, and runs-without-cost, how many reported
+          no cost. With --group the data has group, its key.
 
         Exit 10: the human is needed: next says so, a Group has to be created, a Run was aborted, or a step is refused
-        or repeated. Exit 11: nothing is left. Exit 13: the usage or credit limit ended a Run; the loop does not wait
-        for its reset. Exit 14: what is left is being worked on elsewhere. Exit 130: Ctrl-C, once the active Run is
-        ended and released, at no attempt. An error of next ends the loop with its own exit code, its problem with
-        runs and totals.
+        or repeated. Exit 11: nothing is left. Exit 12: max-runs is reached. Exit 13: max-duration or max-cost-usd is
+        reached, or the usage or credit limit ended a Run; the loop does not wait for its reset. Exit 14: what is left
+        is being worked on elsewhere. Exit 130: Ctrl-C, once the active Run is ended and released, at no attempt. An
+        error of next ends the loop with its own exit code, its problem with runs and totals.
+      parameters:
+        - name: group
+          in: query
+          description: Only this Group, by key, Handle or Document ID.
+          schema: {type: string}
+        - name: max-runs
+          in: query
+          description: Start no further Run after this many, above 0; in place of prompt-runner.loop.max-runs.
+          schema: {type: integer}
+        - name: max-duration
+          in: query
+          description: Start no Run once the loop has run this long, a number of seconds or like 30s, 10m, 1h; in place of prompt-runner.loop.max-duration.
+          schema: {type: string}
+        - name: max-cost-usd
+          in: query
+          description: Start no Run once the reported cost reaches this, above 0; in place of prompt-runner.loop.max-cost-usd.
+          schema: {type: number}
       responses:
         '200':
           description: run-started, run-ended and approved events, then stopped.

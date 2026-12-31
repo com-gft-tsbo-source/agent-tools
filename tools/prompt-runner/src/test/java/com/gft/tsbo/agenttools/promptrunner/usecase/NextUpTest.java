@@ -123,6 +123,33 @@ class NextUpTest {
         return new TaskQueue.Entry(task, "waits for its review", null, Map.of());
     }
 
+    @Test
+    void withinOneGroupATicketIsShownAndNotHandedOut() {
+        open("D-1", "agent");
+        open("D-2", "human");
+        awaits("T-1", "D-1");
+        awaits("T-1", "D-2");
+        waiting(inReview("T-2"));
+
+        var stop = (Stop) new NextUp(tasks, roadmap, () -> plans, true).next();
+
+        assertEquals(StopReason.WAITING_FOR_HUMAN, stop.reason());
+        assertEquals(List.of("T-2 human", "D-1 agent", "D-2 human"), ((List<?>) stop.data().get("waiting-for-human"))
+                .stream().map(i -> (Map<?, ?>) i).map(i -> i.get("handle") + " " + i.get("driver")).toList());
+    }
+
+    @Test
+    void aFinishedGroupIsTheEndWhateverElseThereIs() {
+        map("MAP-1");
+        open("D-1", "agent");
+        plan("PLAN-1", "p2: The next one");
+
+        var stop = (Stop) new NextUp(tasks, roadmap, () -> plans, true).next();
+
+        assertEquals(new Stop(StopReason.DONE, Map.of()), stop);
+        assertFalse(roadmapRead);
+    }
+
     private void assertHandsOut(String handle, String reason) {
         var item = ((HandOut) new NextUp(tasks, roadmap, () -> plans).next()).item();
         assertEquals(handle, item.handle());
