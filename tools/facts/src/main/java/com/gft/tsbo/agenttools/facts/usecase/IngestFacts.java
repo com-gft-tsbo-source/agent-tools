@@ -94,6 +94,10 @@ public final class IngestFacts {
      *                       rejected (exit 5) with every violation
      */
     public Map<String, Object> ingest(String name, String jsonl, KindRegistry kinds) {
+        if (kinds.extractors().stream().anyMatch(e -> e.name().equals(name) && !e.rules().isEmpty())) {
+            throw ToolException.usage("The Facts of the Extractor '" + name + "' come from its rules, which scan runs; "
+                    + "an Extractor whose Facts are ingested has none.");
+        }
         var extractor = kinds.external(name).orElseThrow(() -> ToolException.usage("The Extractor '" + name
                 + "' is not declared; its declaration is .agent-tools/extractors/<name>.json."));
         return store.exclusively(() -> new Run(CurrentScan.of(store), extractor, kinds).ingest(jsonl));
@@ -171,7 +175,8 @@ public final class IngestFacts {
             extractors.add(extractor.id());
             var now = clock.instant();
             return new ScanManifest(Ulid.next(now.toEpochMilli(), random), Timestamps.format(now), before.id(),
-                    before.roots(), before.exclude(), extractors, before.files());
+                    before.roots(), before.exclude(), extractors, before.leftOut(),
+                    before.files());
         }
 
         private void refuseViolations() {
@@ -234,10 +239,13 @@ public final class IngestFacts {
             if (!tree.containsKey("path") && (tree.containsKey("lines") || tree.containsKey("hash"))) {
                 violate(number, "lines and hash need a 'path'.");
             }
-            if (tree.get("kind") instanceof String kind && extractor.kinds().stream()
-                    .noneMatch(k -> k.name().equals(kind) && k.relation() == relation)) {
-                violate(number, "'" + kind + "' is no " + type + " kind the Extractor '" + extractor.name()
-                        + "' declares.");
+            if (tree.get("kind") instanceof String name) {
+                var kind = kinds.kind(name);
+                if (kind == null || kind.relation() != relation) {
+                    violate(number, "'" + name + "' is no declared " + type + " kind.");
+                } else {
+                    kinds.closed(extractor, name).ifPresent(reason -> violate(number, reason));
+                }
             }
             if (tree.get("extractor") instanceof String given && !given.equals(extractor.id().text())) {
                 violate(number, "extractor must be '" + extractor.id().text() + "', as declared, not '" + given + "'.");

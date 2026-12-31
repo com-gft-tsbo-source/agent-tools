@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.port.JsonCodec;
 import com.gft.tsbo.agenttools.common.port.TextFiles;
 import com.gft.tsbo.agenttools.facts.domain.Entity;
 import com.gft.tsbo.agenttools.facts.domain.ExtractorId;
+import com.gft.tsbo.agenttools.facts.domain.LeftOut;
 import com.gft.tsbo.agenttools.facts.domain.Relation;
 import com.gft.tsbo.agenttools.facts.domain.Scan;
 import com.gft.tsbo.agenttools.facts.domain.ScanManifest;
@@ -100,6 +101,9 @@ public final class JsonlScanStore implements ScanStore {
                 .map(e -> Map.of("name", e.name(), "version", e.version())).toList());
         manifest.put("entities", scan.entities().size());
         manifest.put("relations", scan.relations().size());
+        var leftOut = new LinkedHashMap<String, Object>();
+        from.leftOut().forEach((kind, numbers) -> leftOut.put(kind, numbers.toTree()));
+        manifest.put("relations-left-out", leftOut);
         manifest.put("files", from.files());
         return manifest;
     }
@@ -115,10 +119,15 @@ public final class JsonlScanStore implements ScanStore {
             var tree = (Map<?, ?>) json.parse(read(id, MANIFEST));
             var hashes = new LinkedHashMap<String, String>();
             ((Map<?, ?>) tree.get("files")).forEach((path, hash) -> hashes.put((String) path, (String) hash));
+            var leftOut = new LinkedHashMap<String, LeftOut>();
+            // A Scan written before rules existed has none.
+            if (tree.get("relations-left-out") instanceof Map<?, ?> numbers) {
+                numbers.forEach((kind, n) -> leftOut.put((String) kind, LeftOut.of((Map<?, ?>) n)));
+            }
             return new ScanManifest(id, (String) tree.get("created"), (String) tree.get("based-on"),
                     texts(tree.get("roots")), texts(tree.get("exclude")), ((List<?>) tree.get("extractors")).stream()
                             .map(e -> (Map<?, ?>) e).map(e -> new ExtractorId((String) e.get("name"),
-                                    (String) e.get("version"))).toList(), hashes);
+                                    (String) e.get("version"))).toList(), leftOut, hashes);
         });
     }
 

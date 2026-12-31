@@ -4,12 +4,14 @@ import com.gft.tsbo.agenttools.common.domain.contract.SchemaValidation;
 import com.gft.tsbo.agenttools.common.domain.document.EvidenceAnchor;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * The kinds of Facts a Workspace knows, those built in and those its Extractors declare, and the rules a Fact of each
@@ -25,14 +27,26 @@ public final class KindRegistry {
 
     private final List<Extractor> extractors;
     private final Map<String, Kind> kinds = new LinkedHashMap<>();
+    /** The Extractor that declares each kind. */
+    private final Map<String, Extractor> owners = new HashMap<>();
+    private final int shipped;
+
+    /** @param shipped the Extractors of the Tool alone, as below */
+    public KindRegistry(Map<String, Extractor> shipped) {
+        this(shipped, Map.of());
+    }
 
     /**
-     * @param extractors by where each is declared, the built-in one first
-     * @throws IllegalArgumentException for a name or kind declared twice, or a relation between unknown kinds, naming
-     *         the declaration
+     * @param shipped  the Extractors of the Tool by where each is declared, first the built-in one, {@code scan} itself
+     * @param declared those of the Workspace, likewise
+     * @throws IllegalArgumentException for a name or kind declared twice, a relation between unknown kinds, or a rule
+     *         that emits what it may not, naming the declaration
      */
-    public KindRegistry(Map<String, Extractor> extractors) {
+    public KindRegistry(Map<String, Extractor> shipped, Map<String, Extractor> declared) {
+        var extractors = new LinkedHashMap<>(shipped);
+        extractors.putAll(declared);
         this.extractors = List.copyOf(extractors.values());
+        this.shipped = shipped.size();
         var names = new HashMap<String, String>();
         var kindSources = new HashMap<String, String>();
         extractors.forEach((source, extractor) -> {
@@ -48,6 +62,7 @@ public final class KindRegistry {
                             + "' is already declared by " + first + ".");
                 }
                 kinds.put(kind.name(), kind);
+                owners.put(kind.name(), extractor);
             }
         });
         for (var kind : kinds.values()) {
@@ -60,6 +75,87 @@ public final class KindRegistry {
                 }
             }
         }
+        extractors.forEach((source, extractor) -> {
+            for (int i = 0; i < extractor.rules().size(); i++) {
+                try {
+                    checkRule(extractor, extractor.rules().get(i));
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException(source + ": rule " + (i + 1) + ": " + e.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Everything wrong with what a rule emits (Kinds shared between Extractors). */
+    private void checkRule(Extractor extractor, Rule rule) {
+        if (rule.entity() != null) {
+            var kind = emitted(extractor, rule.entity().kind(), false);
+            checkAttributes(kind, rule.entity().attrs().keySet());
+        }
+        if (rule.relation() != null) {
+            var kind = emitted(extractor, rule.relation().kind(), true);
+            checkAttributes(kind, rule.relation().attrs().keySet());
+            checkEnd(kind, kind.from(), "goes out from", rule.relation().from(), rule);
+            checkEnd(kind, kind.to(), "goes to", rule.relation().to(), rule);
+        }
+    }
+
+    private Kind emitted(Extractor extractor, String name, boolean relation) {
+        var kind = kinds.get(name);
+        if (kind == null || kind.relation() != relation) {
+            throw new IllegalArgumentException("'" + name + "' is no declared " + (relation ? "relation" : "entity")
+                    + " kind.");
+        }
+        closed(extractor, name).ifPresent(reason -> {
+            throw new IllegalArgumentException(reason);
+        });
+        return kind;
+    }
+
+    private static void checkAttributes(Kind kind, Collection<String> names) {
+        if (kind.attrs() != null && kind.attrs().closed()) {
+            names.stream().filter(n -> !kind.attrs().properties().containsKey(n)).findFirst().ifPresent(n -> {
+                throw new IllegalArgumentException("the kind '" + kind.name() + "' has no attribute '" + n + "'.");
+            });
+        }
+    }
+
+    private void checkEnd(Kind relation, List<String> allowed, String goes, Rule.End end, Rule rule) {
+        var kind = switch (end) {
+            case Rule.End.OfFile f -> Kind.FILE;
+            case Rule.End.OfEntity e -> rule.entity().kind();
+            case Rule.End.Named named -> named.kind();
+        };
+        if (!allowed.contains(kind)) {
+            throw new IllegalArgumentException("the relation '" + relation.name() + "' " + goes + " "
+                    + String.join(", ", allowed) + ", not " + kind + ".");
+        }
+    }
+
+    /**
+     * Why {@code extractor} may not write Facts of a declared kind; empty when it may: its own kinds and those of the
+     * shipped Extractors, but none that {@code scan} itself produces.
+     */
+    public Optional<String> closed(Extractor extractor, String kind) {
+        var owner = owners.get(kind);
+        if (owner == extractors.getFirst()) {
+            return Optional.of("'" + kind + "' is a kind only scan itself writes.");
+        }
+        return owner.name().equals(extractor.name()) || extractors.indexOf(owner) < shipped ? Optional.empty()
+                : Optional.of("'" + kind + "' is a kind of the Extractor '" + owner.name() + "', not shared with '"
+                        + extractor.name() + "'.");
+    }
+
+    /** The declared kind of this name; {@code null} when there is none. */
+    public Kind kind(String name) {
+        return kinds.get(name);
+    }
+
+    /** The Extractors {@code scan} runs the rules of: the shipped ones first, then the Workspace's by name. */
+    public List<Extractor> withRules() {
+        return Stream.concat(extractors.stream().limit(shipped),
+                extractors.stream().skip(shipped).sorted(Comparator.comparing(Extractor::name)))
+                .filter(e -> !e.rules().isEmpty()).toList();
     }
 
     /** Every kind, the built-in ones first. */
@@ -74,7 +170,7 @@ public final class KindRegistry {
 
     /** The Extractor of this name that a declaration of the Workspace declares. */
     public Optional<Extractor> external(String name) {
-        return extractors.stream().skip(1).filter(e -> e.name().equals(name)).findFirst();
+        return extractors.stream().skip(shipped).filter(e -> e.name().equals(name)).findFirst();
     }
 
     /**

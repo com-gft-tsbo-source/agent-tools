@@ -9,16 +9,19 @@ import com.gft.tsbo.agenttools.common.domain.document.Ulid;
 import com.gft.tsbo.agenttools.facts.domain.Entity;
 import com.gft.tsbo.agenttools.facts.domain.Exclusion;
 import com.gft.tsbo.agenttools.facts.domain.Extractor;
+import com.gft.tsbo.agenttools.facts.domain.ExtractorId;
 import com.gft.tsbo.agenttools.facts.domain.FactsConfig;
 import com.gft.tsbo.agenttools.facts.domain.Kind;
 import com.gft.tsbo.agenttools.facts.domain.KindRegistry;
 import com.gft.tsbo.agenttools.facts.domain.Languages;
+import com.gft.tsbo.agenttools.facts.domain.LeftOut;
 import com.gft.tsbo.agenttools.facts.domain.Location;
 import com.gft.tsbo.agenttools.facts.domain.Manifests;
 import com.gft.tsbo.agenttools.facts.domain.Paths;
 import com.gft.tsbo.agenttools.facts.domain.Relation;
 import com.gft.tsbo.agenttools.facts.domain.Scan;
 import com.gft.tsbo.agenttools.facts.domain.ScanManifest;
+import com.gft.tsbo.agenttools.facts.domain.SourceText;
 import com.gft.tsbo.agenttools.facts.port.BuildSystem;
 import com.gft.tsbo.agenttools.facts.port.ScanStore;
 import com.gft.tsbo.agenttools.facts.port.SourceTree;
@@ -32,13 +35,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
 /**
- * {@code scan}: runs the built-in Extractor over the scan roots and writes its Facts as a new Scan, the files,
- * directories and build units with what contains and depends on what (Source inventory facts item 6, Scans and build
- * units).
+ * {@code scan}: runs the built-in Extractor and the rules of the others over the scan roots and writes their Facts as a
+ * new Scan: the files, directories and build units with what contains and depends on what (Source inventory facts item
+ * 6, Scans and build units), and what the rules find ({@link RunRules}).
  */
 public final class ScanSources {
 
@@ -58,6 +62,9 @@ public final class ScanSources {
             return Entity.id(Kind.BUILD_UNIT, path);
         }
     }
+
+    /** In bytes; only what is used of it takes memory. */
+    private static final long STACK = 256L << 20;
 
     private final SourceTree sources;
     private final ScanStore store;
@@ -119,6 +126,8 @@ public final class ScanSources {
             }
             addUnits();
             addContains();
+            var ran = new ArrayList<>(List.of(catalogues.extractor().id()));
+            var leftOut = runRules(kinds, ran);
             var violations = kinds.check(entities, relations);
             if (!violations.isEmpty()) {
                 throw new ToolException(Problem.internal("The Facts found break the rules of their kinds: "
@@ -127,9 +136,45 @@ public final class ScanSources {
             }
             var now = clock.instant();
             var scan = new Scan(new ScanManifest(Ulid.next(now.toEpochMilli(), random), Timestamps.format(now), null,
-                    roots, config.exclude(), List.of(catalogues.extractor().id()), files), entities, relations);
+                    roots, config.exclude(), ran, leftOut, files), entities, relations);
             store.write(scan);
             return response(scan);
+        }
+
+        /** Adds what the rules find, and to {@code ran} whose they are. */
+        private Map<String, LeftOut> runRules(KindRegistry kinds, List<ExtractorId> ran) {
+            var rules = new RunRules(kinds, warnings::add);
+            if (rules.extractors().isEmpty()) {
+                return Map.of();
+            }
+            rules.extractors().forEach(e -> ran.add(e.id()));
+            withDeepStack(() -> {
+                for (var file : List.copyOf(entities)) {
+                    if (file.kind().equals(Kind.FILE) && !file.attrs().containsKey("binary")) {
+                        runRules(rules, file.location().path(), (String) file.attrs().get("language"));
+                    }
+                }
+            });
+            var found = rules.finish(entities);
+            entities.addAll(found.entities());
+            relations.addAll(found.relations());
+            return found.leftOut();
+        }
+
+        private void runRules(RunRules rules, String path, String language) {
+            if (!rules.reads(path, language)) {
+                return;
+            }
+            try {
+                var bytes = sources.bytes(path);
+                if (EvidenceAnchor.hash(bytes, null).orElseThrow().equals(files.get(path))) {
+                    rules.read(path, language, new SourceText(bytes));
+                } else {
+                    warnings.add(path + " changed during the Scan; no rule was run on it.");
+                }
+            } catch (IOException e) {
+                warnings.add(path + " cannot be read again; no rule was run on it.");
+            }
         }
 
         private void list(String root, Exclusion excluded) {
@@ -239,10 +284,36 @@ public final class ScanSources {
             out.put("directories", directories.size());
             out.put("build-units", found.size());
             out.put("relations", relations.size());
+            var leftOut = new LinkedHashMap<String, Object>();
+            scan.manifest().leftOut().forEach((kind, numbers) -> leftOut.put(kind, numbers.toTree()));
+            out.put("relations-left-out", leftOut);
             out.put("languages", byLanguage);
             out.put("links-skipped", links);
             out.put("warnings", List.copyOf(warnings));
             return out;
+        }
+    }
+
+    /**
+     * Runs {@code work} with a stack on which the regex of a rule reaches the end of its budget rather than that of the
+     * stack: Java matches a repeated group, as for a long string or comment, by recursion.
+     */
+    private static void withDeepStack(Runnable work) {
+        var failure = new AtomicReference<Throwable>();
+        var thread = new Thread(null, work, "rules", STACK);
+        thread.setUncaughtExceptionHandler((t, e) -> failure.set(e));
+        thread.start();
+        try {
+            thread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while running the rules", e);
+        }
+        switch (failure.get()) {
+            case null -> { }
+            case RuntimeException e -> throw e;
+            case Error e -> throw e;
+            case Throwable e -> throw new IllegalStateException(e);
         }
     }
 

@@ -21,9 +21,14 @@ final class ScanWorkspace {
     final CliHarness cli;
 
     ScanWorkspace(Path dir) throws IOException {
+        this(dir, new FactsModule());
+    }
+
+    /** @param module e.g. one that ships other Extractors */
+    ScanWorkspace(Path dir, FactsModule module) throws IOException {
         root = Files.createDirectories(dir.resolve("ws")).toRealPath();
         Files.createDirectories(root.resolve(".agent-tools"));
-        cli = new CliHarness(new FactsModule(), root, dir.resolve("home"));
+        cli = new CliHarness(module, root, dir.resolve("home"));
     }
 
     ScanWorkspace file(String path, String text) throws IOException {

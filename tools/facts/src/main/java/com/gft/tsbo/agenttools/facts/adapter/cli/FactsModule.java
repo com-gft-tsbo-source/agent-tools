@@ -44,11 +44,25 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Composition root of the facts Tool, the owner of the Fact Base. */
 public final class FactsModule implements ToolModule {
 
+    /** The declarations of the Extractors the Tool ships, {@code facts/<name>.json} in the jar. */
+    private static final List<String> SHIPPED = List.of();
+
     private final JsonCodec json = new GsonJsonCodec();
+    private final List<Object> shipped;
+
+    public FactsModule() {
+        shipped = SHIPPED.stream().map(name -> resource(name + ".json")).toList();
+    }
+
+    /** @param shipped the declarations of other Extractors to ship, as JSON */
+    public FactsModule(List<String> shipped) {
+        this.shipped = shipped.stream().map(json::parse).toList();
+    }
 
     @Override
     public String name() {
@@ -140,8 +154,9 @@ public final class FactsModule implements ToolModule {
     /** The built-in kinds and, in a Workspace, those its Extractors declare. */
     private KindRegistry kinds(InvocationContext context, Optional<Workspace> workspace) {
         Schema declaration = SchemaTrees.toSchema(resource("extractor.schema.json"));
-        var builtIn = Extractor.of(resource("builtin.json"), declaration);
-        return new LoadKinds(context.files(), json, builtIn, declaration).load(workspace);
+        var tools = Stream.concat(Stream.of(resource("builtin.json")), shipped.stream())
+                .map(tree -> Extractor.of(tree, declaration)).toList();
+        return new LoadKinds(context.files(), json, tools, declaration).load(workspace);
     }
 
     /** A reader for every build system the built-in catalogue names. */

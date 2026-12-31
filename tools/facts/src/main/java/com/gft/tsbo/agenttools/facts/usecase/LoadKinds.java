@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Loads the kind registry: the built-in Extractor and the declarations in {@code .agent-tools/extractors/}, all of
+ * Loads the kind registry: the Extractors the Tool ships and the declarations in {@code .agent-tools/extractors/}, all of
  * them checked (prompt-runner and source-inventory in P6 item 8).
  */
 public final class LoadKinds {
@@ -21,14 +21,17 @@ public final class LoadKinds {
 
     private final TextFiles files;
     private final JsonCodec json;
-    private final Extractor builtIn;
+    private final List<Extractor> shipped;
     private final Schema schema;
 
-    /** @param schema the schema of a declaration */
-    public LoadKinds(TextFiles files, JsonCodec json, Extractor builtIn, Schema schema) {
+    /**
+     * @param shipped the Extractors of the Tool, the built-in one first
+     * @param schema  the schema of a declaration
+     */
+    public LoadKinds(TextFiles files, JsonCodec json, List<Extractor> shipped, Schema schema) {
         this.files = files;
         this.json = json;
-        this.builtIn = builtIn;
+        this.shipped = List.copyOf(shipped);
         this.schema = schema;
     }
 
@@ -37,8 +40,10 @@ public final class LoadKinds {
      * @throws ToolException usage (exit 2) naming the declaration that is wrong
      */
     public KindRegistry load(Optional<Workspace> workspace) {
+        var tools = new LinkedHashMap<String, Extractor>();
+        tools.put("the built-in Extractor", shipped.getFirst());
+        shipped.stream().skip(1).forEach(e -> tools.put("the shipped Extractor '" + e.name() + "'", e));
         var extractors = new LinkedHashMap<String, Extractor>();
-        extractors.put("the built-in Extractor", builtIn);
         for (var file : workspace.map(w -> files.list(w.marker().resolve("extractors"))).orElse(List.of())) {
             var fileName = file.getFileName().toString();
             if (!fileName.endsWith(SUFFIX)) {
@@ -57,7 +62,7 @@ public final class LoadKinds {
             }
         }
         try {
-            return new KindRegistry(extractors);
+            return new KindRegistry(tools, extractors);
         } catch (IllegalArgumentException e) {
             throw ToolException.usage(e.getMessage());
         }

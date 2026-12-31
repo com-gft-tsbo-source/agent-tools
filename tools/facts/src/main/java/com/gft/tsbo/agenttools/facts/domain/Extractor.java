@@ -6,19 +6,29 @@ import com.gft.tsbo.agenttools.common.domain.contract.SchemaValidation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
  * An Extractor as its JSON declaration names it (prompt-runner and source-inventory in P6 item 8).
  *
- * @param kinds the kinds of Facts it produces beyond the built-in ones
+ * @param kinds  the kinds of Facts it declares; it may write those of the shipped Extractors too
+ * @param ignore the parts of a file its rules do not look into
+ * @param rules  what {@code scan} runs to find its Facts; empty for a command whose Facts are ingested
  */
-public record Extractor(String name, String version, List<Kind> kinds) {
+public record Extractor(String name, String version, List<Kind> kinds, List<Rule.Ignore> ignore, List<Rule> rules) {
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9]*(-[a-z0-9]+)*");
 
     public Extractor {
         kinds = List.copyOf(kinds);
+        ignore = List.copyOf(ignore);
+        rules = List.copyOf(rules);
+    }
+
+    /** An Extractor without rules. */
+    public Extractor(String name, String version, List<Kind> kinds) {
+        this(name, version, kinds, List.of(), List.of());
     }
 
     public ExtractorId id() {
@@ -32,10 +42,6 @@ public record Extractor(String name, String version, List<Kind> kinds) {
      * @throws IllegalArgumentException naming everything wrong with it
      */
     public static Extractor of(Object declaration, Schema schema) {
-        if (declaration instanceof Map<?, ?> map && map.containsKey("rules")) {
-            throw new IllegalArgumentException("rules: Extractors made of regex rules are not supported yet; declare "
-                    + "the kinds of a command instead.");
-        }
         var violations = SchemaValidation.validate(schema, declaration, "declaration");
         if (!violations.isEmpty()) {
             throw new IllegalArgumentException(String.join(" ", violations));
@@ -51,10 +57,29 @@ public record Extractor(String name, String version, List<Kind> kinds) {
         if (version.isBlank() || version.contains("@")) {
             violations.add("version must be a text without '@', not '" + version + "'.");
         }
+        var ignore = numbered(root.get("ignore"), "ignore", Rule::ignore, violations);
+        var rules = numbered(root.get("rules"), "rule", Rule::of, violations);
+        if (root.containsKey("ignore") && !root.containsKey("rules")) {
+            violations.add("ignore needs rules.");
+        }
         if (!violations.isEmpty()) {
             throw new IllegalArgumentException(String.join(" ", violations));
         }
-        return new Extractor(name, version, kinds);
+        return new Extractor(name, version, kinds, ignore, rules);
+    }
+
+    private static <T> List<T> numbered(Object raw, String what, Function<Map<?, ?>, T> read, List<String> violations) {
+        var out = new ArrayList<T>();
+        int number = 0;
+        for (var tree : raw instanceof List<?> list ? list : List.of()) {
+            number++;
+            try {
+                out.add(read.apply((Map<?, ?>) tree));
+            } catch (IllegalArgumentException e) {
+                violations.add(what + " " + number + ": " + e.getMessage());
+            }
+        }
+        return out;
     }
 
     private static Kind kind(Map<?, ?> raw, List<String> violations) {

@@ -17,8 +17,129 @@
           "type": {"type": "string", "enum": ["entity", "relation"]},
           "description": {"type": "string"},
           "attrs": {"type": "object"},
-          "from": {"type": "array", "minItems": 1, "items": {"type": "string"}},
-          "to": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+          "from": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string"}
+          },
+          "to": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string"}
+          }
+        }
+      }
+    },
+    "ignore": {
+      "type": "array",
+      "description": "What the rules do not look into, such as comments and strings.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["files", "regex"],
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "type": "object",
+            "description": "The files it looks at; with both, a file must match both.",
+            "additionalProperties": false,
+            "properties": {
+              "language": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string"},
+                "description": "One of them is the file's language."
+              },
+              "glob": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string"},
+                "description": "One of them matches its path relative to the Workspace root."
+              }
+            }
+          },
+          "regex": {"type": "string"}
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "description": "What scan runs; an Extractor without rules is a command whose Facts are ingested.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["files", "regex"],
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "type": "object",
+            "description": "The files it looks at; with both, a file must match both.",
+            "additionalProperties": false,
+            "properties": {
+              "language": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string"},
+                "description": "One of them is the file's language."
+              },
+              "glob": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string"},
+                "description": "One of them matches its path relative to the Workspace root."
+              }
+            }
+          },
+          "regex": {"type": "string", "description": "A Java regex with named groups, over the whole text of a file."},
+          "ignore": {"type": "boolean", "description": "false: also find what starts in an ignored part."},
+          "entity": {
+            "type": "object",
+            "required": ["kind", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {"type": "string"},
+              "name": {"type": "string"},
+              "key": {"type": "string"},
+              "attrs": {"type": "object"}
+            }
+          },
+          "relation": {
+            "type": "object",
+            "required": ["kind", "from", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {"type": "string"},
+              "from": {
+                "anyOf": [
+                  {"type": "string", "enum": ["file", "entity"]},
+                  {
+                    "type": "object",
+                    "required": ["kind", "name"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {"type": "string"},
+                      "name": {"type": "string"}
+                    }
+                  }
+                ]
+              },
+              "to": {
+                "anyOf": [
+                  {"type": "string", "enum": ["file", "entity"]},
+                  {
+                    "type": "object",
+                    "required": ["kind", "name"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {"type": "string"},
+                      "name": {"type": "string"}
+                    }
+                  }
+                ]
+              },
+              "attrs": {"type": "object"}
+            }
+          }
         }
       }
     }

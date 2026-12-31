@@ -59,7 +59,7 @@ class JsonlScanStoreTest {
 
     private static Scan scan(String id) {
         return new Scan(new ScanManifest(id, "2026-12-28T00:00:00.000000000Z", null, List.of("legacy"), List.of(),
-                List.of(), Map.of()), List.of(), List.of());
+                List.of(), Map.of(), Map.of()), List.of(), List.of());
     }
 
     /** Everything in facts/, the files of the Scans aside. */

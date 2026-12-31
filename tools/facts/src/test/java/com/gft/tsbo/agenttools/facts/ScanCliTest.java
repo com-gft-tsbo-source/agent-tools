@@ -37,8 +37,8 @@ class ScanCliTest {
 
         var result = ws.scan();
 
-        assertEquals(List.of("scan", "roots", "files", "directories", "build-units", "relations", "languages",
-                "links-skipped", "warnings"), List.copyOf(result.keySet()));
+        assertEquals(List.of("scan", "roots", "files", "directories", "build-units", "relations",
+                "relations-left-out", "languages", "links-skipped", "warnings"), List.copyOf(result.keySet()));
         assertEquals(2L, result.get("files"));
         assertEquals(2L, result.get("directories"));
         assertEquals(Map.of("Java", 1L), result.get("languages"));
@@ -213,7 +213,7 @@ class ScanCliTest {
                 at + ": the kind 'file' is already declared by the built-in Extractor.");
         declared(good.replace("\"symbol\", \"file\"", "\"table\""),
                 at + ": the relation 'calls' names 'table', which is no entity kind.");
-        declared(good.replace("\"kinds\"", "\"rules\": [], \"kinds\""), at + ": rules: Extractors made of regex rules");
+        declared(good.replace("\"kinds\"", "\"rules\": [], \"kinds\""), "declaration.rules must have at least 1 item");
         declared(good.replace("\"name\": \"calls\", \"version\"", "\"name\": \"call\", \"version\""),
                 at + ": the file of the Extractor 'call' must be called call.json.");
         declared(good.replace("\"from\": [\"symbol\"], ", ""), "Kind 'calls' is a relation and needs 'from'.");

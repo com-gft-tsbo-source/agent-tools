@@ -34,7 +34,33 @@ paths:
           upwards is its own;
         - depends-on, from a build unit to another one of the Scan its manifest names, with the attribute via: module,
           parent, dependency, workspace, replace or project-reference. Read from Maven, npm, Cargo, go.mod and .csproj
-          manifests in the built-in catalogue; a name several units share gives no relation but a warning.
+          manifests in the built-in catalogue; a name several units share gives no relation but a warning;
+        - what the rules of the Extractors find, those the Tool ships and those of the Workspace.
+
+        An Extractor with rules is a file .agent-tools/extractors/<name>.json: {name, version, kinds, ignore, rules}.
+        kinds are the ones it declares itself, as for ingest, and may be empty: it may also write those a shipped
+        Extractor declares, but not file, directory, build-unit, chunk, contains and depends-on. A rule is {files,
+        regex, ignore, entity, relation} with an entity, a relation or both:
+        - files selects by {language: [...], glob: [...]}, one of them or both; a glob is relative to the Workspace root;
+        - regex is a Java regex over the whole text of a file, ^ and $ matching at every line; other flags go into it,
+          e.g. (?i). Binary files are skipped. A Fact has the lines of its match, without whitespace at the edges;
+        - entity is {kind, name, key, attrs}, its id <kind>:<key>; without key, ${file.path}#<name>;
+        - relation is {kind, from, to, attrs}; an end is file (the file read), entity (that of the rule) or {kind,
+          name}, the entity of that kind and name anywhere in the Scan.
+        name, key and the values of attrs may hold ${group} for a named group, ${file.path} and ${file.name};
+        whitespace in them becomes a single space. An attribute whose group did not match is left out, and without a
+        name or key the match yields nothing. A match whose attributes do not fit their kind is left out with a warning.
+
+        ignore of the Extractor lists {files, regex} for comments and strings: what starts inside one is not found,
+        except by a rule with ignore false. When several matches give the same id, the first one makes the entity: that
+        of a shipped Extractor, then by name of the Extractor, path and line. Every relation stays, with its own place.
+
+        A relation is written only when exactly one entity has the kind and name it leads to. relations-left-out counts
+        the others per kind, {unresolved, ambiguous}; imports of external libraries are among the unresolved.
+
+        A regex may do 1,000,000 character reads per file and 500 more for each of its characters, the same on every
+        machine. A rule that needs more finds nothing in that file, and when it is a regex of ignore, neither do the
+        rules that use it; warnings names both, and the Scan goes on.
 
         path, lines and hash of a Fact can be copied into the evidence of a Document as they are. Every Fact is checked
         against the kinds declared by the Tool and by the Extractors in .agent-tools/extractors/<name>.json; exit 2 when
@@ -87,7 +113,8 @@ paths:
       description: |
         size is in bytes; lines leaves out binary files. languages is ordered by size, the files of unknown language in
         one row whose language is null. A build unit has the number of files it contains and in depends-on the
-        manifests of the units it depends on. extractors lists the Extractors ingested, with their numbers of Facts.
+        manifests of the units it depends on. extractors lists the Extractors with rules and those ingested, with their
+        numbers of Facts.
         Exit 3 before the first Scan.
       responses:
         '200': {$ref: '#/components/responses/Summary'}
@@ -107,9 +134,11 @@ paths:
         filled in; when given, they must be what the Tool computes.
 
         path is a file of the current Scan, relative to the Workspace root, that did not change since; else run scan
-        first. The Extractor writes only the kinds it declares; its relations may end at any entity of the new Scan.
+        first. The Extractor writes only the kinds it declares and those the shipped Extractors declare (kinds lists
+        them), none that scan itself produces; its relations may end at any entity of the new Scan. One with rules is
+        refused (exit 2): its Facts come from scan.
         The Facts it has in the current Scan, in whatever version, are replaced; an empty input removes them. The next
-        scan starts without ingested Facts.
+        scan starts without ingested Facts. relations-left-out of the current Scan is kept.
 
         All of the new Scan is checked, the Facts of other Extractors too. Any violation is exit 5 and nothing is
         written; violations lists the first 100 as {line, message}, line being null for a Fact not in the input. Exit 2
@@ -174,7 +203,8 @@ paths:
       summary: List the kinds of Facts, those built in and those the Workspace's Extractors declare.
       description: |
         attributes describes what the attrs of a Fact hold; other-attributes tells whether they may hold more. from and
-        to are the entity kinds a relation connects. Needs no Scan.
+        to are the entity kinds a relation connects. extractor is the one that declares the kind; the kinds of builtin
+        are written by scan alone, those of the other shipped Extractors by any Extractor. Needs no Scan.
       responses:
         '200': {$ref: '#/components/responses/Kinds'}
         default: {$ref: '#/components/responses/Problem'}
@@ -191,7 +221,7 @@ components:
         exit: {type: integer}
   responses:
     Scanned:
-      description: '{scan, roots, files, directories, build-units, relations, languages: {<language>: files}, links-skipped, warnings}.'
+      description: '{scan, roots, files, directories, build-units, relations, relations-left-out: {<kind>: {unresolved, ambiguous}}, languages: {<language>: files}, links-skipped, warnings}.'
       content:
         application/json:
           schema: {type: object}
