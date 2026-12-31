@@ -22,7 +22,7 @@ paths:
     post:
       operationId: run
       tags: [at-prompt-runner]
-      summary: Run a Task in its current Stage or a roadmap ticket, one Run by an Agent or, for a Command Task, its command.
+      summary: Run a Task in its current Stage, its review or a roadmap ticket, one Run by an Agent or, for a Command Task, its command.
       description: |
         Takes one of --task and --ticket.
 
@@ -32,6 +32,13 @@ paths:
         Preflight. The Task must be ready, as for at-task start; an open Blocker on another Task or another running
         Task does not hold it up. An Update Task is refused (exit 5): at-task next does its work.
 
+        For a Task in review without a pending Quality check, --task holds a review Run, a Run of stage review: it
+        claims the review with at-task review claim, renders the Prompt review-task and gives it to a new session of the
+        AI CLI, with the author agent:reviewer and the access level of the role reviewer; a Command Task is reviewed so
+        too. The Task stays in review until the verdict. A review that is the human's, or that cannot be claimed for
+        another reason, is refused (exit 5; exit 4 when another Run holds it). When the Prompt does not render, the
+        review is released as aborted and no Run is recorded.
+
         The Agent finds in its environment AGENT_TOOLS_COMMON_RUN (its Run, the default of --run),
         AGENT_TOOLS_COMMON_AUTHOR (agent:<role>), AGENT_TOOLS_WORKSPACE and the launchers first on the PATH.
 
@@ -39,7 +46,9 @@ paths:
         of its finish failed; aborted when somebody else ended the Run. How the AI CLI ended after that is only a
         warning. A Task still running when the AI CLI has ended is released: failed, costing an attempt, after the
         timeout (reason timeout), an error or an end without any of these commands; aborted when the AI CLI could not
-        be started, the API refused the call or the runner was interrupted (Ctrl-C).
+        be started, the API refused the call or the runner was interrupted (Ctrl-C). A review Run is finished with the
+        reviewer's review submit, whatever the verdict, and blocked with its blocker add; one that ended with neither
+        is released in the same way, and the review is due again.
 
         A Command Task has no Prompt and needs no AI CLI: its rendered command runs in the shell task.shell (default
         bash) with an empty stdin, in the Workspace root and the environment above, its author agent:command. It is
@@ -70,7 +79,7 @@ paths:
 
         Exit 0 for finished, blocked and consult; 5 for failed and aborted, with the same output; 13 with one
         'stopped' line holding it when the usage or credit limit ended the Run. When the Task cannot be started or
-        the ticket claimed, the exit code of at-task start or at-roadmap claim, and no Run is recorded.
+        the ticket claimed, the exit code of at-task start, at-task review claim or at-roadmap claim, and no Run is recorded.
       parameters:
         - name: task
           in: query
@@ -173,7 +182,7 @@ components:
         application/json:
           schema: {type: object}
     Run:
-      description: '{run, task, stage, outcome, reason, task-status, record, warnings}, for a ticket {run, ticket, outcome, reason, record, warnings}; reason only for failed and aborted, record the path of the Run record.'
+      description: '{run, task, stage, outcome, reason, task-status, record, warnings}, for a ticket {run, ticket, outcome, reason, record, warnings}; stage preflight, execute, quality-check or review, reason only for failed and aborted, record the path of the Run record.'
       content:
         application/json:
           schema: {type: object}

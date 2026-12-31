@@ -62,6 +62,8 @@ class RunTaskTest {
     private boolean stale;
     private RuntimeException startFails;
     private RuntimeException releaseFails;
+    private RuntimeException claimFails;
+    private Optional<String> stage = Optional.of("execute");
     private RuntimeException renderFails;
     private ProcessResult process = new ProcessResult(0, OK, "", Duration.ofSeconds(1));
     private Runnable agent = () -> { };
@@ -79,11 +81,11 @@ class RunTaskTest {
         history += "- 2026-12-25T10:00:00.000000000Z r3 agent:analyst run RUN-0001 " + text + "\n";
     }
 
-    private final Tasks tasks = new Tasks() {
-        private String status = "open";
+    private String status = "open";
 
+    private final Tasks tasks = new Tasks() {
         private RunTarget target() {
-            return new RunTarget("T-0001", "T-01M9TAMDF97WVEVWWW9ZBHNQX5", 4, status, Optional.of("execute"),
+            return new RunTarget("T-0001", "T-01M9TAMDF97WVEVWWW9ZBHNQX5", 4, status, stage,
                     command.isPresent() ? Optional.empty() : Optional.of("analyst"), vars, command, update,
                     History.parsed("## History\n\n" + history));
         }
@@ -109,6 +111,15 @@ class RunTaskTest {
         }
 
         @Override
+        public void claimReview(String task, long revision, String run, long leaseMinutes) {
+            calls.add("claim " + revision + " " + run + " " + leaseMinutes);
+            if (claimFails != null) {
+                throw claimFails;
+            }
+            line("review claim lifecycle — claimed the review");
+        }
+
+        @Override
         public void log(String task, String message) {
             calls.add("log " + message);
         }
@@ -129,7 +140,7 @@ class RunTaskTest {
             if (releaseFails != null) {
                 throw releaseFails;
             }
-            status = "open";
+            status = status.equals("in-review") ? status : "open";
         }
     };
 
@@ -334,6 +345,81 @@ class RunTaskTest {
 
         assertEquals("finish was refused: locked", run().outcome().reason());
         assertTrue(calls.contains("release RUN-0001 failed: finish was refused: locked"), calls.toString());
+    }
+
+    private void inReview() {
+        status = "in-review";
+        stage = Optional.empty();
+    }
+
+    @Test
+    void aReviewIsClaimedBeforeItsPromptIsRendered() {
+        inReview();
+        vars = Map.of("run-timeout", "90s");
+        agent = () -> line("[in-review → done] review submit lifecycle — approved in REVIEW-0001");
+
+        var held = run();
+
+        assertEquals(List.of("read", "claim 4 RUN-0001 12", "render", "launch", "read", "read"), calls);
+        assertEquals("agent:reviewer", environment.get("AGENT_TOOLS_COMMON_AUTHOR"));
+        assertFalse(argv.contains("dontAsk"), "the access of the reviewer, not of the Task's role: " + argv);
+        assertEquals(Duration.ofSeconds(90), timeout);
+        assertEquals("review", held.toTree().get("stage"));
+        assertEquals("runs/RUN-0001-t-0001-review.md", held.record());
+        assertFalse(held.unsuccessful());
+    }
+
+    @Test
+    void aReviewWithoutAVerdictIsReleased() {
+        inReview();
+        agent = () -> line("log lifecycle — half way");
+
+        assertEquals("in-review", run().taskStatus());
+        assertTrue(calls.contains("release RUN-0001 failed: the Agent ended without review submit or blocker add"),
+                calls.toString());
+    }
+
+    @Test
+    void aRefusedClaimRendersNothingAndLeavesNoRun() {
+        inReview();
+        claimFails = new ToolException(Problem.rejected("the human's"));
+
+        assertEquals(5, assertThrows(ToolException.class, this::run).problem().exit().code());
+        assertEquals(List.of("read", "claim 4 RUN-0001 40"), calls);
+        assertNoRun();
+    }
+
+    @Test
+    void aReviewPromptThatDoesNotRenderReleasesTheClaimAndUsesUpTheHandle() {
+        inReview();
+        renderFails = ToolException.usage("no variable");
+
+        assertEquals(2, assertThrows(ToolException.class, this::run).problem().exit().code());
+
+        assertEquals("release RUN-0001 aborted: the review Prompt does not render: no variable",
+                calls.get(calls.size() - 1));
+        assertTrue(Files.exists(ws.resolve("runs/RUN-0001")), "the History names it");
+        assertFalse(calls.contains("launch"));
+    }
+
+    @Test
+    void aCommandTaskIsReviewedByAnAgent() {
+        inReview();
+        command = Optional.of("make all");
+
+        run();
+
+        assertEquals("Do it", stdin);
+        assertTrue(calls.stream().noneMatch(c -> c.startsWith("log") || c.startsWith("finish")), calls.toString());
+    }
+
+    @Test
+    void aPendingQualityCheckOfATaskInReviewIsARunOfItsStage() {
+        inReview();
+        stage = Optional.of("quality-check");
+
+        assertEquals("quality-check", run().toTree().get("stage"));
+        assertTrue(calls.contains("start 4 RUN-0001 40"), calls.toString());
     }
 
     @Test

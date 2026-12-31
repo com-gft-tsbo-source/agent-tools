@@ -38,6 +38,35 @@ public final class RunEnding {
     }
 
     /**
+     * The outcome a Task's History gives a review Run (The loop of at-prompt-runner item 3): by its first line after
+     * its claim that ends the claim, since the status may stay {@code in-review}. A verdict is {@code finished},
+     * whichever it is. Empty while the Run still holds the review.
+     */
+    public static Optional<RunOutcome> recordedOfReview(List<History.Entry> history, String run) {
+        var own = history.stream().filter(e -> run.equals(e.run())).toList();
+        int claim = own.size() - 1;
+        while (claim >= 0 && !"review claim".equals(own.get(claim).operation())) {
+            claim--;
+        }
+        return own.stream().skip(claim + 1L).flatMap(e -> endOfReview(e).stream()).findFirst();
+    }
+
+    private static Optional<RunOutcome> endOfReview(History.Entry e) {
+        return switch (String.valueOf(e.operation())) {
+            case "review submit" -> Optional.of(RunOutcome.of(Status.FINISHED));
+            case "blocker add" -> Optional.of(RunOutcome.of(Status.BLOCKED));
+            case "release", "expire", "recover", "redo", "cancel" -> Optional.of(released(e));
+            default -> Optional.empty();
+        };
+    }
+
+    /** What somebody else made of the Run. */
+    private static RunOutcome released(History.Entry e) {
+        return new RunOutcome(e.text().startsWith(RELEASED_AS_FAILED) ? Status.FAILED : Status.ABORTED,
+                e.operation() + ": " + e.text());
+    }
+
+    /**
      * The outcome a ticket's History gives the Run, by its first line leaving {@code claimed}; empty while the Run
      * still holds the ticket.
      */
@@ -45,8 +74,7 @@ public final class RunEnding {
         return history.stream().filter(e -> run.equals(e.run()) && CLAIMED.equals(e.from())).findFirst()
                 .map(e -> switch (String.valueOf(e.operation())) {
                     case "ticket resolve", "rule-out" -> RunOutcome.of(Status.FINISHED);
-                    default -> new RunOutcome(e.text().startsWith(RELEASED_AS_FAILED) ? Status.FAILED
-                            : Status.ABORTED, e.operation() + ": " + e.text());
+                    default -> released(e);
                 });
     }
 
@@ -66,6 +94,12 @@ public final class RunEnding {
     public static RunOutcome unended(RunResult result) {
         return problem(result).orElseGet(() -> new RunOutcome(Status.FAILED,
                 "the Agent ended without finish, blocker add or consult"));
+    }
+
+    /** The outcome of a review Run that ended with neither verdict nor Blocker, for which the review is released. */
+    public static RunOutcome unreviewed(RunResult result) {
+        return problem(result).orElseGet(() -> new RunOutcome(Status.FAILED,
+                "the Agent ended without review submit or blocker add"));
     }
 
     /** What went wrong with the AI CLI itself; empty when it ended well. */

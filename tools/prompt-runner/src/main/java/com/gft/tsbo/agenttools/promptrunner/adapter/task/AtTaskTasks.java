@@ -44,6 +44,11 @@ public final class AtTaskTasks implements Tasks {
     }
 
     @Override
+    public void claimReview(String task, long revision, String run, long leaseMinutes) {
+        call("review.claim", Map.of("task", task, "revision", revision, "run", run, "lease-minutes", leaseMinutes));
+    }
+
+    @Override
     public void release(String task, String run, String outcome, String reason) {
         call("release", Map.of("task", task, "run", run, "outcome", outcome, "reason", reason));
     }

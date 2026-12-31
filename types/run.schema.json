@@ -12,8 +12,8 @@
     "task": {"type": "string", "description": "Document ID of the Task the Run worked on."},
     "stage": {
       "type": "string",
-      "enum": ["preflight", "execute", "quality-check"],
-      "description": "The Task's Stage the Run worked in; none for a ticket."
+      "enum": ["preflight", "execute", "quality-check", "review"],
+      "description": "The Task's Stage the Run worked in, or review for a Run that reviewed the Task; none for a ticket."
     },
     "ticket": {"type": "string", "description": "Document ID of the ticket the Run worked on, in place of task."},
     "adapter": {"type": "string", "description": "The adapter that ran the AI CLI, e.g. claude; exec for the command of a Command Task."},

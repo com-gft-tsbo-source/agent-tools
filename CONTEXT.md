@@ -331,7 +331,7 @@ One recorded execution of an Agent, or of a Command Task's command, by the promp
 _Avoid_: session, call, execution
 
 **Review Run**:
-A Run in which an Agent with a fresh context reviews an In Review Task and gives its verdict; it claims the review with `at-task review claim`, so no second Run takes it and the Task counts as running meanwhile, and is no Stage of the Task.
+A Run in which an Agent with a fresh context reviews an In Review Task and gives its verdict; it claims the review with `at-task review claim`, so no second Run takes it and the Task counts as running meanwhile. It ends with the reviewer's `review submit`, whatever the verdict, or `blocker add`; without either it is released and the review is due again. Its Run record has the stage `review`, though a review is no Stage of the Task.
 _Avoid_: Quality check (a Stage inside the Task's own context), review session
 
 **Preflight Run**:

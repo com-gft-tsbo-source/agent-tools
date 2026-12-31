@@ -95,6 +95,47 @@ class RunEndingTest {
                 RunEnding.atLimit(result(End.TIMED_OUT, 143, "killed", 429))));
     }
 
+    private static Optional<RunOutcome> ofReview(String... lines) {
+        return RunEnding.recordedOfReview(History.parsed("## History\n\n" + String.join("", lines)), "RUN-0002");
+    }
+
+    private static final String REVIEW_CLAIMED = AT + "r5 human:me run RUN-0002 review claim lifecycle — claimed the review\n";
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            [in-review → done] review submit lifecycle — approved in REVIEW-0001             | FINISHED |
+            [in-review → open] review submit lifecycle — changes requested in REVIEW-0001    | FINISHED |
+            review submit lifecycle — approved by an Agent in REVIEW-0001                    | FINISHED |
+            blocker add lifecycle — blocker raised: x                                        | BLOCKED  |
+            release lifecycle — released (aborted): asleep       | ABORTED  | release: released (aborted): asleep
+            release lifecycle — released (failed): wrong         | FAILED   | release: released (failed): wrong
+            expire lifecycle — released (aborted): lease expired | ABORTED  | expire: released (aborted): lease expired
+            redo lifecycle — released (aborted): redone          | ABORTED  | redo: released (aborted): redone
+            [in-review → cancelled] cancel lifecycle — cancelled | ABORTED  | cancel: cancelled
+            """)
+    void aReviewEndsWithTheLineThatEndsItsClaim(String line, Status status, String reason) {
+        assertEquals(Optional.of(new RunOutcome(status, reason)), ofReview(REVIEW_CLAIMED,
+                AT + "agent:reviewer run RUN-0002 log lifecycle — half way\n",
+                AT + "r6 agent:reviewer run RUN-0002 " + line + "\n",
+                AT + "r7 agent:reviewer run RUN-0002 blocker add lifecycle — blocker raised: later\n"));
+    }
+
+    @Test
+    void ofAReviewOnlyWhatFollowsItsOwnClaimCounts() {
+        assertEquals(Optional.empty(), ofReview(
+                AT + "r3 agent:reviewer run RUN-0002 [in-review → open] review submit lifecycle — changes requested\n",
+                REVIEW_CLAIMED,
+                AT + "r6 agent:reviewer run RUN-0003 [in-review → done] review submit lifecycle — approved\n"));
+    }
+
+    @Test
+    void aReviewWithoutAVerdictFailsUnlessTheAiCliSaysWhy() {
+        assertEquals(new RunOutcome(Status.FAILED, "the Agent ended without review submit or blocker add"),
+                RunEnding.unreviewed(result(End.EXITED, 0, null, null)));
+        assertEquals(new RunOutcome(Status.FAILED, "timeout"),
+                RunEnding.unreviewed(result(End.TIMED_OUT, 143, "killed", null)));
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "[claimed → resolved] ticket resolve content — resolved | FINISHED",

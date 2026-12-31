@@ -237,6 +237,20 @@ class ReviewClaimCliTest {
         }
 
         @Test
+        void theSubmitNamesItsRunWithTheFlag() throws IOException {
+            String task = inReview("a", "agent");
+            claim(task, "RUN-0001");
+            String report = report(task, "approved");
+            assertEquals(0, doc.run("at-doc", "submit", report, "--revision", "1").exit());
+            cli.environment().set("AGENT_TOOLS_COMMON_RUN", "RUN-0002"); // the flag goes before it
+
+            refused(4, "review", "submit", task, "--report", report, "--revision", "2");
+            refused(4, "review", "submit", task, "--report", report, "--revision", "2", "--run", "RUN-0003");
+            ok("review", "submit", task, "--report", report, "--revision", "2", "--run", "RUN-0001");
+            unclaimed(task, "done");
+        }
+
+        @Test
         void aBlockerEndsItAndTheReviewIsDueAgainOnceResolved() throws IOException {
             String task = inReview("a", "agent");
             claim(task, "RUN-0001");

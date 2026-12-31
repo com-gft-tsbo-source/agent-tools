@@ -17,7 +17,14 @@ public interface Tasks {
      */
     RunTarget start(String task, long revision, String run, long leaseMinutes) throws StalePreflight;
 
-    /** Releases the Task from {@code run}, {@code aborted} or {@code failed}. */
+    /**
+     * Claims the review of an {@code in-review} Task for {@code run}; the Task stays in review.
+     *
+     * @param leaseMinutes how long the Lease lasts
+     */
+    void claimReview(String task, long revision, String run, long leaseMinutes);
+
+    /** Releases the Task or its claimed review from {@code run}, {@code aborted} or {@code failed}. */
     void release(String task, String run, String outcome, String reason);
 
     /** Adds a line to the Task's History. */
