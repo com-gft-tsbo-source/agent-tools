@@ -177,6 +177,36 @@ _Avoid_: module, project, package
 A named, versioned rule set or command that produces Facts of the kinds it declares.
 _Avoid_: parser, scanner, analyzer
 
+**Chunk**:
+A part of a large text file, given by its line range; the Chunks of a file do not overlap and together cover it.
+_Avoid_: section, fragment, block
+
+## Reconstruction
+
+**High-level Model**:
+A Document (type `model`) stating the elements of a system and the relations expected between them, as a technical, domain or target model; divergences that are accepted are explained in it.
+_Avoid_: diagram (drawn from it), architecture (alone)
+
+**Mapping**:
+A Document (type `mapping`) assigning Facts to the elements of one High-level Model by patterns, and naming the files it covers.
+_Avoid_: map (the index Document of a Roadmap), assignment
+
+**Reflexion Report**:
+A Document (type `reflexion`) a Tool writes once by comparing a High-level Model with the Fact Base through a Mapping: what agrees, what only the code has (divergence), what only the model has (absence), and what is unmapped.
+_Avoid_: comparison, conformance report, Review Report (a judgement of work)
+
+**View**:
+A Document (type `view`) presenting a High-level Model to readers, its diagram generated from the model.
+_Avoid_: diagram, model
+
+**Business Rule**:
+A Document (type `rule`) stating one rule of the business found in Legacy Source, with its evidence and Confidence.
+_Avoid_: rule (alone, where the rules of an Extractor could be meant), requirement
+
+**Scope**:
+The sub-component a Document or Group belongs to, an optional path such as `billing/invoicing`; it filters and hides nothing.
+_Avoid_: context, component, module
+
 ## Work
 
 **Task**:
@@ -275,7 +305,7 @@ The part of a Set that calculates its items: a shell command, a callable Command
 _Avoid_: producer, source
 
 **Loop**:
-An entry in the Task List that repeats its inline steps once for each item (or batch of items) of a Set; it never runs itself.
+An entry in the Task List that repeats its inline steps, once for each item (or batch of items) of a Set or round by round until a condition holds; it never runs itself.
 _Avoid_: for-each task, iteration task, parent task
 
 **Instance Task**:

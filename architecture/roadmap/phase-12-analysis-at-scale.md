@@ -8,6 +8,7 @@ Formerly P7, renumbered by [Tools first: renumbering the phases after P3](../../
 - **Prompt Templates**: `analyst/element-summary`, `analyst/hypothesize-model`, `analyst/refine-mapping`, `analyst/explain-divergences`, `analyst/domain-concepts`, `analyst/business-rules`, `analyst/trace-use-case`, `author/view`, `author/transformation-mapping`, `meta/migration-slices`; `analyst/system-overview` built bottom-up from facts and Findings.
 - **Review at scale**: default review gates that put humans on models, mappings, divergences and rules, and sample Findings.
 - **Second Test Project**: a larger, multi-module codebase, ideally with a database and a real domain. Test Project isolation applies to it too.
+- **Ranked and semantic search** over Documents, if the analysis shows a need for it ([Repeating Loops, scope and token batching](../../roadmap/ticket/TICKET-0213-repeating-loops-scope-and-token-batching.md) item 5).
 
 **Prerequisites**: P1–P11 built, including the four extension-point tickets of P8. P12 does not need P13.
 

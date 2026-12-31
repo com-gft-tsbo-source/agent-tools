@@ -4,9 +4,9 @@ handle: MAP-0001
 type: map
 title: Roadmap of agent-tools
 status: active
-revision: 9
+revision: 10
 created: 2026-11-27T12:48:31.679379300Z
-updated: 2026-12-30T19:29:29.453685866Z
+updated: 2026-12-31T15:23:31.042205404Z
 author: agent:author
 refs: []
 ---
@@ -43,7 +43,7 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 - **Test Project setup**: how the Test Project is provisioned as Workspaces (Migration; Documentation Transformation feeding a separate Creation) and what end-to-end checks each phase runs against them.
 - **Documents across Workspaces**: how a Creation takes in the approved Documents of another Workspace (import with Handle renumbering, provenance refs).
 - **API/MCP (P13)**: order of adapters, hosting, auth for a local HTTP API.
-- **Analysis at scale (P8, P12)**: Extractors beyond build units, deterministic narrowing (`search` for terms, ORM mappings, SQL) as Set generators (left by [prompt-runner and source-inventory in P6](../ticket/TICKET-0155-prompt-runner-and-source-inventory-in-p6.md)) and the `at-facts` operations (on the format from [Source inventory facts](../ticket/TICKET-0018-source-inventory-facts.md)), reflexion Tool, new Document Types with evidence and confidence, deterministic merging of Findings, Loops that repeat until stable, sub-component scoping, token-based batching, analysis prompts, review at scale, a second Test Project, multi-step link traversal and ranked/semantic search over Documents (deferred by [Document queries](../ticket/TICKET-0017-document-queries.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
+- **Analysis at scale (P12)**: analysis prompts, review at scale, a second Test Project, ranked and semantic search over Documents (deferred by [Document queries](../ticket/TICKET-0017-document-queries.md) and [Repeating Loops, scope and token batching](../ticket/TICKET-0213-repeating-loops-scope-and-token-batching.md)). The Tools are P8's ([Detailing P8](../ticket/TICKET-0214-detailing-p8.md)). Input: [Legacy Transformation Method](../../research/legacy-transformation-method.md), a planning note, not a decision.
 - **Prompt Templates instead of the wayfinder skill**: whether the skill's procedures (chart, work through) become `roadmap/*` Prompt Templates driven by prompt-runner, once 060 shows where its vocabulary fits.
 - **Frontends of `at-roadmap`** (`at-map`, `at-ticket`, …), by the criterion of 054 and the outcome of 056.
 - **Impact orchestration (P8b, P11)**: handing a recorded change over to its Impact reliably, also after a crash; explicit guards that hold back affected work without holding back its correction; assessment work in `at-prompt-runner next`; closing an Impact while something is being written. Sharp once [The Impact Document](../ticket/TICKET-0180-the-impact-document.md) is decided; the mechanics are P8b's, the use in the running Orchestrator P11's. Input: the proposal's [I7](../../architecture/impact-handling/I7-orchestration-and-hardening.md), not a decision.
@@ -123,3 +123,4 @@ Settled while charting (recorded in [VISION.md](../../architecture/VISION.md)): 
 - 2026-12-29T14:03:20.337693504Z agent:wayfinder log lifecycle — Closing (Interaction Modes): shared understanding confirmed by the human after three rounds; parked: none
 - 2026-12-30T19:29:29.443745449Z r9 agent:meta update content {not-yet-specified} — updated
 - 2026-12-31T13:45:18.438979960Z agent:meta log lifecycle — **2026-12-31** P7 is closed: done and reviewed by Agents in the Interaction Mode automatic, findings 1 and 2 settled by the human ([P7 review](../../architecture/roadmap/reviews/phase-7-review.md)); the new open ticket [Stale-pin warnings on linked Review Reports](../ticket/TICKET-0207-stale-pin-warnings-on-linked-review-repo.md) went to P9, where [The Task Prompts in a headless Run](../ticket/TICKET-0166-the-task-prompts-in-a-headless-run.md) now covers review-task too; PLAN-0005 stays ([Close P7](../../tasks/T-0168-close-p7.md)).
+- 2026-12-31T15:23:31.035025052Z r10 agent:meta update content {not-yet-specified} — updated

@@ -5,7 +5,7 @@
 Inserted between P8 and P9 as P2b and P5b were, nothing renumbered; placed by the charting of Impact handling (T-0133, in the log of [MAP-0001](../../roadmap/map/MAP-0001-roadmap-of-agent-tools.md)). Input, not truth: the [Impact handling proposal](../impact-handling/README.md), whose I0 became [P5b](phase-5b-reference-native-preflight-pins.md). It comes after P8, whose relation traversal over Facts the graph can learn from, and before P9, since the Tools are built before the prompts that use them. P7 does not need it: assessment work joins `at-prompt-runner next` here.
 
 **Scope (outline)**:
-- **Relationship graph** (I2): one read-only model of the relations of all stores, readable in both directions, its gaps reported.
+- **Relationship graph** (I2): one read-only model of the relations of all stores, readable in both directions, its gaps reported; it also answers the multi-step link traversal over Documents that P8 left to it ([Repeating Loops, scope and token batching](../../roadmap/ticket/TICKET-0213-repeating-loops-scope-and-token-batching.md) item 5).
 - **Recorded changes** (I2): what a change changed, before and after, kept without git.
 - **Calculation** (I4): a deterministic, explained list of what a change may reach. Being reached blocks and reopens nothing.
 - **Impact Document** (I5): one per correction process, with its affected Documents, assessments, corrections and verifications, workable by hand.
