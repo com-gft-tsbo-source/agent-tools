@@ -275,6 +275,18 @@ class StopSummaryTest {
         assertEquals(List.of("at-prompt-runner loop"), commands());
     }
 
+    /** In Parallel Mode the Runs that were active beside it end after it. */
+    @Test
+    void anAbortedRunBeforeOthers() throws IOException {
+        run("RUN-0001", "aborted", Map.of("reason", "no CLI"));
+        run("RUN-0002", "finished", Map.of());
+        run("RUN-0003", "aborted", Map.of("reason", "no CLI"));
+        stop(StopReason.WAITING_FOR_HUMAN, "aborted-run");
+
+        contains("Find out why RUN-0001 was aborted", "Find out why RUN-0003 was aborted");
+        assertFalse(text.contains("why RUN-0002"), text);
+    }
+
     @Test
     void anAbortedRunWithoutARecord() throws IOException {
         run("RUN-0001", "aborted", Map.of("reason", "the prompt-runner failed"));

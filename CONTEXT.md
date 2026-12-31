@@ -359,7 +359,8 @@ The time until which a started Task, a Task whose review a Run claimed, or a cla
 _Avoid_: lock, timeout
 
 **Parallel Mode**:
-An explicit human permission to run several Agents at once, up to a given number, for one call of the prompt-runner's loop, for one Group or all; without it, Agents run strictly one after another.
+An explicit human permission to run several Agents at once, up to a given number, for one call of the prompt-runner's loop, for one Group or all; without it, Agents run strictly one after another. Their Runs share one working tree, and only declared outputs are compared: two Runs with overlapping outputs are never active together, and a ticket or an Execute Run of a Task without declared outputs runs alone. No configuration sets it, and an Agent cannot grant it.
+_Avoid_: concurrency, multi-agent mode
 
 ## Governance
 

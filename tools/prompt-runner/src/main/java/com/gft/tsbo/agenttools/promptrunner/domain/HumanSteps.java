@@ -46,8 +46,7 @@ public final class HumanSteps {
             steps.add(step("claimed", Map.of(HANDLE, ticket), "at-roadmap ticket show " + ticket + MD));
         }
         switch (String.valueOf(data.get("cause"))) {
-            case "aborted-run" -> steps.add(step(StopReason.BUDGET_LIMIT.slug().equals(reason) ? "usage-limit"
-                    : "aborted-run", (Map<?, ?>) items(data.get("runs")).getLast()));
+            case "aborted-run" -> steps.addAll(aborted(StopReason.BUDGET_LIMIT.slug().equals(reason), data));
             case "repeated", "refused", "error" -> steps.add(step(String.valueOf(data.get("cause")), Map.of(),
                     "at-prompt-runner next" + MD));
             case "max-runs", "max-duration", "max-cost-usd" -> steps.add(step("limit", Map.of()));
@@ -61,9 +60,18 @@ public final class HumanSteps {
         return steps;
     }
 
+    /** The usage limit, or each aborted Run: in Parallel Mode others may have ended after it, aborted or not. */
+    private static List<Map<String, Object>> aborted(boolean atLimit, Map<String, Object> data) {
+        var runs = items(data.get("runs")).stream().map(run -> (Map<?, ?>) run)
+                .filter(run -> RunOutcome.Status.ABORTED.key().equals(run.get("outcome")));
+        return atLimit ? runs.limit(1).map(run -> step("usage-limit", run)).toList()
+                : runs.map(run -> step("aborted-run", run)).toList();
+    }
+
     /**
      * The command that goes on with the loop once the steps are done: the call as it was made, since a limit given by
-     * flag would otherwise be off without a word.
+     * flag would otherwise be off without a word. Only Parallel Mode is left out, which the human grants for one call
+     * (The loop of at-prompt-runner item 9).
      *
      * @param group  the key of the one Group the call was limited to
      * @param limits the limits given by flag; those of the configuration hold anyway

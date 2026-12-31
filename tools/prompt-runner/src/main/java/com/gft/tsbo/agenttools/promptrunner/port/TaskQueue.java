@@ -8,7 +8,10 @@ import java.util.Set;
 /** The Task List, or one Group of it, as {@code next} reads it: what it hands out, or why it hands out nothing. */
 public interface TaskQueue {
 
-    /** The Task List's own answer; its housekeeping takes place, no Task is claimed. */
+    /**
+     * The Task List's own answer; its housekeeping takes place, no Task is claimed. In Parallel Mode it is a Task that
+     * can run beside the running ones, and {@link Running} only when there is none.
+     */
     Answer next();
 
     /**

@@ -92,6 +92,11 @@ class RunTaskTest {
         }
 
         @Override
+        public boolean holds(String task, String run) {
+            throw new AssertionError("Only the loop asks.");
+        }
+
+        @Override
         public RunTarget read(String task) {
             calls.add("read");
             return target();

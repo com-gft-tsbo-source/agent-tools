@@ -9,13 +9,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.time.Instant;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -130,8 +133,10 @@ public final class NioTextFiles implements TextFiles {
         // A leading **/ also matches no directory at all, as in most glob dialects.
         var topLevel = glob.startsWith("**/")
                 ? FileSystems.getDefault().getPathMatcher("glob:" + glob.substring(3)) : matcher;
-        try (Stream<Path> walk = Files.walk(root)) {
-            return walk.filter(Files::isRegularFile)
+        var found = new ArrayList<Path>();
+        try {
+            Files.walkFileTree(root, new Walk(found));
+            return found.stream().filter(Files::isRegularFile)
                     .filter(p -> !root.relativize(p).startsWith(".agent-tools"))
                     .filter(p -> {
                         var relative = Path.of(root.relativize(p).toString().replace('\\', '/'));
@@ -141,6 +146,42 @@ public final class NioTextFiles implements TextFiles {
                     .toList();
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot search " + root, e);
+        }
+    }
+
+    /**
+     * Collects all that is no directory. A file or directory that vanishes meanwhile, such as the ones a build of
+     * another Agent deletes, is left out, where {@link Files#walk} would fail.
+     */
+    private static final class Walk extends SimpleFileVisitor<Path> {
+
+        private final List<Path> found;
+
+        Walk(List<Path> found) {
+            this.found = found;
+        }
+
+        @Override
+        public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+            found.add(file);
+            return FileVisitResult.CONTINUE;
+        }
+
+        @Override
+        public FileVisitResult visitFileFailed(Path file, IOException e) throws IOException {
+            return goOnWhenGone(e);
+        }
+
+        @Override
+        public FileVisitResult postVisitDirectory(Path dir, IOException e) throws IOException {
+            return e == null ? FileVisitResult.CONTINUE : goOnWhenGone(e);
+        }
+
+        private static FileVisitResult goOnWhenGone(IOException e) throws IOException {
+            if (e instanceof NoSuchFileException) {
+                return FileVisitResult.CONTINUE;
+            }
+            throw e;
         }
     }
 

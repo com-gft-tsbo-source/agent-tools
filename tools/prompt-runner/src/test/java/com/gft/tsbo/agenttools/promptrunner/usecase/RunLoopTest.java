@@ -71,6 +71,11 @@ class RunLoopTest {
             refuse();
             return "open";
         }
+
+        @Override
+        public boolean holds(String handle, String run) {
+            throw new AssertionError("Only one Run is active at a time.");
+        }
     };
 
     private void refuse() {
@@ -141,7 +146,7 @@ class RunLoopTest {
     private NextUp.Stop loop() {
         return assertTimeoutPreemptively(Duration.ofSeconds(20), () -> new RunLoop(
                 () -> (answers.size() > 1 ? answers.removeFirst() : answers.getFirst()).get(), steps,
-                new RunLoop.Scope(RunLoop.Bounds.of(2, 2), limits, group), (event, tree) -> {
+                new RunLoop.Scope(RunLoop.Bounds.of(2, 2), limits, group, 1), (event, tree) -> {
                     events.add(event);
                     data.add(tree);
                 }, interruption, clock, quiet()).run());

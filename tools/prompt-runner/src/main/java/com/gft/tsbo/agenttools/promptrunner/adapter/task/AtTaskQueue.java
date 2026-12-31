@@ -23,11 +23,21 @@ public final class AtTaskQueue implements TaskQueue {
 
     private final InvocationContext context;
     private final Optional<String> group;
+    private final boolean parallel;
 
     /** @param group the key of the Group to be limited to (Interaction Modes in the Tools item 10); empty for all */
     public AtTaskQueue(InvocationContext context, Optional<String> group) {
+        this(context, group, false);
+    }
+
+    /**
+     * @param parallel whether {@link #next} gives what can run beside the running Tasks, the first of
+     *                 {@code at-task ready} (The loop of at-prompt-runner item 11), not of {@code at-task next}
+     */
+    public AtTaskQueue(InvocationContext context, Optional<String> group, boolean parallel) {
         this.context = context;
         this.group = group;
+        this.parallel = parallel;
     }
 
     /** The key of the Group given by key, Handle or Document ID; fails as {@code at-task} does for an unknown one. */
@@ -38,14 +48,14 @@ public final class AtTaskQueue implements TaskQueue {
     @Override
     public Answer next() {
         var limited = group.<Map<String, Object>>map(g -> Map.of("group", g)).orElse(Map.of());
-        return switch (context.callOrStop(AT_TASK, "next", limited, null)) {
+        return switch (context.callOrStop(AT_TASK, parallel ? "ready" : "next", limited, null)) {
             case Result.Ok ok -> {
-                var task = (Map<?, ?>) ok.body();
+                var task = parallel ? maps(ok.body()).getFirst() : (Map<?, ?>) ok.body();
                 yield new Ready(text(task, "handle"), text(task, "title"), text(task, "stage"),
                         text(task, "action"), strings(task.get("stale")));
             }
             case Result.Stopped stopped -> stopped(stopped);
-            case Result.Report report -> throw new IllegalStateException("at-task next reports nothing.");
+            case Result.Report report -> throw new IllegalStateException("at-task reports nothing here.");
         };
     }
 
@@ -57,7 +67,7 @@ public final class AtTaskQueue implements TaskQueue {
             case WAITING_FOR_HUMAN -> new Waiting(maps(data.get("waiting-for-human")).stream()
                     .filter(e -> !AWAITS.equals(e.get("kind"))).map(AtTaskQueue::entry).toList(),
                     strings(data.get("disabled-groups")));
-            default -> throw new IllegalStateException("at-task next stopped with " + stopped.reason().slug() + ".");
+            default -> throw new IllegalStateException("at-task stopped with " + stopped.reason().slug() + ".");
         };
     }
 

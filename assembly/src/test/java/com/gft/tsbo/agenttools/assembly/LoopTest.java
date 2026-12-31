@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.port.operation.InvocationContext;
 import com.gft.tsbo.agenttools.common.port.operation.OperationHandler;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
@@ -12,28 +11,19 @@ import com.gft.tsbo.agenttools.common.testing.Bash;
 import com.gft.tsbo.agenttools.common.testing.CliHarness;
 import com.gft.tsbo.agenttools.doc.adapter.cli.DocModule;
 import com.gft.tsbo.agenttools.promptrunner.adapter.cli.PromptRunnerModule;
-import com.gft.tsbo.agenttools.roadmap.adapter.cli.RoadmapModule;
-import com.gft.tsbo.agenttools.task.adapter.cli.TaskModule;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Clock;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -42,135 +32,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * scratch Workspace, each Agent a process of the {@code stub} adapter that calls its Agent Commands through the
  * launchers of a {@link ScratchDist}. What the loop makes of each answer is {@code RunLoopTest}'s.
  */
-class LoopTest {
-
-    private static final List<String> FINISH = finish("T-0001");
-
-    private static List<String> finish(String task) {
-        return List.of("at-task", "finish", task, "--summary", "done");
-    }
-
-    @TempDir
-    static Path shared;
-
-    private static Path dist;
-
-    @TempDir
-    Path dir;
-
-    private Path ws;
-
-    @BeforeAll
-    static void install() throws IOException, URISyntaxException {
-        dist = shared.resolve("dist");
-        ScratchDist.create(dist, "at-task", "at-doc", "at-review", "at-roadmap", "at-prompt-runner");
-    }
-
-    @BeforeEach
-    void setUp() throws IOException {
-        ws = Files.createDirectories(dir.resolve("ws"));
-        Files.createDirectories(ws.resolve(".agent-tools"));
-        Files.createDirectories(dir.resolve("scripts"));
-        script("default", Map.of());
-        config("");
-    }
-
-    private void config(String stub) throws IOException {
-        Files.writeString(ws.resolve(".agent-tools/config.yaml"), """
-                task:
-                  interaction-mode: automatic
-                prompt-runner:
-                  adapter: stub
-                  adapters:
-                    stub:
-                      args: ["%s"]
-                """.formatted(ScratchDist.slashes(dir.resolve("scripts"))) + stub);
-    }
-
-    /** The processes have the real clock, so the harness has it too. */
-    private CliHarness.Run cli(ToolModule module, String executable, String... args) {
-        var cli = new CliHarness(module, ws, dir.resolve("home")).clock(Clock.systemUTC());
-        cli.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester").installation(dist);
-        cli.environment().set("PATH", System.getenv("PATH"));
-        return cli.run(executable, args);
-    }
-
-    private Map<String, Object> ok(ToolModule module, String executable, String... args) {
-        var run = cli(module, executable, args);
-        assertEquals(0, run.exit(), () -> String.join(" ", args) + "\n" + run.stderr() + run.stdout());
-        return run.jsonObject();
-    }
-
-    private Map<String, Object> atTask(String... args) {
-        return ok(new TaskModule(), "at-task", args);
-    }
-
-    private Map<String, Object> atRoadmap(String... args) {
-        return ok(new RoadmapModule(), "at-roadmap", args);
-    }
-
-    private Map<String, Object> task() {
-        return atTask("show", "T-0001");
-    }
-
-    /** A Task of the template {@code work-on-task}. */
-    private void create(String... more) {
-        var args = new ArrayList<>(List.of("create", "--title", "Build", "--role", "coder", "--template",
-                "work-on-task"));
-        args.addAll(List.of(more));
-        atTask(args.toArray(String[]::new));
-    }
-
-    /** What the Agent of this Run does, of every other Run for {@code default}. */
-    private void script(String run, Map<String, Object> more, List<?>... commands) throws IOException {
-        var script = new LinkedHashMap<String, Object>(more);
-        script.put("commands", List.of(commands));
-        Files.writeString(dir.resolve("scripts/" + run + ".json"), new GsonJsonCodec().write(script));
-    }
-
-    private CliHarness.Run loop(String... more) {
-        return loop(new PromptRunnerModule(), more);
-    }
-
-    private CliHarness.Run loop(ToolModule module, String... more) {
-        var args = new ArrayList<>(List.of("loop"));
-        args.addAll(List.of(more));
-        return cli(module, "at-prompt-runner", args.toArray(String[]::new));
-    }
-
-    /** The data of the last event, after checking the exit code and the cause. */
-    private Map<?, ?> assertStops(CliHarness.Run run, int exit, String reason, String cause) {
-        assertEquals(exit, run.exit(), () -> run.stderr() + run.stdout() + streams());
-        var last = run.events().getLast();
-        assertEquals(List.of("stopped", reason), List.of(last.get("event"), last.get("reason")));
-        var data = (Map<?, ?>) last.get("data");
-        assertEquals(cause, data.get("cause"), data.toString());
-        return data;
-    }
-
-    private String streams() {
-        try (var files = Files.walk(ws.resolve("runs"))) {
-            var text = new StringBuilder();
-            for (var file : files.filter(f -> f.getFileName().toString().equals("stderr.txt")).sorted().toList()) {
-                text.append('\n').append(file).append(":\n").append(Files.readString(file));
-            }
-            return text.toString();
-        } catch (IOException e) {
-            return "\nno streams: " + e;
-        }
-    }
-
-    /** Each Run as {@code <subject> [<stage>] <outcome>}. */
-    private static List<String> runs(Map<?, ?> stopped) {
-        return ((List<?>) stopped.get("runs")).stream().map(r -> (Map<?, ?>) r).map(r -> r.get("task") == null
-                ? r.get("ticket") + " " + r.get("outcome")
-                : r.get("task") + " " + r.get("stage") + " " + r.get("outcome")).toList();
-    }
-
-    private static List<?> waiting(Map<?, ?> stopped) {
-        return ((List<?>) stopped.get("waiting-for-human")).stream().map(i -> (Map<?, ?>) i)
-                .map(i -> i.get("kind") + " " + i.get("handle") + " " + i.get("driver")).toList();
-    }
+class LoopTest extends LoopFixture {
 
     @Test
     void worksATaskWithoutTheHumanFromItsPreflightToItsReview() throws IOException {
@@ -428,10 +290,6 @@ class LoopTest {
         assertEquals("open", task().get("status"));
     }
 
-    private void group(String key) {
-        atTask("group", "create", "--key", key, "--title", "Group " + key);
-    }
-
     @Test
     void aFinishedGroupEndsTheLoopAndLeavesTheOthersAlone() throws IOException {
         map();
@@ -521,10 +379,6 @@ class LoopTest {
 
         assertEquals(3, run.exit(), run.stderr() + run.stdout());
         assertTrue(run.stderr().contains("p9"), run.stderr());
-    }
-
-    private String summary() throws IOException {
-        return Files.readString(ws.resolve("runs/stop-summary.md"));
     }
 
     /** The command lines of the Stop Summary. */
@@ -660,18 +514,6 @@ class LoopTest {
         assertTrue(summary().contains("RUN-0001: T-0001 execute, Build: aborted, "), summary());
         assertEquals(List.of("open", 0L), List.of(task().get("status"), task().get("attempts")));
         assertFalse(task().containsKey("run") && task().get("run") != null);
-    }
-
-    /** A Map, and a Prompt for its research tickets. */
-    private void map() throws IOException {
-        Files.createDirectories(ws.resolve("prompts/ticket"));
-        Files.writeString(ws.resolve("prompts/ticket/research.md"), "Research {{ .ticket.handle }}.\n");
-        atRoadmap("create", "--title", "Parser", "--destination", "A parser is chosen.");
-    }
-
-    private void ticket(String kind) {
-        atRoadmap("ticket", "create", "--map", "MAP-0001", "--kind", kind, "--title", "A " + kind, "--question",
-                "Which?");
     }
 
     /** Whether to act again before the next call of the operation. */

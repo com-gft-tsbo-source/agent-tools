@@ -4,6 +4,7 @@ import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.system.ShellFinder;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
@@ -35,6 +36,7 @@ import com.gft.tsbo.agenttools.promptrunner.domain.LoopLimits;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig;
 import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
+import com.gft.tsbo.agenttools.promptrunner.port.ProcessLauncher;
 import com.gft.tsbo.agenttools.promptrunner.usecase.ExecuteRun;
 import com.gft.tsbo.agenttools.promptrunner.usecase.Held;
 import com.gft.tsbo.agenttools.promptrunner.usecase.NextUp;
@@ -45,6 +47,7 @@ import com.gft.tsbo.agenttools.promptrunner.usecase.RunStarted;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunTask;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunTicket;
 import com.gft.tsbo.agenttools.promptrunner.usecase.StopSummary;
+import com.gft.tsbo.agenttools.promptrunner.usecase.Turn;
 
 import java.io.File;
 import java.security.SecureRandom;
@@ -53,6 +56,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /** Composition root of the prompt runner. */
 public final class PromptRunnerModule implements ToolModule {
@@ -98,8 +102,12 @@ public final class PromptRunnerModule implements ToolModule {
 
     /** @param group the key of the one Group to be limited to; empty for all */
     private static NextUp nextUp(InvocationContext context, Optional<String> group) {
-        return new NextUp(new AtTaskQueue(context, group), new AtRoadmapRoadmap(context),
-                new AtDocPlans(context, new CommonmarkMarkdownParser()), group.isPresent());
+        return nextUp(context, new AtTaskQueue(context, group), group.isPresent());
+    }
+
+    private static NextUp nextUp(InvocationContext context, AtTaskQueue tasks, boolean oneGroup) {
+        return new NextUp(tasks, new AtRoadmapRoadmap(context),
+                new AtDocPlans(context, new CommonmarkMarkdownParser()), oneGroup);
     }
 
     private Result run(OperationRequest request, InvocationContext context) {
@@ -112,37 +120,45 @@ public final class PromptRunnerModule implements ToolModule {
         if (task.isPresent() && interactive) {
             throw ToolException.usage("--interactive runs a ticket; a Task runs headless.");
         }
-        var runs = runs(context, new ShutdownInterruption());
+        var runs = runs(context, new ShutdownInterruption(), UnaryOperator.identity());
         var held = task.isPresent() ? runs.tasks().run(task.get()) : runs.tickets().run(ticket.get(), interactive);
         return held.atLimit() ? Result.stopped(StopReason.BUDGET_LIMIT, held.toTree())
                 : Result.report(held.toTree(), held.unsuccessful());
     }
 
     private Result loop(OperationRequest request, InvocationContext context) {
+        int places = places(request, context);
         var interruption = new ShutdownInterruption();
-        var runs = runs(context, interruption);
+        var turn = new Turn();
+        var runs = runs(context, interruption, turn::around);
         var tasks = new AtTaskTasks(context);
         var steps = new RunLoop.Steps() {
             @Override
             public Held task(String handle, RunStarted listener) {
-                return runs.tasks().run(handle, listener);
+                return turn.hold(() -> runs.tasks().run(handle, listener));
             }
 
             @Override
             public Held ticket(String handle, RunStarted listener) {
-                return runs.tickets().run(handle, false, listener);
+                return turn.hold(() -> runs.tickets().run(handle, false, listener));
             }
 
             @Override
             public String approve(String handle) {
-                return tasks.approve(handle);
+                return turn.hold(() -> tasks.approve(handle));
+            }
+
+            @Override
+            public boolean holds(String handle, String run) {
+                return turn.hold(() -> tasks.holds(handle, run));
             }
         };
         var bounds = RunLoop.Bounds.of(limit(context, "attempts-limit"), limit(context, "rework-limit"));
         var flags = LoopLimits.of(request.parameters(), key -> "--" + key);
         var limits = runs.config().limits().with(flags);
         var group = request.string("group").map(ref -> AtTaskQueue.groupKey(context, ref));
-        var loop = new RunLoop(nextUp(context, group)::next, steps, new RunLoop.Scope(bounds, limits, group),
+        var next = nextUp(context, new AtTaskQueue(context, group, places > 1), group.isPresent());
+        var loop = new RunLoop(() -> turn.hold(next::next), steps, new RunLoop.Scope(bounds, limits, group, places),
                 context::emit, interruption, context.clock(), context.logger());
         var summary = new StopSummary(context.requireWorkspace(), context.files(), codec(),
                 new TemplateSearchPath(context.files(), context.requireWorkspace().root(),
@@ -157,6 +173,25 @@ public final class PromptRunnerModule implements ToolModule {
             throw e;
         }
         return Result.stopped(stop.reason(), stop.data());
+    }
+
+    /**
+     * How many Runs may be active at once: one, unless the human grants Parallel Mode for this call (The loop of
+     * at-prompt-runner item 9).
+     */
+    private static int places(OperationRequest request, InvocationContext context) {
+        Object given = request.parameter("parallel").orElse(null);
+        if (given == null) {
+            return 1;
+        }
+        long places = ((Number) given).longValue();
+        if (places < 1) {
+            throw ToolException.usage("--parallel '" + given + "' must be a whole number above 0.");
+        }
+        if (context.actsAsAgent()) {
+            throw new ToolException(Problem.rejected("Only a human grants Parallel Mode (--parallel)."));
+        }
+        return (int) Math.min(places, Integer.MAX_VALUE);
     }
 
     /** One of {@code at-task}'s limits, whose default only its own configuration carries. */
@@ -174,7 +209,9 @@ public final class PromptRunnerModule implements ToolModule {
     private record Runs(RunnerConfig config, RunTask tasks, RunTicket tickets) {
     }
 
-    private static Runs runs(InvocationContext context, Interruption interruption) {
+    /** @param around what is put around the launcher of the headless Runs */
+    private static Runs runs(InvocationContext context, Interruption interruption,
+            UnaryOperator<ProcessLauncher> around) {
         var workspace = context.requireWorkspace();
         var installation = context.environment().installation();
         var types = new LoadTypes(context.files(), new GsonJsonCodec()).require(installation, context.workspace(),
@@ -183,7 +220,7 @@ public final class PromptRunnerModule implements ToolModule {
         String shell = context.config().getString("task", "shell").orElse(DEFAULT_SHELL);
         var records = records(workspace, types, context);
         var launcher = new JdkProcessLauncher(interruption);
-        var executor = new ExecuteRun(records, launcher, context.clock(), context.author());
+        var executor = new ExecuteRun(records, around.apply(launcher), context.clock(), context.author());
         var adapter = Adapters.chosen(config, installation, new GsonJsonCodec());
         var environment = environment(workspace, context);
         return new Runs(config, new RunTask(new AtTaskTasks(context),

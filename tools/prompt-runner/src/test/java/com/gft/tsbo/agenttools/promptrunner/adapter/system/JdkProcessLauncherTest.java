@@ -12,6 +12,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -141,10 +144,32 @@ class JdkProcessLauncherTest {
         assertEquals("innertrue", done);
     }
 
+    /** Each action ends only once the other has begun, as two Agents that take their time to end. */
+    @Test
+    void theActionsRunSideBySide() {
+        var interruption = new ShutdownInterruption();
+        var together = new CyclicBarrier(2);
+        var ran = new AtomicInteger();
+        Runnable action = () -> {
+            try {
+                together.await(20, TimeUnit.SECONDS);
+                ran.incrementAndGet();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        interruption.onRequest(action);
+        interruption.onRequest(action);
+
+        interruption.request();
+
+        assertEquals(2, ran.get());
+    }
+
     @Test
     void anActionTakenBackDoesNotRun() {
         var interruption = new ShutdownInterruption();
-        var ran = new java.util.ArrayList<String>();
+        var ran = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
         interruption.onRequest(() -> ran.add("first")).run();
         interruption.onRequest(() -> ran.add("second"));
 

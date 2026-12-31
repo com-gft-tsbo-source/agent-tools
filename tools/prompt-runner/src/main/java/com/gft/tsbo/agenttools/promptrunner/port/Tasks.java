@@ -24,6 +24,9 @@ public interface Tasks {
      */
     void claimReview(String task, long revision, String run, long leaseMinutes);
 
+    /** Whether {@code run} still holds the Task or its review: neither its Agent nor anybody else has ended it. */
+    boolean holds(String task, String run);
+
     /** Releases the Task or its claimed review from {@code run}, {@code aborted} or {@code failed}. */
     void release(String task, String run, String outcome, String reason);
 

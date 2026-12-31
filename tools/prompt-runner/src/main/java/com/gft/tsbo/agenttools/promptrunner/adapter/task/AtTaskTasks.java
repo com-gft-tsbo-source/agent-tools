@@ -50,6 +50,11 @@ public final class AtTaskTasks implements Tasks {
     }
 
     @Override
+    public boolean holds(String task, String run) {
+        return run.equals(call("show", Map.of("task", task)).get("run"));
+    }
+
+    @Override
     public void release(String task, String run, String outcome, String reason) {
         call("release", Map.of("task", task, "run", run, "outcome", outcome, "reason", reason));
     }

@@ -22,16 +22,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * {@code loop} (The loop of at-prompt-runner items 1, 2, 4 to 6 and 8): asks {@code next} and does one step, until
- * something stops it. A failed Run lets it go on, since {@code at-task} counts the attempts up to a Blocker; an
+ * {@code loop} (The loop of at-prompt-runner items 1, 2, 4 to 6, 8, 10 and 12): asks {@code next} and does one step,
+ * until something stops it. A failed Run lets it go on, since {@code at-task} counts the attempts up to a Blocker; an
  * aborted one, which costs no attempt, stops it. What nothing else counts ends at this loop's own bound (The loop's
  * bound on repeated steps); the limits are looked at only before a Run starts, so they never cut one short. One object
  * holds one call.
+ *
+ * <p>In Parallel Mode the scope has several places, each for one Run on a thread of its own. This object's own state
+ * belongs to the thread that called {@link #run}, which asks, approves and takes the ended Runs one by one. It asks
+ * again before each start; an answer that starts no Run of a Task counts only once no Run is active. {@code at-task}
+ * reckons with a Run until its Agent ends the work on the Task; while such an Agent is still on, no Run starts. After
+ * what stops the loop nothing new starts either, and the active Runs finish first.
  */
 public final class RunLoop {
 
@@ -39,7 +48,10 @@ public final class RunLoop {
     private static final String ACTION = "action";
     private static final String TITLE = "title";
 
-    /** The steps the loop does; each throws when it is refused. */
+    /**
+     * The steps the loop does; each throws when it is refused. With several places a Run is held on a thread of its
+     * own, beside other Runs and beside {@code next}.
+     */
     public interface Steps {
 
         /** Holds a Run of the Task: its current Stage, or its review. */
@@ -49,6 +61,9 @@ public final class RunLoop {
 
         /** Approves the Task; its status afterwards. */
         String approve(String handle);
+
+        /** Whether the Task, or its review, is still held by the Run, which its Agent may have ended already. */
+        boolean holds(String handle, String run);
     }
 
     /** Where the events go; the last one, {@code stopped}, is what {@link #run} returns. */
@@ -75,9 +90,11 @@ public final class RunLoop {
     /**
      * What one call of the loop is held to.
      *
-     * @param group the key of the Group {@code next} is limited to; empty for all
+     * @param group  the key of the Group {@code next} is limited to; empty for all
+     * @param places how many Runs may be active at once; above 1 only in Parallel Mode, where {@code next} answers
+     *               with what can run beside the active ones
      */
-    public record Scope(Bounds bounds, LoopLimits limits, Optional<String> group) {
+    public record Scope(Bounds bounds, LoopLimits limits, Optional<String> group, int places) {
     }
 
     /** Why the loop stopped, the {@code cause} of its last event; a limit is its own cause. */
@@ -92,6 +109,10 @@ public final class RunLoop {
         }
     }
 
+    /** What stopped the loop; the Runs are added once none is active. */
+    private record Stopping(StopReason reason, String cause, String detail, Map<String, Object> reported) {
+    }
+
     private final Supplier<NextUp.Outcome> next;
     private final Steps steps;
     private final Scope scope;
@@ -100,12 +121,17 @@ public final class RunLoop {
     private final Clock clock;
     private final Logger logger;
 
+    private final List<ActiveRun> active = new ArrayList<>();
+    private final BlockingQueue<ActiveRun> ended = new LinkedBlockingQueue<>();
+    /** The ended Runs, in the order in which they ended. */
     private final List<Map<String, Object>> runs = new ArrayList<>();
     private final Map<String, Long> done = new HashMap<>();
     /** The steps refused since the last one that was done. */
     private final Set<String> refused = new HashSet<>();
     private RunUsage used = RunUsage.NONE;
     private Instant started;
+    private Stopping stopping;
+    private ToolException error;
 
     public RunLoop(Supplier<NextUp.Outcome> next, Steps steps, Scope scope, Events events, Interruption interruption,
             Clock clock, Logger logger) {
@@ -127,82 +153,103 @@ public final class RunLoop {
     public NextUp.Stop run() {
         started = clock.instant();
         return interruption.guard(() -> {
-            try {
-                var stop = Optional.<NextUp.Stop>empty();
-                while (stop.isEmpty()) {
-                    stop = step();
+            while (!over() || !active.isEmpty()) {
+                try {
+                    if (!over()) {
+                        fill();
+                    }
+                    if (!active.isEmpty()) {
+                        ended(nextToEnd());
+                    }
+                } catch (ToolException e) {
+                    fail(e);
+                } catch (RuntimeException e) {
+                    logger.log(Level.SEVERE, "Internal error", e);
+                    fail(new ToolException(Problem.internal(message(e)), e));
                 }
-                return stop.get();
-            } catch (ToolException e) {
-                throw new ToolException(accounted(e.problem()), e);
-            } catch (RuntimeException e) {
-                logger.log(Level.SEVERE, "Internal error", e);
-                throw new ToolException(accounted(Problem.internal(e.getClass().getSimpleName() + ": "
-                        + e.getMessage())), e);
             }
+            if (error != null) {
+                throw new ToolException(error.problem().with("runs", runs).with("totals", totals()), error);
+            }
+            return stopped();
         });
     }
 
-    /** One step; the stop, when it is the last. */
-    private Optional<NextUp.Stop> step() {
-        if (interruption.requested()) {
-            return interrupted();
-        }
-        return switch (next.get()) {
-            case NextUp.Stop stop -> stop(stop.reason(), Cause.NEXT, switch (stop.reason()) {
-                case DONE -> "Nothing is left to do" + scope.group().map(g -> " in the Group " + g).orElse("") + ".";
-                case BUSY -> "What is left is being worked on elsewhere.";
-                default -> "Only the human can go on.";
-            }, stop.data());
-            case NextUp.HandOut(var item) when interruption.requested() -> interrupted();
-            case NextUp.HandOut(var item) when item.kind() == Kind.GROUP -> stop(StopReason.WAITING_FOR_HUMAN,
-                    Cause.GROUP, "The Group " + item.handle() + " has to be created first.",
-                    Map.of(WAITING_FOR_HUMAN, List.of(new NextItem(item.kind(), item.handle(), item.title(),
-                            NextItem.HUMAN, item.reason(), item.more()).toTree())));
-            case NextUp.HandOut(var item) -> step(item);
-        };
+    /** Whether nothing new starts any more. */
+    private boolean over() {
+        return stopping != null || error != null;
     }
 
-    private Optional<NextUp.Stop> step(NextItem item) {
+    private void fail(ToolException e) {
+        if (over()) {
+            logger.log(Level.WARNING, "A further error while the loop ends", e);
+        } else {
+            error = e;
+        }
+    }
+
+    /** Asks and starts until every place is taken, nothing more can start now or the loop is over. */
+    private void fill() {
+        boolean more = true;
+        while (more && !over() && active.size() < scope.places() && active.stream().noneMatch(ActiveRun::ofTicket)) {
+            if (interruption.requested()) {
+                interrupted();
+                return;
+            }
+            more = switch (next.get()) {
+                case NextUp.Stop stop -> whenIdle(() -> stop(stop.reason(), Cause.NEXT, switch (stop.reason()) {
+                    case DONE -> "Nothing is left to do" + scope.group().map(g -> " in the Group " + g).orElse("")
+                            + ".";
+                    case BUSY -> "What is left is being worked on elsewhere.";
+                    default -> "Only the human can go on.";
+                }, stop.data()));
+                case NextUp.HandOut(var item) when interruption.requested() -> interrupted();
+                case NextUp.HandOut(var item) when item.kind() == Kind.GROUP -> whenIdle(() -> stop(
+                        StopReason.WAITING_FOR_HUMAN, Cause.GROUP, "The Group " + item.handle()
+                                + " has to be created first.",
+                        Map.of(WAITING_FOR_HUMAN, List.of(new NextItem(item.kind(), item.handle(), item.title(),
+                                NextItem.HUMAN, item.reason(), item.more()).toTree()))));
+                case NextUp.HandOut(var item) -> step(item);
+            };
+        }
+    }
+
+    /** Stops the loop, or, while Runs are active, waits for one to end: its end may change the answer. */
+    private boolean whenIdle(Runnable stop) {
+        if (active.isEmpty()) {
+            stop.run();
+        }
+        return false;
+    }
+
+    /** One step; whether to ask for another one now. */
+    private boolean step(NextItem item) {
         String name = name(item);
+        // The Task of an active Run comes again when its Agent has ended its work on it, or its Lease ran out.
+        if (!active.isEmpty() && (item.kind() == Kind.TICKET
+                || active.stream().anyMatch(run -> run.item.handle().equals(item.handle())))) {
+            return false;
+        }
         long times = done.getOrDefault(name, 0L);
         if (times >= (item.kind() == Kind.TICKET ? scope.bounds().ticket() : scope.bounds().task())) {
-            return waiting(Cause.REPEATED, name + " is next again after " + times + " times in this loop.");
+            return stop(StopReason.WAITING_FOR_HUMAN, Cause.REPEATED, name + " is next again after " + times
+                    + " times in this loop.", Map.of());
         }
-        boolean approval = "approve".equals(item.more().get(ACTION));
-        if (!approval) {
-            var reached = scope.limits().reached(runs.size(), took(), used.costUsd().orElse(BigDecimal.ZERO));
-            if (reached.isPresent()) {
-                var limit = reached.get();
-                return stop(limit.reason(), limit.key(), "The limit " + limit.key() + " " + limit.value()
-                        + " is reached; " + name + " was not started.", Map.of());
-            }
+        if ("approve".equals(item.more().get(ACTION))) {
+            return approve(item, name);
         }
-        var begun = new Begun(item);
-        try {
-            if (approval) {
-                approve(item);
-                return done(name);
-            }
-            var run = item.kind() == Kind.TICKET ? steps.ticket(item.handle(), begun)
-                    : steps.task(item.handle(), begun);
-            used = used.plus(run.usage());
-            var data = begun.ended(run.toTree());
-            data.putAll(run.usage().toTree());
-            ended(data);
-            done(name);
-            return run.outcome().status() == RunOutcome.Status.ABORTED
-                    ? aborted(run.run(), name, run.outcome().reason(), run.atLimit()) : Optional.empty();
-        } catch (RuntimeException e) {
-            if (begun.data != null) {
-                logger.log(Level.WARNING, "The prompt-runner failed in " + begun.data.get("run"), e);
-                return failed(begun, name, message(e));
-            }
-            if (!(e instanceof ToolException)) {
-                throw e;
-            }
-            return refused(name, message(e));
+        var reached = scope.limits().reached((long) runs.size() + active.size(), took(),
+                used.costUsd().orElse(BigDecimal.ZERO));
+        if (reached.isPresent()) {
+            var limit = reached.get();
+            return whenIdle(() -> stopping = new Stopping(limit.reason(), limit.key(), "The limit " + limit.key() + " "
+                    + limit.value() + " is reached; " + name + " was not started.", Map.of()));
         }
+        // Looked at after next was asked: a Run that holds its Task now did so then, and next has reckoned with it.
+        if (!active.stream().allMatch(run -> steps.holds(run.item.handle(), String.valueOf(run.data.get("run"))))) {
+            return false;
+        }
+        return start(new ActiveRun(item, name));
     }
 
     /** What the step is called, and counted by: {@code TICKET-0001}, {@code T-0001 execute}, {@code T-0001 approve}. */
@@ -211,77 +258,157 @@ public final class RunLoop {
         return what == null ? item.handle() : item.handle() + " " + what;
     }
 
-    private void approve(NextItem item) {
-        String status = steps.approve(item.handle());
+    private boolean approve(NextItem item, String name) {
+        String status;
+        try {
+            status = steps.approve(item.handle());
+        } catch (ToolException e) {
+            return refused(name, e);
+        }
         var data = new LinkedHashMap<String, Object>();
         data.put("task", item.handle());
         data.put(TITLE, item.title());
         data.put("task-status", status);
         events.emit("approved", data);
+        done(name);
+        return true;
     }
 
-    private Optional<NextUp.Stop> done(String name) {
+    /** Returns once the Run is held or refused; with a single place, once it has ended. */
+    private boolean start(ActiveRun run) {
+        active.add(run);
+        if (scope.places() == 1) {
+            run.hold();
+        } else {
+            Thread.ofPlatform().daemon().name(run.name).start(run::hold);
+        }
+        run.begun.join();
+        if (!run.refused()) {
+            return true;
+        }
+        active.remove(run);
+        return switch (run.failure) {
+            case ToolException e -> refused(run.name, e);
+            case RuntimeException e -> throw e;
+            default -> throw new IllegalStateException(message(run.failure), run.failure);
+        };
+    }
+
+    private void done(String name) {
         refused.clear();
         done.merge(name, 1L, Long::sum);
-        return Optional.empty();
     }
 
     /** The item changed since {@code next} showed it, which asking again tells; or it is refused for good. */
-    private Optional<NextUp.Stop> refused(String name, String why) {
+    private boolean refused(String name, ToolException e) {
+        String why = message(e);
         logger.info(() -> name + " was refused: " + why);
-        return refused.add(name) ? Optional.empty()
-                : waiting(Cause.REFUSED, name + " was refused again: " + why);
+        return refused.add(name) || stop(StopReason.WAITING_FOR_HUMAN, Cause.REFUSED,
+                name + " was refused again: " + why, Map.of());
     }
 
-    private void ended(Map<String, Object> data) {
-        runs.add(data);
-        events.emit("run-ended", data);
-    }
-
-    /** The prompt-runner itself failed in a Run: there is no record of it, and going on could repeat it forever. */
-    private Optional<NextUp.Stop> failed(Begun begun, String name, String why) {
-        String reason = "the prompt-runner failed: " + why;
-        var tree = new LinkedHashMap<>(begun.data);
-        tree.remove(TITLE);
-        tree.put("outcome", RunOutcome.Status.ABORTED.key());
-        tree.put("reason", reason);
-        ended(begun.ended(tree));
-        return aborted(String.valueOf(begun.data.get("run")), name, reason, false);
-    }
-
-    private Optional<NextUp.Stop> aborted(String run, String name, String reason, boolean atLimit) {
-        if (interruption.requested()) {
-            return interrupted();
+    /** Waits for the next active Run to end. */
+    private ActiveRun nextToEnd() {
+        boolean wasInterrupted = false;
+        try {
+            while (true) {
+                try {
+                    return ended.take();
+                } catch (InterruptedException e) {
+                    // Only the Runs end this waiting: leaving it would leave their Agents alone.
+                    wasInterrupted = true;
+                }
+            }
+        } finally {
+            if (wasInterrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
-        return stop(atLimit ? StopReason.BUDGET_LIMIT : StopReason.WAITING_FOR_HUMAN, Cause.ABORTED_RUN,
-                run + " (" + name + ") was aborted: " + reason, Map.of());
     }
 
-    private Optional<NextUp.Stop> interrupted() {
-        return stop(StopReason.INTERRUPTED, Cause.INTERRUPTED, "The loop was interrupted.", Map.of());
+    private void ended(ActiveRun run) {
+        active.remove(run);
+        var tree = new LinkedHashMap<String, Object>();
+        if (run.failure != null) {
+            // There is no record of it, and going on could repeat it forever.
+            logger.log(Level.WARNING, "The prompt-runner failed in " + run.data.get("run"), run.failure);
+            String reason = "the prompt-runner failed: " + message(run.failure);
+            tree.putAll(run.data);
+            tree.remove(TITLE);
+            tree.put("outcome", RunOutcome.Status.ABORTED.key());
+            tree.put("reason", reason);
+            tree.put(TITLE, run.item.title());
+            report(tree);
+            aborted(run, reason, false);
+        } else {
+            var held = run.held;
+            used = used.plus(held.usage());
+            tree.putAll(held.toTree());
+            tree.put(TITLE, run.item.title());
+            tree.putAll(held.usage().toTree());
+            report(tree);
+            done(run.name);
+            if (held.outcome().status() == RunOutcome.Status.ABORTED) {
+                aborted(run, held.outcome().reason(), held.atLimit());
+            }
+        }
+        if (interruption.requested()) {
+            interrupted();
+        }
     }
 
-    private Optional<NextUp.Stop> waiting(Cause cause, String detail) {
-        return stop(StopReason.WAITING_FOR_HUMAN, cause, detail, Map.of());
+    private void report(Map<String, Object> tree) {
+        runs.add(tree);
+        events.emit("run-ended", tree);
     }
 
-    private Optional<NextUp.Stop> stop(StopReason reason, Cause cause, String detail, Map<String, Object> reported) {
-        return stop(reason, cause.key, detail, reported);
+    private void aborted(ActiveRun run, String reason, boolean atLimit) {
+        stop(atLimit ? StopReason.BUDGET_LIMIT : StopReason.WAITING_FOR_HUMAN, Cause.ABORTED_RUN,
+                run.data.get("run") + " (" + run.step() + ") was aborted: " + reason, Map.of());
     }
 
-    private Optional<NextUp.Stop> stop(StopReason reason, String cause, String detail, Map<String, Object> reported) {
+    /** Comes before every other stop: who ended the loop knows why. */
+    private boolean interrupted() {
+        stopping = new Stopping(StopReason.INTERRUPTED, Cause.INTERRUPTED.key, "The loop was interrupted.", Map.of());
+        return false;
+    }
+
+    /** Only the first one counts. */
+    private boolean stop(StopReason reason, Cause cause, String detail, Map<String, Object> reported) {
+        if (!over()) {
+            stopping = new Stopping(reason, cause.key, detail, reported);
+        }
+        return false;
+    }
+
+    private NextUp.Stop stopped() {
         var data = new LinkedHashMap<String, Object>();
-        data.put("cause", cause);
-        data.put("detail", detail);
+        data.put("cause", stopping.cause());
+        data.put("detail", stopping.detail());
         scope.group().ifPresent(g -> data.put("group", g));
-        data.putAll(reported);
+        data.putAll(stopping.reported());
+        data.putAll(blockers());
         data.put("runs", runs);
         data.put("totals", totals());
-        return Optional.of(new NextUp.Stop(reason, data));
+        return new NextUp.Stop(stopping.reason(), data);
     }
 
-    private Problem accounted(Problem problem) {
-        return problem.with("runs", runs).with("totals", totals());
+    /**
+     * What {@code next} reports of a Blocker that a Run raised when another one, active beside it, or a refused or
+     * repeated step stopped the loop: it would otherwise not be told.
+     */
+    private Map<String, Object> blockers() {
+        if (!Set.of(Cause.ABORTED_RUN.key, Cause.REPEATED.key, Cause.REFUSED.key).contains(stopping.cause())
+                || runs.stream().noneMatch(r -> RunOutcome.Status.BLOCKED.key().equals(r.get("outcome")))) {
+            return Map.of();
+        }
+        try {
+            return next.get() instanceof NextUp.Stop stop && stop.reason() == StopReason.WAITING_FOR_HUMAN
+                    ? stop.data() : Map.of();
+        } catch (ToolException e) {
+            logger.log(Level.WARNING, "The open Blockers could not be read", e);
+            return Map.of();
+        }
     }
 
     /** How long the loop has run, not the sum of its Runs. */
@@ -297,21 +424,58 @@ public final class RunLoop {
         return totals;
     }
 
-    private static String message(RuntimeException e) {
+    private static String message(Throwable e) {
         return e instanceof ToolException t ? t.problem().detail() : e.getClass().getSimpleName() + ": "
                 + e.getMessage();
     }
 
-    /** Emits {@code run-started} and remembers that the Run of a step is held. */
-    private final class Begun implements RunStarted {
+    /**
+     * A Run from its start on. {@link #hold} fills it on the Run's thread; the loop reads it once {@link #begun} is
+     * complete or the Run is among the {@link RunLoop#ended}.
+     */
+    private final class ActiveRun implements RunStarted {
 
         private final NextItem item;
+        private final String name;
+        /** Complete once the Run is held or refused. */
+        private final CompletableFuture<Void> begun = new CompletableFuture<>();
         private Map<String, Object> data;
+        private Held held;
+        private Throwable failure;
 
-        Begun(NextItem item) {
+        ActiveRun(NextItem item, String name) {
             this.item = item;
+            this.name = name;
         }
 
+        boolean ofTicket() {
+            return item.kind() == Kind.TICKET;
+        }
+
+        /** Whether no Run was held. */
+        boolean refused() {
+            return failure != null && data == null;
+        }
+
+        /** The step it turned out to be, which is a Preflight when the preconditions changed since the last one. */
+        String step() {
+            return data.containsKey("stage") ? item.handle() + " " + data.get("stage") : item.handle();
+        }
+
+        void hold() {
+            try {
+                held = ofTicket() ? steps.ticket(item.handle(), this) : steps.task(item.handle(), this);
+            } catch (RuntimeException | Error e) {
+                // An Error too: the loop would wait for this Run forever.
+                failure = e;
+            }
+            if (!refused()) {
+                ended.add(this);
+            }
+            begun.complete(null);
+        }
+
+        /** Told on the Run's thread; the loop waits for {@link #begun} meanwhile, so the events keep their order. */
         @Override
         public void started(String run, RunSubject subject) {
             var tree = new LinkedHashMap<String, Object>();
@@ -322,13 +486,11 @@ public final class RunLoop {
             }
             tree.put(TITLE, item.title());
             data = tree;
-            events.emit("run-started", tree);
-        }
-
-        Map<String, Object> ended(Map<String, Object> tree) {
-            var ended = new LinkedHashMap<>(tree);
-            ended.put(TITLE, item.title());
-            return ended;
+            try {
+                events.emit("run-started", tree);
+            } finally {
+                begun.complete(null);
+            }
         }
     }
 }

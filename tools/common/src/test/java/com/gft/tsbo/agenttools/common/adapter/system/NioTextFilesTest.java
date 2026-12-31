@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
@@ -12,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,6 +35,39 @@ class NioTextFilesTest {
             }
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         };
+    }
+
+    /** As a build of another Agent does; what stays is found each time, whatever the search meets. */
+    @Test
+    void aSearchLeavesOutWhatIsDeletedMeanwhile() throws Exception {
+        Files.writeString(Files.createDirectories(dir.resolve("docs")).resolve("kept.md"), "");
+        var searched = new CountDownLatch(1);
+        var deleting = CompletableFuture.runAsync(() -> {
+            try {
+                while (searched.getCount() > 0) {
+                    var deep = Files.createDirectories(dir.resolve("target/a/b"));
+                    for (int i = 0; i < 20; i++) {
+                        Files.writeString(deep.resolve(i + ".txt"), "");
+                    }
+                    for (int i = 0; i < 20; i++) {
+                        Files.delete(deep.resolve(i + ".txt"));
+                    }
+                    Files.delete(deep);
+                    Files.delete(deep.getParent());
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+
+        try {
+            for (int i = 0; i < 500; i++) {
+                assertEquals(List.of(dir.resolve("docs/kept.md")), new NioTextFiles().glob(dir, "**/*.md"));
+            }
+        } finally {
+            searched.countDown();
+        }
+        deleting.get(20, TimeUnit.SECONDS);
     }
 
     @Nested

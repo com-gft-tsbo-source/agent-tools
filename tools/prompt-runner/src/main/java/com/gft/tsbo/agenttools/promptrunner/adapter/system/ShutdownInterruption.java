@@ -62,7 +62,10 @@ public final class ShutdownInterruption implements Interruption {
         }
     }
 
-    /** What the hook does; the tests call it in place of a signal. */
+    /**
+     * What the hook does; the tests call it in place of a signal. The actions run side by side: each may take seconds
+     * to end its process, and the JVM waits only for a limited time.
+     */
     void request() {
         List<Runnable> run;
         synchronized (this) {
@@ -70,7 +73,15 @@ public final class ShutdownInterruption implements Interruption {
             run = List.copyOf(actions);
             actions.clear();
         }
-        run.forEach(Runnable::run);
+        var threads = run.stream().map(action -> Thread.ofPlatform().name("ending").start(action)).toList();
+        for (var thread : threads) {
+            try {
+                thread.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     @Override

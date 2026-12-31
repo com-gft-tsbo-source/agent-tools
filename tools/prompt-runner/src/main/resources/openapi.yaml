@@ -162,9 +162,9 @@ paths:
 
         Every stop, an error included, writes the Stop Summary to runs/stop-summary.md, in place of the last one: what
         is done, what is blocked and why, and what you have to do, with the commands to run, last the one that goes on
-        with this call's --group and the limits given by flag. Its text is the template stop-summary, which the
-        Workspace may override along template.search-path. When it cannot be written, the event says so in warnings
-        and the exit code stays.
+        with this call's --group and the limits given by flag, but without --parallel. Its text is the template
+        stop-summary, which the Workspace may override along template.search-path. When it cannot be written, the
+        event says so in warnings and the exit code stays.
 
         Three limits stop it, each from its flag or else from prompt-runner.loop in the configuration, off when neither
         is set: max-runs, the Runs of this call, failed ones, reviews and those of tickets included; max-duration, how
@@ -178,24 +178,45 @@ paths:
         waits for one of another Group is listed there too, waits-for naming that one. When nothing of the Group is
         left it stops with exit 11, whatever else there is to do.
 
+        --parallel <n> grants Parallel Mode for this call only: up to n Runs of Tasks are active at once, their
+        Preflights, Quality checks and reviews included, and a free place is filled when a Run ends, with what
+        at-task ready returns; with --group, only of that Group. No configuration sets it, and an Agent as author is
+        refused (exit 5). Runs with overlapping outputs are never active together. These run alone:
+        - a ticket, once no Task is running;
+        - an Execute Run of a Task that declares no outputs. It comes after the other work that is ready.
+
+        The risk is yours: all Agents work in the same files at the same time. Only the outputs the Tasks declare are
+        compared. What else an Agent changes, or two builds or test runs in the same directory, can disturb the
+        others.
+
+        When a Blocker is raised, a Run is aborted, a limit is reached or anything else stops the loop while Runs are
+        active, nothing new starts, those Runs finish, and then it stops and reports them all. What stopped it first
+        gives the cause and the exit code; an open Blocker is in waiting-for-human also when a Run was aborted. Active
+        Runs count for max-runs, the cost of a Run only once it has ended. Only Ctrl-C ends the active Runs.
+
         Writes one event per line, {ts, event, data}:
-        - run-started: {run, task, stage, title}, for a ticket {run, ticket, title};
+        - run-started: {run, task, stage, title}, for a ticket {run, ticket, title}; run tells the Runs apart that
+          are active at once;
         - run-ended: what run answers, with title, duration-ms and, when reported, tokens and cost-usd;
         - approved: {task, title, task-status};
         - stopped, always the last, with its reason beside data: {cause, detail, summary, runs, totals} and what next
           reported with its stop, such as waiting-for-human. cause is next, group (one to create), aborted-run,
           repeated, refused, interrupted or the limit reached, max-runs, max-duration or max-cost-usd; detail says it
           in a sentence. summary is the path of the Stop Summary; warnings, a list, stands in its place when it could
-          not be written. runs has the data of each run-ended, totals has the number of runs, duration-ms (how long
-          the loop ran), tokens and cost-usd, a Run that reports none counting as 0, and runs-without-cost, how many
-          reported no cost. With --group the data has group, its key.
+          not be written. runs has the data of each run-ended, in that order; totals has the number of runs,
+          duration-ms (how long the loop ran), tokens and cost-usd, a Run that reports none counting as 0, and
+          runs-without-cost, how many reported no cost. With --group the data has group, its key.
 
         Exit 10: the human is needed: next says so, a Group has to be created, a Run was aborted, or a step is refused
         or repeated. Exit 11: nothing is left. Exit 12: max-runs is reached. Exit 13: max-duration or max-cost-usd is
         reached, or the usage or credit limit ended a Run; the loop does not wait for its reset. Exit 14: what is left
-        is being worked on elsewhere. Exit 130: Ctrl-C, once the active Run is ended and released, at no attempt. An
+        is being worked on elsewhere. Exit 130: Ctrl-C, once each active Run is ended and released, at no attempt. An
         error of next ends the loop with its own exit code, its problem with runs and totals.
       parameters:
+        - name: parallel
+          in: query
+          description: Hold up to this many Runs of Tasks at once, above 0, all in this working tree; without it one after another.
+          schema: {type: integer}
         - name: group
           in: query
           description: Only this Group, by key, Handle or Document ID.
