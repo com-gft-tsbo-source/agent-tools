@@ -19,6 +19,7 @@ import com.gft.tsbo.agenttools.common.usecase.DocumentCodec;
 import com.gft.tsbo.agenttools.common.usecase.DocumentStore;
 import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.common.usecase.OwnerReferences;
+import com.gft.tsbo.agenttools.common.usecase.TemplateSearchPath;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.Adapters;
 import com.gft.tsbo.agenttools.promptrunner.adapter.doc.AtDocPlans;
 import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
@@ -43,6 +44,7 @@ import com.gft.tsbo.agenttools.promptrunner.usecase.RunRecords;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunStarted;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunTask;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunTicket;
+import com.gft.tsbo.agenttools.promptrunner.usecase.StopSummary;
 
 import java.io.File;
 import java.security.SecureRandom;
@@ -137,12 +139,23 @@ public final class PromptRunnerModule implements ToolModule {
             }
         };
         var bounds = RunLoop.Bounds.of(limit(context, "attempts-limit"), limit(context, "rework-limit"));
-        var limits = runs.config().limits().with(LoopLimits.of(request.parameters(), key -> "--" + key));
+        var flags = LoopLimits.of(request.parameters(), key -> "--" + key);
+        var limits = runs.config().limits().with(flags);
         var group = request.string("group").map(ref -> AtTaskQueue.groupKey(context, ref));
         var loop = new RunLoop(nextUp(context, group)::next, steps, new RunLoop.Scope(bounds, limits, group),
                 context::emit, interruption, context.clock(), context.logger());
+        var summary = new StopSummary(context.requireWorkspace(), context.files(), codec(),
+                new TemplateSearchPath(context.files(), context.requireWorkspace().root(),
+                        context.environment().installation(), TemplateSearchPath.configured(context.config()), List.of()),
+                new StopSummary.Call(group, flags), context.clock(), context.logger());
         context.endsWhenInterrupted();
-        var stop = loop.run();
+        NextUp.Stop stop;
+        try {
+            stop = summary.write(loop.run());
+        } catch (ToolException e) {
+            summary.write(e.problem());
+            throw e;
+        }
         return Result.stopped(stop.reason(), stop.data());
     }
 
@@ -197,10 +210,14 @@ public final class PromptRunnerModule implements ToolModule {
         return variables;
     }
 
+    private static DocumentCodec codec() {
+        return new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser());
+    }
+
     static RunRecords records(Workspace workspace, TypeRegistry types, InvocationContext context) {
         var store = new DocumentStore(workspace, RunRecords.INDEX, List.of(RunRecords.directory(workspace)),
                 RunRecords.POLICY, context.files(),
-                new DocumentCodec(new SnakeYamlCodec(), new CommonmarkMarkdownParser()), new GsonJsonCodec(), types,
+                codec(), new GsonJsonCodec(), types,
                 context.clock(), new SecureRandom(),
                 own -> new OwnerReferences(types, Set.of(RunRecords.EXECUTABLE), own, context));
         return new RunRecords(workspace, store, new NioRunDirectories(), context.files());

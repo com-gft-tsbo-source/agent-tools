@@ -241,7 +241,9 @@ class NextTest {
         assertHandsOut("ticket", research, "matched by the input " + glob + " of " + later);
 
         decide(research);
-        assertEquals(List.of(draft), handles(stop(10, "waiting-for-human")));
+        var data = stop(10, "waiting-for-human");
+        assertEquals(List.of(draft), handles(data));
+        assertEquals("draft", ((Map<?, ?>) ((List<?>) data.get("waiting-for-human")).get(0)).get("task-status"));
     }
 
     @Test

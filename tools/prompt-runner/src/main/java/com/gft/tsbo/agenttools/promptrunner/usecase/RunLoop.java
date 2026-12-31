@@ -207,7 +207,7 @@ public final class RunLoop {
 
     /** What the step is called, and counted by: {@code TICKET-0001}, {@code T-0001 execute}, {@code T-0001 approve}. */
     private static String name(NextItem item) {
-        var what = item.more().getOrDefault(ACTION, item.more().get("stage"));
+        Object what = item.more().get(item.more().containsKey(ACTION) ? ACTION : "stage");
         return what == null ? item.handle() : item.handle() + " " + what;
     }
 

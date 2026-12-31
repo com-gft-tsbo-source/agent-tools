@@ -51,9 +51,11 @@ public interface TaskQueue {
      * One thing at a Task that waits for the human.
      *
      * @param blocker the id of the open Blocker, else {@code null}
-     * @param more    what else is told about it, by name: {@code ticket}, {@code stage}, {@code dialogue}
+     * @param more    what else is told about it, by name: {@code ticket}, {@code stage}, {@code dialogue},
+     *                {@code task-status} for one whose status waits for the human, {@code waits-for} with the Handles of
+     *                what it waits for outside the Group
      */
-    record Entry(String task, String reason, String blocker, Map<String, String> more) {
+    record Entry(String task, String reason, String blocker, Map<String, ?> more) {
     }
 
     /** How a ticket concerns a Task. */

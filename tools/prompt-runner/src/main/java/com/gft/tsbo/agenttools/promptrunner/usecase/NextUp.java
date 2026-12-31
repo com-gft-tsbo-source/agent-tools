@@ -93,7 +93,7 @@ public final class NextUp {
                 : tasks.titles(waiting.entries().stream().map(TaskQueue.Entry::task).distinct().toList());
         var human = new ArrayList<NextItem>();
         for (var e : waiting.entries()) {
-            var more = new LinkedHashMap<String, String>();
+            var more = new LinkedHashMap<String, Object>();
             if (e.blocker() != null) {
                 more.put("blocker", e.blocker());
             }
@@ -118,8 +118,8 @@ public final class NextUp {
         var reasons = new LinkedHashMap<String, Set<String>>();
         if (blocked) {
             for (var e : waiting.entries()) {
-                if (e.more().get("ticket") != null) {
-                    add(reasons, e.more().get("ticket"), named(e.blocker(), e.task()));
+                if (e.more().get("ticket") instanceof String ticket) {
+                    add(reasons, ticket, named(e.blocker(), e.task()));
                 }
             }
         }

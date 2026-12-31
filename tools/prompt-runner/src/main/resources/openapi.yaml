@@ -129,13 +129,14 @@ paths:
         Update Tasks run, a Task that does not render gets a Blocker, and one whose preconditions changed since its
         Preflight goes back to draft.
 
-        Stops with one 'stopped' line. Exit 10: waiting-for-human, a list of items as below with driver human; a Task's
-        item has its blocker and the ticket it names, or the stage and the dialogue entry it holds; the list
-        is empty when Tasks are left that nobody can act on now. Exit 14: running, the Tasks in progress, or claimed,
-        the claimed tickets, when nothing else is left to wait for. Exit 11: the Task List is empty and no Map is
-        active. Where there are any, the data also has claimed, disabled-groups, blocked ([{handle, open-blockers}],
-        open tickets blocked from outside their Map) and skipped ([{handle, reason}], tickets whose expired Lease
-        stayed over a hand edit).
+        Stops with one 'stopped' line. Exit 10: waiting-for-human, a list of items as below with driver human; a
+        Task's item has its blocker and the ticket it names, or its task-status (draft, awaiting-approval,
+        awaiting-human with the stage and the dialogue entry it holds, or in-review), or in waits-for the Tasks
+        outside the Group it waits for (only loop --group); the list is empty when Tasks are left that nobody can act
+        on now. Exit 14: running, the Tasks in progress, or claimed, the claimed tickets, when nothing else is left to
+        wait for. Exit 11: the Task List is empty and no Map is active. Where there are any, the data also has
+        claimed, disabled-groups, blocked ([{handle, open-blockers}], open tickets blocked from outside their Map) and
+        skipped ([{handle, reason}], tickets whose expired Lease stayed over a hand edit).
       responses:
         '200': {$ref: '#/components/responses/Next'}
         default: {$ref: '#/components/responses/Problem'}
@@ -159,6 +160,12 @@ paths:
         Blocker: a ticket after task.attempts-limit + 1 Runs, a Task's Stage, approval or review after
         (task.attempts-limit + 1) x (task.rework-limit + 1) times.
 
+        Every stop, an error included, writes the Stop Summary to runs/stop-summary.md, in place of the last one: what
+        is done, what is blocked and why, and what you have to do, with the commands to run, last the one that goes on
+        with this call's --group and the limits given by flag. Its text is the template stop-summary, which the
+        Workspace may override along template.search-path. When it cannot be written, the event says so in warnings
+        and the exit code stays.
+
         Three limits stop it, each from its flag or else from prompt-runner.loop in the configuration, off when neither
         is set: max-runs, the Runs of this call, failed ones, reviews and those of tickets included; max-duration, how
         long the loop has run; max-cost-usd, the cost its Runs reported. They are checked only before a Run starts, so
@@ -168,19 +175,20 @@ paths:
         --group limits the loop to one Group, as at-task next --group: only its Tasks are run, approved and reviewed.
         It starts no ticket: one that a Task of the Group awaits, an input glob of it matches or an open Blocker of any
         Group names is listed in waiting-for-human, with driver agent when run --ticket can take it. A Task that
-        waits for one of another Group is listed there too, its reason naming that one. When nothing of the Group is
+        waits for one of another Group is listed there too, waits-for naming that one. When nothing of the Group is
         left it stops with exit 11, whatever else there is to do.
 
         Writes one event per line, {ts, event, data}:
         - run-started: {run, task, stage, title}, for a ticket {run, ticket, title};
         - run-ended: what run answers, with title, duration-ms and, when reported, tokens and cost-usd;
         - approved: {task, title, task-status};
-        - stopped, always the last, with its reason beside data: {cause, detail, runs, totals} and what next reported
-          with its stop, such as waiting-for-human. cause is next, group (one to create), aborted-run, repeated,
-          refused, interrupted or the limit reached, max-runs, max-duration or max-cost-usd; detail says it in a
-          sentence. runs has the data of each run-ended, totals has the number of runs, duration-ms (how long the loop
-          ran), tokens and cost-usd, a Run that reports none counting as 0, and runs-without-cost, how many reported
-          no cost. With --group the data has group, its key.
+        - stopped, always the last, with its reason beside data: {cause, detail, summary, runs, totals} and what next
+          reported with its stop, such as waiting-for-human. cause is next, group (one to create), aborted-run,
+          repeated, refused, interrupted or the limit reached, max-runs, max-duration or max-cost-usd; detail says it
+          in a sentence. summary is the path of the Stop Summary; warnings, a list, stands in its place when it could
+          not be written. runs has the data of each run-ended, totals has the number of runs, duration-ms (how long
+          the loop ran), tokens and cost-usd, a Run that reports none counting as 0, and runs-without-cost, how many
+          reported no cost. With --group the data has group, its key.
 
         Exit 10: the human is needed: next says so, a Group has to be created, a Run was aborted, or a step is refused
         or repeated. Exit 11: nothing is left. Exit 12: max-runs is reached. Exit 13: max-duration or max-cost-usd is

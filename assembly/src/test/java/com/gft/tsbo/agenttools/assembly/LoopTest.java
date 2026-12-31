@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -228,10 +229,13 @@ class LoopTest {
         atTask("workmode", "T-0001", "co-work", "--revision", "1");
         script("default", Map.of(), FINISH);
 
-        var stopped = assertStops(loop(), 10, "waiting-for-human", "next");
+        var stopped = assertStops(loop("--max-cost-usd", "5", "--max-duration", "5400"), 10, "waiting-for-human",
+                "next");
 
         assertEquals(List.of("T-0001 execute finished"), runs(stopped));
         assertEquals(List.of("task T-0001 human"), waiting(stopped));
+        assertTrue(summary().contains("at-review create --task T-0001 --verdict approved"), summary());
+        assertEquals("at-prompt-runner loop --max-duration 90m --max-cost-usd 5", commands().getLast());
     }
 
     @Test
@@ -248,6 +252,17 @@ class LoopTest {
 
         assertEquals(List.of("group p1 human"), waiting(stopped));
         assertEquals(List.of(), runs(stopped));
+
+        for (var command : commands().subList(0, 2)) {
+            var words = words(command);
+            assertEquals("at-task", words.getFirst(), command);
+            atTask(words.subList(1, words.size()).toArray(String[]::new));
+        }
+        script("default", Map.of(), FINISH);
+        stopped = assertStops(loop("--max-runs", "1"), 12, "iteration-limit", "max-runs");
+
+        assertEquals(List.of("T-0001 preflight finished"), runs(stopped));
+        assertEquals("human", task().get("review"));
     }
 
     @Test
@@ -338,6 +353,7 @@ class LoopTest {
         })), 10, "waiting-for-human", "next");
 
         assertEquals("awaiting-approval", task().get("status"));
+        assertTrue(summary().contains("at-task approve T-0001 --revision <n>"), summary());
         assertEquals(List.of("task T-0001 human"), waiting(stopped));
     }
 
@@ -360,6 +376,7 @@ class LoopTest {
         assertEquals(List.of("T-0001 execute finished", "T-0002 execute finished").subList(0, runs), runs(stopped));
         assertEquals("The limit max-runs " + runs + " is reached; T-000" + (runs + 1) + " execute was not started.",
                 stopped.get("detail"));
+        assertEquals("at-prompt-runner loop" + (flag == null ? "" : " --max-runs " + flag), commands().getLast());
     }
 
     /** The Agent works far longer than the limit and still finishes. */
@@ -458,8 +475,9 @@ class LoopTest {
 
         assertEquals(List.of(), runs(stopped));
         assertEquals(List.of("task T-0002 human"), waiting(stopped));
-        assertTrue(stopped.get("waiting-for-human").toString().contains("waits for T-0001 of Group p1"),
-                stopped.toString());
+        var item = (Map<?, ?>) ((List<?>) stopped.get("waiting-for-human")).getFirst();
+        assertEquals(List.of("T-0001"), item.get("waits-for"));
+        assertTrue(item.get("reason").toString().contains("waits for T-0001 of Group p1"), stopped.toString());
     }
 
     /** Only what concerns the Group is listed: not the ticket another Group's Task reads. */
@@ -505,6 +523,97 @@ class LoopTest {
         assertTrue(run.stderr().contains("p9"), run.stderr());
     }
 
+    private String summary() throws IOException {
+        return Files.readString(ws.resolve("runs/stop-summary.md"));
+    }
+
+    /** The command lines of the Stop Summary. */
+    private List<String> commands() throws IOException {
+        return summary().lines().filter(line -> line.startsWith("at-")).toList();
+    }
+
+    /** A command line as a shell splits it, a placeholder in quotes being just a text. */
+    private static List<String> words(String command) {
+        return Pattern.compile("\"((?:\\\\.|[^\"\\\\])*)\"|\\S+").matcher(command).results()
+                .map(m -> m.group(1) == null ? m.group() : m.group(1).replaceAll("\\\\(.)", "$1")).toList();
+    }
+
+    @Test
+    void theSecondStopReplacesTheSummaryOfTheFirst() throws IOException {
+        create("--review", "none", "--no-preflight");
+        script("RUN-0001", Map.of(), List.of("at-task", "blocker", "add", "T-0001", "--question", "Which\n# one?"));
+
+        var stopped = assertStops(loop(), 10, "waiting-for-human", "next");
+
+        assertEquals("runs/stop-summary.md", stopped.get("summary"));
+        assertTrue(summary().contains("- RUN-0001: T-0001 execute, Build: blocked"), summary());
+        assertTrue(summary().contains("- T-0001, Build: Blocker B1: Which # one?"), summary());
+        assertTrue(summary().contains("at-task blocker resolve T-0001 B1 --answer"), summary());
+
+        atTask("blocker", "resolve", "T-0001", "B1", "--answer", "This one.");
+        script("RUN-0002", Map.of(), FINISH);
+        assertStops(loop(), 11, "done", "next");
+
+        assertTrue(summary().contains("- RUN-0002: T-0001 execute, Build: finished"), summary());
+        assertFalse(summary().contains("RUN-0001") || summary().contains("Which"), summary());
+    }
+
+    @Test
+    void theWorkspaceAndTheGroupOverrideTheTemplateOfTheSummary() throws IOException {
+        group("p1");
+        Files.createDirectories(ws.resolve("prompts/p1"));
+        Files.writeString(ws.resolve("prompts/stop-summary.md"), "Mine: {{ .stop.detail }}");
+        Files.writeString(ws.resolve("prompts/p1/stop-summary.md"), "Of p1: {{ .stop.reason }}");
+        Files.writeString(ws.resolve(".agent-tools/config.yaml"),
+                "template:\n  search-path: [\"prompts/{group}/\", \"prompts/\", \"builtin:\"]\n");
+
+        assertStops(loop(), 11, "done", "next");
+        assertEquals("Mine: Nothing is left to do.\n", summary());
+
+        assertStops(loop("--group", "p1"), 11, "done", "next");
+        assertEquals("Of p1: done\n", summary());
+    }
+
+    @Test
+    void aSummaryThatDoesNotRenderIsAWarning() throws IOException {
+        Files.createDirectories(ws.resolve("prompts"));
+        Files.writeString(ws.resolve("prompts/stop-summary.md"), "{{ .nothing.here }}");
+
+        var stopped = assertStops(loop(), 11, "done", "next");
+
+        assertFalse(stopped.containsKey("summary"), stopped.toString());
+        assertTrue(stopped.get("warnings").toString().contains("could not be written"), stopped.toString());
+        assertFalse(Files.exists(ws.resolve("runs/stop-summary.md")));
+    }
+
+    @Test
+    void aSummaryThatCannotBeSavedIsAWarning() throws IOException {
+        create("--review", "none", "--no-preflight");
+        script("default", Map.of(), FINISH);
+        Files.createDirectories(ws.resolve("runs/stop-summary.md/in-the-way"));
+
+        var stopped = assertStops(loop(), 11, "done", "next");
+
+        assertEquals(List.of("T-0001 execute finished"), runs(stopped));
+        assertTrue(stopped.get("warnings").toString().contains("could not be written"), stopped.toString());
+    }
+
+    /** A call refused before the loop starts leaves the file alone. */
+    @Test
+    void anErrorThatEndsTheLoopIsSummedUpToo() throws IOException {
+        create("--review", "none", "--no-preflight");
+        assertEquals(3, loop("--group", "p9").exit());
+        assertFalse(Files.exists(ws.resolve("runs/stop-summary.md")));
+
+        var run = loop(before("start", () -> {
+            throw new IllegalStateException("out of\norder");
+        }));
+
+        assertEquals(1, run.exit(), run.stderr() + run.stdout());
+        assertTrue(summary().contains("IllegalStateException: out of order"), summary());
+        assertTrue(summary().contains("at-prompt-runner next --format md"), summary());
+    }
+
     @Test
     void readsAsALinePerEvent() throws IOException {
         create("--review", "none", "--no-preflight");
@@ -548,6 +657,7 @@ class LoopTest {
         assertEquals(List.of("T-0001 execute aborted"), runs(stopped));
         assertEquals(List.of("run-started", "run-ended", "stopped"),
                 run.events().stream().map(e -> e.get("event")).toList());
+        assertTrue(summary().contains("RUN-0001: T-0001 execute, Build: aborted, "), summary());
         assertEquals(List.of("open", 0L), List.of(task().get("status"), task().get("attempts")));
         assertFalse(task().containsKey("run") && task().get("run") != null);
     }

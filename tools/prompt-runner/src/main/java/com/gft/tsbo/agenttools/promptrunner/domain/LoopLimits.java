@@ -5,6 +5,7 @@ import com.gft.tsbo.agenttools.common.domain.StopReason;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,6 +45,15 @@ public record LoopLimits(Optional<Long> maxRuns, Optional<Duration> maxDuration,
     public LoopLimits with(LoopLimits other) {
         return new LoopLimits(other.maxRuns.or(() -> maxRuns), other.maxDuration.or(() -> maxDuration),
                 other.maxCostUsd.or(() -> maxCostUsd));
+    }
+
+    /** The limits that are set, by key, each as its flag and the configuration take it. */
+    public Map<String, String> values() {
+        var values = new LinkedHashMap<String, String>();
+        maxRuns.ifPresent(max -> values.put(MAX_RUNS, max.toString()));
+        maxDuration.ifPresent(max -> values.put(MAX_DURATION, text(max)));
+        maxCostUsd.ifPresent(max -> values.put(MAX_COST_USD, max.stripTrailingZeros().toPlainString()));
+        return values;
     }
 
     /** The first limit reached by what the loop took so far. */

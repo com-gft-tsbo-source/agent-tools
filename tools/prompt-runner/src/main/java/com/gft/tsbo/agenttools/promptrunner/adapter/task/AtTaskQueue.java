@@ -19,6 +19,7 @@ public final class AtTaskQueue implements TaskQueue {
     private static final String AT_TASK = "at-task";
     /** The tickets a Task awaits are read with {@link #waits()}, those of the Tasks still waiting included. */
     private static final String AWAITS = "awaits";
+    private static final String WAITS_FOR = "waits-for";
 
     private final InvocationContext context;
     private final Optional<String> group;
@@ -61,11 +62,17 @@ public final class AtTaskQueue implements TaskQueue {
     }
 
     private static Entry entry(Map<?, ?> given) {
-        var more = new LinkedHashMap<String, String>();
+        var more = new LinkedHashMap<String, Object>();
         for (var key : List.of("ticket", "stage", "dialogue")) {
             if (given.get(key) != null) {
                 more.put(key, text(given, key));
             }
+        }
+        // The kind of an entry is what the Task waits as: with a Blocker, for one outside the Group, else its status.
+        if (given.get(WAITS_FOR) != null) {
+            more.put(WAITS_FOR, strings(given.get(WAITS_FOR)));
+        } else if (given.get("blocker") == null) {
+            more.put("task-status", text(given, "kind"));
         }
         return new Entry(text(given, "task"), text(given, "reason"), text(given, "blocker"), more);
     }
