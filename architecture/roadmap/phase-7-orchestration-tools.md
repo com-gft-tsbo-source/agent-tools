@@ -2,6 +2,12 @@
 
 **Goal**: the prompt-runner loops a Transformation headlessly over both stores and stops when the human is needed.
 
+**Status**: done. Reviewed on 2026-12-31 ([P7 review](reviews/phase-7-review.md)) by an Agent in the Interaction Mode `automatic`; a second Agent approved the review in REVIEW-0166.
+- **Settled by the human** (B1 of T-0167): finding 1, the first Task worked without them, whose Clarifications and Review Report they have read ("Read, nothing noticed."); finding 2, `mvn verify` on Windows before the closing.
+- **Settled by the Agent**: findings 3 to 18. Fixed in T-0169: 4 to 8 (the steps the Stop Summary names, three failures of the loop, the loop's line at its approvals, tests for four rules, style). Fixed in T-0168: 9 to 12 (README, VISION, `CONTEXT.md`, this file). Deferred to [P9](phase-9-prompts-and-running-agents.md): 13 (`review-task` in a review Run) and 14 ([Stale-pin warnings on linked Review Reports](../../roadmap/ticket/TICKET-0207-stale-pin-warnings-on-linked-review-repo.md)). Accepted: eight tickets decided without the human, among them that `loop --group` stops at a ticket an Agent could work (3); two edge cases of the inputs recorded at `start`, both failing safely (15); records that are hard to read, of a Loop's filter command and of two events in `md` and `text` (16); three slips in how Tasks were worked (17); a build slower than "Build times" in `tools/CLAUDE.md` says (18).
+- **Windows**: on 2026-12-31 the human ran the full `mvn verify` at `7eebc8f`: one error, `NioTextFilesTest#aSearchLeavesOutWhatIsDeletedMeanwhile`, everything else green. T-0170 fixed it, and the human ran `NioTextFilesTest` five times at `6f99eef`, all green. No full build ran on Windows at `6f99eef`.
+- **Added** after [Detailing P7](../../roadmap/ticket/TICKET-0198-detailing-p7.md): the fix Tasks T-0169 (REVIEW-0167 to REVIEW-0169) and T-0170 (REVIEW-0170).
+
 Formerly the Tool part of P5 (Orchestration), brought forward by [Tools first: renumbering the phases after P3](../../roadmap/ticket/TICKET-0138-tools-first-renumbering-the-phases-after.md); its judgement-call Prompts and the Orchestrator running for real are [P11](phase-11-orchestration-and-planning.md).
 
 **Scope**: `at-prompt-runner loop` on top of `at-prompt-runner next` ([P6](phase-6-the-new-tools.md)): one step after another, its stops and limits, the review Run for a Task without the human, the stop event and the Stop Summary, one Group only, and Parallel Mode. Before it, the fixes a headless loop needs. Tested with the `stub` adapter; no real Agent runs before [P9](phase-9-prompts-and-running-agents.md).
@@ -32,6 +38,14 @@ Group `p7` (G-0010), each Task depending on the one before; its first Task is De
 9. **The Stop Summary** (T-0164, 0197 item 7): `runs/stop-summary.md` from a built-in template.
 10. **Approvals and reviews in `at-task ready`** (T-0165, 0197 items 11 and 13): `action`, `--group`, Tasks without outputs.
 11. **Parallel Mode** (T-0166, 0197 items 9, 10, 12 and 13): `loop --parallel <n>`.
+12. **The findings of the review** (T-0169, findings 4 to 8) and **the file search beside a delete on Windows** (T-0170), both added after the review.
+
+**Settled while building**, by Agents in the Preflights of the Tasks: [TICKET-0199](../../roadmap/ticket/TICKET-0199-inputs-a-preflight-adds-creates-or-loses.md) (what a Preflight pins for an input it adds, creates or loses) amends 0176 and 0161; [TICKET-0201](../../roadmap/ticket/TICKET-0201-the-loop-s-bound-on-repeated-steps.md) (the loop's bound on repeated steps) and [TICKET-0203](../../roadmap/ticket/TICKET-0203-tickets-in-a-loop-over-one-group.md) (tickets in a loop over one Group) amend 0197; [TICKET-0200](../../roadmap/ticket/TICKET-0200-detailing-the-claim-of-a-review.md) (the claim of a review), [TICKET-0202](../../roadmap/ticket/TICKET-0202-detailing-the-events-of-the-loop.md) (the events), [TICKET-0204](../../roadmap/ticket/TICKET-0204-detailing-the-limits-of-the-loop.md) (the limits), [TICKET-0205](../../roadmap/ticket/TICKET-0205-detailing-the-stop-event-for-the-stop-su.md) (the stop event for the Stop Summary) and [TICKET-0206](../../roadmap/ticket/TICKET-0206-detailing-the-set-at-task-ready-returns.md) (what `at-task ready` returns) detail it.
+
+**For the user of the Tools**, since T-0170 (C1 and C2 there, [REVIEW-0170](../../docs/review-report/REVIEW-0170-review-of-t-0170.md) finding 1): a file search that is refused access looks again for about 4.5 s and then fails with access denied.
+- Two rare cases were passed over silently before and fail now: a root of the search that cannot be reached, and a file that matches the glob but may not be looked at, such as a link to a forbidden target. A directory that cannot be read failed the search before too, at once.
+- It concerns the input globs of Tasks, the check of `at-workspace init` for used directories and `at-template lint`. `at-task next` looks at the inputs of several Tasks and then fails as a whole, not only for the Task whose input it is.
+- The remedy is to give access to the path the error names. For a file it is also enough that the glob no longer matches it; a directory that cannot be read fails every search that passes it.
 
 ## Done when
 

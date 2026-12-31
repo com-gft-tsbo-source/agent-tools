@@ -315,7 +315,7 @@ The Stage before Execute that checks whether a Task is described well enough for
 _Avoid_: refinement, pre-review, review
 
 **Preflight Pin**:
-The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked: as they were at that Run's `start` (an input `refine` added: at that `refine`), written at its end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input` and `detailed-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote; a new match one of them created joins the Pin, a vanished one always makes it stale; under the comparison rules `v2` a Document's change likewise, while a revision without a History line of its own counts.
+The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked: as they were at that Run's `start` (an input `refine` added: at that `refine`), written at its end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input` and `detailed-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote; under the comparison rules `v2` the same holds for a Document's change, while a revision without a History line of its own counts. A new match one of the Task's own Runs created joins the Pin; a vanished one always makes it stale.
 _Avoid_: preflight snapshot, precondition hash
 
 **Preflight Validation Record**:
@@ -395,7 +395,7 @@ An operation that calls no other Tool (`x-leaf` in its contract), so another Too
 _Avoid_: pure operation, terminal call
 
 **Orchestrator**:
-The Agent that drives a Transformation: it delegates tasks to sub-agents via Tools, has Meta-Agents build those tasks, and loops in the human when information is missing, a blocker is raised, or a review state is reached.
+The Agent the prompt-runner's loop calls for the judgement calls of a Transformation, such as what to do after a failed Run. It does not drive the loop: a Tool hands out the work, runs the Agents and stops for the human.
 _Avoid_: controller, scheduler
 
 **Meta-Agent**:

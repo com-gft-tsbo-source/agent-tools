@@ -1,6 +1,6 @@
 # P7 review
 
-Review of [P7](../phase-7-orchestration-tools.md) by `agent:reviewer` in T-0167, as [Reviewing a phase](../../../roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides, with its amendment by [Closing P2](../../../roadmap/ticket/TICKET-0073-closing-p2.md). The Group runs in the Interaction Mode `automatic`: the reviewer settled the outcomes it may settle, marked "decided by the Agent". The human answered findings 1 and 2 on 2026-12-31 (B1 of T-0167). **One thing is pending: the human's `mvn verify` on Windows, before T-0168 closes P7 (finding 2).**
+Review of [P7](../phase-7-orchestration-tools.md) by `agent:reviewer` in T-0167, as [Reviewing a phase](../../../roadmap/ticket/TICKET-0070-reviewing-a-phase.md) decides, with its amendment by [Closing P2](../../../roadmap/ticket/TICKET-0073-closing-p2.md). The Group runs in the Interaction Mode `automatic`: the reviewer settled the outcomes it may settle, marked "decided by the Agent". The human answered findings 1 and 2 on 2026-12-31 (B1 of T-0167). The verdicts and the evidence are those of the review, at `f1a392f`; what came later, the fixes and the human's build on Windows, is under [After the review](#after-the-review).
 
 `mvn verify` was green: exit 0 on 2026-12-31 at `f1a392f` (branch `p7/group`), 2561 tests, none failing, one skipped (`ProcessShellTest#cmdAndPowershellReadTheScriptAsItIsWritten`, for Windows only), in 348 s, in a fresh clone. CI was green on `main` at `ac29ac5` ([run 52856311162](https://github.com/com-gft-tsbo-source/agent-tools/actions/runs/52856311162)), which has T-0156 and T-0157; it has not run on T-0158 to T-0166, whose branch is pushed at `f1a392f` but has no PR yet, and runs with the Group's PR. End-to-end runs used fresh scratch Workspaces outside the repo, the launchers of that build and the `stub` adapter. On the repo Workspace only read-only checks ran, besides this Task's own Agent Commands and the creation of TICKET-0207:
 - `at-task lint`: 179 entries, 0 errors, 0 warnings.
@@ -126,7 +126,7 @@ This review opened one more:
 
 ### The Tasks of Group p7
 
-T-0136 and T-0157 were worked with the human, T-0156 without them ("Complete T-0156"), as T-0158 to T-0166 under "Complete group p7".
+T-0136 and T-0157 were worked with the human, T-0156 without them ("Complete T-0156"), as T-0158 to T-0170 under "Complete group p7".
 
 | Task | Title | Deliverable | Review |
 |------|-------|-------------|--------|
@@ -142,21 +142,21 @@ T-0136 and T-0157 were worked with the human, T-0156 without them ("Complete T-0
 | T-0164 | The Stop Summary | 9 (0205) | REVIEW-0162 (changes requested), REVIEW-0163, Agent |
 | T-0165 | Approvals and reviews in `at-task ready` | 10 (0206) | REVIEW-0164, Agent |
 | T-0166 | Parallel Mode in the loop | 11 | REVIEW-0165, Agent |
-| T-0167 | P7 review | review | |
+| T-0167 | P7 review | review | REVIEW-0166, Agent |
 | T-0168 | Close P7 | closing | |
+| T-0169 | Fix the code findings of the P7 review | findings 4 to 8, added after the review | REVIEW-0167 and REVIEW-0168 (changes requested), REVIEW-0169, Agent |
+| T-0170 | Fix the file search beside a delete on Windows | finding 2, added after the review | REVIEW-0170, Agent |
 
 ## Findings
 
-The human settled findings 1 and 2, the Agent the others. T-0168 may close the phase only once the result of finding 2 is there.
-
-Findings 4 to 8 belong into one new Task of this Group, on which T-0168 has to depend. T-0168 promises only P7's phase file, this file, VISION and `CLAUDE.md` as outputs: its Preflight has to add `architecture/README.md`, `CONTEXT.md` and P9's phase file for findings 9, 11, 13 and 14.
+The human settled findings 1 and 2, the Agent the others. The closing Task, T-0168, added to each "Decision:" line what was done.
 
 ### Settled by the human
 
 1. **What the human saw in the first Task without them was not recorded.** Source: Done when 13. Proposed: **fix in P7**: the human says whether they have read the Clarifications C1 to C5 of T-0156 (`tasks/T-0156-the-human-s-report-after-an-agent-s-appr.md`) and its Review Report ([REVIEW-0154](../../../docs/review-report/REVIEW-0154-review-of-t-0156.md)), and what they noticed; T-0168 writes it into the phase file. Reason: the [P6b review](phase-6b-review.md) (finding 3) placed this look before the first use of a Group keyword, since one Task shows a weak Prompt at little cost, and only the human can say it. Nine Tasks have been worked that way since.
-   Decision: fix in P7, the human's: "Read, nothing noticed." (B1 of T-0167, 2026-12-31). T-0168 writes it into the phase file.
+   Decision: fix in P7, the human's: "Read, nothing noticed." (B1 of T-0167, 2026-12-31). Done in T-0168 (the phase file's Status).
 2. **What P7 built after the launchers has not run on Windows.** Source: Done when 14 and 15. The human's check covers T-0156 and T-0157; CI is Linux only. New since are the loop's threads, its Ctrl-C handling and most of the new tests (T-0158 to T-0166). Proposed: **fix in P7**: the human runs `mvn verify` once on Windows on `p7/group` before T-0168 writes the Status line; a failure becomes a fix Task. Reason: Windows is a supported platform, and the same run found 10 failures after P6 and one after P6b.
-   Decision: fix in P7, the human's: "I will run mvn verify on Windows before P7 is closed." (B1 of T-0167, 2026-12-31). **Pending**: agreed, not yet run. T-0168 needs its result.
+   Decision: fix in P7, the human's: "I will run mvn verify on Windows before P7 is closed." (B1 of T-0167, 2026-12-31). Done: the human ran it on 2026-12-31 at `7eebc8f`, with one error, which T-0170 fixed; then `NioTextFilesTest` five times at `6f99eef`, all green ([After the review](#after-the-review)).
    The reviewer's advice, not part of the answer: run it once the fixes of findings 4 to 8 are on the branch, since they change the same code.
 
 ### Settled by the Agent
@@ -164,27 +164,27 @@ Findings 4 to 8 belong into one new Task of this Group, on which T-0168 has to d
 3. **Eight tickets were decided without the human.** Source: "Decisions taken without the human". Proposed: **accept**. Reason: each stays within what the mode `automatic` lets an Agent decide. The one most likely to surprise is 0203: `loop --group` stops at a ticket an Agent could work.
    Decision: accept, decided by the Agent (C3).
 4. **The Stop Summary can show the wrong step after `loop --group`.** Source: Done when 9; REVIEW-0163 finding 5, reproduced above. `HumanSteps` prints `at-prompt-runner next`, which has no `--group`, for the causes `repeated` and `refused`. Besides, at the usage limit in Parallel Mode only the first aborted Run gets a step (`HumanSteps.aborted`, REVIEW-0165 finding 3). Proposed: **fix in P7**: name the step's own Task or ticket in the command, and give each Run aborted for another reason its step. Reason: the text promises that the command shows the step.
-   Decision: fix in P7, in a new Task, decided by the Agent (C4).
+   Decision: fix in P7, in a new Task, decided by the Agent (C4). Done in T-0169.
 5. **Three failures leave the loop badly.** Source: Done when 9; REVIEW-0165 findings 1, 2 and 4, confirmed by reading the code. In `RunLoop`, an `Error` on the calling thread leaves active Agents running, and an unexpected exception of `next` in `blockers` loses the Runs, the totals and the Stop Summary; `ShutdownInterruption.guard` prints an internal error, "Shutdown in progress", when Ctrl-C comes before the loop has begun (older than P7). Proposed: **fix in P7**. Reason: rare, but a headless loop runs unattended, and each fix is a few lines.
-   Decision: fix in P7, in the same Task, decided by the Agent (C5).
+   Decision: fix in P7, in the same Task, decided by the Agent (C5). Done in T-0169.
 6. **An approval the loop gives looks like the human's.** Source: REVIEW-0160 finding 2. The History says `human:<name> … approve lifecycle — approved` when a human started the loop, without naming the loop. Proposed: **fix in P7**: the loop leaves a line in the History, as `at-task log` writes it, that it gave the approval. Reason: P6b's goal is that the human sees afterwards which decisions were theirs; the author stays as T-0162 C5 settled it.
-   Decision: fix in P7, in the same Task, decided by the Agent (C6).
+   Decision: fix in P7, in the same Task, decided by the Agent (C6). Done in T-0169.
 7. **Four rules have no test.** Source: REVIEW-0160 finding 3, REVIEW-0161 finding 3, REVIEW-0164 findings 1 and 5. The exit code 130 of the process after SIGINT (right when run by hand); `loop --group` with only claimed tickets left, exit 14 (0203 item 2); a Quality check of a Task without outputs beside other Runs (0206 item 3); the order of `ready` with `fields:`. Proposed: **fix in P7**. Reason: cheap beside findings 4 to 6, in the same classes.
-   Decision: fix in P7, in the same Task, decided by the Agent (C7).
+   Decision: fix in P7, in the same Task, decided by the Agent (C7). Done in T-0169.
 8. **Small points of style in the code.** Source: REVIEW-0154 findings 3 and 4, REVIEW-0156 finding 3, REVIEW-0160 finding 7. `TaskHistory.LINKED` repeats as a pattern the messages `Transitions.submitReview` writes, so that a reworded message would silently make linked reports count as open; overlong lines in `StopReason` and `FakeTaskModule` and in the contract of `at-task` (`finish`). Proposed: **fix in P7**. Reason: the first can break item 1 unnoticed.
-   Decision: fix in P7, in the same Task, decided by the Agent (C8).
+   Decision: fix in P7, in the same Task, decided by the Agent (C8). Done in T-0169.
 9. **README lacks the limits of the loop and the Stop Summary.** Source: Done when 15; Drift rows 2 and 3. Proposed: **fix in P7**, in T-0168. Reason: README's table is where the configuration of a Tool is looked up.
-   Decision: fix in P7, in T-0168, decided by the Agent (C9).
+   Decision: fix in P7, decided by the Agent (C9). Done in T-0168.
 10. **VISION gives the Orchestrator what the Tool does.** Source: Drift row 4. Proposed: **fix in P7**, in T-0168: the Tool loops and writes the Stop Summary, the Orchestrator makes the judgement calls from P11 on. Reason: decided already (0197 items 1 and 7), only the file is behind.
-    Decision: fix in P7, in T-0168, decided by the Agent (C10).
+    Decision: fix in P7, decided by the Agent (C10). Done in T-0168, in VISION and in the entry Orchestrator of `CONTEXT.md` (REVIEW-0166 finding 4).
 11. **"likewise" in `CONTEXT.md` points at the wrong rule.** Source: Drift row 5; REVIEW-0156 finding 4. Proposed: **fix in P7**, in T-0168. Reason: read as it stands, it says the opposite of the rule.
-    Decision: fix in P7, in T-0168, decided by the Agent (C11).
+    Decision: fix in P7, decided by the Agent (C11). Done in T-0168.
 12. **The phase file does not name the tickets resolved while building.** Source: Drift row 1. Proposed: **fix in P7**, in T-0168. Reason: three of them amend tickets it names; the P6b review had the same finding.
-    Decision: fix in P7, in T-0168, decided by the Agent (C12).
+    Decision: fix in P7, decided by the Agent (C12). Done in T-0168.
 13. **`review-task` says it is no Run, also in a review Run.** Source: Drift row 6; REVIEW-0159 finding 1. Proposed: **defer to P9**: T-0168 names `review-task` beside TICKET-0166 in P9's phase file and adds it to the ticket's question. Reason: the sentence leads to no wrong step, no real Agent runs before P9, and that ticket decides the wording for all three Prompts.
-    Decision: defer to P9, decided by the Agent (C13).
+    Decision: defer to P9, decided by the Agent (C13). Named in its phase file and in the question of TICKET-0166.
 14. **Every report of an Agent leaves a lasting `stale-pin` warning.** Source: `at-doc lint`, above; T-0156 C5. All 11 warnings are on the linked reports of the ten Tasks Agents reviewed in P7; the P6b review had none. Proposed: **defer to P9** with [TICKET-0207](../../../roadmap/ticket/TICKET-0207-stale-pin-warnings-on-linked-review-repo.md), opened here; T-0168 names it in P9's phase file. Reason: it fails nothing, and the answer touches the rules of Pins, which are not P7's.
-    Decision: defer to P9, decided by the Agent (C14).
+    Decision: defer to P9, decided by the Agent (C14). Named in its phase file.
 15. **Two edge cases of the inputs recorded at `start`.** Source: REVIEW-0156 findings 1 and 2. `at-migrate preflight-pins` refuses an open legacy Task whose own Run created a matching ticket; an input that vanished before `refine` removes it costs one more Preflight. Proposed: **accept**. Reason: both fail safely, no legacy Task is left in this Workspace, and `at-migrate` goes once no Workspace needs it.
     Decision: accept, decided by the Agent (C15).
 16. **Two records are hard to read or to run again.** Source: REVIEW-0157 findings 1 and 2, REVIEW-0160 finding 1. A Loop's filter command is recorded as defined and on one line; `run-ended` and `stopped` print their data as one line of JSON in `md` and `text`. Proposed: **accept**. Reason: the Loop's definition has the command, the Stop Summary is the readable form, and the output of events belongs to every streaming Tool.
@@ -193,3 +193,15 @@ Findings 4 to 8 belong into one new Task of this Group, on which T-0168 has to d
     Decision: accept, decided by the Agent (C17).
 18. **The build takes longer than `tools/CLAUDE.md` says.** Source: 348 s here, beside other work on the machine, against 220 s in "Build times". Proposed: **accept**. Reason: the table names its date and its 2300 tests; the 261 new ones include 98 in `assembly`, which start processes. Measure again when the build is next tuned.
     Decision: accept, decided by the Agent (C18).
+
+## After the review
+
+Written by the closing Task, T-0168.
+
+- **T-0169** fixed findings 4 to 8. REVIEW-0167 and REVIEW-0168 asked for changes, first in tests that could not pass on Windows and one that passed without its fix, then in the `stub` adapter, which could not start a command given as a path on Windows. REVIEW-0169 approved it. It also wrapped the overlong lines in the contract of `at-prompt-runner` (REVIEW-0166 finding 3).
+- **The human's build on Windows** (finding 2): the full `mvn verify` at `7eebc8f`, the commit of T-0169, on 2026-12-31, with all modules tested. One error, `NioTextFilesTest#aSearchLeavesOutWhatIsDeletedMeanwhile` with an `AccessDeniedException`; everything else was green.
+- **T-0170** fixed that error in the product: on Windows a directory whose delete is still pending refuses access, and the file search failed there. It now looks again and fails only when the refusal lasts. REVIEW-0170 approved it. What this changes for a user of the Tools (its finding 1) is in the [phase file](../phase-7-orchestration-tools.md), under "For the user of the Tools".
+- **The human's second check on Windows**: `NioTextFilesTest` five times at `6f99eef`, the commit of T-0170, on 2026-12-31, all five green. No full build ran on Windows at `6f99eef`; between the two commits the code changed only in the file search, a sentence in the javadoc of its port and its tests.
+- **On Linux** the full `mvn verify` of T-0170 was green: 2604 tests, none failing, one skipped (for Windows only).
+- **Done when 9 and 15**, "partly" above: what was missing is done, the first in T-0169 (findings 4 and 5), the second in T-0168 (finding 9).
+- **Finding 14** goes on growing until P9: `at-doc lint` shows 16 `stale-pin` warnings before the review of T-0168, all on reports of Agents.
