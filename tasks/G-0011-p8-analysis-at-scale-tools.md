@@ -4,9 +4,9 @@ handle: G-0011
 type: group
 title: P8 - Analysis-at-scale Tools
 status: enabled
-revision: 3
+revision: 4
 created: 2026-12-31T15:07:07.774427753Z
-updated: 2026-12-31T15:23:29.908355013Z
+updated: 2026-12-31T15:33:02.774826931Z
 author: agent:meta
 refs: []
 key: p8
@@ -14,7 +14,7 @@ vars:
   phase: P8
 defaults:
   template: work-on-task
-interaction-mode: supported
+interaction-mode: co-work
 ---
 The deterministic Tools for reconstructing large legacy codebases: Extractors, chunks and `at-facts`, `at-reflexion` with its Document Types, merging Findings, and repeating Loops, scope and token batching in the Task model. See architecture/roadmap/phase-8-analysis-at-scale-tools.md and the Detail ticket of P8 that each Task names as an input.
 
@@ -34,3 +34,4 @@ How to work on a Task of this Group:
 ## History
 
 - 2026-12-31T15:07:14.915871969Z r2 agent:meta workmode lifecycle — supported: Work on p8
+- 2026-12-31T15:33:02.772824074Z r4 agent:meta workmode lifecycle — co-work: Please swicht to co-work

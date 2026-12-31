@@ -15,6 +15,7 @@ paths:
     post:
       operationId: create
       tags: [at-task]
+      x-agent: true
       summary: Create a Task.
       description: |
         group defaults to the Default Group; fields the Task leaves out are taken from its Group's defaults.
@@ -142,6 +143,7 @@ paths:
     patch:
       operationId: update
       tags: [at-task]
+      x-agent: true
       summary: Change descriptive fields (inputs and outputs only while open or a draft).
       description: |
         State changes happen only through transitions; a status field is a usage error. A preflight block is
@@ -995,6 +997,7 @@ paths:
       summary: Change a Group's title, description, vars or defaults.
       description: |
         vars and defaults are merged entry by entry; --unset var.<key> or default.<field> removes one.
+        --unset review-and-close removes the opt-out; neither setting nor removing it raises a Task.
         Every member Task whose rendered definition (vars, rendered fields, body) changes, whatever its status,
         gets its revision raised and the History entry "re-rendered by group update G-…"; a change of the Group's
         description alone raises none. A raised member with a Preflight that is open or awaiting approval goes
@@ -1156,6 +1159,7 @@ paths:
     get:
       operationId: lint
       tags: [at-task]
+      x-agent: true
       summary: Check entries of the Task List; errors exit 5 with the report.
       description: Without arguments, every entry. The rules of at-doc lint for refs are errors here too, among them a
         Pin of the Pin Context preflight outside 1 to its target's revision, a second ref per rel and target, an input
@@ -1167,7 +1171,12 @@ paths:
         give the Task a block with update, or remove the stage by hand. A Task that still has the legacy preflight-pin
         is an error, naming at-migrate preflight-pins, which alone reads the field. Dependencies and Groups are resolved
         against the whole Task List. A depends-on from an entry of an enabled Group to one in a disabled Group (a
-        Backlog) is a warning.
+        Backlog) is a warning. So is, on the Group, a missing group-review or group-close Task once its own group-detail
+        Task is done, unless the Group has review-and-close none; and, on the review or closing until the closing is
+        done, a wrong order, naming the entries concerned. In the right one every other Task, Set or Loop of the Group is
+        before the review or depends on it, and the closing depends on the review and all others. Indirect dependencies count;
+        cancelled Tasks, callable ones and a Task that details another Group do not, and a Loop stands for its Instance
+        Tasks.
       parameters:
         - name: entries
           in: query
@@ -1379,6 +1388,10 @@ components:
           x-cli-map: true
           x-cli-name: default
           description: Task fields filled in when create does not set them; values take the Task field's type.
+        review-and-close:
+          type: string
+          enum: [none]
+          description: none for a Group that needs no group-review and no group-close Task, such as one of Command Tasks only; lint then misses neither.
     GroupChanges:
       type: object
       properties:
@@ -1390,10 +1403,14 @@ components:
           x-cli-map: true
           x-cli-name: default
           description: Merged into the Group's defaults; values take the Task field's type.
+        review-and-close:
+          type: string
+          enum: [none]
+          description: none opts the Group out of its group-review and group-close Task; --unset review-and-close takes it back.
         unset:
           type: array
           items: {type: string}
-          description: Entries to remove first, var.<key> or default.<field>.
+          description: Entries to remove first, var.<key>, default.<field> or review-and-close.
     Problem:
       type: object
       description: RFC 9457 problem details, plus the exit code.

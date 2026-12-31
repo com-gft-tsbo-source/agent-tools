@@ -38,6 +38,7 @@ import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.QualityCheck;
 import com.gft.tsbo.agenttools.task.domain.TaskBody;
+import com.gft.tsbo.agenttools.task.domain.ReviewAndClose;
 import com.gft.tsbo.agenttools.task.domain.TaskHistory;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
@@ -159,6 +160,7 @@ final class ReadModel {
             e.string("reason").ifPresent(r -> view.put("reason", r));
             view.put("vars", fm.getOrDefault("vars", Map.of()));
             view.put("defaults", fm.getOrDefault("defaults", Map.of()));
+            e.string(ReviewAndClose.FIELD).ifPresent(r -> view.put(ReviewAndClose.FIELD, r));
             view.put("description", History.description(stored.document().body()));
             view.put("tasks", order.tasks().stream().filter(t -> t.group().equals(e.group()))
                     .map(t -> t.handle().toString()).toList());
@@ -567,6 +569,7 @@ final class ReadModel {
         var entries = context.entries();
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
+        var reviewAndClose = new ReviewAndClose(order.tasks(), byId);
         var named = new HashSet<String>();
         refs.forEach(ref -> named.add(context.entry(ref).id()));
         int checked = 0;
@@ -583,10 +586,11 @@ final class ReadModel {
                 continue;
             }
             issues.addAll(tasks.lint(stored));
+            String h = e.handle().toString();
             if (!e.isWork()) {
+                reviewAndClose.missing(e).forEach(m -> issues.add(DocumentIssue.warning(h, m)));
                 continue;
             }
-            String h = e.handle().toString();
             var group = order.group(e.group());
             if (group.isEmpty()) {
                 issues.add(DocumentIssue.error(h, "group '" + e.group() + "' does not exist."));
@@ -617,6 +621,7 @@ final class ReadModel {
             }
             if (e.isTask()) {
                 sameType(e, order, byId).ifPresent(m -> issues.add(DocumentIssue.warning(h, m)));
+                reviewAndClose.disorder(e).ifPresent(m -> issues.add(DocumentIssue.warning(h, m)));
                 var fm = stored.document().frontmatter();
                 TaskStatus.offRule(fm).ifPresent(m -> issues.add(DocumentIssue.warning(h, m)));
                 if (TaskStatus.of(fm).isQualityCheck() && !QualityCheck.has(e.index().type(), fm)) {

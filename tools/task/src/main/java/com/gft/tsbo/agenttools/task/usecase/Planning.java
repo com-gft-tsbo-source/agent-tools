@@ -27,6 +27,7 @@ import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.QualityCheck;
 import com.gft.tsbo.agenttools.task.domain.TaskBody;
+import com.gft.tsbo.agenttools.task.domain.ReviewAndClose;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.domain.TaskType;
@@ -609,6 +610,9 @@ final class Planning {
         fields.put("key", key);
         fields.put("vars", body.getOrDefault("vars", Map.of()));
         fields.put("defaults", typedDefaults(Entry.map(body.get("defaults"))));
+        if (body.get(ReviewAndClose.FIELD) != null) {
+            fields.put(ReviewAndClose.FIELD, body.get(ReviewAndClose.FIELD));
+        }
         var stored = context.tasks().create(new NewDocument(Entry.GROUP, String.valueOf(body.get("title")),
                 ENABLED, context.settings().author(), null, List.of(), fields, description,
                 TaskList.directory(context.workspace())));
@@ -624,8 +628,9 @@ final class Planning {
         var g = context.group(ref);
         var unset = body.get("unset") instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.<String>of();
         for (var entry : unset) {
-            if (!entry.startsWith("var.") && !entry.startsWith("default.")) {
-                throw ToolException.usage("--unset takes var.<key> or default.<field>, not '" + entry + "'.");
+            if (!entry.startsWith("var.") && !entry.startsWith("default.") && !entry.equals(ReviewAndClose.FIELD)) {
+                throw ToolException.usage("--unset takes var.<key>, default.<field> or " + ReviewAndClose.FIELD
+                        + ", not '" + entry + "'.");
             }
         }
         if (body.get("description") instanceof String description) {
@@ -672,6 +677,12 @@ final class Planning {
         fm.put("vars", merged(fm.get("vars"), "var.", unset, Entry.map(body.get("vars"))));
         fm.put("defaults", merged(fm.get("defaults"), "default.", unset,
                 typedDefaults(Entry.map(body.get("defaults")))));
+        if (unset.contains(ReviewAndClose.FIELD)) {
+            fm.remove(ReviewAndClose.FIELD);
+        }
+        if (body.get(ReviewAndClose.FIELD) != null) {
+            fm.put(ReviewAndClose.FIELD, body.get(ReviewAndClose.FIELD));
+        }
         return fm;
     }
 
@@ -746,7 +757,7 @@ final class Planning {
             }
         }
         for (var entry : unset) {
-            fields.add(entry.startsWith("var.") ? "vars" : "defaults");
+            fields.add(entry.startsWith("var.") ? "vars" : entry.startsWith("default.") ? "defaults" : entry);
         }
         return List.copyOf(fields);
     }
