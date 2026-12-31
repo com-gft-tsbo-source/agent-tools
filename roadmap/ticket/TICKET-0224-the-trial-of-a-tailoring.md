@@ -4,9 +4,9 @@ handle: TICKET-0224
 type: ticket
 title: The trial of a Tailoring
 status: open
-revision: 2
+revision: 3
 created: 2026-12-31T22:04:32.696973788Z
-updated: 2026-12-31T22:04:55.773470261Z
+updated: 2026-12-31T22:24:57.381088583Z
 author: agent:wayfinder
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -40,6 +40,7 @@ Open:
 - **Comparison**: how are Facts compared, and how the texts of an analysis, whose wording differs from Run to Run?
 - **Judgement**: who checks the differences against the code, and is that an Agent other than the one that did the Tailoring?
 - **Outcome**: what is recorded, and what happens with a tailored part that brings nothing or makes things worse?
+- **Points known only from documentation**: the Research Note [What a Legacy Toolchain reveals about the sources](../../docs/research-note/NOTE-0001-what-a-legacy-toolchain-reveals-about-th.md) ran no command. Which of its unverified points are tried out, where and when? Among them: whether an empty `-processorpath` with `-proc:none` stops self-starting `javac` plug-ins, and whether `gcc -fcallgraph-info` and the skipped ranges of libclang turn into JSON Lines as described.
 - **Cost**: what may the trial cost, and is a smaller one enough for a later change?
 
 Rests on [Tailoring as the first step of a Transformation](TICKET-0219-tailoring-as-the-first-step-of-a-transfo.md), [Facts from the Legacy Toolchain](TICKET-0221-facts-from-the-legacy-toolchain.md) and [Slots in the shipped Prompt Templates](TICKET-0223-slots-in-the-shipped-prompt-templates.md).
@@ -48,3 +49,4 @@ Rests on [Tailoring as the first step of a Transformation](TICKET-0219-tailoring
 
 - 2026-12-31T22:04:32.624929082Z r1 agent:wayfinder ticket create content — created
 - 2026-12-31T22:04:55.769383252Z r2 agent:wayfinder ticket update content {question, blocked-by} — updated
+- 2026-12-31T22:24:57.376925692Z r3 agent:wayfinder ticket update content {question} — updated
