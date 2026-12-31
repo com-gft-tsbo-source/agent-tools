@@ -4,14 +4,17 @@ handle: T-0168
 type: task
 title: Close P7
 status: draft
-revision: 1
+revision: 2
 created: 2026-12-30T19:29:24.208332571Z
-updated: 2026-12-30T19:29:24.208332571Z
+updated: 2026-12-31T11:38:24.490425281Z
 author: agent:meta
 refs:
   - id: T-01MB46VARQEM8XFZYMB6MPNR62
     rel: depends-on
     handle: T-0167
+  - id: T-01MB5Y9M69Y4DE79P5GGX5E9FY
+    rel: depends-on
+    handle: T-0169
 group: p7
 role: meta
 template: work-on-task
@@ -46,3 +49,5 @@ Close P7 as [TICKET-0070](roadmap/ticket/TICKET-0070-reviewing-a-phase.md) and [
 ## History
 
 - 2026-12-30T19:29:24.150755867Z r1 agent:meta create content — created
+- 2026-12-31T11:38:24.489800057Z r2 agent:meta update content {depends-on} — updated
+- 2026-12-31T11:38:31.954027529Z agent:meta log lifecycle — For the Preflight, from the P7 review and REVIEW-0166: T-0168 closes P7 only with the result of the human's mvn verify on Windows (finding 2), a Blocker if it is not recorded by then; findings 9 to 14 need architecture/README.md, CONTEXT.md and P9's phase file as outputs; look at the Orchestrator in CONTEXT.md together with finding 10
