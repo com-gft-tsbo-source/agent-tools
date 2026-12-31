@@ -4,9 +4,9 @@ handle: T-0168
 type: task
 title: Close P7
 status: draft
-revision: 2
+revision: 3
 created: 2026-12-30T19:29:24.208332571Z
-updated: 2026-12-31T11:38:24.490425281Z
+updated: 2026-12-31T13:20:59.917373399Z
 author: agent:meta
 refs:
   - id: T-01MB46VARQEM8XFZYMB6MPNR62
@@ -15,6 +15,9 @@ refs:
   - id: T-01MB5Y9M69Y4DE79P5GGX5E9FY
     rel: depends-on
     handle: T-0169
+  - id: T-01MB645GKWM7XXJ33M7BGZHV72
+    rel: depends-on
+    handle: T-0170
 group: p7
 role: meta
 template: work-on-task
@@ -51,3 +54,5 @@ Close P7 as [TICKET-0070](roadmap/ticket/TICKET-0070-reviewing-a-phase.md) and [
 - 2026-12-30T19:29:24.150755867Z r1 agent:meta create content — created
 - 2026-12-31T11:38:24.489800057Z r2 agent:meta update content {depends-on} — updated
 - 2026-12-31T11:38:31.954027529Z agent:meta log lifecycle — For the Preflight, from the P7 review and REVIEW-0166: T-0168 closes P7 only with the result of the human's mvn verify on Windows (finding 2), a Blocker if it is not recorded by then; findings 9 to 14 need architecture/README.md, CONTEXT.md and P9's phase file as outputs; look at the Orchestrator in CONTEXT.md together with finding 10
+- 2026-12-31T13:20:59.916766140Z r3 agent:meta update content {depends-on} — updated
+- 2026-12-31T13:21:02.773352919Z agent:meta log lifecycle — Finding 2 of the P7 review: the human ran mvn verify on Windows on 2026-12-31 at 7eebc8f, with all modules tested (maven.test.failure.ignore): one error, NioTextFilesTest#aSearchLeavesOutWhatIsDeletedMeanwhile (AccessDeniedException), everything else green. T-0170 fixes it; its result on Windows is still needed before P7 closes
