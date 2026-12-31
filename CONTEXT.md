@@ -8,16 +8,24 @@ A small agentic framework for source-code Transformations — above all migratin
 Everything one Workspace carries out: turning a starting point into a result, together with a human.
 _Avoid_: project, migration (unless the kind is meant)
 
+**Project Kind**:
+The named kind of a Transformation, such as `migration`, with a directory of its own for everything specific to it: its Seed File and its Prompt Templates. The framework ships three; a user can add others to their Workspace.
+_Avoid_: Transformation kind, project type
+
+**Seed File**:
+The file of a Project Kind that says what a new Workspace of that kind starts with: the first Map's Destination, tickets, Groups and Tasks. A Project Kind exists when it has one.
+_Avoid_: init template, scaffold
+
 **Migration**:
-The Transformation kind `migration`: existing source code to a re-architected codebase (something → something).
+The Project Kind `migration`: existing source code to a re-architected codebase (something → something).
 _Avoid_: port, rewrite
 
 **Creation**:
-The Transformation kind `creation`: nothing to a new product (nothing → something).
+The Project Kind `creation`: nothing to a new product (nothing → something).
 _Avoid_: greenfield project, new build
 
 **Documentation Transformation**:
-The Transformation kind `documentation`: existing source code to documentation only, without runnable output (something → documentation).
+The Project Kind `documentation`: existing source code to documentation only, without runnable output (something → documentation).
 _Avoid_: reverse engineering, analysis project
 
 ## Planning
@@ -59,7 +67,7 @@ A Document the framework produces at runtime, together with a human, describing 
 _Avoid_: Migration Plan
 
 **Transformation Brief**:
-The human-authored Document stating a Transformation's kind, goals, constraints, target stack and whether the target architecture is given or still to be proposed; the first approved input of every Transformation Plan.
+The human-authored Document stating a Transformation's goals, constraints, target stack and whether the target architecture is given or still to be proposed; the first approved input of every Transformation Plan.
 _Avoid_: Migration Brief, requirements, guidelines, project config
 
 **Stop Summary**:
@@ -425,7 +433,7 @@ _Avoid_: output template, format string
 The source text from which the template Tool renders a prompt.
 
 **Template Search Path**:
-The ordered, Workspace-specific list of locations where a Prompt Template is looked up, which may vary with a Task's group and role.
+The ordered, Workspace-specific list of locations where a Prompt Template is looked up, which may vary with the Project Kind and a Task's group and role.
 
 **Prompt**:
 The rendered text fed to one Agent invocation.
