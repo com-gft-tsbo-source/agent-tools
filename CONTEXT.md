@@ -185,6 +185,18 @@ _Avoid_: parser, scanner, analyzer
 The compilers, linkers, build tools and analysers that can process the Legacy Source, on the machine of the Workspace or elsewhere.
 _Avoid_: target system, target tools (the target is the new codebase), Tool (alone, which is one of the framework's own)
 
+**Toolchain Command**:
+A declared command of the Legacy Toolchain, with its class: whether it can run code of the project.
+_Avoid_: Command Task (a Task), Agent Command, build command
+
+**Toolchain Copy**:
+The copy of Legacy Source in which every Toolchain Command works, so that Legacy Source stays unchanged.
+_Avoid_: working copy, build directory, sandbox (it isolates nothing else)
+
+**Toolchain Consent**:
+The human's permission, for one Workspace on one machine, that Toolchain Commands may run code of the project in the Toolchain Copy; access to the network is a permission of its own within it.
+_Avoid_: consent (alone), Consult Level (how freely an Agent may start a Dialogue), approval
+
 **Container**:
 What encloses a symbol in its source file: a type, a function or one without a name such as an anonymous class. The chain of Containers is part of the symbol's id.
 _Avoid_: scope (the sub-component of a Document or Group), namespace, parent

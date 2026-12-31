@@ -4,9 +4,9 @@ handle: TICKET-0219
 type: ticket
 title: Tailoring as the first step of a Transformation
 status: open
-revision: 2
+revision: 3
 created: 2026-12-31T22:04:26.662247656Z
-updated: 2026-12-31T22:04:44.158250332Z
+updated: 2026-12-31T22:46:07.916125030Z
 author: agent:wayfinder
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -34,6 +34,7 @@ Settled with the human on 2026-12-31 (rounds 1 and 2 in the History of the Map) 
 - The framework ships guidance per language family, not finished Extractors for compilers. The Agent writes the project's Extractor commands from it.
 - Tailoring installs nothing: it proposes a missing tool with its gain and cost, the human installs or declines, and the answer is recorded.
 - It runs once. Later any Agent may propose a change, naming the analyses it affects; the human approves it, and nothing is redone automatically.
+- Commands of the Legacy Toolchain run through a new Tool, `at-toolchain`, under the rules of [Building Legacy Source on a copy](TICKET-0222-building-legacy-source-on-a-copy.md), which P9b builds too.
 - It is built in a new phase P9b between P9 and P10. P9 adds the slots to its templates; P12 relies on Tailoring.
 
 Open:
@@ -53,3 +54,4 @@ Related: [Facts from the Legacy Toolchain](TICKET-0221-facts-from-the-legacy-too
 
 - 2026-12-31T22:04:26.577946517Z r1 agent:wayfinder ticket create content — created
 - 2026-12-31T22:04:44.154032453Z r2 agent:wayfinder ticket update content {question, ref} — updated
+- 2026-12-31T22:46:07.911529153Z r3 agent:wayfinder ticket update content {question} — updated

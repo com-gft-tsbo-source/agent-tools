@@ -4,9 +4,9 @@ handle: TICKET-0221
 type: ticket
 title: Facts from the Legacy Toolchain
 status: open
-revision: 3
+revision: 4
 created: 2026-12-31T22:04:29.073398107Z
-updated: 2026-12-31T22:24:55.011474633Z
+updated: 2026-12-31T22:46:10.237377591Z
 author: agent:wayfinder
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -38,7 +38,7 @@ Settled with the human on 2026-12-31 (rounds 1 and 2 in the History of the Map) 
 - Compiler Facts take precedence for the files and the build configuration they cover. Regex Facts remain for everything else.
 - The coverage is recorded, so that "no caller found" is never confused with "not compiled".
 - When the toolchain is on another machine, the human runs the command there and brings the output as a file for `ingest`.
-- The program and its tests are never run.
+- The commands run through `at-toolchain`, in the Toolchain Copy, each declared with its class; the program and its tests are never run ([Building Legacy Source on a copy](TICKET-0222-building-legacy-source-on-a-copy.md)).
 
 Open:
 
@@ -57,3 +57,4 @@ Amends [Source inventory facts](TICKET-0018-source-inventory-facts.md), [Finding
 - 2026-12-31T22:04:29.023383836Z r1 agent:wayfinder ticket create content — created
 - 2026-12-31T22:04:48.826463906Z r2 agent:wayfinder ticket update content {question, blocked-by, ref} — updated
 - 2026-12-31T22:24:55.006539335Z r3 agent:wayfinder ticket update content {question} — updated
+- 2026-12-31T22:46:10.232491806Z r4 agent:wayfinder ticket update content {question} — updated
