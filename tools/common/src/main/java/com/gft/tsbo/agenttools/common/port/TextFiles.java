@@ -25,7 +25,7 @@ public interface TextFiles {
     /**
      * Regular files under {@code root} whose path relative to it (with {@code /}) matches the glob
      * ({@code **}, {@code *}, {@code ?}, {@code {a,b}}), sorted; {@code .agent-tools/} is never searched.
-     * What somebody deletes during the search is left out.
+     * What somebody deletes during the search is left out; what lastingly refuses access fails it.
      */
     List<Path> glob(Path root, String glob);
 
