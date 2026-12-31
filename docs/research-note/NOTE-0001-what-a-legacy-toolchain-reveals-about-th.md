@@ -3,11 +3,11 @@ id: NOTE-01MB72E7EG8BN4TB3Q3YEQX4J4
 handle: NOTE-0001
 type: research-note
 title: What a Legacy Toolchain reveals about the sources
-status: review
-revision: 148
+status: approved
+revision: 149
 content-revision: 147
 created: 2026-12-31T22:09:59.764574127Z
-updated: 2026-12-31T22:21:13.237673262Z
+updated: 2026-12-31T22:26:55.759115581Z
 author: agent:researcher
 refs:
   - id: TICKET-01MB7243AYD4W1MG2E15E5VP53
@@ -454,6 +454,10 @@ submitted:
   by: agent:researcher
   at: 2026-12-31T22:21:13.237446447Z
   revision: 148
+approved:
+  by: human:brunko
+  at: 2026-12-31T22:26:55.758849358Z
+  revision: 149
 ---
 # What a Legacy Toolchain reveals about the sources
 
@@ -1054,3 +1058,4 @@ For [Tailoring as the first step of a Transformation](../../roadmap/ticket/TICKE
 - 2026-12-31T22:20:54.754471526Z r146 agent:researcher revise content — revised
 - 2026-12-31T22:21:11.711894033Z r147 agent:researcher revise content — revised
 - 2026-12-31T22:21:13.237673262Z r148 agent:researcher [draft → review] submit lifecycle — submitted
+- 2026-12-31T22:26:55.759115581Z r149 human:brunko [review → approved] approve lifecycle — approved
