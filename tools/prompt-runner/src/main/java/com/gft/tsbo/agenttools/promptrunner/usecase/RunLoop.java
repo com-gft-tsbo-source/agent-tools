@@ -40,7 +40,8 @@ import java.util.logging.Logger;
  * belongs to the thread that called {@link #run}, which asks, approves and takes the ended Runs one by one. It asks
  * again before each start; an answer that starts no Run of a Task counts only once no Run is active. {@code at-task}
  * reckons with a Run until its Agent ends the work on the Task; while such an Agent is still on, no Run starts. After
- * what stops the loop nothing new starts either, and the active Runs finish first.
+ * what stops the loop nothing new starts either, and the active Runs finish first; only an interruption ends them, and
+ * an {@link Error} on this thread, after which nothing is certain to look after them.
  */
 public final class RunLoop {
 
@@ -166,6 +167,8 @@ public final class RunLoop {
                 } catch (RuntimeException e) {
                     logger.log(Level.SEVERE, "Internal error", e);
                     fail(new ToolException(Problem.internal(message(e)), e));
+                } catch (Error e) {
+                    broken(e);
                 }
             }
             if (error != null) {
@@ -186,6 +189,15 @@ public final class RunLoop {
         } else {
             error = e;
         }
+    }
+
+    /** Comes before every other end; the active Runs are waited for as after an interruption. */
+    private void broken(Error e) {
+        if (error == null || !(error.getCause() instanceof Error)) {
+            error = new ToolException(Problem.internal(message(e)), e);
+        }
+        interruption.request();
+        logger.log(Level.SEVERE, "Internal error, which ends the active Runs", e);
     }
 
     /** Asks and starts until every place is taken, nothing more can start now or the loop is over. */
@@ -233,7 +245,7 @@ public final class RunLoop {
         long times = done.getOrDefault(name, 0L);
         if (times >= (item.kind() == Kind.TICKET ? scope.bounds().ticket() : scope.bounds().task())) {
             return stop(StopReason.WAITING_FOR_HUMAN, Cause.REPEATED, name + " is next again after " + times
-                    + " times in this loop.", Map.of());
+                    + " times in this loop.", subject(item));
         }
         if ("approve".equals(item.more().get(ACTION))) {
             return approve(item, name);
@@ -258,12 +270,18 @@ public final class RunLoop {
         return what == null ? item.handle() : item.handle() + " " + what;
     }
 
+    /** The Task or ticket of the step that stops the loop, which the Stop Summary shows. */
+    private static Map<String, Object> subject(NextItem item) {
+        return Map.of((item.kind() == Kind.TICKET ? RunSubject.Kind.TICKET : RunSubject.Kind.TASK).field(),
+                item.handle());
+    }
+
     private boolean approve(NextItem item, String name) {
         String status;
         try {
             status = steps.approve(item.handle());
         } catch (ToolException e) {
-            return refused(name, e);
+            return refused(item, name, e);
         }
         var data = new LinkedHashMap<String, Object>();
         data.put("task", item.handle());
@@ -280,7 +298,13 @@ public final class RunLoop {
         if (scope.places() == 1) {
             run.hold();
         } else {
-            Thread.ofPlatform().daemon().name(run.name).start(run::hold);
+            try {
+                Thread.ofPlatform().daemon().name(run.name).start(run::hold);
+            } catch (Error e) {
+                // Without its thread the Run never ends, and the loop would wait for it.
+                active.remove(run);
+                throw e;
+            }
         }
         run.begun.join();
         if (!run.refused()) {
@@ -288,7 +312,7 @@ public final class RunLoop {
         }
         active.remove(run);
         return switch (run.failure) {
-            case ToolException e -> refused(run.name, e);
+            case ToolException e -> refused(run.item, run.name, e);
             case RuntimeException e -> throw e;
             default -> throw new IllegalStateException(message(run.failure), run.failure);
         };
@@ -300,11 +324,14 @@ public final class RunLoop {
     }
 
     /** The item changed since {@code next} showed it, which asking again tells; or it is refused for good. */
-    private boolean refused(String name, ToolException e) {
+    private boolean refused(NextItem item, String name, ToolException e) {
         String why = message(e);
         logger.info(() -> name + " was refused: " + why);
+        if (interruption.requested()) {
+            return interrupted();
+        }
         return refused.add(name) || stop(StopReason.WAITING_FOR_HUMAN, Cause.REFUSED,
-                name + " was refused again: " + why, Map.of());
+                name + " was refused again: " + why, subject(item));
     }
 
     /** Waits for the next active Run to end. */
@@ -346,6 +373,9 @@ public final class RunLoop {
             tree.putAll(held.toTree());
             tree.put(TITLE, run.item.title());
             tree.putAll(held.usage().toTree());
+            if (held.atLimit()) {
+                tree.put("usage-limit", true);
+            }
             report(tree);
             done(run.name);
             if (held.outcome().status() == RunOutcome.Status.ABORTED) {
@@ -395,7 +425,7 @@ public final class RunLoop {
 
     /**
      * What {@code next} reports of a Blocker that a Run raised when another one, active beside it, or a refused or
-     * repeated step stopped the loop: it would otherwise not be told.
+     * repeated step stopped the loop: it would otherwise not be told. No failure here takes the stop away.
      */
     private Map<String, Object> blockers() {
         if (!Set.of(Cause.ABORTED_RUN.key, Cause.REPEATED.key, Cause.REFUSED.key).contains(stopping.cause())
@@ -405,7 +435,7 @@ public final class RunLoop {
         try {
             return next.get() instanceof NextUp.Stop stop && stop.reason() == StopReason.WAITING_FOR_HUMAN
                     ? stop.data() : Map.of();
-        } catch (ToolException e) {
+        } catch (RuntimeException | Error e) {
             logger.log(Level.WARNING, "The open Blockers could not be read", e);
             return Map.of();
         }

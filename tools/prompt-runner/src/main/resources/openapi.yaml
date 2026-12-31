@@ -17,18 +17,20 @@ info:
     loop: max-runs, max-duration (as timeout) and max-cost-usd, each off unless set.
 tags:
   - name: at-prompt-runner
-    description: The prompt runner; shows what comes next, runs Agents on Tasks and tickets, one by one or in a loop, runs Command Tasks and keeps the Run records.
+    description: The prompt runner; shows what comes next, runs Agents on Tasks and tickets, one by one or in a loop,
+      runs Command Tasks and keeps the Run records.
 paths:
   /runs:
     post:
       operationId: run
       tags: [at-prompt-runner]
-      summary: Run a Task in its current Stage, its review or a roadmap ticket, one Run by an Agent or, for a Command Task, its command.
+      summary: Run a Task in its current Stage, its review or a roadmap ticket, one Run by an Agent or, for a Command
+        Task, its command.
       description: |
         Takes one of --task and --ticket.
 
-        --task renders the Prompt of the Task's current Stage (Preflight, Execute or Quality check), starts the Task for a
-        new Run and gives the Prompt to the configured AI CLI, with the Workspace root as working directory and the
+        --task renders the Prompt of the Task's current Stage (Preflight, Execute or Quality check), starts the Task for
+        a new Run and gives the Prompt to the configured AI CLI, with the Workspace root as working directory and the
         access level of the Stage's role. When its preconditions changed since its Preflight, the Run is a new
         Preflight. The Task must be ready, as for at-task start; an open Blocker on another Task or another running
         Task does not hold it up. An Update Task is refused (exit 5): at-task next does its work.
@@ -80,7 +82,8 @@ paths:
 
         Exit 0 for finished, blocked and consult; 5 for failed and aborted, with the same output; 13 with one
         'stopped' line holding it when the usage or credit limit ended the Run. When the Task cannot be started or
-        the ticket claimed, the exit code of at-task start, at-task review claim or at-roadmap claim, and no Run is recorded.
+        the ticket claimed, the exit code of at-task start, at-task review claim or at-roadmap claim, and no Run is
+        recorded. A Ctrl-C before the Run is held starts nothing: exit 130.
       parameters:
         - name: task
           in: query
@@ -101,7 +104,8 @@ paths:
     get:
       operationId: next
       tags: [at-prompt-runner]
-      summary: The one next item over the Task List and the Roadmap, a Task, a ticket, a Group to create or a Map; only shown.
+      summary: The one next item over the Task List and the Roadmap, a Task, a ticket, a Group to create or a Map; only
+        shown.
       description: |
         The first of these that there is:
         1. a ticket an open Blocker names;
@@ -145,11 +149,13 @@ paths:
       operationId: loop
       tags: [at-prompt-runner]
       x-cli-stream: ndjson
-      summary: Work through the Task List and the Roadmap, one step after another, until the human is needed or nothing is left.
+      summary: Work through the Task List and the Roadmap, one step after another, until the human is needed or nothing
+        is left.
       description: |
         Repeats asking next and doing the one step it hands out:
         - a Ready Task: a Run as run --task holds it;
-        - action approve: the Task is approved, without an Agent;
+        - action approve: the Task is approved, without an Agent; its author is yours, and a line in the Task's
+          History says that the loop gave it;
         - action review: a review Run, as run --task holds it;
         - a ticket an Agent drives: a Run as run --ticket holds it.
 
@@ -192,30 +198,36 @@ paths:
         When a Blocker is raised, a Run is aborted, a limit is reached or anything else stops the loop while Runs are
         active, nothing new starts, those Runs finish, and then it stops and reports them all. What stopped it first
         gives the cause and the exit code; an open Blocker is in waiting-for-human also when a Run was aborted. Active
-        Runs count for max-runs, the cost of a Run only once it has ended. Only Ctrl-C ends the active Runs.
+        Runs count for max-runs, the cost of a Run only once it has ended. Only Ctrl-C, and an error of the JVM, ends
+        the active Runs.
 
         Writes one event per line, {ts, event, data}:
         - run-started: {run, task, stage, title}, for a ticket {run, ticket, title}; run tells the Runs apart that
           are active at once;
-        - run-ended: what run answers, with title, duration-ms and, when reported, tokens and cost-usd;
+        - run-ended: what run answers, with title, duration-ms and, when reported, tokens and cost-usd; usage-limit
+          true when the usage or credit limit ended the Run;
         - approved: {task, title, task-status};
         - stopped, always the last, with its reason beside data: {cause, detail, summary, runs, totals} and what next
           reported with its stop, such as waiting-for-human. cause is next, group (one to create), aborted-run,
           repeated, refused, interrupted or the limit reached, max-runs, max-duration or max-cost-usd; detail says it
-          in a sentence. summary is the path of the Stop Summary; warnings, a list, stands in its place when it could
-          not be written. runs has the data of each run-ended, in that order; totals has the number of runs,
-          duration-ms (how long the loop ran), tokens and cost-usd, a Run that reports none counting as 0, and
-          runs-without-cost, how many reported no cost. With --group the data has group, its key.
+          in a sentence. For repeated and refused, task or ticket is the Handle of the step. summary is the path of the
+          Stop Summary; warnings, a list, stands in its place when it could not be written. runs has the data of each
+          run-ended, in that order; totals has the number of runs, duration-ms (how long the loop ran), tokens and
+          cost-usd, a Run that reports none counting as 0, and runs-without-cost, how many reported no cost. With
+          --group the data has group, its key.
 
         Exit 10: the human is needed: next says so, a Group has to be created, a Run was aborted, or a step is refused
         or repeated. Exit 11: nothing is left. Exit 12: max-runs is reached. Exit 13: max-duration or max-cost-usd is
         reached, or the usage or credit limit ended a Run; the loop does not wait for its reset. Exit 14: what is left
-        is being worked on elsewhere. Exit 130: Ctrl-C, once each active Run is ended and released, at no attempt. An
-        error of next ends the loop with its own exit code, its problem with runs and totals.
+        is being worked on elsewhere. Exit 130: Ctrl-C, once each active Run is ended and released, at no attempt; one
+        that comes before the loop has begun starts nothing. An error of next ends the loop with its own exit code, its
+        problem with runs and totals. An error of the JVM, such as no more memory, does so with exit 1 and ends the
+        active Runs like Ctrl-C.
       parameters:
         - name: parallel
           in: query
-          description: Hold up to this many Runs of Tasks at once, above 0, all in this working tree; without it one after another.
+          description: Hold up to this many Runs of Tasks at once, above 0, all in this working tree; without it one
+            after another.
           schema: {type: integer}
         - name: group
           in: query
@@ -227,11 +239,13 @@ paths:
           schema: {type: integer}
         - name: max-duration
           in: query
-          description: Start no Run once the loop has run this long, a number of seconds or like 30s, 10m, 1h; in place of prompt-runner.loop.max-duration.
+          description: Start no Run once the loop has run this long, a number of seconds or like 30s, 10m, 1h; in place
+            of prompt-runner.loop.max-duration.
           schema: {type: string}
         - name: max-cost-usd
           in: query
-          description: Start no Run once the reported cost reaches this, above 0; in place of prompt-runner.loop.max-cost-usd.
+          description: Start no Run once the reported cost reaches this, above 0; in place of
+            prompt-runner.loop.max-cost-usd.
           schema: {type: number}
       responses:
         '200':
@@ -279,17 +293,23 @@ components:
         exit: {type: integer}
   responses:
     Next:
-      description: '{kind, handle, title, driver, reason, stage, action, plan}: kind task, ticket or group (map and plan only in a stop), handle a Group''s key, driver agent, reason why it is next, stage only for a Ready Task, action (approve or review) only for a Task whose approval or review an Agent does, plan (the Transformation Plan''s Handle) only for a Group.'
+      description: '{kind, handle, title, driver, reason, stage, action, plan}: kind task, ticket or group (map and plan
+        only in a stop), handle a Group''s key, driver agent, reason why it is next, stage only for a Ready Task, action
+        (approve or review) only for a Task whose approval or review an Agent does, plan (the Transformation Plan''s
+        Handle) only for a Group.'
       content:
         application/json:
           schema: {type: object}
     Run:
-      description: '{run, task, stage, outcome, reason, task-status, record, warnings}, for a ticket {run, ticket, outcome, reason, record, warnings}; stage preflight, execute, quality-check or review, reason only for failed and aborted, record the path of the Run record.'
+      description: '{run, task, stage, outcome, reason, task-status, record, warnings}, for a ticket {run, ticket,
+        outcome, reason, record, warnings}; stage preflight, execute, quality-check or review, reason only for failed
+        and aborted, record the path of the Run record.'
       content:
         application/json:
           schema: {type: object}
     Resolutions:
-      description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, id, type, stub} | {ref, missing}]}, one per ref in the order given.'
+      description: '{results: [{ref, id, handle, type, title, status, revision} | {ref, id, type, stub} | {ref,
+        missing}]}, one per ref in the order given.'
       content:
         application/json:
           schema: {type: object}

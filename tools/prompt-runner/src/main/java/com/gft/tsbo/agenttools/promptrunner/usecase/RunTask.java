@@ -1,6 +1,7 @@
 package com.gft.tsbo.agenttools.promptrunner.usecase;
 
 import com.gft.tsbo.agenttools.common.domain.Durations;
+import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.document.Handle;
@@ -114,10 +115,19 @@ public final class RunTask {
         }
         var timeout = timeout(task);
         return interruption.guard(() -> {
+            refuseOnceInterrupted(interruption);
             var handle = records.reserve();
             return task.reviewDue() ? review(task, handle, timeout, listener)
                     : stage(task, handle, timeout, listener);
         });
+    }
+
+    /** The runner is asked to end before the Run is held: what began now, nobody would wait for. */
+    static void refuseOnceInterrupted(Interruption interruption) {
+        if (interruption.requested()) {
+            throw new ToolException(Problem.of(ExitCode.INTERRUPTED,
+                    "The prompt-runner was interrupted before it held the Run."));
+        }
     }
 
     private Held stage(RunTarget task, Handle run, Duration timeout, RunStarted listener) {
@@ -141,7 +151,7 @@ public final class RunTask {
         Prompts.Prompt prompt;
         try {
             prompt = prompts.of(task.handle());
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             // The Handle is not given back: the Task's History names it now.
             releaseAfter(e, task.handle(), run.toString(), "the review Prompt does not render");
             throw e;
@@ -210,7 +220,7 @@ public final class RunTask {
                                 && RunEnding.atLimit(result);
                         return verdict[0];
                     });
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             if (verdict[0] == null) {
                 releaseAfter(e, task.handle(), run.toString(), "the prompt-runner failed");
             }
@@ -221,12 +231,17 @@ public final class RunTask {
     }
 
     /** The runner itself failed before it could judge the Run: the Task does not stay running, or its review claimed. */
-    private void releaseAfter(RuntimeException cause, String task, String run, String what) {
+    private void releaseAfter(Throwable cause, String task, String run, String what) {
         try {
-            tasks.release(task, run, RunOutcome.Status.ABORTED.key(), what + ": " + cause.getMessage());
+            tasks.release(task, run, RunOutcome.Status.ABORTED.key(), what + ": " + why(cause));
         } catch (ToolException e) {
             cause.addSuppressed(e);
         }
+    }
+
+    /** Its message, or its name when it has none, as many an {@link Error}. */
+    static String why(Throwable cause) {
+        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
     }
 
     /**

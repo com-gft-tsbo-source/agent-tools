@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What the human has to do after a stop of the loop, with the commands to run (The loop of at-prompt-runner item 7).
@@ -46,9 +48,9 @@ public final class HumanSteps {
             steps.add(step("claimed", Map.of(HANDLE, ticket), "at-roadmap ticket show " + ticket + MD));
         }
         switch (String.valueOf(data.get("cause"))) {
-            case "aborted-run" -> steps.addAll(aborted(StopReason.BUDGET_LIMIT.slug().equals(reason), data));
-            case "repeated", "refused", "error" -> steps.add(step(String.valueOf(data.get("cause")), Map.of(),
-                    "at-prompt-runner next" + MD));
+            case "aborted-run" -> steps.addAll(aborted(data));
+            case "repeated", "refused" -> steps.add(stuck(String.valueOf(data.get("cause")), data));
+            case "error" -> steps.add(step("error", Map.of(), "at-prompt-runner next" + MD));
             case "max-runs", "max-duration", "max-cost-usd" -> steps.add(step("limit", Map.of()));
             case "interrupted" -> steps.add(step("interrupted", Map.of()));
             default -> {
@@ -60,12 +62,27 @@ public final class HumanSteps {
         return steps;
     }
 
-    /** The usage limit, or each aborted Run: in Parallel Mode others may have ended after it, aborted or not. */
-    private static List<Map<String, Object>> aborted(boolean atLimit, Map<String, Object> data) {
+    /**
+     * The usage limit once, however many Runs it ended, and each Run aborted for another reason: in Parallel Mode
+     * others may have ended after the one that stopped the loop, aborted or not.
+     */
+    private static List<Map<String, Object>> aborted(Map<String, Object> data) {
         var runs = items(data.get("runs")).stream().map(run -> (Map<?, ?>) run)
-                .filter(run -> RunOutcome.Status.ABORTED.key().equals(run.get("outcome")));
-        return atLimit ? runs.limit(1).map(run -> step("usage-limit", run)).toList()
-                : runs.map(run -> step("aborted-run", run)).toList();
+                .filter(run -> RunOutcome.Status.ABORTED.key().equals(run.get("outcome")))
+                .collect(Collectors.partitioningBy(run -> Boolean.TRUE.equals(run.get("usage-limit"))));
+        return Stream.concat(runs.get(true).stream().limit(1).map(run -> step("usage-limit", run)),
+                runs.get(false).stream().map(run -> step("aborted-run", run))).toList();
+    }
+
+    /**
+     * The step that does not go on, by its own Task or ticket: {@code next} knows no {@code --group} and may show
+     * another one.
+     */
+    private static Map<String, Object> stuck(String cause, Map<String, Object> data) {
+        var ticket = data.get("ticket");
+        return ticket == null
+                ? step(cause, Map.of(HANDLE, data.get("task")), "at-task show " + data.get("task") + MD)
+                : step(cause, Map.of(HANDLE, ticket), "at-roadmap ticket show " + ticket + MD);
     }
 
     /**

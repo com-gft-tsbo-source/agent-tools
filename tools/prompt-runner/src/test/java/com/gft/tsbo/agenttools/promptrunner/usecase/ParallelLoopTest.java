@@ -145,6 +145,12 @@ class ParallelLoopTest {
         }
 
         @Override
+        public void request() {
+            requested = true;
+            happened("request");
+        }
+
+        @Override
         public Runnable onRequest(Runnable action) {
             return () -> { };
         }
@@ -417,6 +423,33 @@ class ParallelLoopTest {
 
         assertEquals(List.of(ExitCode.REJECTED, "legacy pin"), List.of(problem.exit(), problem.detail()));
         assertEquals(List.of("T-0001 finished"), runs(problem.extensions().get("runs")));
+    }
+
+    /** Nothing would end the Agents after it: they are asked to end, and the loop waits for them. */
+    @Test
+    void anErrorOfTheJvmEndsTheActiveRunsAndIsReportedWithThem() {
+        places = 3;
+        for (var task : List.of("T-0001", "T-0002")) {
+            task(task, () -> {
+                boolean asked = event("request").await(3, TimeUnit.SECONDS);
+                return new RunOutcome(Status.ABORTED, asked ? "interrupted" : "never asked to end");
+            });
+        }
+        first = () -> {
+            if (active.size() < 2) {
+                return Optional.empty();
+            }
+            throw new StackOverflowError("deep");
+        };
+
+        var problem = assertThrows(ToolException.class, this::loop).problem();
+
+        assertEquals(List.of(ExitCode.INTERNAL, "StackOverflowError: deep"), List.of(problem.exit(), problem.detail()));
+        assertEquals(List.of("T-0001 aborted", "T-0002 aborted"),
+                runs(problem.extensions().get("runs")).stream().sorted().toList());
+        assertEquals(List.of("interrupted", "interrupted"), ((List<?>) problem.extensions().get("runs")).stream()
+                .map(r -> ((Map<?, ?>) r).get("reason")).toList());
+        assertEquals(2, ((Map<?, ?>) problem.extensions().get("totals")).get("runs"));
     }
 
     @Test

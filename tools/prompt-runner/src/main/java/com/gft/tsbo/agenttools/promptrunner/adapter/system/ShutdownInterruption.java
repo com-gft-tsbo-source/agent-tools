@@ -31,7 +31,12 @@ public final class ShutdownInterruption implements Interruption {
             await(done);
         }, "interruption");
         try {
-            Runtime.getRuntime().addShutdownHook(hook);
+            try {
+                Runtime.getRuntime().addShutdownHook(hook);
+            } catch (IllegalStateException shuttingDown) {
+                // The signal came before the work began. Nobody waits for it any more, which it has to know.
+                request();
+            }
             return work.get();
         } finally {
             leave();
@@ -39,7 +44,7 @@ public final class ShutdownInterruption implements Interruption {
             try {
                 Runtime.getRuntime().removeShutdownHook(hook);
             } catch (IllegalStateException shuttingDown) {
-                // the hook is running or has run
+                // the hook is running or has run, or was never added
             }
         }
     }
@@ -63,17 +68,27 @@ public final class ShutdownInterruption implements Interruption {
     }
 
     /**
-     * What the hook does; the tests call it in place of a signal. The actions run side by side: each may take seconds
-     * to end its process, and the JVM waits only for a limited time.
+     * What the hook does. The actions run side by side: each may take seconds to end its process, and the JVM waits
+     * only for a limited time.
      */
-    void request() {
+    @Override
+    public void request() {
         List<Runnable> run;
         synchronized (this) {
             requested = true;
             run = List.copyOf(actions);
             actions.clear();
         }
-        var threads = run.stream().map(action -> Thread.ofPlatform().name("ending").start(action)).toList();
+        var threads = new ArrayList<Thread>();
+        for (var action : run) {
+            var thread = Thread.ofPlatform().name("ending").unstarted(action);
+            try {
+                thread.start();
+                threads.add(thread);
+            } catch (OutOfMemoryError noThreadLeft) {
+                action.run();
+            }
+        }
         for (var thread : threads) {
             try {
                 thread.join();

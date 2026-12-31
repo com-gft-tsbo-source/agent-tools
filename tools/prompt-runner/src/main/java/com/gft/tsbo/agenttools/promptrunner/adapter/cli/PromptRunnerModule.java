@@ -57,6 +57,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.logging.Level;
 
 /** Composition root of the prompt runner. */
 public final class PromptRunnerModule implements ToolModule {
@@ -145,7 +146,7 @@ public final class PromptRunnerModule implements ToolModule {
 
             @Override
             public String approve(String handle) {
-                return turn.hold(() -> tasks.approve(handle));
+                return turn.hold(() -> approved(tasks, handle, context));
             }
 
             @Override
@@ -173,6 +174,21 @@ public final class PromptRunnerModule implements ToolModule {
             throw e;
         }
         return Result.stopped(stop.reason(), stop.data());
+    }
+
+    /**
+     * Approves the Task and says in its History that the loop did: the author is whoever started the loop, so the
+     * line of the approval alone looks like the human's.
+     */
+    private static String approved(AtTaskTasks tasks, String task, InvocationContext context) {
+        String status = tasks.approve(task);
+        try {
+            tasks.log(task, "the loop of at-prompt-runner gave this approval");
+        } catch (RuntimeException e) {
+            // The Task is approved all the same.
+            context.logger().log(Level.WARNING, "The History of " + task + " does not say who approved it", e);
+        }
+        return status;
     }
 
     /**

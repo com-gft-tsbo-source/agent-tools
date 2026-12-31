@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -385,6 +386,31 @@ class CliTest {
 
             assertEquals("2026-11-10T09:00:00.000000000Z started step=1\n2026-11-10T09:00:00.000000000Z stopped done\n", run.stdout());
         }
+    }
+
+    /** Runs a streaming operation once its JVM is ending, as after a Ctrl-C that came early. */
+    public static final class StreamAtTheEnd {
+        public static void main(String[] args) {
+            var dir = Path.of(args[0]);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                var run = new CliHarness(new SampleModule(), dir, dir).run("at-sample", "run", "--until", "done");
+                System.out.print(run.exit() + " " + run.stderr() + run.stdout());
+                System.out.flush();
+            }));
+        }
+    }
+
+    @Test
+    void aStreamThatBeginsWhenTheJvmIsEndingIsInterrupted() throws Exception {
+        var out = dir.resolve("out");
+        var process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp",
+                System.getProperty("java.class.path"), StreamAtTheEnd.class.getName(), dir.toString())
+                .redirectErrorStream(true).redirectOutput(out.toFile()).start();
+
+        assertTrue(process.waitFor(60, TimeUnit.SECONDS));
+
+        assertEquals("130 {\"ts\":\"2026-11-10T09:00:00.000000000Z\",\"event\":\"stopped\",\"reason\":\"interrupted\"",
+                Files.readString(out).split(",\"data\"")[0].strip());
     }
 
     @Nested

@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The text of the built-in {@code stop-summary} for each kind of stop (The loop of at-prompt-runner item 7), and that
@@ -85,7 +85,8 @@ class StopSummaryTest {
                 new StopSummary.Call(group, flags), Clock.fixed(Instant.parse("2026-12-31T00:00:00Z"), ZoneOffset.UTC),
                 Logger.getAnonymousLogger()).write(new NextUp.Stop(reason, data));
         assertEquals("runs/stop-summary.md", stopped.data().get("summary"), stopped.data().toString());
-        text = Files.readString(ws.resolve("runs/stop-summary.md"));
+        // The template has the line ends of the checkout.
+        text = Files.readString(ws.resolve("runs/stop-summary.md")).replace("\r\n", "\n");
     }
 
     private void waiting(Map<String, ?> item) throws IOException {
@@ -298,11 +299,26 @@ class StopSummaryTest {
 
     @Test
     void theUsageLimit() throws IOException {
-        run("RUN-0001", "aborted", Map.of("reason", "limit reached"));
+        run("RUN-0001", "aborted", Map.of("reason", "limit reached", "usage-limit", true));
         stop(StopReason.BUDGET_LIMIT, "aborted-run");
 
         contains("Wait until it resets", ": The usage or credit limit of the AI CLI ended a Run.\n");
         assertSaidOnce();
+    }
+
+    /** In Parallel Mode, whichever Run stopped the loop: one step for the limit, one for each other aborted Run. */
+    @ParameterizedTest
+    @EnumSource(names = {"BUDGET_LIMIT", "WAITING_FOR_HUMAN"})
+    void theUsageLimitBesideOtherAbortedRuns(StopReason reason) throws IOException {
+        run("RUN-0001", "aborted", Map.of("reason", "limit reached", "usage-limit", true));
+        run("RUN-0002", "aborted", Map.of("reason", "no CLI"));
+        run("RUN-0003", "aborted", Map.of("reason", "limit reached", "usage-limit", true));
+        run("RUN-0004", "aborted", Map.of("reason", "no CLI"));
+        stop(reason, "aborted-run");
+
+        contains("Find out why RUN-0002 was aborted", "Find out why RUN-0004 was aborted");
+        assertFalse(text.contains("why RUN-0001") || text.contains("why RUN-0003"), text);
+        assertEquals(2, text.split("Wait until it resets", -1).length, text);
     }
 
     @ParameterizedTest
@@ -326,10 +342,23 @@ class StopSummaryTest {
                 commands());
     }
 
+    /** The command shows the step itself: {@code next} would show another one after a loop over one Group. */
     @ParameterizedTest
-    @ValueSource(strings = {"repeated", "refused", "error"})
-    void aStepThatDoesNotGoOn(String cause) throws IOException {
+    @CsvSource({"repeated,task,T-0001,at-task show", "refused,task,T-0001,at-task show",
+            "repeated,ticket,TICKET-0001,at-roadmap ticket show", "refused,ticket,TICKET-0001,at-roadmap ticket show"})
+    void aStepThatDoesNotGoOn(String cause, String field, String handle, String show) throws IOException {
+        more.put("group", "p2");
+        more.put(field, handle);
         stop(StopReason.WAITING_FOR_HUMAN, cause);
+
+        contains("- Why it stopped.\n", "### " + handle + "\n");
+        assertEquals(List.of(show + " " + handle + " --format md", "at-prompt-runner loop --group p2"), commands());
+        assertSaidOnce();
+    }
+
+    @Test
+    void anError() throws IOException {
+        stop(StopReason.WAITING_FOR_HUMAN, "error");
 
         contains("- Why it stopped.\n", "at-prompt-runner next --format md\n");
         assertSaidOnce();

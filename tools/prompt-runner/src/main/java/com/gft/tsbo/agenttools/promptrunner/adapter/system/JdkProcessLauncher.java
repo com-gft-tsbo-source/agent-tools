@@ -46,6 +46,16 @@ public final class JdkProcessLauncher implements ProcessLauncher, Terminal {
         } catch (IOException e) {
             return notStarted(command, e, start);
         }
+        try {
+            return serve(process, stdin, timeout, start);
+        } catch (RuntimeException | Error e) {
+            kill(process);
+            throw e;
+        }
+    }
+
+    /** Whatever fails here, the caller kills the process: no Agent works on without its runner. */
+    private ProcessResult serve(Process process, String stdin, Duration timeout, long start) {
         // The process may print before it has read all of stdin, or never read it, so all three streams are served
         // beside the waiting.
         var stdout = new Collector(process.getInputStream());
@@ -84,6 +94,15 @@ public final class JdkProcessLauncher implements ProcessLauncher, Terminal {
         } catch (IOException e) {
             return notStarted(command, e, start);
         }
+        try {
+            return waitFor(process, start);
+        } catch (RuntimeException | Error e) {
+            kill(process);
+            throw e;
+        }
+    }
+
+    private ProcessResult waitFor(Process process, long start) {
         var withdraw = interruption.onRequest(() -> kill(process));
         try {
             process.waitFor();

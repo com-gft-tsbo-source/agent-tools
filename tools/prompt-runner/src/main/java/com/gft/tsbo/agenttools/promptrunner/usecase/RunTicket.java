@@ -84,6 +84,7 @@ public final class RunTicket {
         }
         var prompt = prompts.of(ticket.handle());
         return interruption.guard(() -> {
+            RunTask.refuseOnceInterrupted(interruption);
             var handle = records.reserve();
             try {
                 tickets.claim(ticket.handle(), ticket.revision(), handle.toString(), interactive
@@ -117,7 +118,7 @@ public final class RunTicket {
             listener.started(run.toString(), subject);
             executed = interactive ? executor.attached(run, subject, adapter, request, template, terminal, judge)
                     : executor.run(run, subject, adapter, request, template, Optional.empty(), judge);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             if (verdict[0] == null) {
                 releaseAfter(e, ticket.handle(), run.toString());
             }
@@ -127,10 +128,10 @@ public final class RunTicket {
     }
 
     /** The runner itself failed before it could judge the Run: the ticket does not stay claimed. */
-    private void releaseAfter(RuntimeException cause, String ticket, String run) {
+    private void releaseAfter(Throwable cause, String ticket, String run) {
         try {
             tickets.release(ticket, run, RunOutcome.Status.ABORTED.key(),
-                    "the prompt-runner failed: " + cause.getMessage());
+                    "the prompt-runner failed: " + RunTask.why(cause));
         } catch (ToolException e) {
             cause.addSuppressed(e);
         }

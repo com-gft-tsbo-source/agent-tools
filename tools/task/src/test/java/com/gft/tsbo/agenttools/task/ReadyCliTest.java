@@ -203,6 +203,8 @@ class ReadyCliTest {
             assertTrue(md.contains("action") && md.indexOf(review) < md.indexOf(task), md);
             assertEquals(review + " " + task, ready(0, "--format", "print:{{.handle}}").stdout().strip()
                     .replaceAll("\\s+", " "));
+            assertEquals(List.of("| " + review + " | in-review |", "| " + task + " | open      |"),
+                    ready(0, "--format", "fields:handle,status").stdout().lines().skip(2).toList());
         }
     }
 
@@ -266,6 +268,22 @@ class ReadyCliTest {
             start(preflight);
             claim(review);
             assertEquals(List.of(task), returned());
+        }
+
+        /** Only its Execute Run may write what it does not declare. */
+        @Test
+        void itsQualityCheckRunsBesideOthers() {
+            String check = task("a", null, "--review", "none", "--quality-check.template", "qc");
+            start(check);
+            assertEquals("quality-check", as(AGENT, "finish", check).get("stage"));
+            String task = task("a", "a.txt");
+
+            assertEquals(List.of(check, task), returned());
+            start(task);
+            assertEquals(List.of(check), returned());
+            start(check);
+            String other = task("b", "b.txt");
+            assertEquals(List.of(other), returned());
         }
 
         @Test

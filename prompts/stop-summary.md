@@ -104,9 +104,9 @@ Its record is `{{ . }}`; what the AI CLI printed is in `runs/{{ $run }}/`.
 {{- else if eq .step "usage-limit" -}}
 The usage or credit limit of the AI CLI is reached. Wait until it resets, or raise it.
 {{- else if eq .step "repeated" -}}
-The same step comes again and again without a result. Read the records of its Runs in `runs/` and put right what keeps it from ending; the command shows the step.
+The same step comes again and again without a result. Read the records of its Runs in `runs/` and put right what keeps it from ending; the command shows where it stands.
 {{- else if eq .step "refused" -}}
-The step cannot be started. Put right what refuses it; the command shows the step.
+The step cannot be started. Put right what refuses it; the command shows where it stands.
 {{- else if eq .step "error" -}}
 Put the error right. The command tells whether it is gone.
 {{- else if eq .step "limit" -}}

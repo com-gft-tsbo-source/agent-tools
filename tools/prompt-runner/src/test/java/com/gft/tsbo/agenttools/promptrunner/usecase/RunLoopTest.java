@@ -52,6 +52,8 @@ class RunLoopTest {
     private boolean atLimit;
     private boolean requested;
     private boolean interruptedInRun;
+    /** The call that is refused since the runner is asked to end; 0 for none. */
+    private int interruptedInRefusal;
     private Instant now = Instant.parse("2026-12-31T00:00:00Z");
 
     private final RunLoop.Steps steps = new RunLoop.Steps() {
@@ -80,6 +82,7 @@ class RunLoopTest {
 
     private void refuse() {
         if (refusal != null) {
+            requested |= calls.size() == interruptedInRefusal;
             throw refusal;
         }
     }
@@ -106,6 +109,11 @@ class RunLoopTest {
         @Override
         public boolean requested() {
             return requested;
+        }
+
+        @Override
+        public void request() {
+            requested = true;
         }
 
         @Override
@@ -158,10 +166,11 @@ class RunLoopTest {
         return logger;
     }
 
-    private void assertStops(StopReason reason, String cause, String detail) {
+    private NextUp.Stop assertStops(StopReason reason, String cause, String detail) {
         var stop = loop();
         assertEquals(reason, stop.reason(), stop.data().toString());
         assertEquals(List.of(cause, detail), List.of(stop.data().get("cause"), stop.data().get("detail")));
+        return stop;
     }
 
     @Test
@@ -329,6 +338,7 @@ class RunLoopTest {
 
         assertStops(StopReason.WAITING_FOR_HUMAN, "aborted-run", "RUN-0001 (T-0001 execute) was aborted: no such CLI");
         assertEquals(1, calls.size());
+        assertFalse(data.getLast().containsKey("usage-limit"), data.toString());
     }
 
     @Test
@@ -338,6 +348,7 @@ class RunLoopTest {
         execute();
 
         assertStops(StopReason.BUDGET_LIMIT, "aborted-run", "RUN-0001 (T-0001 execute) was aborted: limit reached");
+        assertEquals(true, data.getLast().get("usage-limit"));
     }
 
     @Test
@@ -362,6 +373,29 @@ class RunLoopTest {
 
         assertStops(StopReason.INTERRUPTED, "interrupted", "The loop was interrupted.");
         assertEquals(List.of(), calls);
+    }
+
+    @Test
+    void anInterruptionBeforeItHasBegunAsksForNothing() {
+        requested = true;
+        answers.add(() -> {
+            throw new AssertionError("asked");
+        });
+
+        assertStops(StopReason.INTERRUPTED, "interrupted", "The loop was interrupted.");
+    }
+
+    /** The Run is refused then, which is no reason to stop of its own, not even the second time. */
+    @Test
+    void anInterruptionBeforeTheRunIsHeldComesBeforeTheRefusal() {
+        refusal = new ToolException(Problem.conflict("T-0001 has revision 3."));
+        execute();
+        answers.add(() -> new NextUp.HandOut(new NextItem(Kind.TASK, "T-0001", "A title", "agent", "why",
+                Map.of("stage", "execute"))));
+        interruptedInRefusal = 2;
+
+        assertStops(StopReason.INTERRUPTED, "interrupted", "The loop was interrupted.");
+        assertEquals(2, calls.size());
     }
 
     @Test
@@ -393,9 +427,10 @@ class RunLoopTest {
         refusal = new ToolException(Problem.rejected("The Prompt does not render."));
         next(Kind.TASK, "T-0001", Map.of("action", "review"));
 
-        assertStops(StopReason.WAITING_FOR_HUMAN, "refused",
+        var stop = assertStops(StopReason.WAITING_FOR_HUMAN, "refused",
                 "T-0001 review was refused again: The Prompt does not render.");
         assertEquals(2, calls.size());
+        assertEquals("T-0001", stop.data().get("task"));
     }
 
     @Test
@@ -424,8 +459,11 @@ class RunLoopTest {
         outcome = new RunOutcome(Status.FAILED, "not resolved");
         next(Kind.TICKET, "TICKET-0001", Map.of());
 
-        assertStops(StopReason.WAITING_FOR_HUMAN, "repeated", "TICKET-0001 is next again after 3 times in this loop.");
+        var stop = assertStops(StopReason.WAITING_FOR_HUMAN, "repeated",
+                "TICKET-0001 is next again after 3 times in this loop.");
         assertEquals(3, calls.size());
+        assertEquals("TICKET-0001", stop.data().get("ticket"));
+        assertFalse(stop.data().containsKey("task"), stop.toString());
     }
 
     /** A Preflight that is due again each time, which sets the attempts of the failed Execute Runs back to 0. */
@@ -453,6 +491,42 @@ class RunLoopTest {
         assertEquals(ExitCode.REJECTED, problem.exit());
         assertEquals(1, ((List<?>) problem.extensions().get("runs")).size());
         assertTrue(problem.extensions().containsKey("totals"));
+    }
+
+    /** Without other Runs too it ends as an error with what was done, which the Stop Summary needs. */
+    @Test
+    void anErrorOfTheJvmKeepsTheRuns() {
+        execute();
+        answers.add(() -> {
+            throw new StackOverflowError("deep");
+        });
+
+        var problem = assertThrows(ToolException.class, this::loop).problem();
+
+        assertEquals(List.of(ExitCode.INTERNAL, "StackOverflowError: deep"), List.of(problem.exit(), problem.detail()));
+        assertEquals(1, ((List<?>) problem.extensions().get("runs")).size());
+        assertTrue(problem.extensions().containsKey("totals"));
+    }
+
+    /** {@code next} is asked once more after such a stop, for the Blocker a Run raised. */
+    @Test
+    void aFaultWhileTheBlockersAreReadKeepsTheStop() {
+        outcome = RunOutcome.of(Status.BLOCKED);
+        execute();
+        for (int i = 0; i < 2; i++) {
+            answers.add(() -> {
+                refusal = new ToolException(Problem.rejected("No."));
+                return new NextUp.HandOut(new NextItem(Kind.TASK, "T-0002", "A title", "agent", "why"));
+            });
+        }
+        answers.add(() -> {
+            throw new IllegalStateException("boom");
+        });
+
+        var stop = assertStops(StopReason.WAITING_FOR_HUMAN, "refused", "T-0002 was refused again: No.");
+
+        assertEquals(1, ((List<?>) stop.data().get("runs")).size());
+        assertEquals(1, total(stop, "runs"));
     }
 
     @Test

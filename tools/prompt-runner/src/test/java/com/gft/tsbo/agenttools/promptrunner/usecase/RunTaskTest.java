@@ -10,6 +10,7 @@ import com.gft.tsbo.agenttools.common.adapter.markdown.CommonmarkMarkdownParser;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.adapter.system.ShellFinder;
 import com.gft.tsbo.agenttools.common.adapter.yaml.SnakeYamlCodec;
+import com.gft.tsbo.agenttools.common.domain.ExitCode;
 import com.gft.tsbo.agenttools.common.domain.Problem;
 import com.gft.tsbo.agenttools.common.domain.ToolException;
 import com.gft.tsbo.agenttools.common.domain.Workspace;
@@ -21,6 +22,7 @@ import com.gft.tsbo.agenttools.common.usecase.LoadTypes;
 import com.gft.tsbo.agenttools.promptrunner.adapter.ai.ClaudeAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.exec.ExecAdapter;
 import com.gft.tsbo.agenttools.promptrunner.adapter.system.NioRunDirectories;
+import com.gft.tsbo.agenttools.promptrunner.adapter.system.ShutdownInterruption;
 import com.gft.tsbo.agenttools.promptrunner.domain.AccessLevel;
 import com.gft.tsbo.agenttools.promptrunner.domain.LoopLimits;
 import com.gft.tsbo.agenttools.promptrunner.domain.ProcessResult;
@@ -68,6 +70,7 @@ class RunTaskTest {
     private RuntimeException renderFails;
     private ProcessResult process = new ProcessResult(0, OK, "", Duration.ofSeconds(1));
     private Runnable agent = () -> { };
+    private Interruption interruption = Interruption.none();
     private List<String> argv;
     private Map<String, String> environment;
     private String stdin;
@@ -184,7 +187,7 @@ class RunTaskTest {
             return new Prompt("Do it", "prompts/work-on-task.md");
         }, records, executor, new ClaudeAdapter(claude, json),
                 c -> new ExecAdapter("sh", new ShellFinder(false, Map.of(), f -> false), c), new RunnerConfig("claude",
-                Map.of("claude", claude), Duration.ofMinutes(30), LoopLimits.NONE), Interruption.none(), ws,
+                Map.of("claude", claude), Duration.ofMinutes(30), LoopLimits.NONE), interruption, ws,
                 Map.of("PATH", "/tools/bin")).run("T-0001");
     }
 
@@ -440,5 +443,30 @@ class RunTaskTest {
 
         assertEquals(5, assertThrows(ToolException.class, this::run).problem().exit().code());
         assertNoRun();
+    }
+
+    /** Such as no more memory: the Agent's process is gone with the launcher's failure, so nobody else ends the Run. */
+    @Test
+    void anErrorOfTheJvmReleasesItToo() {
+        agent = () -> {
+            throw new StackOverflowError();
+        };
+
+        assertThrows(StackOverflowError.class, () -> run());
+
+        assertEquals("release RUN-0001 aborted: the prompt-runner failed: StackOverflowError", calls.getLast());
+    }
+
+    /** Once the JVM is ending nobody waits for a Run, so none may begin. */
+    @Test
+    void nothingBeginsOnceTheRunnerIsAskedToEnd() {
+        interruption = new ShutdownInterruption();
+        interruption.request();
+
+        var refused = assertThrows(ToolException.class, () -> run()).problem();
+
+        assertEquals(ExitCode.INTERRUPTED, refused.exit());
+        assertTrue(calls.stream().noneMatch(c -> c.startsWith("start") || c.startsWith("claim")), calls.toString());
+        assertFalse(Files.exists(ws.resolve("runs/RUN-0001")));
     }
 }

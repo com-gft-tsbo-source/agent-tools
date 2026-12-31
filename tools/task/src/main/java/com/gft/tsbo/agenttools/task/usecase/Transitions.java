@@ -1180,8 +1180,8 @@ final class Transitions {
                     throw new ToolException(Problem.rejected(t.handle() + " needs a human's review; "
                             + report.handle() + " is by " + report.author() + "."));
                 }
-                return change(t, t.revision(), Operations.REVIEW_SUBMIT, "approved by an Agent in " + report.handle()
-                        + "; waiting for the human", f -> {
+                return change(t, t.revision(), Operations.REVIEW_SUBMIT, TaskHistory.APPROVED_BY_AGENT_IN
+                        + report.handle() + "; waiting for the human", f -> {
                     f.put("agent-approval", reportId);
                     endReview(t, f);
                 });
@@ -1190,7 +1190,7 @@ final class Transitions {
                 throw new ToolException(Problem.rejected(t.handle() + " is reviewed by an Agent, then by the human; "
                         + "no Agent has approved it yet."));
             }
-            return change(t, t.revision(), Operations.REVIEW_SUBMIT, "approved in " + report.handle(),
+            return change(t, t.revision(), Operations.REVIEW_SUBMIT, TaskHistory.APPROVED_IN + report.handle(),
                     f -> {
                         TaskStatus.move(f, TaskStatus::accept);
                         endReview(t, f);
@@ -1205,7 +1205,7 @@ final class Transitions {
         // Preflight with always: true does.
         boolean toDraft = "draft".equals(reopenTo != null ? reopenTo : report.reopenTo())
                 || Preflight.always(context.tasks().read(t.id()).document().frontmatter());
-        String history = "changes requested in " + report.handle() + (toDraft ? "; back to draft" : "");
+        String history = TaskHistory.CHANGES_REQUESTED_IN + report.handle() + (toDraft ? "; back to draft" : "");
         return change(t, t.revision(), Operations.REVIEW_SUBMIT, history, f -> {
             reopen(f, toDraft, rework, "review", Entry.ordered("name", "review", "id", reportId, "min-status",
                     "draft"), "Changes were requested " + rework + " times; decide how to go on.");

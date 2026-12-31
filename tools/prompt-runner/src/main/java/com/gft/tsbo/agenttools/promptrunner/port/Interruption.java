@@ -8,11 +8,18 @@ public interface Interruption {
     /**
      * Does {@code work}; when the runner is asked to end meanwhile, {@link #requested()} turns true, what
      * {@link #onRequest} was given runs, and the runner ends only once {@code work} has. A guard within another
-     * leaves the waiting to the outer one.
+     * leaves the waiting to the outer one. When the runner is ending already, nobody waits: {@link #requested()} is
+     * true from the start, and {@code work} must begin nothing.
      */
     <T> T guard(Supplier<T> work);
 
     boolean requested();
+
+    /**
+     * Asks the runner to end, as Ctrl-C does, and returns once what {@link #onRequest} was given has run: for a
+     * failure after which nobody would look after the active Runs.
+     */
+    void request();
 
     /**
      * Runs {@code action} once when the runner is asked to end; at once when it was already.
@@ -32,6 +39,10 @@ public interface Interruption {
             @Override
             public boolean requested() {
                 return false;
+            }
+
+            @Override
+            public void request() {
             }
 
             @Override

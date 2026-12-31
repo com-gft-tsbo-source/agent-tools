@@ -294,7 +294,13 @@ public final class Cli {
             context.awaitOwnEnd(done);
             context.stop(ExitCode.INTERRUPTED.slug(), null);
         });
-        Runtime.getRuntime().addShutdownHook(interrupted);
+        try {
+            Runtime.getRuntime().addShutdownHook(interrupted);
+        } catch (IllegalStateException shuttingDown) {
+            // The signal came before the operation began, which nobody would wait for now.
+            context.stop(ExitCode.INTERRUPTED.slug(), null);
+            return ExitCode.INTERRUPTED.code();
+        }
         try {
             var result = handler.handle(request, context);
             if (!(result instanceof Result.Stopped stopped)) {

@@ -43,20 +43,22 @@ class NioTextFilesTest {
         Files.writeString(Files.createDirectories(dir.resolve("docs")).resolve("kept.md"), "");
         var searched = new CountDownLatch(1);
         var deleting = CompletableFuture.runAsync(() -> {
-            try {
-                while (searched.getCount() > 0) {
+            while (searched.getCount() > 0) {
+                try {
                     var deep = Files.createDirectories(dir.resolve("target/a/b"));
                     for (int i = 0; i < 20; i++) {
                         Files.writeString(deep.resolve(i + ".txt"), "");
                     }
                     for (int i = 0; i < 20; i++) {
-                        Files.delete(deep.resolve(i + ".txt"));
+                        Files.deleteIfExists(deep.resolve(i + ".txt"));
                     }
                     Files.delete(deep);
                     Files.delete(deep.getParent());
+                } catch (FileSystemException e) {
+                    // Windows may refuse this while the search has a directory open; the next round begins anew.
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
                 }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
             }
         });
 
