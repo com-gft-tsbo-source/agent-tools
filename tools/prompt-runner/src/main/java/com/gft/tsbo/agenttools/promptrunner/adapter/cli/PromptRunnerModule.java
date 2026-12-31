@@ -32,10 +32,14 @@ import com.gft.tsbo.agenttools.promptrunner.adapter.task.AtTaskTasks;
 import com.gft.tsbo.agenttools.promptrunner.adapter.template.AtTemplatePrompts;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
 import com.gft.tsbo.agenttools.promptrunner.domain.RunnerConfig;
+import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
 import com.gft.tsbo.agenttools.promptrunner.usecase.ExecuteRun;
+import com.gft.tsbo.agenttools.promptrunner.usecase.Held;
 import com.gft.tsbo.agenttools.promptrunner.usecase.NextUp;
 import com.gft.tsbo.agenttools.promptrunner.usecase.ResolveRuns;
+import com.gft.tsbo.agenttools.promptrunner.usecase.RunLoop;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunRecords;
+import com.gft.tsbo.agenttools.promptrunner.usecase.RunStarted;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunTask;
 import com.gft.tsbo.agenttools.promptrunner.usecase.RunTicket;
 
@@ -51,6 +55,8 @@ public final class PromptRunnerModule implements ToolModule {
 
     /** As {@code at-task}'s default of {@code task.shell}, which only its own configuration carries. */
     private static final String DEFAULT_SHELL = "bash";
+    /** As {@code at-task}'s defaults of {@code task.attempts-limit} and {@code task.rework-limit}. */
+    private static final long DEFAULT_LIMIT = 2;
 
     @Override
     public String name() {
@@ -65,7 +71,8 @@ public final class PromptRunnerModule implements ToolModule {
 
     @Override
     public Map<String, OperationHandler> handlers() {
-        return Map.of("resolve", this::resolve, "run", this::run, "next", this::next);
+        return Map.of("resolve", this::resolve, "run", this::run, "next", this::next,
+                "loop", this::loop);
     }
 
     private Result resolve(OperationRequest request, InvocationContext context) {
@@ -79,11 +86,15 @@ public final class PromptRunnerModule implements ToolModule {
 
     private Result next(OperationRequest request, InvocationContext context) {
         context.requireWorkspace();
-        return switch (new NextUp(new AtTaskQueue(context), new AtRoadmapRoadmap(context),
-                new AtDocPlans(context, new CommonmarkMarkdownParser())).next()) {
+        return switch (nextUp(context).next()) {
             case NextUp.HandOut handOut -> Result.ok(handOut.item().toTree());
             case NextUp.Stop stop -> Result.stopped(stop.reason(), stop.data());
         };
+    }
+
+    private static NextUp nextUp(InvocationContext context) {
+        return new NextUp(new AtTaskQueue(context), new AtRoadmapRoadmap(context),
+                new AtDocPlans(context, new CommonmarkMarkdownParser()));
     }
 
     private Result run(OperationRequest request, InvocationContext context) {
@@ -96,6 +107,56 @@ public final class PromptRunnerModule implements ToolModule {
         if (task.isPresent() && interactive) {
             throw ToolException.usage("--interactive runs a ticket; a Task runs headless.");
         }
+        var runs = runs(context, new ShutdownInterruption());
+        var held = task.isPresent() ? runs.tasks().run(task.get()) : runs.tickets().run(ticket.get(), interactive);
+        return held.atLimit() ? Result.stopped(StopReason.BUDGET_LIMIT, held.toTree())
+                : Result.report(held.toTree(), held.unsuccessful());
+    }
+
+    private Result loop(OperationRequest request, InvocationContext context) {
+        var interruption = new ShutdownInterruption();
+        var runs = runs(context, interruption);
+        var tasks = new AtTaskTasks(context);
+        var steps = new RunLoop.Steps() {
+            @Override
+            public Held task(String handle, RunStarted listener) {
+                return runs.tasks().run(handle, listener);
+            }
+
+            @Override
+            public Held ticket(String handle, RunStarted listener) {
+                return runs.tickets().run(handle, false, listener);
+            }
+
+            @Override
+            public String approve(String handle) {
+                return tasks.approve(handle);
+            }
+        };
+        var bounds = RunLoop.Bounds.of(limit(context, "attempts-limit"), limit(context, "rework-limit"));
+        var loop = new RunLoop(nextUp(context)::next, steps, bounds, context::emit, interruption, context.clock(),
+                context.logger());
+        context.endsWhenInterrupted();
+        var stop = loop.run();
+        return Result.stopped(stop.reason(), stop.data());
+    }
+
+    /** One of {@code at-task}'s limits, whose default only its own configuration carries. */
+    private static long limit(InvocationContext context, String key) {
+        return context.config().getString("task", key).map(v -> {
+            try {
+                return Long.parseLong(v.strip());
+            } catch (NumberFormatException e) {
+                throw ToolException.usage("Configuration task." + key + " must be a whole number, not '" + v + "'.");
+            }
+        }).orElse(DEFAULT_LIMIT);
+    }
+
+    /** What holds the Runs of this call. */
+    private record Runs(RunTask tasks, RunTicket tickets) {
+    }
+
+    private static Runs runs(InvocationContext context, Interruption interruption) {
         var workspace = context.requireWorkspace();
         var installation = context.environment().installation();
         var types = new LoadTypes(context.files(), new GsonJsonCodec()).require(installation, context.workspace(),
@@ -103,20 +164,15 @@ public final class PromptRunnerModule implements ToolModule {
         var config = RunnerConfig.of(context.config(), Adapters.NAMES);
         String shell = context.config().getString("task", "shell").orElse(DEFAULT_SHELL);
         var records = records(workspace, types, context);
-        var interruption = new ShutdownInterruption();
         var launcher = new JdkProcessLauncher(interruption);
         var executor = new ExecuteRun(records, launcher, context.clock(), context.author());
         var adapter = Adapters.chosen(config, installation, new GsonJsonCodec());
         var environment = environment(workspace, context);
-        var held = task.isPresent()
-                ? new RunTask(new AtTaskTasks(context), new AtTemplatePrompts(context, RunSubject.Kind.TASK), records,
-                        executor, adapter, command -> new ExecAdapter(shell, ShellFinder.system(), command), config,
-                        interruption, workspace.root(), environment).run(task.get())
-                : new RunTicket(new AtRoadmapTickets(context), new AtTemplatePrompts(context, RunSubject.Kind.TICKET),
-                        records, executor, launcher, adapter, config, interruption, workspace.root(), environment)
-                        .run(ticket.get(), interactive);
-        return held.atLimit() ? Result.stopped(StopReason.BUDGET_LIMIT, held.toTree())
-                : Result.report(held.toTree(), held.unsuccessful());
+        return new Runs(new RunTask(new AtTaskTasks(context), new AtTemplatePrompts(context, RunSubject.Kind.TASK),
+                records, executor, adapter, command -> new ExecAdapter(shell, ShellFinder.system(), command), config,
+                interruption, workspace.root(), environment),
+                new RunTicket(new AtRoadmapTickets(context), new AtTemplatePrompts(context, RunSubject.Kind.TICKET),
+                        records, executor, launcher, adapter, config, interruption, workspace.root(), environment));
     }
 
     /**

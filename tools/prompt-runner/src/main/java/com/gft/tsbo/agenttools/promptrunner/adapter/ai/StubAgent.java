@@ -25,6 +25,9 @@ import java.util.Map;
  * A command goes to its launcher in the installation's {@code bin/}, or to the {@code PATH} when there is none. What
  * it prints goes to stderr with its exit code; the script goes on after a command that failed, as an Agent may.
  *
+ * <p>The script may also be a directory, for a prompt-runner that holds several Runs: it replays the
+ * {@code <Run>.json} in it, such as {@code RUN-0002.json}, else {@code default.json}.
+ *
  * <p>With a second argument, the first message of an interactive session, it leaves stdin alone and prints the message
  * and the bare {@code answer}.
  */
@@ -49,7 +52,7 @@ public final class StubAgent {
         }
         Map<?, ?> script;
         try {
-            script = (Map<?, ?>) new GsonJsonCodec().parse(Files.readString(Path.of(args[0])));
+            script = (Map<?, ?>) new GsonJsonCodec().parse(Files.readString(script(Path.of(args[0]))));
         } catch (IOException | IllegalArgumentException | ClassCastException e) {
             System.err.println("Cannot read the script " + args[0] + ": " + e);
             System.exit(2);
@@ -65,6 +68,14 @@ public final class StubAgent {
                 : new GsonJsonCodec().write(answer(script)));
         System.out.flush();
         System.exit((int) number(script.get("exit")));
+    }
+
+    private static Path script(Path given) {
+        if (!Files.isDirectory(given)) {
+            return given;
+        }
+        var own = given.resolve(System.getenv("AGENT_TOOLS_COMMON_RUN") + ".json");
+        return Files.exists(own) ? own : given.resolve("default.json");
     }
 
     private static void call(List<String> command) throws IOException, InterruptedException {

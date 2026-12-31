@@ -130,6 +130,30 @@ class JdkProcessLauncherTest {
     }
 
     @Test
+    void aGuardWithinAnotherRunsItsWorkAlsoOnceTheRunnerIsAskedToEnd() {
+        var interruption = new ShutdownInterruption();
+
+        String done = interruption.guard(() -> {
+            interruption.request();
+            return interruption.guard(() -> "inner") + interruption.requested();
+        });
+
+        assertEquals("innertrue", done);
+    }
+
+    @Test
+    void anActionTakenBackDoesNotRun() {
+        var interruption = new ShutdownInterruption();
+        var ran = new java.util.ArrayList<String>();
+        interruption.onRequest(() -> ran.add("first")).run();
+        interruption.onRequest(() -> ran.add("second"));
+
+        interruption.request();
+
+        assertEquals(List.of("second"), ran);
+    }
+
+    @Test
     void attachesAProcessToItsOwnStreamsAndKeepsNoneOfThem() {
         var result = launcher().attach(java(Deaf.class), dir, Map.of());
 

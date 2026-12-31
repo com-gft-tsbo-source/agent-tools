@@ -17,18 +17,24 @@ public final class ShutdownInterruption implements Interruption {
 
     private final List<Runnable> actions = new ArrayList<>();
     private boolean requested;
+    private boolean guarding;
 
     @Override
     public <T> T guard(Supplier<T> work) {
+        if (!enter()) {
+            // Once the JVM is ending it takes no further hook, and the outer guard waits already.
+            return work.get();
+        }
         var done = new CountDownLatch(1);
         var hook = new Thread(() -> {
             request();
             await(done);
         }, "interruption");
-        Runtime.getRuntime().addShutdownHook(hook);
         try {
+            Runtime.getRuntime().addShutdownHook(hook);
             return work.get();
         } finally {
+            leave();
             done.countDown();
             try {
                 Runtime.getRuntime().removeShutdownHook(hook);
@@ -36,6 +42,16 @@ public final class ShutdownInterruption implements Interruption {
                 // the hook is running or has run
             }
         }
+    }
+
+    private synchronized boolean enter() {
+        boolean outermost = !guarding;
+        guarding = true;
+        return outermost;
+    }
+
+    private synchronized void leave() {
+        guarding = false;
     }
 
     private static void await(CountDownLatch done) {
@@ -63,13 +79,18 @@ public final class ShutdownInterruption implements Interruption {
     }
 
     @Override
-    public void onRequest(Runnable action) {
+    public Runnable onRequest(Runnable action) {
         synchronized (this) {
             if (!requested) {
                 actions.add(action);
-                return;
+                return () -> withdraw(action);
             }
         }
         action.run();
+        return () -> { };
+    }
+
+    private synchronized void withdraw(Runnable action) {
+        actions.remove(action);
     }
 }

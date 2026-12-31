@@ -27,6 +27,13 @@ public interface Tasks {
     /** Releases the Task or its claimed review from {@code run}, {@code aborted} or {@code failed}. */
     void release(String task, String run, String outcome, String reason);
 
+    /**
+     * Confirms a Task awaiting approval whose approval an Agent may give, which it checks whoever calls it.
+     *
+     * @return the Task's status afterwards
+     */
+    String approve(String task);
+
     /** Adds a line to the Task's History. */
     void log(String task, String message);
 

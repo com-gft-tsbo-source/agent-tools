@@ -7,14 +7,19 @@ public interface Interruption {
 
     /**
      * Does {@code work}; when the runner is asked to end meanwhile, {@link #requested()} turns true, what
-     * {@link #onRequest} was given runs, and the runner ends only once {@code work} has.
+     * {@link #onRequest} was given runs, and the runner ends only once {@code work} has. A guard within another
+     * leaves the waiting to the outer one.
      */
     <T> T guard(Supplier<T> work);
 
     boolean requested();
 
-    /** Runs {@code action} once when the runner is asked to end; at once when it was already. */
-    void onRequest(Runnable action);
+    /**
+     * Runs {@code action} once when the runner is asked to end; at once when it was already.
+     *
+     * @return takes the action back, for when what it ends has ended by itself
+     */
+    Runnable onRequest(Runnable action);
 
     /** One that never comes. */
     static Interruption none() {
@@ -30,8 +35,8 @@ public interface Interruption {
             }
 
             @Override
-            public void onRequest(Runnable action) {
-                // it never comes
+            public Runnable onRequest(Runnable action) {
+                return () -> { };
             }
         };
     }

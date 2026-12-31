@@ -1,0 +1,363 @@
+package com.gft.tsbo.agenttools.promptrunner.usecase;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.gft.tsbo.agenttools.common.domain.ExitCode;
+import com.gft.tsbo.agenttools.common.domain.Problem;
+import com.gft.tsbo.agenttools.common.domain.StopReason;
+import com.gft.tsbo.agenttools.common.domain.ToolException;
+import com.gft.tsbo.agenttools.promptrunner.domain.NextItem;
+import com.gft.tsbo.agenttools.promptrunner.domain.NextItem.Kind;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunOutcome.Status;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunSubject;
+import com.gft.tsbo.agenttools.promptrunner.domain.RunUsage;
+import com.gft.tsbo.agenttools.promptrunner.domain.TokenUsage;
+import com.gft.tsbo.agenttools.promptrunner.port.Interruption;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
+import org.junit.jupiter.api.Test;
+
+/** The loop over scripted answers of {@code next}; a scripted answer that runs out is the last one again. */
+class RunLoopTest {
+
+    private static final RunUsage USAGE = new RunUsage(Duration.ofSeconds(2),
+            Optional.of(new TokenUsage(1, 2, 3, 4)), Optional.of(new BigDecimal("0.1")));
+
+    private final List<Supplier<NextUp.Outcome>> answers = new ArrayList<>();
+    private final List<String> calls = new ArrayList<>();
+    private final List<String> events = new ArrayList<>();
+    private final List<Map<String, Object>> data = new ArrayList<>();
+    private RunOutcome outcome = RunOutcome.of(Status.FINISHED);
+    private RunUsage usage = USAGE;
+    private RuntimeException refusal;
+    private RuntimeException crash;
+    private boolean atLimit;
+    private boolean requested;
+    private boolean interruptedInRun;
+    private Instant now = Instant.parse("2026-12-31T00:00:00Z");
+
+    private final RunLoop.Steps steps = new RunLoop.Steps() {
+        @Override
+        public Held task(String handle, RunStarted listener) {
+            return run(RunSubject.task("T-ID", handle, "execute"), listener);
+        }
+
+        @Override
+        public Held ticket(String handle, RunStarted listener) {
+            return run(RunSubject.ticket("TICKET-ID", handle), listener);
+        }
+
+        @Override
+        public String approve(String handle) {
+            calls.add("approve " + handle);
+            refuse();
+            return "open";
+        }
+    };
+
+    private void refuse() {
+        if (refusal != null) {
+            throw refusal;
+        }
+    }
+
+    private Held run(RunSubject subject, RunStarted listener) {
+        calls.add("run " + subject.handle());
+        refuse();
+        String run = "RUN-000" + calls.size();
+        listener.started(run, subject);
+        now = now.plusSeconds(3);
+        if (crash != null) {
+            throw crash;
+        }
+        requested |= interruptedInRun;
+        return new Held(run, subject, outcome, "open", "runs/x.md", List.of(), usage, atLimit);
+    }
+
+    private final Interruption interruption = new Interruption() {
+        @Override
+        public <T> T guard(Supplier<T> work) {
+            return work.get();
+        }
+
+        @Override
+        public boolean requested() {
+            return requested;
+        }
+
+        @Override
+        public Runnable onRequest(Runnable action) {
+            return () -> { };
+        }
+    };
+
+    private final Clock clock = new Clock() {
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    };
+
+    private void next(Kind kind, String handle, Map<String, String> more) {
+        answers.add(() -> new NextUp.HandOut(new NextItem(kind, handle, "A title", "agent", "why", more)));
+    }
+
+    private void execute() {
+        next(Kind.TASK, "T-0001", Map.of("stage", "execute"));
+    }
+
+    private void done() {
+        answers.add(() -> new NextUp.Stop(StopReason.DONE, Map.of()));
+    }
+
+    private NextUp.Stop loop() {
+        return assertTimeoutPreemptively(Duration.ofSeconds(20), () -> new RunLoop(
+                () -> (answers.size() > 1 ? answers.removeFirst() : answers.getFirst()).get(), steps,
+                RunLoop.Bounds.of(2, 2), (event, tree) -> {
+                    events.add(event);
+                    data.add(tree);
+                }, interruption, clock, quiet()).run());
+    }
+
+    private static Logger quiet() {
+        var logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        return logger;
+    }
+
+    private void assertStops(StopReason reason, String cause, String detail) {
+        var stop = loop();
+        assertEquals(reason, stop.reason(), stop.data().toString());
+        assertEquals(List.of(cause, detail), List.of(stop.data().get("cause"), stop.data().get("detail")));
+    }
+
+    @Test
+    void doesOneStepPerItemAndReportsThemAll() {
+        next(Kind.TASK, "T-0001", Map.of("action", "approve"));
+        execute();
+        next(Kind.TASK, "T-0001", Map.of("action", "review"));
+        next(Kind.TICKET, "TICKET-0001", Map.of());
+        answers.add(() -> new NextUp.Stop(StopReason.WAITING_FOR_HUMAN, Map.of("waiting-for-human", List.of("x"))));
+
+        var stop = loop();
+
+        assertEquals(List.of("approve T-0001", "run T-0001", "run T-0001", "run TICKET-0001"), calls);
+        assertEquals(List.of("approved", "run-started", "run-ended", "run-started", "run-ended", "run-started",
+                "run-ended"), events);
+        assertEquals(Map.of("task", "T-0001", "title", "A title", "task-status", "open"), data.get(0));
+        assertEquals(Map.of("run", "RUN-0002", "task", "T-0001", "stage", "execute", "title", "A title"), data.get(1));
+        assertEquals(Map.of("run", "RUN-0004", "ticket", "TICKET-0001", "title", "A title"), data.get(5));
+        assertEquals(StopReason.WAITING_FOR_HUMAN, stop.reason());
+        assertEquals("next", stop.data().get("cause"));
+        assertEquals(List.of("x"), stop.data().get("waiting-for-human"));
+        assertEquals(List.of(data.get(2), data.get(4), data.get(6)), stop.data().get("runs"));
+        assertEquals(List.of("finished", 2000L, 0.1, "A title"), List.of(data.get(2).get("outcome"),
+                data.get(2).get("duration-ms"), data.get(2).get("cost-usd"), data.get(2).get("title")));
+        assertEquals(Map.of("runs", 3, "duration-ms", 9000L, "tokens", Map.of("input", 3L, "output", 6L, "cache-read",
+                9L, "cache-write", 12L), "cost-usd", 0.3), stop.data().get("totals"));
+    }
+
+    @Test
+    void aRunThatReportsNoCostCountsAsNothing() {
+        usage = new RunUsage(Duration.ofSeconds(2), Optional.empty(), Optional.empty());
+        execute();
+        done();
+
+        var stop = loop();
+
+        assertFalse(data.get(1).containsKey("cost-usd") || data.get(1).containsKey("tokens"), data.toString());
+        assertEquals(0.0, ((Map<?, ?>) stop.data().get("totals")).get("cost-usd"));
+    }
+
+    @Test
+    void aGroupToCreateIsTheHumans() {
+        next(Kind.GROUP, "p8", Map.of("plan", "PLAN-0001"));
+
+        var stop = loop();
+
+        assertEquals(StopReason.WAITING_FOR_HUMAN, stop.reason());
+        assertEquals("group", stop.data().get("cause"));
+        assertEquals(List.of(Map.of("kind", "group", "handle", "p8", "title", "A title", "driver", "human", "reason",
+                "why", "plan", "PLAN-0001")), stop.data().get("waiting-for-human"));
+    }
+
+    @Test
+    void goesOnAfterAFailedRunAndOneThatIsBlockedOrConsults() {
+        outcome = new RunOutcome(Status.FAILED, "timeout");
+        execute();
+        execute();
+        done();
+
+        assertStops(StopReason.DONE, "next", "Nothing is left to do.");
+        assertEquals(2, calls.size());
+    }
+
+    @Test
+    void anAbortedRunStopsAtOnce() {
+        outcome = new RunOutcome(Status.ABORTED, "no such CLI");
+        execute();
+
+        assertStops(StopReason.WAITING_FOR_HUMAN, "aborted-run", "RUN-0001 (T-0001 execute) was aborted: no such CLI");
+        assertEquals(1, calls.size());
+    }
+
+    @Test
+    void theUsageLimitHasItsOwnReason() {
+        outcome = new RunOutcome(Status.ABORTED, "limit reached");
+        atLimit = true;
+        execute();
+
+        assertStops(StopReason.BUDGET_LIMIT, "aborted-run", "RUN-0001 (T-0001 execute) was aborted: limit reached");
+    }
+
+    @Test
+    void anInterruptionEndsItWithTheRunReported() {
+        outcome = new RunOutcome(Status.ABORTED, "interrupted");
+        interruptedInRun = true;
+        execute();
+
+        var stop = loop();
+
+        assertEquals(ExitCode.INTERRUPTED, stop.reason().exit());
+        assertEquals("interrupted", stop.data().get("cause"));
+        assertEquals(1, ((List<?>) stop.data().get("runs")).size());
+    }
+
+    @Test
+    void anInterruptionWhileNextIsAskedStartsNothing() {
+        answers.add(() -> {
+            requested = true;
+            return new NextUp.HandOut(new NextItem(Kind.TASK, "T-0001", "A title", "agent", "why"));
+        });
+
+        assertStops(StopReason.INTERRUPTED, "interrupted", "The loop was interrupted.");
+        assertEquals(List.of(), calls);
+    }
+
+    @Test
+    void anInterruptionAfterAFinishedRunStartsNoOther() {
+        interruptedInRun = true;
+        execute();
+
+        assertStops(StopReason.INTERRUPTED, "interrupted", "The loop was interrupted.");
+        assertEquals(1, calls.size());
+    }
+
+    @Test
+    void aStepRefusedOnceIsAskedAgain() {
+        refusal = new ToolException(Problem.conflict("T-0001 has revision 3."));
+        execute();
+        answers.add(() -> {
+            refusal = null;
+            return new NextUp.HandOut(new NextItem(Kind.TASK, "T-0001", "A title", "agent", "why",
+                    Map.of("stage", "execute")));
+        });
+        done();
+
+        assertStops(StopReason.DONE, "next", "Nothing is left to do.");
+        assertEquals(List.of("run-started", "run-ended"), events);
+    }
+
+    @Test
+    void aStepRefusedAgainStops() {
+        refusal = new ToolException(Problem.rejected("The Prompt does not render."));
+        next(Kind.TASK, "T-0001", Map.of("action", "review"));
+
+        assertStops(StopReason.WAITING_FOR_HUMAN, "refused",
+                "T-0001 review was refused again: The Prompt does not render.");
+        assertEquals(2, calls.size());
+    }
+
+    @Test
+    void twoStepsRefusedInTurnStopToo() {
+        refusal = new ToolException(Problem.rejected("No."));
+        execute();
+        next(Kind.TASK, "T-0002", Map.of("action", "approve"));
+        execute();
+
+        assertStops(StopReason.WAITING_FOR_HUMAN, "refused", "T-0001 execute was refused again: No.");
+    }
+
+    @Test
+    void aFailureOfTheRunnerWithinARunIsAnAbortedRun() {
+        crash = new ToolException(Problem.conflict("The record cannot be written."));
+        execute();
+
+        assertStops(StopReason.WAITING_FOR_HUMAN, "aborted-run", "RUN-0001 (T-0001 execute) was aborted: the "
+                + "prompt-runner failed: The record cannot be written.");
+        assertEquals(List.of("run-started", "run-ended"), events);
+        assertEquals("aborted", data.get(1).get("outcome"));
+    }
+
+    @Test
+    void aTicketWhoseRunsFailStopsAfterAsManyAsATaskMayHave() {
+        outcome = new RunOutcome(Status.FAILED, "not resolved");
+        next(Kind.TICKET, "TICKET-0001", Map.of());
+
+        assertStops(StopReason.WAITING_FOR_HUMAN, "repeated", "TICKET-0001 is next again after 3 times in this loop.");
+        assertEquals(3, calls.size());
+    }
+
+    /** A Preflight that is due again each time, which sets the attempts of the failed Execute Runs back to 0. */
+    @Test
+    void aTaskGoingRoundWithoutABlockerStops() {
+        for (int i = 0; i < 100; i++) {
+            next(Kind.TASK, "T-0001", Map.of("stage", "preflight"));
+            next(Kind.TASK, "T-0001", Map.of("action", "approve"));
+            execute();
+        }
+
+        assertStops(StopReason.WAITING_FOR_HUMAN, "repeated",
+                "T-0001 preflight is next again after 9 times in this loop.");
+    }
+
+    @Test
+    void anErrorOfNextKeepsItsExitCodeAndReportsTheRuns() {
+        execute();
+        answers.add(() -> {
+            throw new ToolException(Problem.rejected("legacy pin"));
+        });
+
+        var problem = assertThrows(ToolException.class, this::loop).problem();
+
+        assertEquals(ExitCode.REJECTED, problem.exit());
+        assertEquals(1, ((List<?>) problem.extensions().get("runs")).size());
+        assertTrue(problem.extensions().containsKey("totals"));
+    }
+
+    @Test
+    void aFaultOfTheToolIsAnInternalError() {
+        refusal = new IllegalStateException("boom");
+        execute();
+
+        var problem = assertThrows(ToolException.class, this::loop).problem();
+
+        assertEquals(ExitCode.INTERNAL, problem.exit());
+        assertTrue(problem.detail().contains("boom"), problem.detail());
+    }
+}

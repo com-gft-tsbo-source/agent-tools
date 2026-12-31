@@ -120,6 +120,11 @@ class RunTaskTest {
         }
 
         @Override
+        public String approve(String task) {
+            throw new AssertionError("a Run approves nothing");
+        }
+
+        @Override
         public void log(String task, String message) {
             calls.add("log " + message);
         }

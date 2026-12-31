@@ -71,6 +71,11 @@ public final class RunTicket {
      *                       none is recorded
      */
     public Held run(String ref, boolean interactive) {
+        return run(ref, interactive, RunStarted.NOBODY);
+    }
+
+    /** @param listener is told once the Run is held, before its Agent starts */
+    public Held run(String ref, boolean interactive, RunStarted listener) {
         var ticket = tickets.read(ref);
         // A Detail ticket has no Prompt either way, which rendering says.
         if (ticket.humanDriven() && !interactive && !ticket.detail()) {
@@ -87,11 +92,12 @@ public final class RunTicket {
                 records.giveBack(handle);
                 throw e;
             }
-            return hold(handle, ticket, prompt, interactive);
+            return hold(handle, ticket, prompt, interactive, listener);
         });
     }
 
-    private Held hold(Handle run, TicketTarget ticket, Prompts.Prompt prompt, boolean interactive) {
+    private Held hold(Handle run, TicketTarget ticket, Prompts.Prompt prompt, boolean interactive,
+            RunStarted listener) {
         var variables = new LinkedHashMap<>(environment);
         variables.put(RunTask.RUN_VARIABLE, run.toString());
         variables.put(RunTask.AUTHOR_VARIABLE, "agent:" + ticket.kind());
@@ -108,6 +114,7 @@ public final class RunTicket {
         };
         ExecuteRun.Executed executed;
         try {
+            listener.started(run.toString(), subject);
             executed = interactive ? executor.attached(run, subject, adapter, request, template, terminal, judge)
                     : executor.run(run, subject, adapter, request, template, Optional.empty(), judge);
         } catch (RuntimeException e) {

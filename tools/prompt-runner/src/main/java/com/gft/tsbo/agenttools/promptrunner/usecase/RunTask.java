@@ -102,6 +102,11 @@ public final class RunTask {
      *                       was held then and none is recorded
      */
     public Held run(String ref) {
+        return run(ref, RunStarted.NOBODY);
+    }
+
+    /** @param listener is told once the Run is held, before its Agent starts */
+    public Held run(String ref, RunStarted listener) {
         var task = tasks.read(ref);
         if (task.update() && !task.reviewDue()) {
             throw new ToolException(Problem.rejected(task.handle() + " is an Update Task; at-task next does its work "
@@ -110,11 +115,12 @@ public final class RunTask {
         var timeout = timeout(task);
         return interruption.guard(() -> {
             var handle = records.reserve();
-            return task.reviewDue() ? review(task, handle, timeout) : stage(task, handle, timeout);
+            return task.reviewDue() ? review(task, handle, timeout, listener)
+                    : stage(task, handle, timeout, listener);
         });
     }
 
-    private Held stage(RunTarget task, Handle run, Duration timeout) {
+    private Held stage(RunTarget task, Handle run, Duration timeout, RunStarted listener) {
         Started started;
         try {
             started = start(task, run, timeout);
@@ -122,10 +128,10 @@ public final class RunTask {
             records.giveBack(run);
             throw e;
         }
-        return hold(run, started, timeout);
+        return hold(run, started, timeout, listener);
     }
 
-    private Held review(RunTarget task, Handle run, Duration timeout) {
+    private Held review(RunTarget task, Handle run, Duration timeout, RunStarted listener) {
         try {
             tasks.claimReview(task.handle(), task.revision(), run.toString(), leaseMinutes(timeout));
         } catch (RuntimeException e) {
@@ -140,7 +146,8 @@ public final class RunTask {
             releaseAfter(e, task.handle(), run.toString(), "the review Prompt does not render");
             throw e;
         }
-        return hold(run, new Started(task, RunSubject.REVIEW, Optional.of(REVIEWER), Optional.of(prompt)), timeout);
+        return hold(run, new Started(task, RunSubject.REVIEW, Optional.of(REVIEWER), Optional.of(prompt)), timeout,
+                listener);
     }
 
     private Duration timeout(RunTarget task) {
@@ -176,7 +183,7 @@ public final class RunTask {
         return new Started(started, started.stage().orElseThrow(), started.role(), prompt);
     }
 
-    private Held hold(Handle run, Started started, Duration timeout) {
+    private Held hold(Handle run, Started started, Duration timeout, RunStarted listener) {
         var task = started.task();
         String role = started.role().orElse(RunnerConfig.DEFAULT_ROLE);
         var variables = new LinkedHashMap<>(environment);
@@ -192,6 +199,7 @@ public final class RunTask {
         var limit = new boolean[1];
         ExecuteRun.Executed executed;
         try {
+            listener.started(run.toString(), subject);
             command.ifPresent(c -> tasks.log(task.handle(), "command: " + c));
             executed = executor.run(run, subject,
                     command.map(exec).orElse(adapter), request, started.prompt().map(Prompts.Prompt::template), command,

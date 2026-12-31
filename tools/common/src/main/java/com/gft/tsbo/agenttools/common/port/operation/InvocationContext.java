@@ -105,6 +105,15 @@ public interface InvocationContext {
     void emit(String event, Object data);
 
     /**
+     * Tells that this streaming operation ends by itself when the process is asked to end (Ctrl-C) and then returns
+     * its stop reason, so that its last events and the data of its stop are written. Without it {@code stopped} is
+     * written at once, without data. The process waits for it only for a limited time.
+     */
+    default void endsWhenInterrupted() {
+        // only the context of a streaming operation waits
+    }
+
+    /**
      * Calls an operation of another Tool in this JVM, through its contract (ADR 0006).
      *
      * @param executable  the executable exposing the operation, e.g. {@code at-doc}

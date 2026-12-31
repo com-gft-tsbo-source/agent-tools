@@ -16,7 +16,7 @@ info:
     edit-files). The role of a ticket's Run is the ticket's kind, e.g. research.
 tags:
   - name: at-prompt-runner
-    description: The prompt runner; shows what comes next, runs Agents on Tasks and tickets, runs Command Tasks and keeps the Run records.
+    description: The prompt runner; shows what comes next, runs Agents on Tasks and tickets, one by one or in a loop, runs Command Tasks and keeps the Run records.
 paths:
   /runs:
     post:
@@ -137,6 +137,47 @@ paths:
         stayed over a hand edit).
       responses:
         '200': {$ref: '#/components/responses/Next'}
+        default: {$ref: '#/components/responses/Problem'}
+  /loops:
+    post:
+      operationId: loop
+      tags: [at-prompt-runner]
+      x-cli-stream: ndjson
+      summary: Work through the Task List and the Roadmap, one step after another, until the human is needed or nothing is left.
+      description: |
+        Repeats asking next and doing the one step it hands out:
+        - a Ready Task: a Run as run --task holds it;
+        - action approve: the Task is approved, without an Agent;
+        - action review: a review Run, as run --task holds it;
+        - a ticket an Agent drives: a Run as run --ticket holds it.
+
+        A failed Run does not stop it: the Task is handed out again until its attempts reach the limit and it gets a
+        Blocker. An aborted Run costs no attempt and stops the loop at once. A step refused before its Run is held,
+        e.g. since the Task changed meanwhile, makes the loop ask next again; refused a second time with no other step
+        done in between, it stops the loop. So does a step that comes again and again in this call without a
+        Blocker: a ticket after task.attempts-limit + 1 Runs, a Task's Stage, approval or review after
+        (task.attempts-limit + 1) x (task.rework-limit + 1) times.
+
+        Writes one event per line, {ts, event, data}:
+        - run-started: {run, task, stage, title}, for a ticket {run, ticket, title};
+        - run-ended: what run answers, with title, duration-ms and, when reported, tokens and cost-usd;
+        - approved: {task, title, task-status};
+        - stopped, always the last, with its reason beside data: {cause, detail, runs, totals} and what next reported
+          with its stop, such as waiting-for-human. cause is next, group, aborted-run, repeated, refused or
+          interrupted, detail says it in a sentence, runs has the data of each run-ended, totals has the number of
+          runs, duration-ms (how long the loop ran), tokens and cost-usd, a Run that reports none counting as 0.
+
+        Exit 10: the human is needed: next says so, a Group has to be created, a Run was aborted, or a step is refused
+        or repeated. Exit 11: nothing is left. Exit 13: the usage or credit limit ended a Run; the loop does not wait
+        for its reset. Exit 14: what is left is being worked on elsewhere. Exit 130: Ctrl-C, once the active Run is
+        ended and released, at no attempt. An error of next ends the loop with its own exit code, its problem with
+        runs and totals.
+      responses:
+        '200':
+          description: run-started, run-ended and approved events, then stopped.
+          content:
+            application/x-ndjson:
+              schema: {type: object}
         default: {$ref: '#/components/responses/Problem'}
   /resolutions:
     get:
