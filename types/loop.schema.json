@@ -25,10 +25,10 @@
     },
     "do": {
       "type": "array",
-      "description": "Inline steps of one round, in order: a Task (default), a Set or a nested Loop (by 'type').",
+      "description": "Inline steps of one round, in order: a Task (default), a Set or a nested Loop (by 'type'); stored with the Group's defaults and the Loop's vars merged into them when the Loop is created.",
       "items": {"type": "object", "description": "One step, written with the fields of its type minus the Tool-maintained ones."}
     },
-    "vars": {"type": "object", "description": "Loop layer of vars.*, visible to its steps."},
+    "vars": {"type": "object", "description": "Loop layer of vars.*, visible to its steps: merged into theirs when the Loop is created, a step's own value winning over the Loop's, and the Loop's over the Group's default."},
     "preflight": {
       "$ref": "#/$defs/preflight",
       "description": "The Preflight block each Instance Task with a prompt takes on expansion; its steps set none of their own."

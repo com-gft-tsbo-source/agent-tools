@@ -17,7 +17,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A Loop takes its Group's defaults as a Task does, its own block merged over them field by field, and its Instance
- * Tasks inherit the merged block (A Loop and its Group's defaults).
+ * Tasks inherit the merged block (A Loop and its Group's defaults). Its steps take the Group's other defaults and the
+ * Loop's vars (Instance Tasks and their Group's other defaults).
  */
 class LoopDefaultsCliTest {
 
@@ -34,6 +35,9 @@ class LoopDefaultsCliTest {
     void setUp() throws IOException {
         ws = Files.createDirectories(dir.resolve("ws"));
         Files.createDirectories(ws.resolve(".agent-tools"));
+        Files.createDirectories(ws.resolve("prompts"));
+        Files.writeString(ws.resolve("prompts/work.md"), "Work\n");
+        Files.writeString(ws.resolve("in.md"), "In\n");
         cli = new CliHarness(new TaskModule(), ws, dir.resolve("home"));
         cli.environment().set("AGENT_TOOLS_COMMON_AUTHOR", "human:tester");
     }
@@ -105,7 +109,7 @@ class LoopDefaultsCliTest {
                 + "\"for-each\": {\"set\": \"S-0001\"}, \"do\": [{\"title\": \"One\"}]}");
         String loop = file("L-0001");
         assertTrue(loop.contains("render: false"), loop);
-        assertFalse(loop.contains("role:"), "a Loop has no role: " + loop);
+        assertFalse(loop.contains("\nrole:"), "a Loop has no role: " + loop);
     }
 
     @Test
@@ -121,10 +125,105 @@ class LoopDefaultsCliTest {
         assertFalse(json("show", "T-0001").containsKey("quality-check"));
     }
 
+    /** Creates the Set and a Loop over it with these further fields; returns the Loop. */
+    private Map<String, Object> loop(String fields) {
+        ok("create", "--body", SET);
+        return json("create", "--body", "{\"type\": \"loop\", \"title\": \"Each\", \"group\": \"g\", "
+                + "\"for-each\": {\"set\": \"S-0001\"}, " + fields + "}");
+    }
+
+    private static Map<?, ?> step(Map<?, ?> loop, int index) {
+        return (Map<?, ?>) ((List<?>) loop.get("do")).get(index);
+    }
+
+    private static Object var(Map<String, Object> task, String name) {
+        return ((Map<?, ?>) task.get("vars")).get(name);
+    }
+
+    @Test
+    void aStepTakesTheGroupsOtherDefaultsUnderItsOwnFields() {
+        group("{\"role\": \"coder\", \"template\": \"work\", \"review\": \"none\", \"labels\": [\"x\"], "
+                + "\"display\": \"D {{.item.value}}\", \"inputs\": [{\"name\": \"n\", \"glob\": \"in.md\"}], "
+                + "\"outputs\": [{\"path\": \"out.md\"}]}");
+        var loop = loop("\"do\": [{\"title\": \"One\"}, "
+                + "{\"title\": \"Two\", \"role\": \"reviewer\", \"labels\": [\"y\"], \"template\": null}]");
+        assertEquals("coder", step(loop, 0).get("role"), "show has the merged steps");
+        assertFalse(step(loop, 1).containsKey("template"), "null declines the default");
+        ok("next");
+        var one = json("show", "T-0001");
+        var plain = json("create", "--body", "{\"title\": \"Plain\", \"group\": \"g\", \"display\": \"D a\"}");
+        for (var field : List.of("role", "template", "review", "labels", "display", "inputs", "outputs")) {
+            assertEquals(plain.get(field), one.get(field), field + " as for a Task created in the Group");
+        }
+        var two = json("show", "T-0002");
+        assertEquals("reviewer", two.get("role"));
+        assertEquals(List.of("y"), two.get("labels"));
+        assertFalse(two.containsKey("template"), "declined");
+        assertEquals("none", two.get("review"));
+    }
+
+    @Test
+    void aCommandStepTakesWhatACommandTaskTakesAndASetStepNoDefault() {
+        group("{\"role\": \"coder\", \"template\": \"work\", \"render\": true, \"vars\": {\"a\": \"default\"}}");
+        var loop = loop("\"vars\": {\"b\": \"loop\"}, \"do\": [{\"title\": \"Run\", \"command\": \"true\"}, "
+                + "{\"type\": \"set\", \"title\": \"Inner\", \"generator\": {\"template\": \"{{.vars.b}}\"}}]");
+        var command = json("create", "--body", "{\"title\": \"C\", \"group\": \"g\", \"command\": \"true\"}");
+        assertEquals(command.get("role"), step(loop, 0).get("role"));
+        assertEquals(command.get("template"), step(loop, 0).get("template"));
+        assertEquals(Map.of("b", "loop"), step(loop, 1).get("vars"), "the Loop's vars, not the Group's defaults");
+        assertFalse(step(loop, 1).containsKey("render"));
+    }
+
+    @Test
+    void theMostSpecificPlaceWinsVariableByVariable() {
+        group("{\"vars\": {\"a\": \"default\", \"b\": \"default\", \"c\": \"default\", \"d\": \"default\"}, "
+                + "\"role\": \"coder\"}");
+        loop("\"vars\": {\"b\": \"outer\", \"c\": \"outer\", \"d\": \"outer\"}, \"do\": [{\"type\": \"loop\", "
+                + "\"title\": \"Inner\", \"for-each\": {\"set\": \"S-0001\", \"as\": \"x\"}, "
+                + "\"vars\": {\"c\": \"inner\", \"d\": \"inner\"}, "
+                + "\"do\": [{\"title\": \"One\", \"vars\": {\"d\": \"step\"}}]}]");
+        ok("next");
+        var one = json("show", "T-0001");
+        assertEquals("coder", one.get("role"), "a nested Loop's step takes the defaults too");
+        assertEquals(List.of("default", "outer", "inner", "step"),
+                List.of(var(one, "a"), var(one, "b"), var(one, "c"), var(one, "d")));
+    }
+
+    @Test
+    void nullVarsDeclineTheDefaultsButNotTheLoopsVars() {
+        group("{\"vars\": {\"a\": \"default\"}}");
+        var loop = loop("\"vars\": {\"b\": \"loop\"}, \"do\": [{\"title\": \"One\", \"vars\": null}]");
+        assertEquals(Map.of("b", "loop"), step(loop, 0).get("vars"));
+    }
+
+    @Test
+    void anOverridingVariableAndTheOnesThatReferToItStillRender() {
+        group("{\"vars\": {\"base\": \"src\", \"path\": \"{{.vars.base}}/x\", \"name\": \"n\"}}");
+        loop("\"vars\": {\"unit\": \"u\"}, \"do\": [{\"title\": \"One\", "
+                + "\"vars\": {\"base\": \"lib\", \"name\": \"{{.vars.unit}}-{{.item.value}}\"}}]");
+        ok("next");
+        var one = json("show", "T-0001");
+        assertEquals("lib/x", var(one, "path"), "a plain value keeps its place");
+        assertEquals("u-a", var(one, "name"), "a template comes after what it refers to");
+    }
+
+    @Test
+    void aLaterGroupUpdateChangesNoExistingLoop() {
+        group("{\"role\": \"coder\"}");
+        loop("\"do\": [{\"title\": \"One\"}]");
+        ok("group", "update", "g", "--revision", "1", "--body",
+                "{\"defaults\": {\"role\": \"reviewer\", \"labels\": [\"x\"]}}");
+        ok("next");
+        var one = json("show", "T-0001");
+        assertEquals("coder", one.get("role"));
+        assertFalse(one.containsKey("labels"), String.valueOf(one));
+    }
+
     @Test
     void theHelpSaysSo() {
         String help = ok("create", "--help").stdout().replaceAll("\\s+", " ");
         assertTrue(help.contains("A Loop takes its Group's defaults as a Task does"), help);
-        assertTrue(help.contains("Loops created before keep the blocks they store"), help);
+        assertTrue(help.contains("Loops created before keep what they store"), help);
+        assertTrue(help.contains("Its steps take the Group's other defaults"), help);
     }
 }

@@ -20,14 +20,15 @@ import com.gft.tsbo.agenttools.task.domain.Decision;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.EntryFields;
 import com.gft.tsbo.agenttools.task.domain.InteractionMode;
+import com.gft.tsbo.agenttools.task.domain.LoopSteps;
 import com.gft.tsbo.agenttools.task.domain.ObservedInputs;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Outputs;
 import com.gft.tsbo.agenttools.task.domain.PlannedOrder;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.QualityCheck;
-import com.gft.tsbo.agenttools.task.domain.TaskBody;
 import com.gft.tsbo.agenttools.task.domain.ReviewAndClose;
+import com.gft.tsbo.agenttools.task.domain.TaskBody;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
 import com.gft.tsbo.agenttools.task.domain.TaskStatus;
 import com.gft.tsbo.agenttools.task.domain.TaskType;
@@ -133,6 +134,12 @@ final class Planning {
             throw ToolException.usage("A " + type + " has no " + foreign + ".");
         }
         checkIteration(type, fields);
+        if (Entry.LOOP.equals(type)) {
+            // The steps as written are checked above, the merged ones here, as a Task with its Group's defaults is.
+            fields.put("do", LoopSteps.merged(Entry.maps(fields.get("do")), LoopSteps.withoutDeclined(body, defaults),
+                    Entry.map(body.get("vars"))));
+            checkIteration(type, fields);
+        }
         refuseClarifications(body);
         preflightOnCreate(type, body, defaults, fields, omit);
         qualityCheckOnCreate(type, body, defaults, fields);

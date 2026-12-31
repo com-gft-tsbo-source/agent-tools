@@ -191,6 +191,10 @@ final class ReadModel {
                 e.string("command").ifPresent(c -> view.put("command", c));
             }
             e.string("update").ifPresent(set -> view.put("update", set));
+            if (e.isLoop()) {
+                // As stored: each item renders them for its own instances.
+                view.put("do", fm.getOrDefault("do", List.of()));
+            }
             var dialogue = dialogue(stored.document().body());
             if (!dialogue.isEmpty()) {
                 view.put(Dialogue.FIELD, dialogue);

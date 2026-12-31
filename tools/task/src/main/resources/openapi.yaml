@@ -22,8 +22,12 @@ paths:
         Templated fields are test-rendered; a missing variable is a usage error (exit 2). A dependency on a
         later Group, an unknown Task or a cycle is rejected (exit 5).
         A Loop takes its Group's defaults as a Task does, each block below its own fields over a copy of the
-        Group's, and its Instance Tasks inherit the merged block. It is stored when the Loop is created: Loops
-        created before keep the blocks they store.
+        Group's, and its Instance Tasks inherit the merged block. Its steps take the Group's other defaults (role,
+        template, review, inputs, labels and the rest) as a Task or Loop created in the Group does, their own
+        fields over them; null in a step declines a default, and a Set step takes none. The Loop's vars reach its
+        steps, Set steps included. For each variable the most specific value wins: the step's, the Loop's (an
+        inner Loop's before an outer one's), then the Group's default. All of it is stored when the Loop is
+        created: Loops created before keep what they store.
         Every Task with a prompt has a Preflight by default, its preflight block's own fields over a copy of its
         Group's defaults.preflight over the built-in block (template preflight-task), and is created as a draft
         that next hands out for its Preflight Run; a Loop's block goes to its Instance Tasks. A Set, Command,
@@ -136,7 +140,7 @@ paths:
         as {ticket, status, via, source}: via awaits, input or blocker, source the input glob or the Blocker's id.
         A Command Task shows its command rendered; as it is when the Task is callable, since the Set that runs it
         renders it, or when it does not render (render-error). An Update Task shows update, the Set it
-        recalculates.
+        recalculates. A Loop shows do, its steps as stored, with the defaults and vars merged into them.
       responses:
         '200': {$ref: '#/components/responses/Task'}
         default: {$ref: '#/components/responses/Problem'}
