@@ -1,7 +1,9 @@
 package com.gft.tsbo.agenttools.common.adapter.cli;
 
+import com.gft.tsbo.agenttools.common.port.YamlCodec;
 import com.gft.tsbo.agenttools.common.port.operation.ToolModule;
 
+import com.gft.tsbo.agenttools.common.adapter.json.ContractCopies;
 import com.gft.tsbo.agenttools.common.adapter.json.GsonJsonCodec;
 import com.gft.tsbo.agenttools.common.adapter.system.NioTextFiles;
 import com.gft.tsbo.agenttools.common.adapter.system.SystemEnvironment;
@@ -50,9 +52,13 @@ public final class Launcher {
         var stdout = new PrintStream(new FileOutputStream(FileDescriptor.out), false, StandardCharsets.UTF_8);
         var stderr = new PrintStream(new FileOutputStream(FileDescriptor.err), true, StandardCharsets.UTF_8);
         var yaml = new SnakeYamlCodec();
-        var services = new Cli.Services(new SystemEnvironment(), new NioTextFiles(), yaml,
-                new GsonJsonCodec(), System.in, stdout, stderr, Clock.systemUTC(),
-                new Contracts(yaml));
+        var json = new GsonJsonCodec();
+        var files = new NioTextFiles();
+        var environment = new SystemEnvironment();
+        var contracts = environment.installation().<YamlCodec>map(home ->
+                new ContractCopies(yaml, json, files, home.resolve(ContractCopies.DIRECTORY))).orElse(yaml);
+        var services = new Cli.Services(environment, files, yaml, json, System.in, stdout, stderr,
+                Clock.systemUTC(), new Contracts(contracts));
         if (args.length == 0) {
             stderr.println(services.json().write(Problem.internal(
                     "The launcher must pass the executable name as the first argument.").toTree()));

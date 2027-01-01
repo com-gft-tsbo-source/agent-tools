@@ -187,6 +187,19 @@
               </arguments>
             </configuration>
           </execution>
+          <execution>
+            <id>dist-contracts</id>
+            <phase>package</phase>
+            <goals>
+              <goal>java</goal>
+            </goals>
+            <configuration>
+              <mainClass>com.gft.tsbo.agenttools.assembly.WriteContractCopies</mainClass>
+              <arguments>
+                <argument>${dist.dir}</argument>
+              </arguments>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

@@ -57,6 +57,7 @@ agent-tools/
 ├── bin/                    launcher script templates (sh + cmd)
 ├── dist/                   assembled distribution — gitignored
 │   ├── bin/                generated launchers (put on PATH)
+│   ├── contracts/          JSON copies of the contracts, each named by the hash of its openapi.yaml
 │   ├── lib/                Tool jars + Whitelist jars, shared
 │   ├── prompts/
 │   └── types/
