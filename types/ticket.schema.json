@@ -36,6 +36,7 @@
       "enum": ["agent"],
       "description": "agent when the Agent decided the ticket without the human; absent otherwise. Refused for detail. Written by the Tool."
     },
+    "amends-none": {"type": "boolean", "enum": [true], "description": "The ticket amends no decision, as its author declared; a grilling or prototype ticket has this or an amends ref, never both. Refused for the other kinds."},
     "gist": {"type": "string", "description": "The decision in one line; required from resolved on. Written by the Tool."},
     "reason": {"type": "string", "description": "Why the ticket is out-of-scope or withdrawn. Written by the Tool."},
     "claimed": {"type": "string", "format": "date-time", "description": "ISO-8601 instant of the current claim; the Lease is counted from it."},

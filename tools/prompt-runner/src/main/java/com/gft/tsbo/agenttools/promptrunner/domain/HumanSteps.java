@@ -113,10 +113,16 @@ public final class HumanSteps {
                             + " --description \"<what to detail>\"");
             case "plan" -> step("plan", item, "at-doc show " + handle + MD, "at-doc supersede " + handle + REVISION,
                     "at-doc revise <new plan>" + REVISION, "at-doc approve <new plan>" + REVISION);
-            default -> step("map", item, "at-roadmap show " + handle + MD, "at-roadmap ticket create --map " + handle
-                            + " --kind <kind> --title \"<title>\" --question \"<question>\"",
+            default -> step("map", item, "at-roadmap show " + handle + MD, newTicket(handle, "<kind>",
+                            "--ref amends=<ticket>"), newTicket(handle, "grilling", "--amends-none"),
                     "at-roadmap reach " + handle + REVISION);
         };
+    }
+
+    /** A new ticket of the Map, with what it amends. */
+    private static String newTicket(String map, String kind, String amends) {
+        return "at-roadmap ticket create --map " + map + " --kind " + kind
+                + " --title \"<title>\" --question \"<question>\" " + amends;
     }
 
     /** The answer for the Tasks, either way, or the decision of the ticket, which makes it unnecessary. */

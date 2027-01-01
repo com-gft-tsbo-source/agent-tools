@@ -28,6 +28,8 @@ public final class RoadmapPolicy {
     public static final String DEPENDS_ON = "depends-on";
     public static final String AMENDS = "amends";
     public static final String DETAILS = "details";
+    /** {@code true} on a ticket that amends nothing (Open tickets that amend a Task's inputs item 12). */
+    public static final String AMENDS_NONE = "amends-none";
     public static final String TASKS = "tasks";
     /** The kind of session a Detail ticket was settled in (Interaction Modes in the Tools item 9). */
     public static final String SESSION = "session";
@@ -109,6 +111,7 @@ public final class RoadmapPolicy {
         TicketKind.driverProblem(fm.get("kind"), fm.get("driver"))
                 .ifPresent(p -> issues.add(DocumentIssue.error(handle, "driver: " + p + ".")));
         detailProblems(fm, frontmatter).forEach(p -> issues.add(DocumentIssue.error(handle, p + ".")));
+        Declarations.problem(fm).ifPresent(p -> issues.add(DocumentIssue.error(handle, p + ".")));
         var refs = refs(fm);
         long partOf = refs.stream().filter(r -> PART_OF.equals(r.get("rel"))).count();
         if (refs.isEmpty() || !PART_OF.equals(refs.get(0).get("rel")) || partOf != 1) {

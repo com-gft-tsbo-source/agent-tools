@@ -58,7 +58,10 @@ abstract class RoadmapFixture {
         return (String) ok("create", "--title", title, "--destination", "Where " + title + " ends.").get("handle");
     }
 
-    /** A ticket of {@code kind} in {@code map}, with further arguments such as {@code --blocked-by}. */
+    /**
+     * A ticket of {@code kind} in {@code map}, with further arguments such as {@code --blocked-by}; it amends none
+     * unless they name one.
+     */
     String ticket(String map, String kind, String title, String... more) {
         var args = new ArrayList<>(List.of("ticket", "create", "--map", map, "--kind", kind, "--title", title,
                 "--question", "What about " + title + "?"));
@@ -66,6 +69,10 @@ abstract class RoadmapFixture {
             args.addAll(List.of("--driver", "agent"));
         }
         args.addAll(List.of(more));
+        if (List.of("grilling", "prototype").contains(kind) && !args.contains("--amends-none")
+                && args.stream().noneMatch(a -> a.startsWith("amends="))) {
+            args.add("--amends-none");
+        }
         return (String) ok(args.toArray(String[]::new)).get("handle");
     }
 

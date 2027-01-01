@@ -1,7 +1,7 @@
 ---
 kinds: [migration, creation, documentation]
 requires: [task.handle, task.title]
-agent-commands: [at-task start, at-task log, at-task blocker add, at-task finish, at-doc schema, at-doc create, at-doc lint, at-roadmap list, at-roadmap ticket create, at-roadmap claim, at-roadmap ticket resolve]
+agent-commands: [at-task start, at-task log, at-task blocker add, at-task finish, at-doc schema, at-doc create, at-doc lint, at-roadmap list, at-roadmap show, at-roadmap ticket create, at-roadmap claim, at-roadmap ticket resolve]
 ---
 {{- $alone := eq (printf "%v" (index .task "human")) "false" -}}
 # {{ .task.handle }}: {{ with index .task "display" }}{{ . }}{{ else }}{{ .task.title }}{{ end }}
@@ -47,7 +47,8 @@ section `## Clarifications`. Once it has also gone into a ticket, name both with
   implementation it pins down. Then run `at-roadmap claim` and `at-roadmap ticket resolve … --session detailing`; each
   numbered item of its Resolution ends in `[agent]`.
 - **decision**: one decision ticket, `at-roadmap ticket create --map <Map> --kind grilling` with `--ref amends=<ticket>`
-  for each ticket whose gap it fills, then `at-roadmap claim` and `at-roadmap ticket resolve … --decided-by agent`.
+  for each ticket whose gap it fills (`--amends-none` when there is none), then `at-roadmap claim` and
+  `at-roadmap ticket resolve … --decided-by agent`.
 
 A future feature or an independent idea does not block: open a ticket for it, undecided, name it in your finish
 summary and go on.
@@ -59,6 +60,8 @@ a Detailing settled with the human. If it concerns a Task of the Task List (a de
 contradicted), it blocks: run `at-task blocker add` naming the ticket, which ends your Run; when in doubt, it
 blocks. If it is a future feature or an independent idea, it does not block: name it in your finish summary
 and go on.
+
+{{ template "_partials/declaring-amends" . }}
 {{- end }}
 {{- with index .task "outputs" }}
 

@@ -78,9 +78,9 @@ public final class Claims {
 
     /**
      * The takeable tickets of the Map, or of every active Map without one, after releasing expired Leases:
-     * {@code {maps: [{handle, title, tickets: [{handle, title, kind, driver, map, blocked-by}]}], skipped}}. With
-     * none, the stop: done (the Map reached, or no active Map), busy (a ticket claimed, or an open one waiting for a
-     * claimed one), else waiting for the human; its data carries {@code skipped} too.
+     * {@code {maps: [{handle, title, tickets: [{handle, title, kind, driver, map, blocked-by, also-amending}]}],
+     * skipped}}. With none, the stop: done (the Map reached, or no active Map), busy (a ticket claimed, or an open
+     * one waiting for a claimed one), else waiting for the human; its data carries {@code skipped} too.
      *
      * @param map a Map's Handle or Document ID, or {@code null} for all active Maps
      * @throws ToolException not found (exit 3), usage (exit 2) for a ticket
@@ -212,7 +212,9 @@ public final class Claims {
             return new Document(fm, History.append(document.body(), writes.now(), revision + 1, writes.author(), run,
                     "open", "claimed", Operations.CLAIM, List.of(), "claimed"));
         });
-        return writes.written(updated);
+        var written = writes.written(updated);
+        new SharedAmendments(writes.store().index().entries()).addTo(written, updated.entry());
+        return written;
     }
 
     /**
@@ -273,6 +275,9 @@ public final class Claims {
             next.put("gist", gist.strip());
             next.put("resolved", writes.now());
             next.put("refs", merged);
+            if (Declarations.amends(merged)) {
+                next.remove(RoadmapPolicy.AMENDS_NONE);
+            }
             if (session != null) {
                 next.put(RoadmapPolicy.SESSION, session);
             }
@@ -426,6 +431,7 @@ public final class Claims {
         private final List<Entry> entries;
         private final Map<String, Entry> nodes = new HashMap<>();
         private final Readiness<Entry> readiness;
+        private final SharedAmendments shared;
 
         Graph(List<Entry> entries) {
             this.entries = entries;
@@ -433,6 +439,7 @@ public final class Claims {
                 nodes.put(e.id().toString(), e);
                 nodes.put(e.handle().toString(), e);
             }
+            shared = new SharedAmendments(entries);
             readiness = new Readiness<>(e -> e.id().toString(), Graph::dependsOn, Graph::closed);
         }
 
@@ -514,7 +521,7 @@ public final class Claims {
             }
         }
 
-        /** A frontier entry: {@code {handle, title, kind, driver, map, blocked-by: [{handle, gist}]}}. */
+        /** Its entry: {@code {handle, title, kind, driver, map, blocked-by: [{handle, gist}], also-amending}}. */
         Map<String, Object> item(Entry ticket, Entry map) {
             var fm = ticket.frontmatter();
             var item = new LinkedHashMap<String, Object>();
@@ -534,6 +541,7 @@ public final class Claims {
                 }
             }
             item.put("blocked-by", resolved);
+            shared.addTo(item, ticket);
             return item;
         }
     }

@@ -98,7 +98,7 @@ class PreflightPinsCliTest {
     /** A ticket resolved at r3. */
     private String decided(String title) {
         var handle = (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind",
-                "grilling", "--title", title, "--question", "Which one?").get("handle");
+                "grilling", "--title", title, "--question", "Which one?", "--amends-none").get("handle");
         ok(roadmap, "at-roadmap", "claim", handle, "--revision", "1");
         ok(roadmap, "at-roadmap", "ticket", "resolve", handle, "--revision", "2", "--resolution", "This one.",
                 "--gist", "This one.");

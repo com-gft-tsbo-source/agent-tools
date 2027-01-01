@@ -11,3 +11,5 @@ You do not decide a point that changes or contradicts an existing decision, touc
 into later phases; when in doubt, it is one of these. Open a ticket for it with `at-roadmap ticket create` on the
 Workspace's Map, open and undecided, as a decision ticket, and run
 `at-task blocker add {{ .task.handle }} --question "<question, naming the ticket>"`, which ends your Run. Stop there.
+
+{{ template "_partials/declaring-amends" . }}

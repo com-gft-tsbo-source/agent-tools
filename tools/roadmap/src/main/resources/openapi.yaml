@@ -147,6 +147,10 @@ paths:
         template (exit 5), and it never amends (exit 5); --ref details=<ticket> points at the decision ticket whose
         implementation it pins down, and only a Detail ticket details a ticket, never another Detail ticket (exit 5). A Detail ticket is
         claimed and resolved like any other but stays off the frontier, next and Decisions so far.
+        A grilling or prototype ticket declares what it amends: --ref amends=<ticket> for each ticket whose decision
+        it changes or fills a gap in, or --amends-none when there is none, stored as amends-none; with neither it is
+        refused (exit 5), with both too (exit 2). The other kinds need no declaration and refuse --amends-none
+        (exit 5).
       parameters:
         - $ref: '#/components/parameters/WritingRun'
       requestBody:
@@ -177,7 +181,8 @@ paths:
         Question), a part-of
         Map that is reached, and blocking edges that close a cycle over the batch and the store. Any violation is
         exit 5 with documents [{key, violations}], and nothing is written; dry-run checks and assigns Handles, and
-        writes nothing.
+        writes nothing. A grilling or prototype ticket that does not say what it amends is accepted, since the other
+        format cannot know it; lint warns about it while it is undecided.
       requestBody:
         required: true
         content:
@@ -203,7 +208,9 @@ paths:
         top of the Resolution (else above the History), then each Detail ticket with a details ref to it a
         "> Detailed by [title](link)" line, unless the body already links it in such a line; amended-by and
         detailed-by list their Handles. session (a Detail ticket) and decided-by are given only when the ticket has
-        them. A Map is a usage error (exit 2) naming show.
+        them. also-amending lists, for an undecided ticket, the other tickets that amend one it amends, open, claimed
+        or resolved since it was created ([{handle, title, status, amends}], amends the shared ones), only when there
+        are any; it stops nothing. A Map is a usage error (exit 2) naming show.
       parameters:
         - $ref: '#/components/parameters/Ticket'
       responses:
@@ -216,10 +223,10 @@ paths:
     patch:
       operationId: ticket.update
       tags: [at-roadmap]
-      summary: Change a ticket's title, Question, Map, kind, driver, blocking edges, refs or Tasks.
+      summary: Change a ticket's title, Question, Map, kind, driver, blocking edges, refs, Tasks or what it amends.
       description: |
-        --title, --question, --map, --kind, --driver and --template only while the ticket is open, --blocked-by, --ref and
-        --tasks while it is open or claimed (else exit 5); a resolved, out-of-scope or withdrawn ticket is frozen
+        --title, --question, --map, --kind, --driver and --template only while the ticket is open, --blocked-by, --ref,
+        --tasks and --amends-none while it is open or claimed (else exit 5); a resolved, out-of-scope or withdrawn ticket is frozen
         (exit 5). --tasks replaces a Detail ticket's Tasks, checked as ticket create checks them, and a Detail
         ticket keeps its kind (exit 5).
         The one change of a decided ticket: --kind detail turns a resolved grilling ticket into a
@@ -235,6 +242,11 @@ paths:
         driver. status and the fields at-roadmap keeps (run, lease-until, attempts, claimed, resolved, gist,
         reason, session, decided-by) are a usage error (exit 2). Cycles, targets and the Detail rules as for ticket
         create; a stale revision is exit 4.
+        What a grilling or prototype ticket declares to amend is replaced, never lost: --amends-none removes its amends
+        refs and keeps the others, --ref with an amends ref removes amends-none, and both in one call are refused
+        (exit 2). A change that leaves it without a declaration it had, or gives a ticket one of these kinds without
+        one, is refused (exit 5); a change to another kind drops amends-none. A ticket that never had a declaration
+        can still be changed otherwise.
         Without --run the History line names the Run of the claim, if any.
       parameters:
         - $ref: '#/components/parameters/Ticket'
@@ -305,9 +317,11 @@ paths:
         driver missing on an errand or given on another kind, a first ref that is not the only part-of ref, a
         depends-on target that is no ticket or Map; a Detail ticket without tasks or with amends, tasks on another
         kind, session on another kind or decided-by on a Detail ticket, a details ref from a ticket that is no
-        Detail ticket or to a Detail ticket, a Task in tasks that does not resolve through at-task. Warnings: a Map body without Destination, Notes, Not yet
+        Detail ticket or to a Detail ticket, a Task in tasks that does not resolve through at-task, amends-none
+        beside an amends ref or on a kind other than grilling and prototype. Warnings: a Map body without Destination, Notes, Not yet
         specified or Out of scope, or storing Decisions so far; a ticket body without Question; an open ticket in a
-        reached Map; a Detail ticket with a session whose Resolution breaks the rules of its marks (see ticket
+        reached Map; an open or claimed grilling or prototype ticket with neither an amends ref nor amends-none; a
+        Detail ticket with a session whose Resolution breaks the rules of its marks (see ticket
         resolve). With errors the report is still the response, in the requested format, with exit 5.
       parameters:
         - name: refs
@@ -339,7 +353,8 @@ paths:
         tickets go. Expired Leases are released first (aborted), except a ticket with hand edits of Tool fields:
         it stays claimed until an explicit release after the restore, and the response lists it under skipped
         ([{handle, reason}], only when there are any; in the stopped line's data too). blocked-by names the
-        resolved tickets that blocked a ticket, with their gist. With nothing takeable it stops instead (one
+        resolved tickets that blocked a ticket, with their gist, and also-amending the other tickets that amend the
+        same ones, as ticket show gives them. With nothing takeable it stops instead (one
         'stopped' line): exit 11 done when the Map is reached, or without one when no Map is active; exit 14 busy
         when a ticket is claimed or an open one waits, directly or through open tickets, for a claimed one
         ({claimed}); exit 10 waiting-for-human otherwise, nothing open or tickets blocked only from outside the Map
@@ -385,7 +400,8 @@ paths:
       summary: Claim a takeable ticket for a Run; it becomes claimed under a Lease of its kind's length.
       description: |
         Expired Leases are released first, except a ticket with hand edits of Tool fields, which stays claimed
-        and is listed under skipped ([{handle, reason}]) beside the written ticket. A ticket that is not takeable is refused (exit 5) with its reasons (not
+        and is listed under skipped ([{handle, reason}]) beside the written ticket, as is also-amending when other
+        tickets amend the same ones (see ticket show). A ticket that is not takeable is refused (exit 5) with its reasons (not
         open, blocked and by which tickets, its Map reached). Given a Run, the Run holds one claimed ticket at a
         time, research tickets excepted: a second claim is a conflict (exit 4) naming the held ticket. The Lease
         runs until now plus roadmap.lease-minutes.<kind> (grilling, prototype and detail 240, research and errand
@@ -412,6 +428,7 @@ paths:
         the Map's Decisions so far; each --ref is added to the refs (not part-of or depends-on, exit 2). The Lease
         ends. A ticket that is not claimed is refused (exit 5), one claimed by another Run is a conflict (exit 4).
         The refs keep the Detail rules of ticket create (exit 5): no amends from a Detail ticket, details only from one.
+        An amends ref added here removes amends-none.
         --session names the kind of session that settled a Detail ticket and is refused for the other kinds (exit 5).
         With it, each numbered item at the top level of the Resolution ends in its mark, [user] when the human chose
         something other than the proposal, else [agent]: the last thing of the item, after its sub-bullets and
@@ -667,6 +684,7 @@ components:
           type: array
           items: {type: string}
           description: 'A Task the Detail ticket details, by Handle or Document ID; required for detail, refused for the other kinds.'
+        amends-none: {type: boolean, enum: [true], description: 'The ticket amends no other; a grilling or prototype ticket needs this or --ref amends=<ticket>. Only for these two kinds.'}
         blocked-by:
           type: array
           items: {type: string}
@@ -684,6 +702,7 @@ components:
         kind: {type: string, enum: [research, prototype, grilling, errand, detail], description: 'detail only for a resolved grilling ticket, with --tasks.'}
         driver: {type: string, enum: [agent, human]}
         template: {type: string, description: 'The Prompt Template of the ticket''s Prompt; "" clears it. Refused for detail.'}
+        amends-none: {type: boolean, enum: [true], description: 'The ticket amends no other; removes its amends refs and keeps the others. Only for grilling and prototype.'}
         blocked-by:
           type: array
           items: {type: string}

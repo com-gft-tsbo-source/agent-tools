@@ -60,3 +60,10 @@ The adaptation follows ticket 107 (Detailing the setup, wayfinder and prototype 
 ## Fixes from the P2b review (ticket 118 item 4)
 
 - **Work-through step 5** confirms graduated fog by pointing to Tend's rule (step 3), without repeating it; it adds no logging rule and leaves newly-surfaced tickets as they are. Why: fog graduated in a work-through session went unconfirmed; ticket 109 item 5 covered only Tend (review finding 6).
+
+## What a ticket amends (T-0191; TICKET-0225 items 11 to 13)
+
+- **A section "What a ticket amends"** under "In an agent-tools Workspace", with one pointer each in charting step 4, work-through steps 3 and 4 and Tend step 3. Why: appended text keeps three-way merges free of conflicts.
+- **Declaring**: a grilling or prototype ticket names the tickets it amends or says that there are none; the section says how to find them and when a ticket counts as amended. Why: an open ticket that amended the inputs of four Tasks went unnoticed until the human asked; the Tools can hold such Tasks back only when the ticket names what it amends, and `at-roadmap ticket create` refuses one that does not.
+- **Tickets that amend the same one** are the first question of the session, its answer logged. Why: two sessions could otherwise decide the same point twice, or against each other; the Tools list them but stop nothing.
+- **Done Tasks**: `at-task affected` runs before the Resolution is written, and the Resolution names the follow-up Tasks. Why: nothing sends a done Task back, and a resolved ticket is frozen, so they could not be added afterwards.

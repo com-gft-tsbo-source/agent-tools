@@ -285,7 +285,7 @@ public final class RoadmapModule implements ToolModule {
         return new Tickets.NewTicket((String) body.get("map"), (String) body.get("kind"), (String) body.get("title"),
                 (String) body.get("question"), (String) body.get("driver"), (List<String>) body.get("blocked-by"),
                 (List<String>) body.get("ref"), (List<String>) body.get("tasks"),
-                (String) body.get("template"));
+                (String) body.get("template"), Boolean.TRUE.equals(body.get(RoadmapPolicy.AMENDS_NONE)));
     }
 
     /** {@code --map} is {@code --ref-to <Map> --rel part-of}. */

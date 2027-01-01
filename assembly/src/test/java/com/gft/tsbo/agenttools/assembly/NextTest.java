@@ -66,6 +66,9 @@ class NextTest {
         var args = new ArrayList<>(List.of("ticket", "create", "--map", "MAP-0001", "--kind", kind, "--title",
                 "A " + kind, "--question", "Which?"));
         args.addAll(List.of(more));
+        if (List.of("grilling", "prototype").contains(kind) && args.stream().noneMatch(a -> a.startsWith("amends="))) {
+            args.add("--amends-none");
+        }
         return (String) atRoadmap(args.toArray(String[]::new)).get("handle");
     }
 

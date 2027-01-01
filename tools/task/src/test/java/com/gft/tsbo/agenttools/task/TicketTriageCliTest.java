@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -85,8 +86,10 @@ class TicketTriageCliTest {
     // --- tickets
 
     private String ticket(String title, String... more) {
+        var declared = Stream.of(more).anyMatch(a -> a.startsWith("amends=")) ? more
+                : with(List.of("--amends-none"), more);
         return (String) roadmap(with(List.of("ticket", "create", "--map", "MAP-0001", "--kind", "grilling", "--title",
-                title, "--question", "Which one?"), more)).get("handle");
+                title, "--question", "Which one?"), declared)).get("handle");
     }
 
     private String amending(String title, String amended, String... more) {

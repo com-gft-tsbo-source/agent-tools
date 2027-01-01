@@ -54,7 +54,7 @@ class PinsInRefsCliTest {
         analysis = (String) ok(doc, "at-doc", "create", "--type", "analysis", "--title", "Parser").get("handle");
         ok(roadmap, "at-roadmap", "create", "--title", "Roadmap", "--destination", "Done");
         ticket = (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind",
-                "grilling", "--title", "Which parser", "--question", "Which one?").get("handle");
+                "grilling", "--title", "Which parser", "--question", "Which one?", "--amends-none").get("handle");
         task("create", "--body", TASK);
     }
 

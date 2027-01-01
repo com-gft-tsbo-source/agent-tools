@@ -273,7 +273,7 @@ class StopSummaryTest {
     void aMap() throws IOException {
         waiting(Map.of("kind", "map", "handle", "MAP-0001"));
 
-        contains("at-roadmap reach MAP-0001 --revision <n>\n");
+        contains("at-roadmap reach MAP-0001 --revision <n>\n", " --ref amends=<ticket>\n", " --amends-none\n");
     }
 
     private void run(String run, String outcome, Map<String, ?> more) {

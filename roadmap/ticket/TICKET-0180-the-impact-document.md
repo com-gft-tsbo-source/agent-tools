@@ -4,9 +4,9 @@ handle: TICKET-0180
 type: ticket
 title: The Impact Document
 status: open
-revision: 1
+revision: 2
 created: 2026-12-29T08:44:15.398524836Z
-updated: 2026-12-29T08:44:15.398524836Z
+updated: 2027-01-01T22:41:27.332910564Z
 author: agent:meta
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -16,6 +16,7 @@ refs:
     rel: depends-on
     handle: TICKET-0179
 kind: grilling
+amends-none: true
 ---
 # The Impact Document
 
@@ -36,3 +37,4 @@ One Document follows one correction process from the first change to its end, in
 ## History
 
 - 2026-12-29T08:44:15.343650652Z r1 agent:meta ticket create content — created
+- 2027-01-01T22:41:27.328873574Z r2 agent:coder ticket update content {amends-none} — updated

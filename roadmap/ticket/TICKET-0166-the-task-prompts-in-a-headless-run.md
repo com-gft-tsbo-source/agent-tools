@@ -4,9 +4,9 @@ handle: TICKET-0166
 type: ticket
 title: The Task Prompts in a headless Run
 status: open
-revision: 2
+revision: 3
 created: 2026-12-25T19:32:24.531786224Z
-updated: 2026-12-31T13:45:17.258887917Z
+updated: 2027-01-01T22:41:20.750817475Z
 author: agent:coder
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -14,6 +14,9 @@ refs:
     handle: MAP-0001
   - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
     rel: derives-from
+    handle: TICKET-0143
+  - id: TICKET-01M96HBNKMK3Y6P5APHG0SE4K5
+    rel: amends
     handle: TICKET-0143
 kind: grilling
 ---
@@ -29,3 +32,4 @@ Added from the P7 review (finding 13, REVIEW-0159 finding 1): the same question 
 
 - 2026-12-25T19:32:24.472245357Z r1 agent:coder ticket create content — created
 - 2026-12-31T13:45:17.254245409Z r2 agent:meta ticket update content {question} — updated
+- 2027-01-01T22:41:20.746839262Z r3 agent:coder ticket update content {ref} — updated

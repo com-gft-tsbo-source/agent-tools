@@ -112,6 +112,7 @@ class InitCliTest {
             assertEquals(List.of("part-of=MAP-0001", "derives-from=BRIEF-0001"), refs(adr));
             var plan = frontmatter("TICKET-0002");
             assertEquals("grilling", plan.get("kind"));
+            assertEquals(true, plan.get("amends-none"));
             assertEquals(List.of("part-of=MAP-0001", "depends-on=TICKET-0001", "derives-from=BRIEF-0001"), refs(plan));
             var brief = (Map<?, ?>) ws.atDoc("show", "BRIEF-0001").get("frontmatter");
             assertEquals(target, brief.get("target-architecture"));

@@ -4,14 +4,17 @@ handle: TICKET-0105
 type: ticket
 title: Contexts in the doc store
 status: open
-revision: 1
+revision: 2
 created: 2026-11-27T12:48:31.701850900Z
-updated: 2026-11-27T12:48:31.701850900Z
+updated: 2027-01-01T22:41:18.175953542Z
 author: agent:author
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
     rel: part-of
     handle: MAP-0001
+  - id: TICKET-01M8EGSPYG2BPKX44AJPXES68T
+    rel: amends
+    handle: TICKET-0104
 kind: grilling
 ---
 # Contexts in the doc store
@@ -24,3 +27,4 @@ Raised by the human while detailing T-0043 ([Detailing the domain-modeling adapt
 
 - 2026-11-27T12:48:30.468215400Z agent:author — imported from architecture/roadmap/tickets/105-contexts-in-the-doc-store.md, assignee: Thomas Brunko
 - 2026-11-27T12:48:31.629924600Z r1 agent:author — imported
+- 2027-01-01T22:41:18.171535218Z r2 agent:coder ticket update content {ref} — updated

@@ -104,6 +104,9 @@ class RunTicketTest {
         var args = new ArrayList<>(List.of("ticket", "create", "--map", "MAP-0001", "--kind", kind, "--title",
                 "Libraries", "--question", "Which parser library?"));
         args.addAll(List.of(more));
+        if (List.of("grilling", "prototype").contains(kind) && args.stream().noneMatch(a -> a.startsWith("amends="))) {
+            args.add("--amends-none");
+        }
         atRoadmap(args.toArray(String[]::new));
     }
 

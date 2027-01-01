@@ -176,7 +176,11 @@ abstract class LoopFixture {
     }
 
     void ticket(String kind) {
-        atRoadmap("ticket", "create", "--map", "MAP-0001", "--kind", kind, "--title", "A " + kind, "--question",
-                "Which?");
+        var args = new ArrayList<>(List.of("ticket", "create", "--map", "MAP-0001", "--kind", kind, "--title",
+                "A " + kind, "--question", "Which?"));
+        if (List.of("grilling", "prototype").contains(kind)) {
+            args.add("--amends-none");
+        }
+        atRoadmap(args.toArray(String[]::new));
     }
 }

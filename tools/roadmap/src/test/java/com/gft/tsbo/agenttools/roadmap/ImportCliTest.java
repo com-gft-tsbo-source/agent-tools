@@ -284,6 +284,14 @@ class ImportCliTest extends RoadmapFixture {
         }
 
         @Test
+        void noDeclarationOfWhatItAmendsIsAccepted() throws IOException {
+            var t = (String) imported(List.of(map(), grilling("t1", 1, "open", Map.of(),
+                    List.of(ref("part-of", "map"))))).get("t1").get("handle");
+
+            assertTrue(run("lint", t).stdout().contains("does not say what it amends"));
+        }
+
+        @Test
         void aCycle() throws IOException {
             var v = violations("t2", List.of(map(),
                     grilling("t1", 1, "open", Map.of(), List.of(ref("part-of", "map"), ref("depends-on", "t2"))),

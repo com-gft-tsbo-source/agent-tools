@@ -4,9 +4,9 @@ handle: TICKET-0224
 type: ticket
 title: The trial of a Tailoring
 status: open
-revision: 3
+revision: 4
 created: 2026-12-31T22:04:32.696973788Z
-updated: 2026-12-31T22:24:57.381088583Z
+updated: 2027-01-01T22:41:28.710639078Z
 author: agent:wayfinder
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -22,6 +22,7 @@ refs:
     rel: depends-on
     handle: TICKET-0223
 kind: grilling
+amends-none: true
 ---
 # The trial of a Tailoring
 
@@ -50,3 +51,4 @@ Rests on [Tailoring as the first step of a Transformation](TICKET-0219-tailoring
 - 2026-12-31T22:04:32.624929082Z r1 agent:wayfinder ticket create content — created
 - 2026-12-31T22:04:55.769383252Z r2 agent:wayfinder ticket update content {question, blocked-by} — updated
 - 2026-12-31T22:24:57.376925692Z r3 agent:wayfinder ticket update content {question} — updated
+- 2027-01-01T22:41:28.705235529Z r4 agent:coder ticket update content {amends-none} — updated

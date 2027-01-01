@@ -4,15 +4,16 @@ handle: TICKET-0177
 type: ticket
 title: The relationship graph across the stores
 status: open
-revision: 1
+revision: 2
 created: 2026-12-29T08:44:11.533259417Z
-updated: 2026-12-29T08:44:11.533259417Z
+updated: 2027-01-01T22:41:23.401654627Z
 author: agent:meta
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
     rel: part-of
     handle: MAP-0001
 kind: grilling
+amends-none: true
 ---
 # The relationship graph across the stores
 
@@ -33,3 +34,4 @@ Calculating what a change may reach needs the relations of all stores in one rea
 ## History
 
 - 2026-12-29T08:44:11.474823497Z r1 agent:meta ticket create content — created
+- 2027-01-01T22:41:23.397657285Z r2 agent:coder ticket update content {amends-none} — updated

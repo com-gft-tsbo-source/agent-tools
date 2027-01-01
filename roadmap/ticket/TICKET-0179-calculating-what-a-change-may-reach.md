@@ -4,9 +4,9 @@ handle: TICKET-0179
 type: ticket
 title: Calculating what a change may reach
 status: open
-revision: 1
+revision: 2
 created: 2026-12-29T08:44:14.100189555Z
-updated: 2026-12-29T08:44:14.100189555Z
+updated: 2027-01-01T22:41:26.021367898Z
 author: agent:meta
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -19,6 +19,7 @@ refs:
     rel: depends-on
     handle: TICKET-0178
 kind: grilling
+amends-none: true
 ---
 # Calculating what a change may reach
 
@@ -38,3 +39,4 @@ A read-only, deterministic calculation lists every Document a change may reach, 
 ## History
 
 - 2026-12-29T08:44:14.040640835Z r1 agent:meta ticket create content — created
+- 2027-01-01T22:41:26.017266426Z r2 agent:coder ticket update content {amends-none} — updated

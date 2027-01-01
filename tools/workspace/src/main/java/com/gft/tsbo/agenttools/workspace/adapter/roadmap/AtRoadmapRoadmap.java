@@ -37,6 +37,9 @@ public final class AtRoadmapRoadmap implements Roadmap {
         body.put("kind", ticket.agentDriven() ? "errand" : "grilling");
         if (ticket.agentDriven()) {
             body.put("driver", "agent");
+        } else {
+            // The first tickets of a Workspace have no decision to amend.
+            body.put("amends-none", true);
         }
         body.put("template", ticket.template());
         body.put("ref", List.of("derives-from=" + ticket.brief()));

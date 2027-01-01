@@ -1,7 +1,7 @@
 ---
 kinds: [migration, creation, documentation]
 requires: [task.handle, task.title, task.revision]
-agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-task approve, at-task affected, at-roadmap list, at-roadmap ticket create, at-roadmap claim, at-roadmap ticket resolve, at-template render]
+agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-task approve, at-task affected, at-roadmap list, at-roadmap show, at-roadmap ticket create, at-roadmap claim, at-roadmap ticket resolve, at-template render]
 ---
 {{- $task := .task.handle }}
 {{- $alone := eq (printf "%v" (index .task "human")) "false" }}
@@ -97,10 +97,12 @@ Once a decision has also gone into a ticket, name both with
   its `tasks` picks the ticket up in its own Preflight: the new ticket sends one that is `open` back to `draft`.
 {{ if $alone }}- **decision** (fills a gap in a decision, within the limits below): one decision ticket for all of them,
   `at-roadmap ticket create --map <Map> --kind grilling` with `--ref amends=<ticket>` for each ticket whose gap it
-  fills, claimed and then resolved with `at-roadmap ticket resolve … --decided-by agent`. It stops nothing.
+  fills (`--amends-none` when there is none), claimed and then resolved with
+  `at-roadmap ticket resolve … --decided-by agent`. It stops nothing.
 {{- else }}- **decision** (changes a decision, fills a gap in one or reaches beyond the Task List): one decision ticket for
   all of them, `at-roadmap ticket create --map <Map> --kind grilling` with `--ref amends=<ticket>` for each ticket
-  it amends, claimed and resolved the same way, without `--session`. Settled in this session, it stops nothing.
+  it amends (`--amends-none` when there is none), claimed and resolved the same way, without
+  `--session`. Settled in this session, it stops nothing.
 {{- end }}
 
 A decision ticket you resolved in this session that amends one of {{ $task }}'s inputs, or a ticket its description names,
@@ -127,6 +129,8 @@ A point the human cannot settle in this session, since it needs a decision beyon
 `at-roadmap ticket create` on the Workspace's Map, open and undecided. Then run `at-task blocker add {{ $task }}
 --question "<question, naming the ticket>"`, which ends your Run; the Task goes back to `draft` for a new
 Preflight once the Blocker is resolved. Stop there.
+
+{{ template "_partials/declaring-amends" . }}
 {{- end }}
 
 ## 4. Finish the Preflight Run

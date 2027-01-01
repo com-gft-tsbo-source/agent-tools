@@ -1,7 +1,7 @@
 ---
 kinds: [migration, creation, documentation]
 requires: [task.handle, task.title, task.revision]
-agent-commands: [at-doc find, at-doc create, at-doc revise, at-doc submit, at-task review submit, at-task blocker add, at-template render, at-roadmap ticket create]
+agent-commands: [at-doc find, at-doc create, at-doc revise, at-doc submit, at-task review submit, at-task blocker add, at-template render, at-roadmap show, at-roadmap ticket create]
 ---
 {{- $task := .task.handle -}}
 # Review of {{ $task }}: {{ with index .task "display" }}{{ . }}{{ else }}{{ .task.title }}{{ end }}
@@ -59,6 +59,8 @@ into later phases; when in doubt, it is one of these. If the verdict depends on 
 open a ticket for it with `at-roadmap ticket create` on the Workspace's Map, open and undecided, as a decision ticket, and
 run `at-task blocker add {{ $task }} --question "<question, naming the ticket>"`. Stop there. The Task stays in review, and
 its review is due again once the human has answered.
+
+{{ template "_partials/declaring-amends" . }}
 
 ## 4. Write and submit the Review Report
 

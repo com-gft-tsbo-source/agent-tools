@@ -79,6 +79,11 @@ public final class Checks {
             }
         }
         var fm = stored.document().frontmatter();
+        if (RoadmapPolicy.TICKET.equals(stored.entry().type()) && !RoadmapPolicy.frozen(fm)
+                && Declarations.missing(fm.get("kind"), Declarations.none(fm), RoadmapPolicy.refs(fm))) {
+            issues.add(DocumentIssue.warning(handle, "The ticket does not say what it amends; ticket update declares it "
+                    + "with --ref amends=<ticket> or --amends-none."));
+        }
         marks.problems(fm, stored.document().body()).forEach(p -> issues.add(DocumentIssue.warning(handle, p + ".")));
         var edit = store.handEdit(stored).filter(HandEdit::edited);
         if (edit.isPresent() && !edit.get().toolFields().isEmpty()) {

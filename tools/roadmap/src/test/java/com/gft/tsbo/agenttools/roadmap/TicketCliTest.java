@@ -40,7 +40,7 @@ class TicketCliTest extends RoadmapFixture {
             OtherOwnersModule.document("ADR-0007", "ADR-01M7MWR2BA5AAF4ZFV9R4MQZ5K", "adr", "approved", 3);
 
             var created = ok("ticket", "create", "--map", map, "--kind", "grilling", "--title", "Grammar",
-                    "--question", "PEG or LR?", "--ref", "derives-from=ADR-0007", "--blocked-by", lexer,
+                    "--question", "PEG or LR?", "--amends-none", "--ref", "derives-from=ADR-0007", "--blocked-by", lexer,
                     "--blocked-by", other);
 
             assertEquals("TICKET-0002", created.get("handle"));

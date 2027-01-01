@@ -65,6 +65,9 @@ class TicketPromptCliTest {
         var args = new java.util.ArrayList<>(List.of("ticket", "create", "--map", "MAP-0001", "--kind", kind,
                 "--title", title, "--question", "Which parser\nfits best?"));
         args.addAll(List.of(more));
+        if (List.of("grilling", "prototype").contains(kind)) {
+            args.add("--amends-none");
+        }
         return (String) ok(roadmap, "at-roadmap", args.toArray(String[]::new)).jsonObject().get("handle");
     }
 

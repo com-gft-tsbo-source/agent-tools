@@ -51,6 +51,9 @@ class AmendingTicketsPromptCliTest {
         var args = new ArrayList<>(List.of("ticket", "create", "--map", "MAP-0001", "--kind", "grilling", "--title",
                 title, "--question", "Which one?"));
         args.addAll(List.of(more));
+        if (args.stream().noneMatch(a -> a.startsWith("amends="))) {
+            args.add("--amends-none");
+        }
         return (String) ok(new RoadmapModule(), "at-roadmap", args.toArray(String[]::new)).get("handle");
     }
 

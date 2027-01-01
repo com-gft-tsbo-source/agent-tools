@@ -4,9 +4,9 @@ handle: TICKET-0207
 type: ticket
 title: Stale-pin warnings on linked Review Reports
 status: open
-revision: 1
+revision: 2
 created: 2026-12-31T03:01:53.590504633Z
-updated: 2026-12-31T03:01:53.590504633Z
+updated: 2027-01-01T22:41:22.067092818Z
 author: agent:reviewer
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -14,6 +14,9 @@ refs:
     handle: MAP-0001
   - id: TICKET-01MB33W8RHV7GGT5XGQSA0CR9H
     rel: derives-from
+    handle: TICKET-0196
+  - id: TICKET-01MB33W8RHV7GGT5XGQSA0CR9H
+    rel: amends
     handle: TICKET-0196
 kind: grilling
 ---
@@ -26,3 +29,4 @@ Raised in the P7 review (T-0167). A Review Report an Agent wrote stays in review
 ## History
 
 - 2026-12-31T03:01:53.526702899Z r1 agent:reviewer ticket create content — created
+- 2027-01-01T22:41:22.063048476Z r2 agent:coder ticket update content {ref} — updated

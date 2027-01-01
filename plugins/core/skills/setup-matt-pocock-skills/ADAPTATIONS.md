@@ -45,3 +45,7 @@ The adaptation follows ticket 107 items 8 to 10 (Detailing the setup, wayfinder 
 ## Agreement with the installed copy (T-0149)
 
 - **Tracker doc, a claimed ticket edited by hand; `reindex` after switching branches; what `ticket update` changes**: three points that `docs/agents/issue-tracker.md` has had since T-0086 and T-0088. Why: another Workspace that runs the setup got the old text (P6b review finding 9). The link to agent-tools' own ticket stays out, since that Workspace does not have it.
+
+## What a ticket amends (T-0191)
+
+- **Tracker doc, three entries**: declaring what a ticket amends (`--ref amends=…` or `--amends-none`), the tickets listed under `also-amending`, and `at-task affected` before resolving. Why: `at-roadmap ticket create` refuses a grilling or prototype ticket without a declaration (TICKET-0225 items 11 to 13), and the doc must agree with `docs/agents/issue-tracker.md`.

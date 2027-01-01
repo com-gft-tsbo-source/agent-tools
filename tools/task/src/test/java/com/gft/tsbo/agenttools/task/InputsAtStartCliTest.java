@@ -301,7 +301,7 @@ class InputsAtStartCliTest {
         void aChangedAwaitedTicketLeadsToOne() {
             create();
             var ticket = (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind",
-                    "grilling", "--title", "Which", "--question", "Which?").get("handle");
+                    "grilling", "--title", "Which", "--question", "Which?", "--amends-none").get("handle");
             start("--run", "RUN-0001");
             refine("--body", "{\"awaits\": [\"" + ticket + "\"]}");
             resolve(ticket, 1);

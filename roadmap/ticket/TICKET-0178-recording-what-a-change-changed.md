@@ -4,9 +4,9 @@ handle: TICKET-0178
 type: ticket
 title: Recording what a change changed
 status: open
-revision: 1
+revision: 2
 created: 2026-12-29T08:44:12.795116082Z
-updated: 2026-12-29T08:44:12.795116082Z
+updated: 2027-01-01T22:41:24.710347343Z
 author: agent:meta
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
@@ -16,6 +16,7 @@ refs:
     rel: depends-on
     handle: TICKET-0177
 kind: grilling
+amends-none: true
 ---
 # Recording what a change changed
 
@@ -35,3 +36,4 @@ A History line says that content changed, by whom, at which revision and in whic
 ## History
 
 - 2026-12-29T08:44:12.741043234Z r1 agent:meta ticket create content — created
+- 2027-01-01T22:41:24.706419187Z r2 agent:coder ticket update content {amends-none} — updated

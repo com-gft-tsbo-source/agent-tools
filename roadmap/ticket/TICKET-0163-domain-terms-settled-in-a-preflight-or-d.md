@@ -4,14 +4,17 @@ handle: TICKET-0163
 type: ticket
 title: Domain terms settled in a Preflight or Dialogue
 status: open
-revision: 1
+revision: 2
 created: 2026-12-24T10:35:15.084991480Z
-updated: 2026-12-24T10:35:15.084991480Z
+updated: 2027-01-01T22:41:19.490504863Z
 author: agent:wayfinder
 refs:
   - id: MAP-01M8EGSPXXMSVVK48PCXY8FCFW
     rel: part-of
     handle: MAP-0001
+  - id: TICKET-01M8EGSPYNPV5T2VP4EMJK9EPN
+    rel: amends
+    handle: TICKET-0106
 kind: grilling
 ---
 # Domain terms settled in a Preflight or Dialogue
@@ -23,3 +26,4 @@ Raised by the human on 2026-12-24 while comparing upstream's `grill-with-docs` w
 ## History
 
 - 2026-12-24T10:35:15.039078067Z r1 agent:wayfinder ticket create content — created
+- 2027-01-01T22:41:19.486522781Z r2 agent:coder ticket update content {ref} — updated

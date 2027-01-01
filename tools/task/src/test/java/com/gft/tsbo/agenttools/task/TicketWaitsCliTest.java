@@ -45,7 +45,7 @@ class TicketWaitsCliTest {
         }
         ok(roadmap, "at-roadmap", "create", "--title", "Roadmap", "--destination", "Done");
         ticket = (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind", "grilling",
-                "--title", "Which parser", "--question", "Which one?").get("handle");
+                "--title", "Which parser", "--question", "Which one?", "--amends-none").get("handle");
     }
 
     private Map<String, Object> ok(CliHarness harness, String executable, String... args) {
@@ -152,7 +152,7 @@ class TicketWaitsCliTest {
         @Test
         void aWithdrawnOrRuledOutTicketHoldsItBackNoLonger() {
             var other = (String) ok(roadmap, "at-roadmap", "ticket", "create", "--map", "MAP-0001", "--kind",
-                    "grilling", "--title", "Which lexer", "--question", "Which one?").get("handle");
+                    "grilling", "--title", "Which lexer", "--question", "Which one?", "--amends-none").get("handle");
             task("create", "--no-preflight", "--title", "Build");
             task("update", "T-0001", "--revision", "1", "--body",
                     "{\"awaits\": [\"" + ticket + "\", \"" + other + "\"]}");

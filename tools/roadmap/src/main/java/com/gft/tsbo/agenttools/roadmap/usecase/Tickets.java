@@ -34,7 +34,8 @@ public final class Tickets {
      * {@code template} {@code null} or empty for none.
      */
     public record NewTicket(String map, String kind, String title, String question, String driver,
-                            List<String> blockedBy, List<String> ref, List<String> tasks, String template) {
+                            List<String> blockedBy, List<String> ref, List<String> tasks, String template,
+                            boolean amendsNone) {
 
         public NewTicket {
             blockedBy = blockedBy == null ? List.of() : List.copyOf(blockedBy);
@@ -48,7 +49,8 @@ public final class Tickets {
     private static final List<String> OPEN_ONLY = List.of("title", "question", "map", "kind", "driver",
             RoadmapPolicy.TEMPLATE);
     /** The fields it changes while the ticket is open or claimed. */
-    private static final List<String> UNTIL_RESOLVED = List.of("blocked-by", "ref", RoadmapPolicy.TASKS);
+    private static final List<String> UNTIL_RESOLVED = List.of("blocked-by", "ref", RoadmapPolicy.TASKS,
+            RoadmapPolicy.AMENDS_NONE);
 
     private final Writes writes;
     private final Path directory;
@@ -65,9 +67,11 @@ public final class Tickets {
      * An {@code open} ticket with its skeleton and Question, in an active Map.
      *
      * @param run the Run writing it, named in its History line only (A Task's own writes and its Preflight Pin)
-     * @throws ToolException usage (exit 2) for a malformed or reserved ref; rejected (exit 5) for a reached Map, a
-     *                       driver that does not fit the kind, a blocking target that is no ticket or Map or closes
-     *                       a cycle, a ref that does not resolve, a Task that does not, a Detail rule broken
+     * @throws ToolException usage (exit 2) for a malformed or reserved ref, or an amends ref beside amends-none;
+     *                       rejected (exit 5) for a reached Map, a driver that does not fit the kind, a blocking
+     *                       target that is no ticket or Map or closes a cycle, a ref that does not resolve, a Task
+     *                       that does not, a Detail rule broken, no declaration of what a grilling or prototype
+     *                       ticket amends, or amends-none on another kind
      */
     public Map<String, Object> create(NewTicket ticket, String run) {
         var map = writes.activeMap(ticket.map());
@@ -87,6 +91,11 @@ public final class Tickets {
         }
         proposed.put("refs", others);
         writes.refuseDetailProblems("The new ticket", proposed);
+        if (ticket.amendsNone()) {
+            Declarations.checkNone(ticket.kind(), others);
+        } else if (Declarations.missing(ticket.kind(), false, others)) {
+            throw Declarations.undeclared("The new ticket", ticket.kind());
+        }
         var tasks = ticket.tasks().isEmpty() ? List.<String>of() : writes.tasks(ticket.tasks());
         new Blocking(writes.store().index()).requireAcyclic(new Blocking.Node("new ticket", null,
                 RoadmapPolicy.TICKET, ids(blockers), map.id().toString()));
@@ -104,6 +113,9 @@ public final class Tickets {
         }
         if (ticket.template() != null) {
             fields.put(RoadmapPolicy.TEMPLATE, ticket.template());
+        }
+        if (ticket.amendsNone()) {
+            fields.put(RoadmapPolicy.AMENDS_NONE, true);
         }
         var body = skeletons.render(RoadmapPolicy.TICKET, ticket.title());
         body = Sections.replace(body, RoadmapPolicy.QUESTION, ticket.question(), List.of());
@@ -123,8 +135,9 @@ public final class Tickets {
      *                       a driver that does not fit the kind, a blocking target that is no ticket or Map or
      *                       closes a cycle, a ref or Task that does not resolve, a Detail rule broken, a Detail
      *                       ticket's kind changed, a migration to detail of another than a resolved grilling ticket
-     *                       or with another change beside it, hand edits of Tool fields; conflict (exit 4) on a stale
-     *                       revision
+     *                       or with another change beside it, a change that leaves
+     *                       a declared ticket without its declaration, hand edits of Tool fields; conflict
+     *                       (exit 4) on a stale revision
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> update(String idOrHandle, long revision, Map<String, Object> changes, String run) {
@@ -177,6 +190,20 @@ public final class Tickets {
                 .contains(r.get("rel"))).toList();
         var others = changes.containsKey("ref") ? writes.otherRefs((List<String>) changes.get("ref"), previousOthers)
                 : previousOthers;
+        var amendsNone = Boolean.TRUE.equals(changes.get(RoadmapPolicy.AMENDS_NONE));
+        if (amendsNone) {
+            Declarations.checkNone(kind, changes.containsKey("ref") ? others : List.of());
+            // The new answer replaces the old one.
+            others = others.stream().filter(r -> !RoadmapPolicy.AMENDS.equals(r.get("rel"))).toList();
+        } else {
+            amendsNone = Declarations.none(fm) && TicketKind.declares(kind) && !Declarations.amends(others);
+        }
+        // A ticket that never had a declaration stays changeable; lint warns about it.
+        if (Declarations.missing(kind, amendsNone, others) && (!kind.equals(fm.get("kind"))
+                || !Declarations.missing(kind, Declarations.none(fm), previousOthers))) {
+            throw Declarations.undeclared(handle, kind);
+        }
+        var declaredNone = amendsNone;
         var newRefs = new ArrayList<Map<String, Object>>();
         if (partOf != null) {
             newRefs.add(partOf);
@@ -231,6 +258,11 @@ public final class Tickets {
                 }
             }
             next.put("refs", newRefs);
+            if (declaredNone) {
+                next.put(RoadmapPolicy.AMENDS_NONE, true);
+            } else {
+                next.remove(RoadmapPolicy.AMENDS_NONE);
+            }
             if (tasks != null && tasks.isEmpty()) {
                 next.remove(RoadmapPolicy.TASKS);
             } else if (tasks != null) {
@@ -275,7 +307,8 @@ public final class Tickets {
     }
 
     /**
-     * {@code {handle, path, driver, session, decided-by, amended-by, detailed-by, frontmatter, body}}: the ticket with
+     * {@code {handle, path, driver, session, decided-by, amended-by, detailed-by, also-amending, frontmatter,
+     * body}}: the ticket with
      * its driver, {@code session} and {@code decided-by} only when it has them, one {@code > Amended by} line
      * per ticket amending it and one {@code > Detailed by} line per Detail ticket detailing it, each unless the body
      * links it in such a line already.
@@ -303,6 +336,7 @@ public final class Tickets {
         }
         result.put("amended-by", amending.stream().map(e -> e.handle().toString()).toList());
         result.put("detailed-by", detailing.stream().map(e -> e.handle().toString()).toList());
+        new SharedAmendments(writes.store().index().entries()).addTo(result, entry);
         result.put("frontmatter", fm);
         result.put("body", Sections.prepend(body, RoadmapPolicy.RESOLUTION, lines));
         return new Documents.Found(result, found.objects());
