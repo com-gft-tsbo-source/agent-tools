@@ -22,7 +22,10 @@ exit /b %ERRORLEVEL%
 rem Without Git Bash the arguments go on the command line, where the JVM decodes them in the ANSI code page:
 rem characters outside it (an arrow, CJK text) are lost. Install Git for Windows, or pass such text in a file.
 if defined JAVA_HOME (set "AT_JAVA=%JAVA_HOME%\bin\java.exe") else (set "AT_JAVA=java")
-"%AT_JAVA%" %AGENT_TOOLS_JAVA_OPTS% -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 "-Dagent-tools.home=%AT_DIST%" -cp "%AT_DIST%\lib\*" com.gft.tsbo.agenttools.common.adapter.cli.Launcher @EXECUTABLE@ %*
+rem The class archive only makes the start faster. The JVM logs errors only, to stderr: see bin/launcher.sh.
+set "AT_ARCHIVE="
+if exist "%AT_DIST%\lib\agent-tools.jsa" set AT_ARCHIVE="-XX:SharedArchiveFile=%AT_DIST%\lib\agent-tools.jsa" -Xlog:disable -Xlog:all=error:stderr
+"%AT_JAVA%" %AT_ARCHIVE% %AGENT_TOOLS_JAVA_OPTS% -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 "-Dagent-tools.home=%AT_DIST%" -cp "%AT_DIST%\lib\*" com.gft.tsbo.agenttools.common.adapter.cli.Launcher @EXECUTABLE@ %*
 exit /b %ERRORLEVEL%
 
 rem Sets AT_BASH as ShellFinder in common does: the first bash.exe on the PATH that is not WSL's, else the one of

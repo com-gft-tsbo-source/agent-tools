@@ -187,6 +187,33 @@
               </arguments>
             </configuration>
           </execution>
+          <execution>
+            <id>dist-contracts</id>
+            <phase>package</phase>
+            <goals>
+              <goal>java</goal>
+            </goals>
+            <configuration>
+              <mainClass>com.gft.tsbo.agenttools.assembly.WriteContractCopies</mainClass>
+              <arguments>
+                <argument>${dist.dir}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Last: it runs the assembled Tools. -->
+          <execution>
+            <id>dist-archive</id>
+            <phase>package</phase>
+            <goals>
+              <goal>java</goal>
+            </goals>
+            <configuration>
+              <mainClass>com.gft.tsbo.agenttools.assembly.WriteClassArchive</mainClass>
+              <arguments>
+                <argument>${dist.dir}</argument>
+              </arguments>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

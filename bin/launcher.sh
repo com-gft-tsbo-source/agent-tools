@@ -39,7 +39,13 @@ if [ "$(uname -s)" = Linux ]; then
   case "$(locale charmap 2>/dev/null)" in UTF-8|utf8) ;; *) LC_ALL=C.UTF-8; export LC_ALL ;; esac
 fi
 if [ -n "$JAVA_HOME" ]; then java="$JAVA_HOME/bin/java"; else java=java; fi
+# The class archive of the assembly only makes the start faster; the JVM ignores one that does not fit. Its warnings
+# about that would go to stdout, among the Tool's output, so the JVM logs errors only, to stderr.
+set --
+if [ -f "$dist/lib/agent-tools.jsa" ]; then
+  set -- "-XX:SharedArchiveFile=$dist/lib/agent-tools.jsa" -Xlog:disable -Xlog:all=error:stderr
+fi
 # shellcheck disable=SC2086
-AGENT_TOOLS_ARGS_FILE=$args "$java" $AGENT_TOOLS_JAVA_OPTS -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+AGENT_TOOLS_ARGS_FILE=$args "$java" "$@" $AGENT_TOOLS_JAVA_OPTS -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
   "-Dagent-tools.home=$dist" "-Dagent-tools.args=$form" -cp "$dist/lib/*" com.gft.tsbo.agenttools.common.adapter.cli.Launcher @EXECUTABLE@
 exit $?

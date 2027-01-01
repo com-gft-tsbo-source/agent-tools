@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
+import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.FileVisitor;
 import java.nio.file.Files;
@@ -18,6 +20,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +98,7 @@ class NioTextFilesTest {
             private final Map<Path, AtomicInteger> attributes = new HashMap<>();
             private final List<Long> pauses = new ArrayList<>();
             private Runnable whilePausing = () -> { };
+            private final List<Path> opened = new ArrayList<>();
             private int directoriesOpen;
 
             private static boolean refuses(Map<Path, AtomicInteger> refusals, Path path) {
@@ -104,8 +108,8 @@ class NioTextFilesTest {
 
             /** As FileTreeWalker does: a refused opening skips the directory, a refused listing ends it. */
             @Override
-            public void walk(Path start, FileVisitor<Path> visitor) throws IOException {
-                Files.walkFileTree(start, new FileVisitor<>() {
+            public void walk(Path start, int depth, FileVisitor<Path> visitor) throws IOException {
+                Files.walkFileTree(start, EnumSet.noneOf(FileVisitOption.class), depth, new FileVisitor<>() {
                     @Override
                     public FileVisitResult preVisitDirectory(Path path, BasicFileAttributes a) throws IOException {
                         if (refuses(opening, path)) {
@@ -113,6 +117,7 @@ class NioTextFilesTest {
                             return result == FileVisitResult.CONTINUE ? FileVisitResult.SKIP_SUBTREE : result;
                         }
                         directoriesOpen++;
+                        opened.add(path);
                         return visitor.preVisitDirectory(path, a);
                     }
 
@@ -280,6 +285,131 @@ class NioTextFilesTest {
 
             assertEquals(List.of(kept, built), files.glob(dir, "**/*.md"));
             assertEquals(List.of(), disk.pauses);
+        }
+
+        @Test
+        void onlyTheDirectoriesAGlobCanReachAreOpened() {
+            assertEquals(List.of(kept), files.glob(dir, "docs/*.md"));
+            assertEquals(List.of(dir.resolve("docs")), disk.opened);
+
+            disk.opened.clear();
+            assertEquals(List.of(kept), files.glob(dir, "docs/kept.md"));
+            assertEquals(List.of(), disk.opened);
+
+            assertEquals(List.of(), files.glob(dir, "*.md"));
+            assertEquals(List.of(dir), disk.opened);
+        }
+
+        @Test
+        void aRefusedDirectoryOutsideTheGlobFailsNothing() {
+            disk.opening.put(target, times(Integer.MAX_VALUE));
+
+            assertEquals(List.of(kept), files.glob(dir, "docs/*.md"));
+            assertEquals(List.of(), disk.pauses);
+        }
+
+        @Test
+        void aRefusedDirectoryOfTheGlobIsLookedAtAgain() {
+            disk.attributes.put(target, times(1));
+            disk.opening.put(target.resolve("a"), times(2));
+
+            assertEquals(List.of(built), files.glob(dir, "target/a/*.md"));
+            assertEquals(3, disk.pauses.size());
+        }
+
+        @Test
+        void aRefusedDirectoryIsSearchedAgainOnlyAsDeepAsTheGlobReaches() throws IOException {
+            var deeper = Files.createDirectories(target.resolve("a/deeper"));
+            disk.opening.put(target.resolve("a"), times(1));
+
+            assertEquals(List.of(built), files.glob(dir, "target/*/*.md"));
+            assertFalse(disk.opened.contains(deeper));
+        }
+    }
+
+    /** What a glob matches, whatever part of the tree is searched for it. */
+    @Nested
+    class Matching {
+
+        private final NioTextFiles files = new NioTextFiles();
+
+        @BeforeEach
+        void files() throws IOException {
+            for (var file : List.of("top.md", "a/one.md", "a/b/two.md", "a/b/c/three.md", "d/four.md",
+                    ".agent-tools/own.md")) {
+                var path = dir.resolve(file);
+                Files.createDirectories(path.getParent());
+                Files.writeString(path, "");
+            }
+        }
+
+        private List<String> found(Path root, String glob) {
+            return files.glob(root, glob).stream().map(p -> root.relativize(p).toString().replace('\\', '/')).toList();
+        }
+
+        private void assertFound(List<String> expected, String glob) {
+            assertEquals(expected, found(dir, glob), glob);
+        }
+
+        @Test
+        void aGlobWithoutWildcardsIsOneFile() {
+            assertFound(List.of("top.md"), "top.md");
+            assertFound(List.of("a/b/two.md"), "a/b/two.md");
+            assertFound(List.of(), "a/b");
+            assertFound(List.of(), "a/missing.md");
+        }
+
+        @Test
+        void aMissingDirectoryOrAFileInItsPlaceHasNoFiles() {
+            assertFound(List.of(), "missing/*.md");
+            assertFound(List.of(), "missing/deep/one.md");
+            assertFound(List.of(), "top.md/*.md");
+            assertFound(List.of(), "top.md/one.md");
+        }
+
+        @Test
+        void oneStarStaysInItsDirectoryAndTwoGoBelow() {
+            assertFound(List.of("a/one.md"), "a/*.md");
+            assertFound(List.of("a/b/two.md"), "a/*/*.md");
+            assertFound(List.of("a/b/c/three.md", "a/b/two.md", "a/one.md"), "a/**");
+            assertFound(List.of("a/b/c/three.md", "a/b/two.md"), "a/b/**.md");
+            assertFound(List.of("a/b/c/three.md", "a/b/two.md", "a/one.md", "d/four.md", "top.md"), "**/*.md");
+        }
+
+        @Test
+        void alternativesMayReachDifferentlyDeep() {
+            assertFound(List.of("a/b/two.md", "top.md"), "{top.md,a/b/two.md}");
+            assertFound(List.of("a/b/c/three.md", "a/one.md"), "a/{one.md,b/c/three.md}");
+        }
+
+        @Test
+        void aGlobNeverLeavesTheRoot() {
+            for (var glob : List.of("../top.md", "../*.md", "../**", "./*.md", "b/../*.md", "/top.md", "b//two.md", "")) {
+                assertEquals(List.of(), found(dir.resolve("a"), glob), glob);
+            }
+        }
+
+        @Test
+        void theToolsOwnDirectoryIsNeverSearched() {
+            assertFound(List.of(), ".agent-tools/own.md");
+            assertFound(List.of(), ".agent-tools/*.md");
+            assertFound(List.of(), ".agent-tools/**");
+        }
+
+        @Test
+        void aLinkedDirectoryIsNotFollowedAndALinkedFileIsFound() throws IOException {
+            try {
+                Files.createSymbolicLink(dir.resolve("linked"), dir.resolve("a"));
+                Files.createSymbolicLink(dir.resolve("d/linked.md"), dir.resolve("top.md"));
+            } catch (IOException | UnsupportedOperationException e) {
+                assumeTrue(false, "this system creates no links: " + e);
+            }
+
+            assertFound(List.of(), "linked/*.md");
+            assertFound(List.of(), "linked/one.md");
+            assertFound(List.of(), "linked/b/*.md");
+            assertFound(List.of("d/four.md", "d/linked.md"), "d/*.md");
+            assertFound(List.of("d/linked.md"), "d/linked.md");
         }
     }
 
