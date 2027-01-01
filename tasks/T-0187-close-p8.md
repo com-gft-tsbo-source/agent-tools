@@ -4,9 +4,9 @@ handle: T-0187
 type: task
 title: Close P8
 status: draft
-revision: 1
+revision: 2
 created: 2026-12-31T15:22:27.973407458Z
-updated: 2026-12-31T15:22:27.973407458Z
+updated: 2027-01-01T21:01:28.820133267Z
 author: agent:meta
 refs:
   - id: T-01MB6B2K8QYNYRGWPFXFS8PNNG
@@ -54,6 +54,12 @@ refs:
   - id: T-01MB6B3WXFM58E69DM72XT9QSR
     rel: depends-on
     handle: T-0186
+  - id: T-01MB9GWT84SSWS6SZHDSNPQ7QR
+    rel: depends-on
+    handle: T-0190
+  - id: T-01MB9GWXT0K22KZG31ZWMK74Z6
+    rel: depends-on
+    handle: T-0191
 group: p8
 role: meta
 template: work-on-task
@@ -104,3 +110,4 @@ Checks: `at-task lint`, `at-roadmap lint` and `at-doc lint` without errors, `at-
 ## History
 
 - 2026-12-31T15:22:27.924017066Z r1 agent:meta create content — created
+- 2027-01-01T21:01:28.819483596Z r2 agent:wayfinder update content {depends-on} — updated

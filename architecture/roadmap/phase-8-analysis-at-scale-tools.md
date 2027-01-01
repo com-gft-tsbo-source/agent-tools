@@ -28,6 +28,8 @@ Group `p8` (G-0011), each Task depending on the one before; its first Task is De
 12. **Merging Findings** (T-0183, 0212): `at-doc merge` with the `x-merge` rules and its conflicts.
 13. **Loops that repeat until a condition holds** (T-0184, 0213 items 1 and 2): `until` and `max-rounds`.
 14. **Batching by tokens** (T-0185, 0213 item 4): `batch-tokens`.
+15. **Amending tickets in at-task** (T-0190, before T-0176; [Open tickets that amend a Task's inputs](../../roadmap/ticket/TICKET-0225-open-tickets-that-amend-a-task-s-inputs.md) items 1 to 11 and 15): the gate and `at-task triage`, `affected`, the Preflight Pin over amending tickets, the stop in `at-prompt-runner next`.
+16. **Declaring what a ticket amends** (T-0191, after T-0190 and before T-0176; the same ticket, items 11 to 13): `--amends-none` in `at-roadmap`, the tickets that amend the same one, the wayfinder skill.
 
 ## Done when
 
@@ -48,6 +50,8 @@ Group `p8` (G-0011), each Task depending on the one before; its first Task is De
 15. With the `stub` adapter, a Loop in a scratch Workspace repeats model, mapping and comparison until converged.
 16. A Scan of a generated codebase with 5000 files finishes; the review records its time and memory.
 17. `mvn verify` is green; README, `CONTEXT.md`, VISION and the contracts match the commands and terms.
+18. A Task with an input that an undecided ticket amends is not handed out or started before the human has triaged it, in any Interaction Mode and through `at-prompt-runner next` too; the ticket's resolution sends an `open` Task back to its Preflight.
+19. A new `grilling` or `prototype` ticket says what it amends, or that it amends nothing; two undecided tickets that amend the same one name each other.
 
 Reviewed as [Reviewing a phase](../../roadmap/ticket/TICKET-0070-reviewing-a-phase.md) and [The review and the closing of a Group as special Tasks](../../roadmap/ticket/TICKET-0208-the-review-and-the-closing-of-a-group-as.md) decide: a reviewer Task checks these items into `reviews/phase-8-review.md` and creates the fix Tasks, the human decides the findings, and a closing Task records the outcome here.
 
