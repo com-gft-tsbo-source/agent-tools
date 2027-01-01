@@ -69,7 +69,8 @@ class ScanCliTest {
         assertEquals(result.get("scan"), manifest.get("scan"));
         assertEquals("2026-11-10T09:00:00.000000000Z", manifest.get("created"));
         assertEquals(List.of("legacy"), manifest.get("roots"));
-        assertEquals(List.of(Map.of("name", "builtin", "version", "1")), manifest.get("extractors"));
+        assertEquals(List.of(Map.of("name", "builtin", "version", "1"), Map.of("name", "c", "version", "1")),
+                manifest.get("extractors"));
         assertEquals(Map.of("legacy/a.c", ws.entity("file:legacy/a.c").get("hash")), manifest.get("files"));
         assertEquals(2L, manifest.get("entities"));
         assertEquals(1L, manifest.get("relations"));
@@ -206,7 +207,8 @@ class ScanCliTest {
                 """;
         var at = ".agent-tools/extractors/calls.json";
         ws.file(at, good).scan();
-        assertEquals(List.of(Map.of("name", "builtin", "version", "1")), ws.manifest().get("extractors"),
+        assertEquals(List.of(Map.of("name", "builtin", "version", "1"), Map.of("name", "c", "version", "1")),
+                ws.manifest().get("extractors"),
                 "a declared Extractor has no Facts in a new Scan");
 
         declared(good.replace("\"proc\", \"type\"", "\"file\", \"type\""),

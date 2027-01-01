@@ -50,7 +50,7 @@ import java.util.stream.Stream;
 public final class FactsModule implements ToolModule {
 
     /** The declarations of the Extractors the Tool ships, {@code facts/<name>.json} in the jar. */
-    private static final List<String> SHIPPED = List.of("symbols", "java", "python");
+    private static final List<String> SHIPPED = List.of("symbols", "java", "python", "javascript", "c");
 
     private final JsonCodec json = new GsonJsonCodec();
     private final List<Object> shipped;

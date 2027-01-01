@@ -107,7 +107,7 @@ class SourceLanguagesCliTest {
                         abstract int apply(int a);
                     }
 
-                    static class URL { int a; URL() { } }
+                    static class URL { URL() { } }
 
                     record Point(int x, int y) implements Shape {
                         Point {
@@ -367,7 +367,7 @@ class SourceLanguagesCliTest {
                 ws.refused(2));
         ws.config("facts: {disabled-extractors: [symbols]}\n");
         assertTrue(ws.refused(2).contains("facts.disabled-extractors names 'symbols', which is none of the shipped "
-                + "Extractors [java, python]"), ws.refused(2));
+                + "Extractors [java, python, javascript, c]"), ws.refused(2));
     }
 
     @Test

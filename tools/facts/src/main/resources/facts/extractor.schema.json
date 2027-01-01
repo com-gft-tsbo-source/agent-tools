@@ -94,6 +94,7 @@
           },
           "regex": {"type": "string", "description": "A Java regex with named groups, over the whole text of a file."},
           "ignore": {"type": "boolean", "description": "false: also find what starts in an ignored part."},
+          "inside": {"type": "string", "description": "The name of the container the match has to be directly inside of."},
           "container": {"type": "string", "description": "Its name in the ${container} of what is inside its body."},
           "entity": {
             "type": "object",

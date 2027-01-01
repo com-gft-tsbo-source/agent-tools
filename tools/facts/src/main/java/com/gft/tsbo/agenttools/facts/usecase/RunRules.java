@@ -71,7 +71,7 @@ final class RunRules {
     }
 
     /** A container whose body is still open while the hits of a file are gone through. */
-    private record Open(Nesting.Body body, String chain) {
+    private record Open(Nesting.Body body, String name, String chain) {
     }
 
     /** Matches whose attributes break the rules of their kind. */
@@ -196,19 +196,31 @@ final class RunRules {
             var nesting = extractor.nesting() == null ? null : new Nesting(extractor.nesting(), text, ignored);
             var open = new ArrayDeque<Open>();
             var anonymous = new HashMap<String, Integer>();
+            int head = 0;
             for (var hit : hits) {
+                // Such as a parameter's default or a named function that is assigned to a variable.
+                if (hit.start() < head && (hit.rule().entity() != null || hit.rule().container() != null)) {
+                    continue;
+                }
                 while (!open.isEmpty() && open.peek().body().end() <= hit.start()) {
                     open.pop();
                 }
                 // One in the head of a container, such as an annotation's argument, is not inside it.
-                var chain = open.stream().filter(o -> o.body().contains(hit.start())).findFirst().map(Open::chain)
-                        .orElse(null);
+                var around = open.stream().filter(o -> o.body().contains(hit.start())).findFirst();
+                var chain = around.map(Open::chain).orElse(null);
                 var values = values(hit, chain);
+                if (hit.rule().inside() != null && !hit.rule().inside().fill(values)
+                        .equals(around.map(o -> plain(o.name())))) {
+                    continue;
+                }
                 match(hit, values).ifPresent(matches.get(extractor)::add);
+                if (hit.rule().entity() != null || hit.rule().container() != null) {
+                    head = Math.max(head, hit.end());
+                }
                 if (hit.rule().container() != null) {
                     var body = nesting.body(hit.start(), hit.end());
                     hit.rule().container().fill(values).filter(n -> body != null && !n.isEmpty()).ifPresent(name ->
-                            open.push(new Open(body, (chain == null ? "" : chain + ".") + (hit.rule().entity() != null
+                            open.push(new Open(body, name, (chain == null ? "" : chain + ".") + (hit.rule().entity() != null
                                     ? name : numbered(name, anonymous.merge(chain + "." + name, 1, Integer::sum))))));
                 }
             }
@@ -218,6 +230,12 @@ final class RunRules {
         private static String numbered(String name, int count) {
             return count == 1 ? name : name.endsWith(">") ? name.substring(0, name.length() - 1) + "#" + count + ">"
                     : name + "#" + count;
+        }
+
+        /** The name of a container without type arguments: a specialization has the constructors of its template. */
+        private static String plain(String name) {
+            int arguments = name.indexOf('<');
+            return arguments > 0 ? name.substring(0, arguments).strip() : name;
         }
 
         private String what(String part, int number) {

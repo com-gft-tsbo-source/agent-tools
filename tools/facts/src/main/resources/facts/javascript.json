@@ -1,0 +1,1422 @@
+{
+  "name": "javascript",
+  "version": "1",
+  "kinds": [],
+  "nesting": "braces",
+  "parts": {
+    "ws": "(?:\\s|/\\*[\\s\\S]*?\\*/|//.*)",
+    "string": "(?:\"(?:[^\"\\\\\\n]|\\\\[\\s\\S])*+\"|'(?:[^'\\\\\\n]|\\\\[\\s\\S])*+'|`(?:[^`\\\\]|\\\\[\\s\\S])*+`)",
+    "atom": "[^()\\[\\]{}\"'`/]|${string}|/\\*[\\s\\S]*?\\*/|//.*|/",
+    "group1": "[(\\[{](?:${atom})*+[)\\]}]",
+    "group2": "[(\\[{](?:${atom}|${group1})*+[)\\]}]",
+    "group3": "[(\\[{](?:${atom}|${group2})*+[)\\]}]",
+    "group4": "[(\\[{](?:${atom}|${group3})*+[)\\]}]",
+    "group5": "[(\\[{](?:${atom}|${group4})*+[)\\]}]",
+    "group": "${group5}",
+    "params": "(?=\\()${group}",
+    "generics": "<(?:=>|[^<>(){}\\[\\];]|${group2}|<(?:=>|[^<>(){}\\[\\];]|${group2}|<(?:=>|[^<>(){}\\[\\];]|${group2}|<(?:=>|[^<>(){}\\[\\];]|${group2})*+>)*+>)*+>)*+>",
+    "term": "(?:(?:keyof|typeof|readonly|asserts|unique|infer|new|abstract)\\s++)*+(?:${group3}|${string}|-?[\\w$]++(?:\\s*+\\.\\s*+[\\w$]++)*+(?:\\s*+${generics})?+)(?:[ \\t]*+\\[[^\\[\\]\\n]*+\\])*+",
+    "type": "(?:[|&]\\s*+)?+${term}(?:\\s*+(?:[|&?]|:(?!:)|\\b(?:is|extends)\\b)\\s*+${term})*+",
+    "result": "(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)",
+    "arrow": "(?:${generics}\\s*+)?+(?:${params}\\s*+(?::\\s*+${type}\\s*+)?+|[A-Za-z_$][\\w$]*+\\s*+)=>",
+    "annotation": "@[\\w$.]++(?:\\s*+${params})?+",
+    "annotated": "(?<annotations>${annotation}(?:${ws}*+${annotation})*+)?+${ws}*+",
+    "modified": "(?<modifiers>(?:(?:export|default|declare|abstract|async|static|public|private|protected|readonly|override|accessor)\\b(?:\\s|/\\*[\\s\\S]*?\\*/)++(?=[\\w$*\\[#{(<@]))*+)",
+    "start": "(?<![\\w$.#@])",
+    "begin": "(?:^|(?<=[;{},/)]))[ \\t]*+",
+    "head": "(?=[@\\w$*\\[#])${start}${annotated}${modified}",
+    "control": "(?:(?:function|new|typeof|await|yield|case|in|of|super|this|constructor(?=\\s*+:))\\b(?=\\s*+[({])|(?:if|for|while|switch|catch|with|return|do|else|try|finally|throw)\\b(?=\\s*+[({])(?!\\s*+${params}\\s*+:))",
+    "name": "(?:(?!${control})#?+[A-Za-z_$][\\w$]*+|\\[[\\w$.]++\\])",
+    "bases": "(?:extends|implements)\\b(?:${ws}|[^{}()\"\\'`;/\\s]|(?=\\()${group}|${string}|(?<=[<,&|]\\s{0,9})${group3})*+"
+  },
+  "ignore": [
+    {"files": {"language": ["JavaScript", "TypeScript"]}, "regex": "/\\*[\\s\\S]*?\\*/"},
+    {"files": {"language": ["JavaScript", "TypeScript"]}, "regex": "(?<!:)//.*"},
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "`(?:[^`\\\\$]++|\\\\[\\s\\S]|\\$(?!\\{)|\\$\\{(?:[^{}`]|\\{(?:[^{}`]|\\{[^{}`]*+\\}|`(?:[^`\\\\$]++|\\\\[\\s\\S]|\\$(?!\\{)|\\$\\{(?:[^{}`]|\\{(?:[^{}`]|\\{[^{}`]*+\\}|`(?:[^`\\\\]|\\\\[\\s\\S])*+`)*+\\}|`(?:[^`\\\\]|\\\\[\\s\\S])*+`)*+\\})*+`)*+\\}|`(?:[^`\\\\$]++|\\\\[\\s\\S]|\\$(?!\\{)|\\$\\{(?:[^{}`]|\\{(?:[^{}`]|\\{[^{}`]*+\\}|`(?:[^`\\\\]|\\\\[\\s\\S])*+`)*+\\}|`(?:[^`\\\\]|\\\\[\\s\\S])*+`)*+\\})*+`)*+\\})*+`"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "\"(?:[^\"\\\\\\n]|\\\\[\\s\\S])*+\"|'(?:[^'\\\\\\n]|\\\\[\\s\\S])*+\\'"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=/[^*/>])(?<=(?:[(,=:\\[!&|?{;+]|=>|\\breturn|\\btypeof|\\bcase|^)\\s{0,99})/(?![*/>])(?:[^/\\\\\\[\\n]|\\\\.|\\[(?:[^\\]\\\\\\n]|\\\\.)*+\\])++/[a-z]*+"
+    }
+  ],
+  "rules": [
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[@edaci])${head}(?<form>class|interface)\\s++(?!extends\\b|implements\\b)(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?<types>${generics})?+${ws}*+(?<bases>${bases})?+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "${form}",
+          "container": "${container}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "bases": "${bases}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[edcnm])${head}(?:const\\s++)?+(?<form>enum|namespace|module)\\s++(?<name>[A-Za-z_$][\\w$]*+(?:\\.[\\w$]++)*+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "${form}", "container": "${container}", "annotations": "${annotations}", "modifiers": "${modifiers}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[edt])${start}${modified}type\\s++(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?<types>${generics})?+\\s*+=(?!=)(?:\\s*+\\{)?+",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "type", "container": "${container}", "type-parameters": "${types}", "modifiers": "${modifiers}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=e)${start}export\\s++default\\s++(?:abstract\\s++)?+class\\b(?!\\s++(?!extends\\b|implements\\b)[\\w$])\\s*+(?<types>${generics})?+\\s*+(?<bases>${bases})?+\\{",
+      "container": "default",
+      "entity": {
+        "kind": "symbol",
+        "name": "default",
+        "key": "${file.path}#${container.}default",
+        "attrs": {"form": "class", "container": "${container}", "type-parameters": "${types}", "bases": "${bases}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=e)${start}export\\s++default\\s++(?<modifiers>async\\s++)?+function\\b\\s*+\\*?+\\s*+(?=[(<])(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "default",
+      "entity": {
+        "kind": "symbol",
+        "name": "default",
+        "key": "${file.path}#${container.}default",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=e)${start}export\\s++default\\s++(?<modifiers>async\\s++)?+function\\b\\s*+\\*?+\\s*+(?=[(<])(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "default${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "default",
+        "key": "${file.path}#${container.}default${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=e)${start}export\\s++default\\s++(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "default",
+      "entity": {
+        "kind": "symbol",
+        "name": "default",
+        "key": "${file.path}#${container.}default",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=e)${start}export\\s++default\\s++(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "default${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "default",
+        "key": "${file.path}#${container.}default${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\s*+=\\s*+(?:abstract\\s++)?+class\\b(?!\\s++(?!extends\\b|implements\\b)[\\w$])\\s*+(?<types>${generics})?+\\s*+(?<bases>${bases})?+\\{",
+      "container": "exports",
+      "entity": {
+        "kind": "symbol",
+        "name": "exports",
+        "key": "${file.path}#${container.}exports",
+        "attrs": {"form": "class", "container": "${container}", "type-parameters": "${types}", "bases": "${bases}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\s*+=\\s*+(?<modifiers>async\\s++)?+function\\b\\s*+\\*?+\\s*+(?=[(<])(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "exports",
+      "entity": {
+        "kind": "symbol",
+        "name": "exports",
+        "key": "${file.path}#${container.}exports",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\s*+=\\s*+(?<modifiers>async\\s++)?+function\\b\\s*+\\*?+\\s*+(?=[(<])(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "exports${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "exports",
+        "key": "${file.path}#${container.}exports${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\s*+=\\s*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "exports",
+      "entity": {
+        "kind": "symbol",
+        "name": "exports",
+        "key": "${file.path}#${container.}exports",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\s*+=\\s*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "exports${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "exports",
+        "key": "${file.path}#${container.}exports${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[eclv])${start}(?:export\\s++)?+(?:const|let|var)\\s++(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:class)\\b\\s*+(?!extends\\b|implements\\b)?+(?:(?!extends\\b|implements\\b)[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<bases>${bases})?+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "class", "container": "${container}", "type-parameters": "${types}", "bases": "${bases}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[edaf])${start}${modified}function\\b\\s*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[edaf])${start}${modified}function\\b\\s*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[edaf])${start}${modified}function\\s*+\\*\\s*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[edaf])${start}${modified}function\\s*+\\*\\s*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "^[ \\t]*+${modified}function\\b\\s*+\\*?+\\s*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)[ \\t]*+(?:[;,}]|//|/\\*|$)",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[eclv])${start}(?:export\\s++)?+(?:const|let|var)\\s++(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[eclv])${start}(?:export\\s++)?+(?:const|let|var)\\s++(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[eclv])${start}(?:export\\s++)?+(?:const|let|var)\\s++(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[eclv])${start}(?:export\\s++)?+(?:const|let|var)\\s++(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[eclv])${start}(?:export\\s++)?+(?:const|let|var)\\s++(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[eclv])${start}(?:export\\s++)?+(?:const|let|var)\\s++(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}(?<class>[\\w$]++(?:\\.[\\w$]++)*?)\\.prototype\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${class}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}(?<class>[\\w$]++(?:\\.[\\w$]++)*?)\\.prototype\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${class}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}(?<class>[\\w$]++(?:\\.[\\w$]++)*?)\\.prototype\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${class}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}(?<class>[\\w$]++(?:\\.[\\w$]++)*?)\\.prototype\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${class}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}(?<class>[\\w$]++(?:\\.[\\w$]++)*?)\\.prototype\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${class}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}(?<class>[\\w$]++(?:\\.[\\w$]++)*?)\\.prototype\\.(?<name>[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${class}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}(?:this\\.)?+(?<class>(?!this\\b|module\\.exports\\b)[\\w$]++(?:\\.[\\w$]++)*?)\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${class}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}(?:this\\.)?+(?<class>(?!this\\b|module\\.exports\\b)[\\w$]++(?:\\.[\\w$]++)*?)\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${class}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}(?:this\\.)?+(?<class>(?!this\\b|module\\.exports\\b)[\\w$]++(?:\\.[\\w$]++)*?)\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${class}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}(?:this\\.)?+(?<class>(?!this\\b|module\\.exports\\b)[\\w$]++(?:\\.[\\w$]++)*?)\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${class}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}(?:this\\.)?+(?<class>(?!this\\b|module\\.exports\\b)[\\w$]++(?:\\.[\\w$]++)*?)\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${class}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}(?:this\\.)?+(?<class>(?!this\\b|module\\.exports\\b)[\\w$]++(?:\\.[\\w$]++)*?)\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${class}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${class}.${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container.}${class}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}this\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}this\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}this\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}this\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}this\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}this\\.(?<name>#?+[A-Za-z_$][\\w$]*+)\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?:^|(?<=[;}]))[ \\t]*+${annotated}(?:(?:static|public|private|protected|readonly|override|accessor|declare)\\s++)*+(?<name>(?!(?:const|let|var|type)\\b)#?+[A-Za-z_$][\\w$]*+)[?!]?+\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}",
+          "annotations": "${annotations}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?:^|(?<=[;}]))[ \\t]*+${annotated}(?:(?:static|public|private|protected|readonly|override|accessor|declare)\\s++)*+(?<name>(?!(?:const|let|var|type)\\b)#?+[A-Za-z_$][\\w$]*+)[?!]?+\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}",
+          "annotations": "${annotations}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?:^|(?<=[;}]))[ \\t]*+${annotated}(?:(?:static|public|private|protected|readonly|override|accessor|declare)\\s++)*+(?<name>(?!(?:const|let|var|type)\\b)#?+[A-Za-z_$][\\w$]*+)[?!]?+\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}",
+          "annotations": "${annotations}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?:^|(?<=[;}]))[ \\t]*+${annotated}(?:(?:static|public|private|protected|readonly|override|accessor|declare)\\s++)*+(?<name>(?!(?:const|let|var|type)\\b)#?+[A-Za-z_$][\\w$]*+)[?!]?+\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}",
+          "annotations": "${annotations}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?:^|(?<=[;}]))[ \\t]*+${annotated}(?:(?:static|public|private|protected|readonly|override|accessor|declare)\\s++)*+(?<name>(?!(?:const|let|var|type)\\b)#?+[A-Za-z_$][\\w$]*+)[?!]?+\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}",
+          "annotations": "${annotations}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?:^|(?<=[;}]))[ \\t]*+${annotated}(?:(?:static|public|private|protected|readonly|override|accessor|declare)\\s++)*+(?<name>(?!(?:const|let|var|type)\\b)#?+[A-Za-z_$][\\w$]*+)[?!]?+\\s*+(?::\\s*+${type}(?:\\s*+=>\\s*+${type})*+)?+\\s*+=\\s*+(?:[\\w$.]++\\s*+=(?![=>])\\s*+)*+(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}",
+          "annotations": "${annotations}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}${head}get\\s++(?<name>${name})\\s*+(?<types>)?+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "getter",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}${head}get\\s++(?<name>${name})\\s*+(?<types>)?+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "getter",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}${head}set\\s++(?<name>${name})\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "setter",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}${head}set\\s++(?<name>${name})\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "setter",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}${head}\\*\\s*+(?<name>${name})\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}${head}\\*\\s*+(?<name>${name})\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "${begin}${head}(?<name>${name})\\??+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "${begin}${head}(?<name>${name})\\??+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "^[ \\t]*+${head}(?:(?:get|set)\\s++)?+(?<name>${name})\\??+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})\\s*+${result})[ \\t]*+(?:[;,}]|//|/\\*|$)",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "^[ \\t]*+(?=(?:(?:public|private|protected|static|override)\\s++)*+(?:abstract|get|set)\\s)${head}(?:(?:get|set)\\s++)?+(?<name>${name})\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}))[ \\t]*+(?:;|//|$)",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "annotations": "${annotations}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?:^|(?<=[{,(/]))[ \\t]*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::${ws}*+)(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?:^|(?<=[{,(/]))[ \\t]*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::${ws}*+)(?<modifiers>async\\s++)?+function\\b(?!\\s*+\\*)\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?:^|(?<=[{,(/]))[ \\t]*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::${ws}*+)(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?:^|(?<=[{,(/]))[ \\t]*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::${ws}*+)(?<modifiers>async\\s++)?+function\\s*+\\*\\s*+(?:[\\w$]++)?+\\s*+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params})(?:\\s*+${result})?+)\\s*+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "generator",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript"]},
+      "regex": "(?:^|(?<=[{,(/]))[ \\t]*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::${ws}*+)(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>(?:\\s*+\\{)?+",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["TypeScript"]},
+      "regex": "(?:^|(?<=[{,(/]))[ \\t]*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?::${ws}*+)(?<modifiers>async\\b\\s*+)?+(?<types>${generics})?+\\s*+(?<signature>(?<params>${params}|[A-Za-z_$][\\w$]*+)(?:\\s*+:\\s*+${type})?+)\\s*+=>\\s*+(?:\\{|(?!(?:void|string|number|boolean|any|unknown|never|null|undefined|object|Promise\\s*+<[^;\\n]*+)\\b?+\\s*+[;,)}|\\n])(?=\\s*+(?:[^;,()\\[\\]{}\\n\"\\'`]|${string}|${group3}|\\n(?=\\s*+[.?:&|+]))*+(?:,|\\n\\s*+\\})))",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "method",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[me])${start}(?:module\\.)?+exports\\s*+=\\s*+\\{",
+      "container": "<exports>"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "${begin}(?<name>[\\w$]++(?:\\.[\\w$]++)*?)\\.prototype\\s*+=\\s*+\\{",
+      "container": "${name}"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[\\w$])${start}(?<name>[A-Za-z_$][\\w$]*+(?:\\.[\\w$]++)*+)(?:\\s*+:\\s*+${type})?+\\s*+=\\s*+\\{",
+      "container": "${name}"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[\\w$])(?<![\\w$.#@?]|\\bcase\\s{1,9})(?!default\\b)(?<name>[A-Za-z_$][\\w$]*+)\\s*+:\\s*+\\{",
+      "container": "${name}"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[af])${start}(?:async\\s++)?+function\\b\\s*+\\*?+\\s*+(?:${generics}\\s*+)?+${params}\\s*+(?:${result}\\s*+)?+\\{",
+      "container": "<function>"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?:${params}\\s*+(?::\\s*+${type}\\s*+)?+|${start}[A-Za-z_$][\\w$]*+\\s*+)=>\\s*+\\{",
+      "container": "<function>"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=c)${start}class\\b(?!\\s++(?!extends\\b)[\\w$])\\s*+(?:${bases})?+\\{",
+      "container": "<class>"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?:[(\\[,=?:]|\\breturn|\\bdefault)\\s*+\\{",
+      "container": "<object>"
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[ie])${start}(?:import|export)\\b(?:(?:type\\s++)?+(?:[\\w$*,\\s]|\\{[^{}]*+\\})*?\\bfrom)?+\\s*+(?<quote>[\"'])(?<path>(?=\\.\\.?+(?:/|\\k<quote>))(?<stem>[^\"'\\n?]*?)(?:\\.[cm]?+jsx?+)?+)(?:\\?[^\"'\\n]*+)?+\\k<quote>",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {
+          "path": [
+            "${path}",
+            "${path}.ts",
+            "${path}.tsx",
+            "${path}.mts",
+            "${path}.cts",
+            "${path}.d.ts",
+            "${path}.js",
+            "${path}.jsx",
+            "${path}.mjs",
+            "${path}.cjs",
+            "${path}.json",
+            "${path}.vue",
+            "${stem}.ts",
+            "${stem}.tsx",
+            "${stem}.mts",
+            "${stem}.cts",
+            "${path}/index.ts",
+            "${path}/index.tsx",
+            "${path}/index.mts",
+            "${path}/index.cts",
+            "${path}/index.d.ts",
+            "${path}/index.js",
+            "${path}/index.jsx",
+            "${path}/index.mjs",
+            "${path}/index.cjs"
+          ]
+        }
+      }
+    },
+    {
+      "files": {"language": ["JavaScript", "TypeScript"]},
+      "regex": "(?=[ri])${start}(?:require|import)\\s*+\\(\\s*+(?:/\\*[\\s\\S]*?\\*/\\s*+)?+(?<quote>[\"'])(?<path>(?=\\.\\.?+(?:/|\\k<quote>))(?<stem>[^\"'\\n?]*?)(?:\\.[cm]?+jsx?+)?+)(?:\\?[^\"'\\n]*+)?+\\k<quote>",
+      "relation": {
+        "kind": "imports",
+        "from": "file",
+        "to": {
+          "path": [
+            "${path}",
+            "${path}.ts",
+            "${path}.tsx",
+            "${path}.mts",
+            "${path}.cts",
+            "${path}.d.ts",
+            "${path}.js",
+            "${path}.jsx",
+            "${path}.mjs",
+            "${path}.cjs",
+            "${path}.json",
+            "${path}.vue",
+            "${stem}.ts",
+            "${stem}.tsx",
+            "${stem}.mts",
+            "${stem}.cts",
+            "${path}/index.ts",
+            "${path}/index.tsx",
+            "${path}/index.mts",
+            "${path}/index.cts",
+            "${path}/index.d.ts",
+            "${path}/index.js",
+            "${path}/index.jsx",
+            "${path}/index.mjs",
+            "${path}/index.cjs"
+          ]
+        }
+      }
+    }
+  ]
+}

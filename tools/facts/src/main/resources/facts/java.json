@@ -99,7 +99,8 @@
     },
     {
       "files": {"language": ["Java"]},
-      "regex": "(?=[@\\w$<])(?<![\\w.$@])(?=@|(?:(?=[pasfnd])(?:public|protected|private|static|final|abstract|sealed|non-sealed|strictfp|native|synchronized|default)\\b${ws}++)*+(?:<|[\\w$]++\\s*+${args}${ws}*+(?:throws\\b|\\{)))(?<![\\w$>\\]][ \\t]{1,99})(?<!^[^\\n/*]{0,200}[\\w$>\\]][ \\t]{0,3}\\n[ \\t]{0,99})${head}(?<types>${generics})?+\\s*+(?<name>(?!${control}|${notype})[A-Za-z_$][\\w$]*+)\\s*+(?<params>\\(${ws}*+\\)|(?=\\([^()\"]*?[\\w>\\].]\\s++[\\w$]++(?:\\s*+\\[\\s*+\\])*+\\s*+[,)]|\\(\\s*+(?:final\\b|@))${args})${ws}*+(?:throws\\s[^{;]*+)?+\\{(?<![,{/)]\\s{0,99}[A-Z][A-Z0-9_]{0,60}\\s{0,9}\\(\\s{0,9}\\)\\s{0,9}\\{)",
+      "regex": "${head}(?<types>${generics})?+\\s*+(?<name>[A-Za-z_$][\\w$]*+)\\s*+(?<params>${args})${ws}*+(?:throws\\s[^{;]*+)?+\\{",
+      "inside": "${name}",
       "container": "${name}${params}",
       "entity": {
         "kind": "symbol",
@@ -118,7 +119,8 @@
     },
     {
       "files": {"language": ["Java"]},
-      "regex": "${head}(?<name>[A-Z][\\w$]*+)\\s*+\\{(?<=(?:[;{}/]|\\b(?:public|protected|private))\\s{0,99}[A-Z][\\w$]{0,99}\\s{0,9}\\{)(?<![,{/)]\\s{0,99}[A-Z][A-Z0-9_]{0,60}\\s{0,9}\\{)",
+      "regex": "${head}(?<name>[A-Za-z_$][\\w$]*+)\\s*+\\{",
+      "inside": "${name}",
       "container": "${name}",
       "entity": {
         "kind": "symbol",

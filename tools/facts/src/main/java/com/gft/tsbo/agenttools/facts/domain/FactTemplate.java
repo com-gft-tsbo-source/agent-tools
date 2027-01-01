@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 /**
  * A text of a rule with placeholders: {@code ${group}}, {@code ${file.path}}, {@code ${file.name}} and, for an Extractor
  * with containers, {@code ${container}} and {@code ${container.}}, the same with a dot behind it or nothing at all.
- * {@code ${name:path}} has slashes for the dots of the value.
+ * {@code ${name:path}} has slashes for the dots of the value, {@code ${name:dots}} dots for its {@code ::}.
  */
 public record FactTemplate(String text) {
 
@@ -18,6 +18,7 @@ public record FactTemplate(String text) {
     public static final String CONTAINER = "container";
     public static final String CONTAINER_DOT = "container.";
     private static final String AS_PATH = ":path";
+    private static final String WITH_DOTS = ":dots";
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]*)}");
 
     /**
@@ -34,7 +35,7 @@ public record FactTemplate(String text) {
     }
 
     private static String plain(String name) {
-        return name.endsWith(AS_PATH) ? name.substring(0, name.length() - AS_PATH.length()) : name;
+        return name.endsWith(AS_PATH) || name.endsWith(WITH_DOTS) ? name.substring(0, name.lastIndexOf(':')) : name;
     }
 
     /**
@@ -51,7 +52,7 @@ public record FactTemplate(String text) {
                 return Optional.empty();
             }
             matcher.appendReplacement(out, Matcher.quoteReplacement(name.endsWith(AS_PATH) ? value.replace('.', '/')
-                    : value));
+                    : name.endsWith(WITH_DOTS) ? value.replaceAll("\\s*::\\s*", ".") : value));
         }
         matcher.appendTail(out);
         return Optional.of(out.toString().replaceAll("\\s+", " ").strip());

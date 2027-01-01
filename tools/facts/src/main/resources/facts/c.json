@@ -1,0 +1,693 @@
+{
+  "name": "c",
+  "version": "1",
+  "kinds": [],
+  "nesting": "braces",
+  "parts": {
+    "ws": "(?:\\s|/\\*[\\s\\S]*?\\*/|//.*|\\\\\\n)",
+    "string": "(?:\"(?:[^\"\\\\\\n]|\\\\[\\s\\S])*+\"|'(?:[^'\\\\\\n]|\\\\.)*+')",
+    "atom": "[^()\\[\\]{}\"'/]|${string}|/\\*[\\s\\S]*?\\*/|//.*|/",
+    "group1": "[(\\[{](?:${atom})*+[)\\]}]",
+    "group2": "[(\\[{](?:${atom}|${group1})*+[)\\]}]",
+    "group3": "[(\\[{](?:${atom}|${group2})*+[)\\]}]",
+    "group4": "[(\\[{](?:${atom}|${group3})*+[)\\]}]",
+    "group5": "[(\\[{](?:${atom}|${group4})*+[)\\]}]",
+    "group": "${group5}",
+    "parens": "(?=\\()${group}",
+    "generics": "<(?:[^<>(){};]|->|(?=[({])${group2}|<(?:[^<>(){};]|->|(?=[({])${group2}|<(?:[^<>(){};]|->|(?=[({])${group2}|<(?:[^<>(){};]|->|(?=[({])${group2})*+>)*+>)*+>)*+>",
+    "attribute": "(?:\\[\\[(?:[^\\[\\]]|${group1})*+\\]\\]|(?:__attribute__|__declspec|alignas|_Alignas|__asm__|asm)\\s*+${parens})",
+    "start": "(?<![\\w.$:~])",
+    "template": "(?:template\\s*+(?<types>${generics})${ws}*+(?:template\\s*+${generics}${ws}*+)*+(?:requires\\b(?:\\s|&&|\\|\\||!|${parens}|[\\w:]++(?:\\s*+${generics})?+)*?(?=\\s(?:class|struct|union|concept|using|auto|bool|int|void|static|inline|constexpr|[\\w:]++[\\s&*<]))\\s*+)?+)",
+    "modified": "(?<modifiers>(?:(?:(?:static|inline|virtual|explicit|constexpr|consteval|constinit|friend|extern|export|thread_local|_Noreturn|__inline(?:__)?+|__forceinline|__extension__|typename)\\b|explicit\\s*+${parens}|extern\\s*+\"C(?:\\+\\+)?+\")${ws}*+)*+)",
+    "head": "(?:^|(?<=[;{}/\">)]|(?<!:):))[ \\t]*+(?=[\\w\\[~:])${template}?+(?:${attribute}${ws}*+)*+${modified}(?:${attribute}${ws}*+)*+",
+    "word": "(?!(?:if|for|while|switch|catch|return|sizeof|alignof|decltype|typeid|defined|else|do|case|new|delete|throw|goto|using|typedef|namespace|template|operator|public|private|protected|default|co_return|co_await|co_yield|static_assert|_Static_assert|requires|not|and|or|assert)\\b)(?:::\\s*+)?+[A-Za-z_]\\w*+(?:\\s*+${generics})?+(?:\\s*+::\\s*+(?:template\\s++)?+(?!operator\\b)[A-Za-z_]\\w*+(?:\\s*+${generics})?+)*+",
+    "gap": "(?:${ws}|[*&]|\\bconst\\b|\\bvolatile\\b|__restrict\\b)++(?!\\()",
+    "returns": "(?:(?:${word}|decltype\\s*+${parens}|${attribute})(?:(?<=[\\w>)\\]])\\s*+\\.\\.\\.)?+${gap})++",
+    "qualifier": "(?:[A-Za-z_]\\w*+(?:\\s*+${generics})?+\\s*+::\\s*+)",
+    "operator": "operator\\s*+(?:\\(\\s*+\\)|\\[\\s*+\\]|(?:new|delete)\\b(?:\\s*+\\[\\s*+\\])?+|co_await\\b|\"\"\\s*+\\w++|[-+*/%^&|~!=<>,]++)",
+    "name": "(?:${operator}|(?!(?:if|for|while|switch|catch|return|sizeof|alignof|decltype|typeid|defined|else|do|case|new|delete|throw|goto|using|typedef|namespace|template|operator|public|private|protected|default|co_return|co_await|co_yield|static_assert|_Static_assert|requires|not|and|or|assert)\\b)[A-Za-z_]\\w*+(?:\\s*+${generics})?+)",
+    "trail": "(?:${ws}|override\\b|final\\b|try\\b|mutable\\b|(?:noexcept|throw|requires)\\b(?:\\s*+${parens})?+|requires\\b[^{;]*+|->\\s*+[^{;=]++|${attribute}|_*+[A-Z][A-Z0-9_]*+\\b(?:\\s*+${parens})?+)*+",
+    "cv": "(?:\\s*+(?:const\\b|volatile\\b|&&?+))*+",
+    "inits": "(?::(?!:)(?:${ws}*+(?:::)?+[\\w:]++(?:\\s*+${generics})?+\\s*+(?:${parens}|(?=\\{)${group})(?:\\s*+\\.\\.\\.)?+${ws}*+,?+)++${ws}*+)?+",
+    "old": "(?:(?!(?:if|for|while|switch|catch|return|sizeof|alignof|decltype|typeid|defined|else|do|case|new|delete|throw|goto|using|typedef|namespace|template|operator|public|private|protected|default|co_return|co_await|co_yield|static_assert|_Static_assert|requires|not|and|or|assert)\\b)[A-Za-z_]\\w*+[\\s*]++[\\w\\s*,\\[\\]()]*+;${ws}*+)*+"
+  },
+  "ignore": [
+    {"files": {"language": ["C", "C++"]}, "regex": "/\\*[\\s\\S]*?\\*/"},
+    {"files": {"language": ["C", "C++"]}, "regex": "//(?:[^\\\\\\n]|\\\\[\\s\\S])*+"},
+    {"files": {"language": ["C++"]}, "regex": "\\bR\"(?<mark>[^()\\\\\\s\"]{0,16})\\([\\s\\S]*?\\)\\k<mark>\""},
+    {"files": {"language": ["C", "C++"]}, "regex": "\"(?:[^\"\\\\\\n]|\\\\[\\s\\S])*+\""},
+    {"files": {"language": ["C", "C++"]}, "regex": "(?<![0-9a-fA-F])'(?:[^'\\\\\\n]|\\\\.)++'"},
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=[ \\t]*+define\\b)(?<=^[ \\t]{0,40}#)[ \\t]*+define\\b(?:[^\\\\\\n/]|\\\\[\\s\\S]|/\\*[\\s\\S]*?\\*/|/(?!\\*))*+"
+    }
+  ],
+  "rules": [
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=t)${start}typedef\\s++(?:const\\s++|volatile\\s++)?+(?=(?:struct|union|enum)\\b(?:${ws}*+${attribute})*+${ws}*+(?:[A-Z][A-Z0-9_]*+(?:\\s*+${parens})?+\\s++(?=[A-Za-z_]))?+[A-Za-z_]\\w*+\\s*+\\{(?=(?:${atom}|${group})*+\\}(?:${ws}|${attribute}|\\*)*+(?<name>[A-Za-z_]\\w*+)\\s*+[,;\\[]))",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "typedef", "container": "${container}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=t)${start}typedef\\s++(?:const\\s++|volatile\\s++)?+(?<form>struct|union|enum)\\b(?:${ws}*+${attribute})*+${ws}*+\\{(?=(?:${atom}|${group})*+\\}(?:${ws}|${attribute}|\\*)*+(?<name>[A-Za-z_]\\w*+)\\s*+[,;\\[])",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "${form}", "container": "${container}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=t)${start}typedef\\s++(?:const\\s++|volatile\\s++)?+(?<form>struct|union)\\b${ws}*+\\{",
+      "container": "<${form}>"
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=[tcsu])${start}${template}?+(?<form>class|struct|union)\\b(?:${ws}*+${attribute})*+${ws}*+(?:[A-Z][A-Z0-9_]*+(?:\\s*+${parens})?+\\s++(?=[A-Za-z_]))?+(?<name>[A-Za-z_]\\w*+(?:\\s*+${generics})?+)${ws}*+(?:final\\b${ws}*+)?+(?<bases>:(?!:)(?:[^{;()]|${parens})*+)?+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "${form}", "container": "${container}", "type-parameters": "${types}", "bases": "${bases}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "(?=[tcsu])${start}${template}?+(?<form>class|struct|union)\\b(?:${ws}*+${attribute})*+${ws}*+(?:[A-Z][A-Z0-9_]*+(?:\\s*+${parens})?+\\s++(?=[A-Za-z_]))?+(?<of>[A-Za-z_]\\w*+(?:\\s*+${generics})?+(?:\\s*+::\\s*+[A-Za-z_]\\w*+(?:\\s*+${generics})?+)*?)\\s*+::\\s*+(?<name>[A-Za-z_]\\w*+(?:\\s*+${generics})?+)${ws}*+(?:final\\b${ws}*+)?+(?<bases>:(?!:)(?:[^{;()]|${parens})*+)?+\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "${form}",
+          "container": "${container.}${of:dots}",
+          "type-parameters": "${types}",
+          "bases": "${bases}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "(?=[tcsu])${start}${template}?+(?<form>class|struct|union)\\b(?:${ws}*+${attribute})*+${ws}*+(?:[A-Z][A-Z0-9_]*+(?:\\s*+${parens})?+\\s++(?=[A-Za-z_]))?+(?<of>[A-Za-z_]\\w*+(?:\\s*+${generics})?+(?:\\s*+::\\s*+[A-Za-z_]\\w*+(?:\\s*+${generics})?+)*?)\\s*+::\\s*+(?<name>[A-Za-z_]\\w*+(?:\\s*+${generics})?+)${ws}*+(?:final\\b${ws}*+)?+(?<bases>:(?!:)(?:[^{;()]|${parens})*+)?+\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "${form}",
+          "container": "${container.}${of:dots}",
+          "type-parameters": "${types}",
+          "bases": "${bases}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=e)${start}(?<form>enum(?:\\s++(?:class|struct))?+)\\b(?:${ws}*+${attribute})*+${ws}*+(?:[A-Z][A-Z0-9_]*+(?:\\s*+${parens})?+\\s++(?=[A-Za-z_]))?+(?<name>[A-Za-z_]\\w*+)\\s*+(?<bases>:[^{;]*+)?+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "${form}", "container": "${container}", "bases": "${bases}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "(?=[in])${start}(?<modifiers>inline\\s++)?+namespace\\s++(?:${attribute}\\s*+)?+(?<name>[A-Za-z_]\\w*+(?:\\s*+::\\s*+\\w++)*+)\\s*+(?:[A-Z_][A-Z0-9_]*+\\s*+(?:${parens}\\s*+)?+)?+\\{",
+      "container": "${name:dots}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name:dots}",
+        "attrs": {"form": "namespace", "container": "${container}", "modifiers": "${modifiers}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "(?=[in])${start}(?<modifiers>inline\\s++)?+namespace\\s++(?:${attribute}\\s*+)?+(?<name>[A-Za-z_]\\w*+(?:\\s*+::\\s*+\\w++)*+)\\s*+(?:[A-Z_][A-Z0-9_]*+\\s*+(?:${parens}\\s*+)?+)?+\\{",
+      "container": "${name:dots}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name:dots}",
+        "attrs": {"form": "namespace", "container": "${container}", "modifiers": "${modifiers}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "^[ \\t]*+${template}?+using\\s++(?<name>[A-Za-z_]\\w*+)\\s*+(?:${attribute}\\s*+)?+=",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "using", "container": "${container}", "type-parameters": "${types}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "^[ \\t]*+${template}?+using\\s++(?<name>[A-Za-z_]\\w*+)\\s*+(?:${attribute}\\s*+)?+=",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "using", "container": "${container}", "type-parameters": "${types}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "(?=t)${start}${template}concept\\s++(?<name>[A-Za-z_]\\w*+)\\s*+=",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "concept", "container": "${container}", "type-parameters": "${types}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "(?=t)${start}${template}concept\\s++(?<name>[A-Za-z_]\\w*+)\\s*+=",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "concept", "container": "${container}", "type-parameters": "${types}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=t)${start}typedef\\s++(?:const\\s++|volatile\\s++)?+(?!(?:struct|union|enum)\\b[^;{]*+\\{)[^;{}]*?\\(\\s*+(?:[\\w:]++\\s++|[\\w:]++::)?+[*^&]++\\s*+(?:const\\s++)?+(?<name>[A-Za-z_]\\w*+)(?:\\s*+\\[[^\\]]*+\\])*+\\s*+\\)\\s*+\\(",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "typedef", "container": "${container}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=t)${start}typedef\\s++(?:const\\s++|volatile\\s++)?+(?!(?:struct|union|enum)\\b[^;{]*+\\{)(?:[^;{}()]|${parens})*?[\\s*&>)](?<name>[A-Za-z_]\\w*+)\\s*+(?:\\[[^\\]]*+\\]\\s*+)*+(?:${attribute}\\s*+)*+;",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "typedef", "container": "${container}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "(?=t)${start}${template}(?<modifiers>(?:(?:static|inline|virtual|explicit|constexpr|consteval|constinit|friend|extern|export|thread_local|_Noreturn|__inline(?:__)?+|__forceinline|__extension__|typename)\\b\\s++)*+)(?!(?:class|struct|union|using|concept|friend|requires)\\b)(?:(?:${word}|decltype\\s*+${parens})${gap}(?![=;{]))++(?<name>(?!(?:if|for|while|switch|catch|return|sizeof|alignof|decltype|typeid|defined|else|do|case|new|delete|throw|goto|using|typedef|namespace|template|operator|public|private|protected|default|co_return|co_await|co_yield|static_assert|_Static_assert|requires|not|and|or|assert)\\b)[A-Za-z_]\\w*+(?:\\s*+${generics})?+)\\s*+(?:=(?!=)|\\{|;)",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "variable", "container": "${container}", "type-parameters": "${types}", "modifiers": "${modifiers}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "(?=t)${start}${template}(?<modifiers>(?:(?:static|inline|virtual|explicit|constexpr|consteval|constinit|friend|extern|export|thread_local|_Noreturn|__inline(?:__)?+|__forceinline|__extension__|typename)\\b\\s++)*+)(?!(?:class|struct|union|using|concept|friend|requires)\\b)(?:(?:${word}|decltype\\s*+${parens})${gap}(?![=;{]))++(?<name>(?!(?:if|for|while|switch|catch|return|sizeof|alignof|decltype|typeid|defined|else|do|case|new|delete|throw|goto|using|typedef|namespace|template|operator|public|private|protected|default|co_return|co_await|co_yield|static_assert|_Static_assert|requires|not|and|or|assert)\\b)[A-Za-z_]\\w*+(?:\\s*+${generics})?+)\\s*+(?:=(?!=)|\\{|;)",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "variable", "container": "${container}", "type-parameters": "${types}", "modifiers": "${modifiers}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "^[ \\t]*+#[ \\t]*+define[ \\t]++(?<name>\\w++)(?<signature>\\([^()]*+\\))",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "macro", "container": "${container}", "signature": "${signature}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}${returns}(?<name>${name})${ws}*+(?<signature>(?<params>${parens}${cv})${trail})(?:${ws}*+${old})?+\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"]},
+      "regex": "${head}${returns}(?<name>${name})${ws}*+(?<signature>(?<params>${parens}${cv})${trail})(?:${ws}*+${old})?+\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}${returns}(?<of>[A-Za-z_]\\w*+)\\s*+<[\\w\\s,.]++>\\s*+::\\s*+(?<name>${name})${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "container": "${of:dots}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}${returns}(?<of>[A-Za-z_]\\w*+)\\s*+<[\\w\\s,.]++>\\s*+::\\s*+(?<name>${name})${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}${returns}(?<of>[A-Za-z_]\\w*+(?:\\s*+${generics})?+(?:\\s*+::\\s*+[A-Za-z_]\\w*+(?:\\s*+${generics})?+)*?)\\s*+::\\s*+(?<name>${name})${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "container": "${of:dots}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}${returns}(?<of>[A-Za-z_]\\w*+(?:\\s*+${generics})?+(?:\\s*+::\\s*+[A-Za-z_]\\w*+(?:\\s*+${generics})?+)*?)\\s*+::\\s*+(?<name>${name})${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}(?<of>(?<class>[A-Za-z_]\\w*+))\\s*+<[\\w\\s,.]++>\\s*+::\\s*+(?!~)(?<name>~?+\\s*+\\k<class>)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "container": "${of:dots}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}${params}",
+        "attrs": {
+          "form": "constructor",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}(?<of>(?<class>[A-Za-z_]\\w*+))\\s*+<[\\w\\s,.]++>\\s*+::\\s*+(?!~)(?<name>~?+\\s*+\\k<class>)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "constructor",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}(?<of>(?<class>[A-Za-z_]\\w*+))\\s*+<[\\w\\s,.]++>\\s*+::\\s*+(?=~)(?<name>~?+\\s*+\\k<class>)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "container": "${of:dots}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}${params}",
+        "attrs": {
+          "form": "destructor",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}(?<of>(?<class>[A-Za-z_]\\w*+))\\s*+<[\\w\\s,.]++>\\s*+::\\s*+(?=~)(?<name>~?+\\s*+\\k<class>)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "destructor",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}(?<of>(?:[A-Za-z_]\\w*+(?:\\s*+${generics})?+\\s*+::\\s*+)*?(?<class>[A-Za-z_]\\w*+)(?:\\s*+${generics})?+)\\s*+::\\s*+(?!~)(?<name>~?+\\s*+\\k<class>)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "container": "${of:dots}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}${params}",
+        "attrs": {
+          "form": "constructor",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}(?<of>(?:[A-Za-z_]\\w*+(?:\\s*+${generics})?+\\s*+::\\s*+)*?(?<class>[A-Za-z_]\\w*+)(?:\\s*+${generics})?+)\\s*+::\\s*+(?!~)(?<name>~?+\\s*+\\k<class>)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "constructor",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}(?<of>(?:[A-Za-z_]\\w*+(?:\\s*+${generics})?+\\s*+::\\s*+)*?(?<class>[A-Za-z_]\\w*+)(?:\\s*+${generics})?+)\\s*+::\\s*+(?=~)(?<name>~?+\\s*+\\k<class>)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "container": "${of:dots}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}${params}",
+        "attrs": {
+          "form": "destructor",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}(?<of>(?:[A-Za-z_]\\w*+(?:\\s*+${generics})?+\\s*+::\\s*+)*?(?<class>[A-Za-z_]\\w*+)(?:\\s*+${generics})?+)\\s*+::\\s*+(?=~)(?<name>~?+\\s*+\\k<class>)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "destructor",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}(?<of>[A-Za-z_]\\w*+(?:\\s*+${generics})?+(?:\\s*+::\\s*+[A-Za-z_]\\w*+(?:\\s*+${generics})?+)*?)\\s*+::\\s*+(?<name>operator\\s++(?!new\\b|delete\\b)(?:const\\s++)?+[\\w:]++(?:\\s*+${generics})?+(?:\\s*+(?:const\\b|[*&]))*+)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "container": "${of:dots}.${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}(?<of>[A-Za-z_]\\w*+(?:\\s*+${generics})?+(?:\\s*+::\\s*+[A-Za-z_]\\w*+(?:\\s*+${generics})?+)*?)\\s*+::\\s*+(?<name>operator\\s++(?!new\\b|delete\\b)(?:const\\s++)?+[\\w:]++(?:\\s*+${generics})?+(?:\\s*+(?:const\\b|[*&]))*+)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "container": "${of:dots}.${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${of:dots}.${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container.}${of:dots}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}(?<name>operator\\s++(?!new\\b|delete\\b)(?:const\\s++)?+[\\w:]++(?:\\s*+${generics})?+(?:\\s*+(?:const\\b|[*&]))*+)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}(?<name>operator\\s++(?!new\\b|delete\\b)(?:const\\s++)?+[\\w:]++(?:\\s*+${generics})?+(?:\\s*+(?:const\\b|[*&]))*+)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "function",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}(?<name>[A-Za-z_]\\w*+)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "inside": "${name}",
+      "container": "${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}${params}",
+        "attrs": {
+          "form": "constructor",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}(?<name>[A-Za-z_]\\w*+)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})${inits}\\{",
+      "inside": "${name}",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {
+          "form": "constructor",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "${head}~\\s*+(?<name>[A-Za-z_]\\w*+)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "inside": "${name}",
+      "container": "~${name}${params}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}~${name}${params}",
+        "attrs": {
+          "form": "destructor",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"], "glob": ["**/*.h"]},
+      "regex": "${head}~\\s*+(?<name>[A-Za-z_]\\w*+)${ws}*+(?<signature>(?<params>${parens}${cv})${trail})\\{",
+      "inside": "${name}",
+      "container": "~${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}~${name}",
+        "attrs": {
+          "form": "destructor",
+          "container": "${container}",
+          "signature": "${signature}",
+          "type-parameters": "${types}",
+          "modifiers": "${modifiers}"
+        }
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C"]},
+      "regex": "^(?<name>(?!(?:if|for|while|switch|catch|return|sizeof|alignof|decltype|typeid|defined|else|do|case|new|delete|throw|goto|using|typedef|namespace|template|operator|public|private|protected|default|co_return|co_await|co_yield|static_assert|_Static_assert|requires|not|and|or|assert)\\b)(?=\\w*[a-z])[A-Za-z_]\\w*+)\\s*+(?<signature>\\((?:[\\w\\s,]*+|[^()]*+)\\))${ws}*+${old}\\{",
+      "container": "${name}",
+      "entity": {
+        "kind": "symbol",
+        "name": "${name}",
+        "key": "${file.path}#${container.}${name}",
+        "attrs": {"form": "function", "container": "${container}", "signature": "${signature}"}
+      },
+      "relation": {"kind": "defines", "from": "file", "to": "entity"}
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=[in])${start}(?:inline\\s++)?+namespace\\s*+\\{",
+      "container": "<namespace>"
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "(?=[suc])${start}(?<form>struct|union|class)\\b(?:\\s*+${attribute})*+\\s*+(?::[^{;()]*+)?+\\{",
+      "container": "<${form}>"
+    },
+    {
+      "files": {"language": ["C++"]},
+      "regex": "(?=\\[)(?<![\\w)\\]]\\s{0,9})\\[(?:[^\\[\\]]|\\[[^\\[\\]]*+\\])*+\\]\\s*+(?:${generics}\\s*+)?+(?:${parens})?+${trail}\\{",
+      "container": "<function>"
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "^[ \\t]*+#[ \\t]*+(?:include|include_next|import)[ \\t]*+\"(?<path>[^\"\\n]++)\"",
+      "relation": {"kind": "imports", "from": "file", "to": {"path": ["${path}"], "anywhere": true}}
+    },
+    {
+      "files": {"language": ["C", "C++"]},
+      "regex": "^[ \\t]*+#[ \\t]*+(?:include|include_next|import)[ \\t]*+<(?<path>[^<>\\n/]++/[^<>\\n]++)>",
+      "relation": {"kind": "imports", "from": "file", "to": {"path": ["${path}"]}}
+    }
+  ]
+}

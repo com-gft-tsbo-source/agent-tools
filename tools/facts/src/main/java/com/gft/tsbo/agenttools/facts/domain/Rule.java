@@ -23,9 +23,11 @@ import java.util.stream.Stream;
  * @param relation what it emits, or {@code null}
  * @param container how what is inside the match's body names it in the chain of its containers, or {@code null} when it
  *                  has no body
+ * @param inside    the name of the container a match has to be directly inside of, or {@code null} when it may be
+ *                  anywhere
  */
 public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRule entity, RelationRule relation,
-                   FactTemplate container) {
+                   FactTemplate container, FactTemplate inside) {
 
     private static final Pattern PART = Pattern.compile("\\$\\{([^}]*)}");
 
@@ -101,14 +103,17 @@ public record Rule(FileSelection files, Pattern regex, boolean ignores, EntityRu
         var relation = tree.get("relation") instanceof Map<?, ?> r ? new RelationRule((String) r.get("kind"),
                 end(r.get("from"), entity, groups), end(r.get("to"), entity, groups), attrs(r, groups)) : null;
         var container = tree.get("container") instanceof String c ? FactTemplate.of(c, groups) : null;
-        if (container != null && !nested) {
-            throw new IllegalArgumentException("container needs the nesting of the Extractor.");
+        var inside = tree.get("inside") instanceof String i ? FactTemplate.of(i, groups) : null;
+        if ((container != null || inside != null) && !nested) {
+            throw new IllegalArgumentException((container != null ? "container" : "inside")
+                    + " needs the nesting of the Extractor.");
         }
         if (entity == null && relation == null && container == null) {
             throw new IllegalArgumentException("emits neither an entity nor a relation.");
         }
         return new Rule(FileSelection.of((Map<?, ?>) tree.get("files")), regex,
-                !Boolean.FALSE.equals(tree.get("ignore")), entity, relation, container);
+                !Boolean.FALSE.equals(tree.get("ignore")), entity, relation, container,
+                inside);
     }
 
     /** @throws IllegalArgumentException for what its schema cannot tell */

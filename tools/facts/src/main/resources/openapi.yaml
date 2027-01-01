@@ -37,16 +37,25 @@ paths:
           manifests in the built-in catalogue; a name several units share gives no relation but a warning;
         - what the rules of the Extractors find, those the Tool ships and those of the Workspace.
 
-        The Tool ships the Extractors java and python. They write symbol, a type or function a file declares, without
-        fields and variables, defines from the file to it, and imports from the file to the file it names, for a Java
-        wildcard import to the directory. The id of a symbol has the containers around it, and in Java its signature:
+        The Tool ships the Extractors java, python, javascript (with TypeScript) and c (with C++). They write symbol, a
+        type or function a file declares, without fields and variables, defines from the file to it, and imports from
+        the file to the file it names, for a Java wildcard import to the directory. The id of a symbol has the
+        containers around it, and in Java, TypeScript and C++ its signature:
         symbol:<path>#Order.of(String).<Runnable>.run(), where <...> is one without a name and <Runnable#2> the second.
+        A function in an object literal has the variable as its container, api.load, and one assigned to a property what
+        stands before it, without this: App.utils.load for App.utils.load = function; one without a name is the symbol
+        default or exports when it is all a module exports. .h files count as C and are read for C++ too, but without
+        signatures, unless facts.languages has ".h": "C++".
         The rules read text, not code, and miss:
         - Java: use of a class of the same package without an import, fully qualified names in code, parentheses
-          nested deeper than four in a declaration; a constructor in capitals and without modifiers that comes first in
-          its class is taken for an enum constant;
+          nested deeper than four in a declaration;
         - Python: imports built at runtime, more than the first name of from x import a, b (all of from . import a, b),
-          and what a decorator does.
+          and what a decorator does;
+        - JavaScript and TypeScript: methods with a quoted name, and imports by an alias such as @/x or by the name of a
+          package of the same repository; a function assigned to a field of a class has the form function, as one
+          assigned to a variable;
+        - C and C++: what macros produce and what templates instantiate, overloads in .h files. Both branches of an
+          #ifdef count as present, and a member function has the form function, as any other.
         The kind calls is declared for external Extractors. facts.disabled-extractors, e.g. [java], switches off shipped
         Extractors; the Workspace may then declare its own of that name.
 
@@ -54,24 +63,27 @@ paths:
         ignore, rules}; parts are regexes by name that later ones and the rules refer to as ${name}.
         kinds are the ones it declares itself, as for ingest, and may be empty: it may also write those a shipped
         Extractor declares, but not file, directory, build-unit, chunk, contains and depends-on. A rule is {files,
-        regex, ignore, container, entity, relation} with at least one of the last three:
+        regex, ignore, inside, container, entity, relation} with at least one of the last three:
         - files selects by {language: [...], glob: [...]}, one of them or both; a glob is relative to the Workspace root;
         - regex is a Java regex over the whole text of a file, ^ and $ matching at every line; other flags go into it,
           e.g. (?i). Binary files are skipped. A Fact has the lines of its match, without whitespace at the edges;
         - container names what is found inside the body that follows the match. nesting of the Extractor says how the
           body is found: braces, the match ending in the opening one, or indentation, all that is indented deeper than
-          the match. A file whose braces do not balance is read by indentation;
+          the match. A file whose braces do not balance is read by indentation. An entity or container that starts
+          within the match of another one, such as a parameter's default, is left out;
+        - inside is the name of the container a match has to be directly inside of, e.g. ${name} for a constructor;
         - entity is {kind, name, key, attrs}, its id <kind>:<key>; without key, ${file.path}#${container.}<name>;
         - relation is {kind, from, to, attrs}; an end is file (the file read), entity (that of the rule), {kind, name},
           the entity of that kind and name anywhere in the Scan, or {path, near, anywhere}, a file or, with / at the
           end, a directory. path lists candidates: one with ./ or ../ is looked for from the directory of the file read
           only, any other there and in each directory above, the nearest winning, then anywhere when just one path ends
           so. The last step needs a directory part in the candidate or anywhere: true, and leaves out those of near.
-        name, key, container, path and the values of attrs may hold ${group} for a named group, ${group:path} for it
-        with / for each dot, ${file.path} and ${file.name}, and with nesting ${container}, the containers around the
-        match joined by dots, and ${container.}, the same with a dot behind it or nothing. Whitespace in them becomes a
-        single space. An attribute whose group did not match is left out, and without a name or key the match yields
-        nothing. A match whose attributes do not fit their kind is left out with a warning.
+        name, key, inside, container, path and the values of attrs may hold ${group} for a named group, ${group:path}
+        for it with / for each dot, ${group:dots} with a dot for each ::, ${file.path} and ${file.name}, and with
+        nesting ${container}, the containers around the match joined by dots, and ${container.}, the same with a dot
+        behind it or nothing. Whitespace in them becomes a single space. An attribute whose group did not match is left
+        out, and without a name or key the match yields nothing. A match whose attributes do not fit their kind is left
+        out with a warning.
 
         ignore of the Extractor lists {files, regex} for comments and strings: what starts inside one is not found,
         except by a rule with ignore false. When several matches give the same id, the first one makes the entity: that
