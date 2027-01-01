@@ -10,6 +10,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
+import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.FileVisitor;
 import java.nio.file.Files;
@@ -22,6 +23,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +33,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** Text files on the local file system, UTF-8. */
@@ -46,11 +49,17 @@ public final class NioTextFiles implements TextFiles {
     public static final Mover ATOMIC = (source, target) -> Files.move(source, target,
             StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 
+    /**
+     * What keeps a glob's segment from being the literal name of a directory: the glob syntax, and the colon, which
+     * is no part of a name on Windows.
+     */
+    private static final Pattern NOT_LITERAL = Pattern.compile("[*?\\[\\]{}\\\\:]");
+
     /** What a search asks the system; a test plays the answers of Windows. */
     interface Disk {
 
-        /** Walks as {@link Files#walkFileTree(Path, FileVisitor)} does. */
-        void walk(Path start, FileVisitor<Path> visitor) throws IOException;
+        /** Walks as {@link Files#walkFileTree(Path, Set, int, FileVisitor)} does, following no links. */
+        void walk(Path start, int depth, FileVisitor<Path> visitor) throws IOException;
 
         /** The attributes of the file, or of the one a link leads to. */
         BasicFileAttributes attributes(Path path) throws IOException;
@@ -63,8 +72,8 @@ public final class NioTextFiles implements TextFiles {
     private static final Disk SYSTEM = new Disk() {
 
         @Override
-        public void walk(Path start, FileVisitor<Path> visitor) throws IOException {
-            Files.walkFileTree(start, visitor);
+        public void walk(Path start, int depth, FileVisitor<Path> visitor) throws IOException {
+            Files.walkFileTree(start, EnumSet.noneOf(FileVisitOption.class), depth, visitor);
         }
 
         @Override
@@ -187,8 +196,24 @@ public final class NioTextFiles implements TextFiles {
             if (!is(root, BasicFileAttributes::isDirectory)) {
                 return List.of();
             }
+            // Only what can match is searched: below the directory the glob names literally, as deep as it reaches.
+            var segments = glob.split("/", -1);
+            var start = root;
+            int literal = 0;
+            while (literal < segments.length && !NOT_LITERAL.matcher(segments[literal]).find()) {
+                var segment = segments[literal++];
+                if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) {
+                    return List.of();
+                }
+                start = start.resolve(segment);
+                if (literal < segments.length
+                        && (Files.isSymbolicLink(start) || !is(start, BasicFileAttributes::isDirectory))) {
+                    return List.of();
+                }
+            }
+            int depth = glob.contains("**") ? Integer.MAX_VALUE : segments.length - literal;
             var files = new ArrayList<Path>();
-            for (var path : walk(root)) {
+            for (var path : walk(start, depth)) {
                 var relative = Path.of(root.relativize(path).toString().replace('\\', '/'));
                 if (!relative.startsWith(".agent-tools")
                         && (matcher.matches(relative) || topLevel.matches(relative))
@@ -216,16 +241,18 @@ public final class NioTextFiles implements TextFiles {
     }
 
     /**
-     * All below {@code root} that is no directory, each once. The walk goes on past a refused path, and the search
+     * All at most {@code depth} levels below {@code root} that is no directory, each once; {@code root} itself when
+     * it is a file. The walk goes on past a refused path, and the search
      * waits only when it is through: a directory it still had open would itself keep a delete pending.
      */
-    private Set<Path> walk(Path root) throws IOException {
+    private Set<Path> walk(Path root, int depth) throws IOException {
         var found = new HashSet<Path>();
         var starts = Set.of(root);
         for (int look = 1; ; look++) {
             var walk = new Walk(found);
             for (var start : starts) {
-                disk.walk(start, walk);
+                int below = start.getNameCount() - root.getNameCount();
+                disk.walk(start, depth == Integer.MAX_VALUE ? depth : depth - below, walk);
             }
             if (walk.refused.isEmpty()) {
                 return found;
@@ -263,7 +290,10 @@ public final class NioTextFiles implements TextFiles {
 
         @Override
         public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
-            found.add(file);
+            // A directory at the greatest depth arrives here too, unopened.
+            if (!attributes.isDirectory()) {
+                found.add(file);
+            }
             return FileVisitResult.CONTINUE;
         }
 
