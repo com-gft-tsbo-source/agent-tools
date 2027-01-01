@@ -228,6 +228,29 @@ class StopSummaryTest {
     }
 
     @Test
+    void aTicketToTriage() throws IOException {
+        waiting(Map.of("kind", "ticket", "handle", "TICKET-0002", "ticket-status", "open", "amends",
+                List.of("TICKET-0001"), "triage", List.of("T-0001", "T-0002")));
+
+        contains("The ticket is undecided and some reason.", "in a session with an Agent, the last command.", """
+                at-roadmap ticket show TICKET-0002 --format md
+                at-task affected TICKET-0002 --format md
+                at-task triage TICKET-0002 --waits T-0001 --waits T-0002
+                at-task triage TICKET-0002 --not-waiting T-0001 --not-waiting T-0002 --reason "<reason>"
+                at-prompt-runner run --ticket TICKET-0002 --interactive
+                """);
+    }
+
+    @Test
+    void aClaimedTicketToTriage() throws IOException {
+        waiting(Map.of("kind", "ticket", "handle", "TICKET-0002", "ticket-status", "claimed", "amends",
+                List.of("TICKET-0001"), "triage", List.of("T-0001")));
+
+        contains("somebody has claimed it already.");
+        assertFalse(text.contains("run --ticket"), text);
+    }
+
+    @Test
     void aGroupToCreate() throws IOException {
         more.put("waiting-for-human", List.of(Map.of("kind", "group", "handle", "p8", "title",
                 "The \"new\" $PATH `x`", "driver", "human", "reason", "why", "plan", "PLAN-0001")));

@@ -83,6 +83,8 @@ Its Agent has questions for you. Hold the Dialogue in a session of your AI CLI, 
 It {{ .reason }}. See to that first, or run the loop without the limit to one Group.
 {{- else if eq .step "ticket" -}}
 Decide the ticket ({{ .reason }}): in a session with an Agent, the second command, or on your own, by claiming and resolving it with the last two. The session needs a Prompt Template for it, the one it names or `ticket/<kind>` along the Template Search Path.
+{{- else if eq .step "triage" -}}
+The ticket is undecided and {{ .reason }}. Say for each Task whether it waits until the ticket is decided (the third command) or not (the fourth, with the reason); name in each command only the Tasks it is for. A Task that does not wait goes on with its inputs as they are, and has a new Preflight once the ticket is resolved. Or decide the ticket first{{ if ne (index . "ticket-status") "claimed" }}, in a session with an Agent, the last command{{ else }}; somebody has claimed it already{{ end }}.
 {{- else if eq .step "agent-ticket" -}}
 An Agent can work on this ticket ({{ .reason }}), but a loop over one Group starts none. Start its Run with the second command, which needs a Prompt Template for it, the one it names or `ticket/<kind>` along the Template Search Path; or decide the ticket on your own, by claiming and resolving it with the last two.
 {{- else if eq .step "group" -}}

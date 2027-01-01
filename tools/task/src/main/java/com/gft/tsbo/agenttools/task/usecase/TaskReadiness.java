@@ -16,7 +16,7 @@ import java.util.function.Predicate;
 
 /**
  * Whether an open Task is ready: not callable, unblocked, its dependencies done, its inputs satisfied and no ticket
- * that concerns it unresolved ({@link TicketWaits}). The dependencies are checked by {@code common}'s
+ * that concerns it unresolved ({@link TicketWaits}) or amending an input of it untriaged ({@link Amendments}). The dependencies are checked by {@code common}'s
  * {@link Readiness}; the other rules are the Task List's own.
  */
 final class TaskReadiness {
@@ -25,10 +25,16 @@ final class TaskReadiness {
 
     private final TaskListContext context;
     private final TicketWaits waits;
+    private final Amendments amendments;
 
     TaskReadiness(TaskListContext context) {
         this.context = context;
         this.waits = new TicketWaits(context);
+        this.amendments = new Amendments(context);
+    }
+
+    Amendments amendments() {
+        return amendments;
     }
 
     /** The tickets that concern a Task, kept for the invocation. */
@@ -42,6 +48,28 @@ final class TaskReadiness {
      * @throws RenderException when the Task does not render
      */
     List<String> notReady(Entry task, Map<String, Entry> byId, PlannedOrder order) {
+        var reasons = new ArrayList<>(waitingFor(task, byId, order));
+        if (task.readyStatus()) {
+            amendments.untriaged(task, order).forEach(a -> reasons.add(a.reason()));
+        }
+        return reasons;
+    }
+
+    /**
+     * Whether it is the Task's turn: empty while it waits for something itself; otherwise the undecided amending
+     * tickets that alone hold it back, none for a ready Task (Open tickets that amend a Task's inputs item 2).
+     */
+    Optional<List<Amendments.Amendment>> turn(Entry task, Map<String, Entry> byId, PlannedOrder order) {
+        try {
+            return waitingFor(task, byId, order).isEmpty() ? Optional.of(amendments.untriaged(task, order))
+                    : Optional.empty();
+        } catch (RenderException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** {@link #notReady} without the tickets to triage. */
+    private List<String> waitingFor(Entry task, Map<String, Entry> byId, PlannedOrder order) {
         var reasons = new ArrayList<String>();
         if (!task.readyStatus()) {
             reasons.add(task.handle() + " is " + task.status() + ".");
@@ -193,11 +221,7 @@ final class TaskReadiness {
 
     /** Ready to start; a Task that does not render is not. */
     boolean ready(Entry t, Map<String, Entry> byId, PlannedOrder order) {
-        try {
-            return notReady(t, byId, order).isEmpty();
-        } catch (RenderException e) {
-            return false;
-        }
+        return turn(t, byId, order).filter(List::isEmpty).isPresent();
     }
 
     private Optional<String> unsatisfied(Map<String, Object> input, Map<String, Entry> byId, PlannedOrder order) {

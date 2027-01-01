@@ -230,6 +230,25 @@ class NextTest {
     }
 
     @Test
+    void aTicketToTriageStopsItBesideAnAwaitedOneForAnAgent() {
+        map();
+        var base = ticket("grilling");
+        decide(base);
+        var awaiting = task("Parse");
+        atTask("update", awaiting, "--revision", "1", "--awaits", ticket("research"));
+        var held = task("Build", "--description", "As " + base + " says.");
+        var open = ticket("grilling", "--ref", "amends=" + base);
+
+        var item = (Map<?, ?>) ((List<?>) stop(10, "waiting-for-human").get("waiting-for-human")).getFirst();
+        assertEquals(List.of("ticket", open, "human", List.of(held)),
+                List.of(item.get("kind"), item.get("handle"), item.get("driver"), item.get("triage")));
+        assertTrue(next(10, "--format", "md").stdout().contains(open));
+
+        atTask("triage", open, "--not-waiting", held, "--reason", "Only the grammar.");
+        assertHandsOut("task", held, "the first Ready Task in Planned Order");
+    }
+
+    @Test
     void aTicketAnInputMatchesGoesOutThoughItsTaskStillWaitsForAnother() {
         map();
         var research = ticket("research");

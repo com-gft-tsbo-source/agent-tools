@@ -30,6 +30,8 @@ public final class Operations {
     public static final Operation QUALITY_CHECK = Operation.lifecycle("quality-check");
     /** The Interaction Mode of a Task or Group set or cleared; no precondition (Interaction Modes in the Tools item 1). */
     public static final Operation WORKMODE = Operation.lifecycle("workmode");
+    /** The answer whether a Task waits for an undecided ticket that amends one of its inputs; no precondition. */
+    public static final Operation TRIAGE = Operation.lifecycle("triage");
     public static final Operation REFINE = Operation.content("refine");
     /** A Run that asks the human, into {@code awaiting-human}. */
     public static final Operation CONSULT = Operation.lifecycle("consult");

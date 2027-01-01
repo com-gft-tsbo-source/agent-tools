@@ -140,7 +140,7 @@ What a Pin on a ref was taken for, so that renewing the Pin of one context never
 _Avoid_: pin type, pin scope
 
 **Materialized Reference**:
-A ref that a Tool writes from a precondition it resolved, in a relation kind only that Tool writes (a Task's `input` and `detailed-by`), so it is never written by hand and never overwrites a manual ref.
+A ref that a Tool writes from a precondition it resolved, in a relation kind only that Tool writes (a Task's `input`, `detailed-by` and `amended-by`), so it is never written by hand and never overwrites a manual ref.
 _Avoid_: generated link, derived ref
 
 **Content revision**:
@@ -282,8 +282,12 @@ A recorded reason a Task cannot proceed until a human fixes or supplies somethin
 _Avoid_: question, impediment
 
 **Ticket wait**:
-A Task waiting on its own while a ticket that concerns it is unresolved (not resolved, ruled out or withdrawn); a ticket concerns a not-done Task when an open Blocker of the Task names it, an input glob of the Task matches it, or the Task has an `awaits` ref to it. `next` skips the Task, `start` refuses it and its dependants wait through `depends-on`; nothing else stops. The Preflight or the human sets `awaits`.
+A Task waiting on its own while a ticket that concerns it is unresolved (not resolved, ruled out or withdrawn); a ticket concerns a not-done Task when an open Blocker of the Task names it, an input glob of the Task matches it, or the Task has an `awaits` ref to it. `next` skips the Task, `start` refuses it and its dependants wait through `depends-on`; nothing else stops. The Preflight or the human sets `awaits`. A ticket that only amends what the Task builds on is no wait by itself: it needs a Ticket triage first.
 _Avoid_: ticket dependency, ticket blocker, cross-store edge
+
+**Ticket triage**:
+The human's answer, per Task, whether the Task waits for an undecided ticket that directly amends a ticket it builds on, one it has as an input or names in its own description. Until it is given the Task is not ready: `start` refuses it, and `next` stops at its turn. "Waits" sets `awaits` and so begins a Ticket wait; "does not wait" is recorded with its reason and asked again when the ticket's question, the tickets it amends or the Task's inputs among them change. An Agent may only answer "waits". A Task that waits for the ticket anyway needs none.
+_Avoid_: ticket approval, amendment check, triage (unqualified, which is also the human's of a Blocker)
 
 **Two-phase stop**:
 How a Blocker naming a ticket left open is triaged: phase 1 stops the line until the human has triaged it; the human starts phase 2 by setting `awaits` on each Task the ticket affects, then resolving the Blocker, and from then on only those Tasks are in a Ticket wait. When nothing is Ready, `next` exits 10 with the `waiting-for-human` list of what only the human can move on.
@@ -377,7 +381,7 @@ The Stage before Execute that checks whether a Task is described well enough for
 _Avoid_: refinement, pre-review, review
 
 **Preflight Pin**:
-The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) and of every Detail ticket that names it, and the set of its input glob matches, that its Preflight Run checked: as they were at that Run's `start` (an input `refine` added: at that `refine`), written at its end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input` and `detailed-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote; under the comparison rules `v2` the same holds for a Document's change, while a revision without a History line of its own counts. A new match one of the Task's own Runs created joins the Pin; a vanished one always makes it stale.
+The revisions of a Task, of its input Documents and tickets (`awaits` tickets included) of every Detail ticket that names it and of every resolved ticket that directly amends one it builds on, and the set of its input glob matches, that its Preflight Run checked: as they were at that Run's `start` (an input `refine` added: at that `refine`), written at its end as Pins of the Pin Context `preflight` on the Task's refs (its `awaits` refs and the Materialized References `input`, `detailed-by` and `amended-by`) together with its Preflight Validation Record. A newer revision with a `content` History line since, a new Detail ticket naming the Task, a newly resolved ticket amending what it builds on, or a new or vanished match, makes it stale, and `next` and `start` send the Task to `draft` for its Preflight again. A ticket change whose History line carries the `run` of one of the Task's own Runs does not count, and `finish` takes the revision that Run wrote; from the comparison rules `v2` on the same holds for a Document's change, while a revision without a History line of its own counts. Rules before `v3` hold no amending tickets, so under them only one resolved after the Preflight counts. A new match one of the Task's own Runs created joins the Pin; a vanished one always makes it stale.
 _Avoid_: preflight snapshot, precondition hash
 
 **Preflight Validation Record**:

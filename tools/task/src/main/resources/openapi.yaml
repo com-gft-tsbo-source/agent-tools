@@ -138,6 +138,9 @@ paths:
         A Task shows its refs as stored, with the Preflight Pins on them, and its preflight-validation.
         A Task not done that an unresolved ticket concerns shows waits, one reason per ticket, and waits-on, the same
         as {ticket, status, via, source}: via awaits, input or blocker, source the input glob or the Blocker's id.
+        waits also has a reason per undecided ticket that amends what the Task builds on and is not triaged. triage
+        lists these tickets and the answers given: {ticket, status, amends, answer, reason}, amends being the tickets
+        the Task builds on, answer open, waits or does not wait, the last with its reason.
         A Command Task shows its command rendered; as it is when the Task is callable, since the Set that runs it
         renders it, or when it does not render (render-error). An Update Task shows update, the Set it
         recalculates. A Loop shows do, its steps as stored, with the defaults and vars merged into them.
@@ -288,14 +291,15 @@ paths:
         One a human asked for on an in-review or done Task (quality-check) is handed out the same way; start
         keeps the status it came from in check-return.
         The Interaction Mode that applies is recorded as run-mode until the Run ends; finish and consult follow it.
-        Every start records the inputs as they are in inputs-at-start {revisions, matches, details}, also until the
+        Every start records the inputs as they are in inputs-at-start {revisions, matches, details, amending}, also until the
         Run ends: the revision of each Document and ticket a Preflight Pin covers, the Documents and tickets the
-        input globs match, and the Detail tickets naming the Task. finish pins it after a Preflight and compares
+        input globs match, the Detail tickets naming the Task, and the status of each ticket that amends what it
+        builds on. finish pins it after a Preflight and compares
         with it after Execute.
         A Task that still has the legacy preflight-pin is refused (exit 5), naming at-migrate preflight-pins.
         A Task that is not ready is refused (exit 5)
         with reasons, among them each unresolved ticket that concerns it: one it awaits, one an input glob
-        matches, one an open Blocker names.
+        matches, one an open Blocker names, and each undecided one that amends what it builds on and is not triaged.
       parameters:
         - $ref: '#/components/parameters/Task'
         - $ref: '#/components/parameters/Revision'
@@ -449,8 +453,9 @@ paths:
         The finish of an Execute Run names in its History line the inputs changed since its start, '; inputs
         changed since the start: <change>, …', each as next lists it in stale; there is no rework for it. Changes
         and new matches written by the Task's own Runs (the runs in its History) are not named, and a Run whose
-        start recorded no inputs-at-start names nothing.
-        A pinned ticket, and under policy v2 a pinned Document, whose changes since its Preflight Pin were all
+        start recorded no inputs-at-start names nothing. A ticket that amends what the Task builds on and came up or
+        was resolved since the start is named the same way; nothing interrupts the Run for it.
+        A pinned ticket, and from policy v2 on a pinned Document, whose changes since its Preflight Pin were all
         written by the Task's own Runs has that Pin moved to its current revision on each of its refs; the rest
         stay as pinned. A new match of an input glob that one of these Runs created (its first History line, of
         revision 1, has that run) gets an input ref with its Pin.
@@ -459,12 +464,14 @@ paths:
         A Preflight Run (stage preflight) checks no outputs: the Task goes to awaiting-approval when refine
         changed it under approve human, in every Interaction Mode, otherwise to open for Execute; attempts is
         reset. Either way it
-        writes the Preflight Pin in the same write: preflight-validation {revision, policy: v2, run} (the
+        writes the Preflight Pin in the same write: preflight-validation {revision, policy: v3, run} (the
         revision it writes, run where the Run has one) and a Pin pins.preflight {revision} with the revision
         its start observed (inputs-at-start), or refine for an input it added, on refs: on each awaits ref, on an input
         ref per Document an id input names and per Document or ticket the input globs match, its via the kinds of
-        selection (id, glob), and on a detailed-by ref per Detail ticket naming the Task in any status. The input and
-        detailed-by refs of the last Preflight are replaced, the other refs kept, and a legacy preflight-pin is removed.
+        selection (id, glob), on a detailed-by ref per Detail ticket naming the Task in any status, and on an
+        amended-by ref per resolved ticket that directly amends one the Task has as an input or names in its
+        description. The input, detailed-by and amended-by refs of the last Preflight are replaced, the other refs
+        kept, and a legacy preflight-pin is removed.
         A change by one of the Task's own Runs moves the Pin, and a match or Detail ticket one of them created is pinned
         too. Any other change since the start never refuses finish: it leaves the Pin stale, so the next start sends the
         Task to a new Preflight. When an observed target no longer exists, or has an older revision now,
@@ -880,6 +887,12 @@ paths:
         or waiting Task whose predecessors are not done is not
         listed. A Task awaiting-human never stops the line: next hands out the Ready Tasks beside it, and only
         its dependants wait. disabled-groups names the disabled Groups.
+        A Task whose turn it is, held back only by an undecided (open or claimed) ticket that amends a ticket it has as
+        an input or names in its description and that nobody has triaged, stops it too (exit 10), and no later Task is
+        handed out; an approval or review an Agent may do comes before. waiting-for-human then has one {kind triage,
+        ticket, title, ticket-status, amends: [<Handle>…], tasks: [<Handle>…], reason} per such ticket, tasks being
+        all Tasks not done that are untriaged for it, of whatever Group, and amends the tickets they build on. The
+        human answers with triage, or decides the ticket.
         A Task is skipped while a ticket that concerns it is unresolved: one it awaits, one an input glob
         matches, one an open Blocker names; its dependants wait through depends-on.
         The Task to hand out, when open with a Preflight and bound for Execute, has its Preflight Pin checked: stale (or
@@ -889,7 +902,9 @@ paths:
         Detail ticket naming the Task, a vanished pinned target, or no Pin (no preflight-validation; a legacy
         preflight-pin is not read); a status change is none, and so is a ticket's content line written by one of
         the Task's own Runs (a run of its History), or a new match one of them created. A match that vanished
-        always is one. Under policy v2 a Document's History is read the same way,
+        always is one. So is a resolved ticket that amends what the Task builds on and that the Pin does not hold
+        (amended-by, input or awaits), unless one of its own Runs resolved it; under v1 and v2, which hold none, only
+        one resolved after the Preflight. From policy v2 on a Document's History is read the same way,
         a revision since the Pin without a History line of its own counting as a change; under v1 a Document
         changes with its content-revision.
       parameters:
@@ -927,6 +942,9 @@ paths:
         Before that, the Sets, Loops and Update Tasks that are due run, whatever approval or review waits; one that
         fails stops it with exit 10.
 
+        The Ready Tasks end before the first Task, in Planned Order, held back only by a ticket the human has to triage
+        (see next); when nothing comes before it, that is the stop, with the same waiting-for-human.
+
         Stops like next when there is nothing to return: exit 10, 11 or 14. Unlike next, it returns what can run
         beside a running Task; exit 14 only says that nothing can. An open Blocker stops it (exit 10).
         --group limits it to one Group as it limits next: exit 14 is for a running Task or claimed review of the
@@ -943,6 +961,61 @@ paths:
           content:
             application/json:
               schema: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Problem'}
+  /tickets/{ticket}/triage:
+    post:
+      operationId: triage
+      tags: [at-task]
+      x-agent: true
+      summary: Answer for Tasks whether they wait for an undecided ticket that amends what they build on.
+      description: |
+        A Task builds on a ticket it has as an input (by glob) or names, by Handle or link, in its own description. An
+        open or claimed ticket that directly amends such a ticket keeps the Task from being ready until it is triaged:
+        start refuses the Task, and next stops at its turn. One call answers for several Tasks, all written or none.
+
+        --waits sets awaits: the Task waits until the ticket is decided. --not-waiting records in not-waiting that it
+        does not, with the --reason it needs (exit 2 without), and removes an awaits; only the human says so (exit 5
+        for an Agent). A later answer replaces an earlier one. "Does not wait" is asked again when the ticket's
+        question or the tickets it amends change, or when another input of the Task is among them; "waits" never is.
+        Neither is a precondition of the Preflight, so neither causes a new one; the resolution of the ticket does.
+
+        Refused, with nothing written (exit 5, reasons): a ticket that is decided, a Task that is done or cancelled or
+        builds on nothing the ticket amends, and --not-waiting for a Task that has the ticket itself as an input.
+        Answers as affected does.
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+        - name: waits
+          in: query
+          description: A Task that waits for the ticket, by Handle or Document ID.
+          schema:
+            type: array
+            items: {type: string}
+        - name: not-waiting
+          in: query
+          description: A Task that does not wait for it, by Handle or Document ID.
+          schema:
+            type: array
+            items: {type: string}
+        - name: reason
+          in: query
+          description: Why, recorded in the History of each Task; required with --not-waiting.
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Affected'}
+        default: {$ref: '#/components/responses/Problem'}
+  /tickets/{ticket}/affected:
+    get:
+      operationId: affected
+      tags: [at-task]
+      x-agent: true
+      summary: The Tasks that build on a ticket this one amends, done ones included.
+      description: |
+        Every Task that has a ticket this one directly amends as an input, or names it in its own description, in
+        Planned Order; cancelled ones are left out. A ticket that amends nothing affects none. Writes nothing.
+      parameters:
+        - $ref: '#/components/parameters/Ticket'
+      responses:
+        '200': {$ref: '#/components/responses/Affected'}
         default: {$ref: '#/components/responses/Problem'}
   /groups:
     post:
@@ -1167,8 +1240,9 @@ paths:
       summary: Check entries of the Task List; errors exit 5 with the report.
       description: Without arguments, every entry. The rules of at-doc lint for refs are errors here too, among them a
         Pin of the Pin Context preflight outside 1 to its target's revision, a second ref per rel and target, an input
-        ref to a type of neither at-doc nor at-roadmap or a detailed-by ref to anything but a ticket, via on a rel other
-        than input, and refs of the rels input and detailed-by changed by hand, which only at-task writes (every write
+        ref to a type of neither at-doc nor at-roadmap or a detailed-by or amended-by ref to anything but a ticket, via on
+        a rel other than input, and refs of the rels input, detailed-by and amended-by changed by hand, which only
+        at-task writes (every write
         is refused until they are restored). A stage stored outside in-progress and a pending Quality check, or missing
         on in-progress, is a warning, and so is a check-return outside a running Quality check a human asked for; the
         next write repairs it. A stage quality-check without a quality-check block is an error that no write repairs;
@@ -1199,6 +1273,12 @@ paths:
         default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
+    Ticket:
+      name: ticket
+      in: path
+      required: true
+      description: Handle or Document ID of a ticket.
+      schema: {type: string}
     Task:
       name: task
       in: path
@@ -1428,6 +1508,13 @@ components:
   responses:
     Task:
       description: The Task or Group, its fields rendered.
+      content:
+        application/json:
+          schema: {type: object}
+    Affected:
+      description: '{ticket, title, status, amends, tasks: [{task, title, group, status, amends, answer, reason}]}; a
+        Task''s amends are the tickets it builds on, its answer is open, waits or does not wait, the last with its
+        reason; absent once the ticket is decided and none was given.'
       content:
         application/json:
           schema: {type: object}

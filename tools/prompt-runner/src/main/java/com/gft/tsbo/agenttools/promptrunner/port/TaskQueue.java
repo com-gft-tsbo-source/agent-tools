@@ -42,6 +42,24 @@ public interface TaskQueue {
     record Waiting(List<Entry> entries, List<String> disabledGroups) implements Answer {
     }
 
+    /**
+     * A Task whose turn it is waits only for the human to say whether it waits for undecided tickets that amend what it
+     * builds on (Open tickets that amend a Task's inputs item 7).
+     */
+    record Untriaged(List<Triage> tickets) implements Answer {
+    }
+
+    /**
+     * An undecided ticket to triage.
+     *
+     * @param status {@code open} or {@code claimed}
+     * @param amends the tickets it amends that the Tasks build on
+     * @param tasks  all Tasks not done and untriaged for it, in whatever Group
+     */
+    record Triage(String ticket, String title, String status, List<String> amends, List<String> tasks,
+                  String reason) {
+    }
+
     /** Tasks are in progress. */
     record Running(List<String> handles) implements Answer {
     }

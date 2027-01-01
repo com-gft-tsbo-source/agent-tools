@@ -37,7 +37,12 @@ are any. Read them: what the last one requested has to be done now.
 - **The changes**: look at everything that was changed, not only at the outputs. If the Workspace is under version
   control, take the changes from there, those not committed yet included; otherwise go by the outputs and the files the
   History names. Look for what the description does not ask for as well as for what is missing.
-- **The rules**: compare the work with the description, the working rules of the Group and the inputs. The inputs decide.
+- **The rules**: compare the work with the description, the working rules of the Group and the inputs. The inputs decide,
+  each together with the resolved tickets that amend it.
+- **What changed meanwhile**: the History line of `finish` names the inputs changed since the start, and the tickets that
+  amend one and came up or were resolved since then (`amending ticket …`). Read them. Nothing made the Agent take them
+  up, so a gap against one resolved after the start is a finding for the human, with the follow-up you propose; request
+  changes only when the result would be wrong without it.
 - **The tests**: run those the description and the working rules name, else those that cover what was changed. Report
   what you ran and its result, and say so if there is nothing to run.
 
@@ -120,5 +125,6 @@ Commands it names were that Agent's, not yours.
 - {{ $name }}{{ with index $input "handle" }}: {{ . }} ({{ index $input "path" }}){{ end }}{{ with index $input "glob" }}: files matching {{ . }}{{ end }}
 {{- end }}
 {{- end }}
+{{- template "_partials/amending-tickets" . }}
 {{- template "_partials/decisions" . }}
 {{- end }}

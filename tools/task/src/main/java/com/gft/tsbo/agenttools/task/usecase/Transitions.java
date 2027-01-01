@@ -99,7 +99,14 @@ final class Transitions {
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         for (var t : order.tasks()) {
-            if (scope.test(t) && selectable(t) && readiness.ready(t, byId, order)) {
+            if (!scope.test(t) || !t.isTask() || !t.readyStatus()) {
+                continue;
+            }
+            var turn = readiness.turn(t, byId, order);
+            if (turn.filter(triage -> !triage.isEmpty()).isPresent()) {
+                return triage(turn.get(), order);
+            }
+            if (turn.isPresent() && selectable(t)) {
                 refuseLegacyPin(t);
                 // Only the Task handed out is checked; a stale one goes out for its Preflight. The Pin protects
                 // Execute only, so a pending Quality check goes out as it is.
@@ -116,6 +123,15 @@ final class Transitions {
         // An Agent step left over is of a disabled Group, which the stop names; it waits for no human.
         return stopped(false, scope).orElseGet(() -> nothingReady(order,
                 scope.and(t -> agentAction(t, byId, order).isEmpty()), scope, Map.of()));
+    }
+
+    /**
+     * The stop at a Task whose turn it is, held back only by undecided tickets that amend what it builds on: the human
+     * triages them first, and no other Ready Task is handed out (Open tickets that amend a Task's inputs item 2).
+     */
+    private Result triage(List<Amendments.Amendment> due, PlannedOrder order) {
+        return Result.stopped(StopReason.WAITING_FOR_HUMAN, Map.of("waiting-for-human",
+                readiness.amendments().waiting(due, order)));
     }
 
     /**
@@ -183,7 +199,9 @@ final class Transitions {
     /**
      * What can be started at once (Recovering from aborted Runs item 8, The loop of at-prompt-runner items 11 and 13):
      * the approvals and reviews an Agent does, with their {@code action}, then the Ready Tasks, both in Planned Order.
-     * What conflicts with an active Run or with one before it is skipped and stays due.
+     * What conflicts with an active Run or with one before it is skipped and stays due. The Ready Tasks end before the
+     * first one whose amending tickets the human has to triage; when it comes first, that is the stop (Open tickets
+     * that amend a Task's inputs item 6).
      *
      * @param groupRef the Group it is limited to; {@code null} for the whole Task List
      */
@@ -197,8 +215,20 @@ final class Transitions {
         var order = new PlannedOrder(entries);
         var byId = context.byIdOrHandle(entries);
         var due = new ArrayList<>(agentSteps(scope, byId, order).toList());
-        order.tasks().stream().filter(scope).filter(t -> selectable(t) && readiness.ready(t, byId, order))
-                .forEach(t -> due.add(new Step(t, null)));
+        List<Amendments.Amendment> triage = List.of();
+        for (var t : order.tasks()) {
+            if (!scope.test(t) || !t.isTask() || !t.readyStatus()) {
+                continue;
+            }
+            var turn = readiness.turn(t, byId, order);
+            if (turn.isPresent() && !turn.get().isEmpty()) {
+                triage = turn.get();
+                break;
+            }
+            if (turn.isPresent() && selectable(t)) {
+                due.add(new Step(t, null));
+            }
+        }
 
         var views = new ArrayList<Object>();
         var fields = new ArrayList<FieldData>();
@@ -227,8 +257,12 @@ final class Transitions {
         if (!views.isEmpty()) {
             return Result.ok(views, read.objects(ReadModel.LISTED, fields));
         }
-        return stopped(true, scope).orElseGet(() -> nothingReady(order, scope.and(
-                t -> held.containsKey(t.id()) || agentAction(t, byId, order).isEmpty()), scope, held));
+        var running = stopped(true, scope);
+        if (running.isPresent()) {
+            return running.get();
+        }
+        return !triage.isEmpty() ? triage(triage, order) : nothingReady(order, scope.and(
+                t -> held.containsKey(t.id()) || agentAction(t, byId, order).isEmpty()), scope, held);
     }
 
     /** The Runs {@code ready} returns together: no two with overlapping outputs, and one that runs alone only alone. */

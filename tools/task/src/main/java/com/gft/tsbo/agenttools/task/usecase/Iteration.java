@@ -82,7 +82,11 @@ final class Iteration {
                     continue;
                 }
                 boolean pending = e.isSet() || e.isLoop() || (e.isTask() && e.string("update").isPresent());
-                boolean ready = readiness.ready(e, byId, order);
+                var turn = readiness.turn(e, byId, order);
+                if (e.isTask() && turn.filter(triage -> !triage.isEmpty()).isPresent()) {
+                    return Optional.empty(); // next stops at it for its triage, so nothing after it runs
+                }
+                boolean ready = turn.isPresent();
                 if (!pending) {
                     if (ready && !e.callable()) {
                         return Optional.empty();

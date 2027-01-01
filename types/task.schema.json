@@ -6,7 +6,8 @@
   "x-rels": {
     "awaits": {"description": "A ticket the Task waits on while it is unresolved (not resolved, out of scope or withdrawn): next skips the Task, start refuses it. Set by the human with update or by the Preflight through refine; kept as a record once the ticket is decided.", "targets": ["ticket"]},
     "input": {"description": "A Materialized Reference: a Document or ticket an id input or an input glob selected when the Preflight finished, with the kinds of selection in via (id, glob). Written only by at-task.", "owners": ["at-doc", "at-roadmap"], "tool-owned": true, "via": true},
-    "detailed-by": {"description": "A Materialized Reference: a Detail ticket that named the Task in tasks when the Preflight finished; the ticket's tasks stay the authority, and it is no wait. Written only by at-task.", "targets": ["ticket"], "tool-owned": true}
+    "detailed-by": {"description": "A Materialized Reference: a Detail ticket that named the Task in tasks when the Preflight finished; the ticket's tasks stay the authority, and it is no wait. Written only by at-task.", "targets": ["ticket"], "tool-owned": true},
+    "amended-by": {"description": "A Materialized Reference: a resolved ticket that directly amended a ticket the Task has as an input or names in its description when the Preflight finished; it is no wait. Written only by at-task.", "targets": ["ticket"], "tool-owned": true}
   },
   "x-unique-refs": true,
   "properties": {
@@ -42,7 +43,7 @@
       "description": "Tool field, the Preflight Validation Record, written by the finish of a Preflight Run together with the Pins of the Pin Context preflight on the Task's refs.",
       "properties": {
         "revision": {"type": "integer", "description": "The Task's revision the Preflight checked."},
-        "policy": {"type": "string", "enum": ["v1", "v2"], "description": "The comparison rules of the Pins: v1 compares an at-doc target's content revision, an at-roadmap target's revision and content History lines written by none of the Task's own Runs; v2 compares an at-doc target as an at-roadmap one, a revision since the Pin without a History line of its own counting as a change."},
+        "policy": {"type": "string", "enum": ["v1", "v2", "v3"], "description": "The comparison rules of the Pins: v1 compares an at-doc target's content revision, an at-roadmap target's revision and content History lines written by none of the Task's own Runs; v2 compares an at-doc target as an at-roadmap one, a revision since the Pin without a History line of its own counting as a change; v3 compares as v2 and holds every resolved ticket that amends what the Task builds on as an amended-by ref, so one without a Pin is a change, while under v1 and v2 only one resolved after the Preflight is."},
         "run": {"type": "string", "description": "The Preflight Run, where finish had one."}
       },
       "required": ["revision", "policy"],
@@ -101,10 +102,31 @@
           "additionalProperties": {"type": "integer"}
         },
         "matches": {"type": "array", "description": "The Handles the input globs match.", "items": {"type": "string"}},
-        "details": {"type": "array", "description": "The Handles of the Detail tickets naming the Task.", "items": {"type": "string"}}
+        "details": {"type": "array", "description": "The Handles of the Detail tickets naming the Task.", "items": {"type": "string"}},
+        "amending": {
+          "type": "object",
+          "description": "The status of each open, claimed or resolved ticket that amends what the Task builds on, by Handle; absent in a record written before there was one.",
+          "additionalProperties": {"type": "string"}
+        }
       },
       "required": ["revisions", "matches", "details"],
       "additionalProperties": false
+    },
+    "not-waiting": {
+      "type": "array",
+      "description": "Tool field, written by triage: the undecided tickets amending what the Task builds on that it does not wait for. An answer lapses when the ticket's question or the tickets it amends change, or when another input of the Task is among them; it stays as a record once the ticket is decided.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ticket": {"type": "string", "description": "The Handle of the ticket."},
+          "revision": {"type": "integer", "description": "The ticket's revision at the answer."},
+          "amends": {"type": "array", "description": "The Handles of the tickets it amended then.", "items": {"type": "string"}},
+          "inputs": {"type": "array", "description": "Those of them the Task had as an input or named in its description.", "items": {"type": "string"}},
+          "reason": {"type": "string", "description": "Why the Task does not wait."}
+        },
+        "required": ["ticket", "revision", "amends", "inputs", "reason"],
+        "additionalProperties": false
+      }
     },
     "rework": {"type": "integer", "default": 0, "description": "Changes-requested Reviews so far; above the limit (default 2) a Blocker is raised."},
     "agent-approval": {"type": "string", "description": "With review agent+human and an Interaction Mode with the human: the Agent's approving Review Report; the human approves after it."},

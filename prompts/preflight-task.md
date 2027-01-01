@@ -1,7 +1,7 @@
 ---
 kinds: [migration, creation, documentation]
 requires: [task.handle, task.title, task.revision]
-agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-task approve, at-roadmap list, at-roadmap ticket create, at-roadmap claim, at-roadmap ticket resolve, at-template render]
+agent-commands: [at-task start, at-task refine, at-task log, at-task blocker add, at-task finish, at-task approve, at-task affected, at-roadmap list, at-roadmap ticket create, at-roadmap claim, at-roadmap ticket resolve, at-template render]
 ---
 {{- $task := .task.handle }}
 {{- $alone := eq (printf "%v" (index .task "human")) "false" }}
@@ -34,7 +34,9 @@ the code and files the Task touches. Look for:
   that are missing (what a person or a later Task relies on that the Task does not promise);
 - open tickets that would provide input to the Task: look through the Map's undecided tickets,
   `at-roadmap list --type ticket --filter "status = open or status = claimed"`, for any whose decision the work
-  depends on.
+  depends on. Record which ones you checked, `at-task log {{ $task }} --message "Preflight: undecided tickets checked:
+  <ticket>, …"`, or that there were none. One listed in the Prompt below as not waited for has its answer from the
+  human: do not raise it again.
 
 Decide none of them {{ if $alone }}yet, step 3 does{{ else }}yourself{{ end }}. Only a Detail ticket that already details {{ $task }} needs no question:
 `at-roadmap list --type ticket --filter "tasks ~ {{ $task }}"` lists them; add each one the Task does not name
@@ -100,6 +102,12 @@ Once a decision has also gone into a ticket, name both with
   all of them, `at-roadmap ticket create --map <Map> --kind grilling` with `--ref amends=<ticket>` for each ticket
   it amends, claimed and resolved the same way, without `--session`. Settled in this session, it stops nothing.
 {{- end }}
+
+A decision ticket you resolved in this session that amends one of {{ $task }}'s inputs, or a ticket its description names,
+becomes an input too: `at-task refine {{ $task }} --revision <n> --input <name>=roadmap/ticket/TICKET-NNNN-*.md`. Then see
+which other Tasks it concerns, `at-task affected <ticket>`. Those not done find it in their own Preflight. For each one
+that is done, tell {{ if $alone }}in your finish summary{{ else }}the human{{ end }} whether its result still holds under the new decision, and propose a follow-up
+Task where it does not; create none yourself.
 
 Leave the planning file of the Task's Group untouched.
 

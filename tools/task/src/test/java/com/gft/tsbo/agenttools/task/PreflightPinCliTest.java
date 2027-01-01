@@ -188,7 +188,7 @@ class PreflightPinCliTest {
             var done = preflighted(TASK);
 
             assertEquals("open", done.get("status"));
-            assertEquals(Map.of("revision", 3L, "policy", "v2"), validation(done));
+            assertEquals(Map.of("revision", 3L, "policy", "v3"), validation(done));
             assertEquals(Map.of("input " + ticket, 3L, "input " + analysis, 1L), pins(done));
             assertEquals(List.of(ticket, analysis), matches(done));
             assertEquals(List.of("glob"), via(done, analysis));
@@ -205,7 +205,7 @@ class PreflightPinCliTest {
             var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}, \"inputs\": "
                     + "[{\"id\": \"" + analysis + "\", \"min-status\": \"draft\"}]}");
 
-            assertEquals(Map.of("revision", 3L, "policy", "v2"), validation(done));
+            assertEquals(Map.of("revision", 3L, "policy", "v3"), validation(done));
             assertEquals(Map.of("input " + analysis, 1L), pins(done));
             assertEquals(List.of("id"), via(done, analysis));
             assertEquals(List.of(), matches(done));
@@ -624,7 +624,7 @@ class PreflightPinCliTest {
             var file = ws.resolve("tasks").resolve(Files.list(ws.resolve("tasks"))
                     .filter(p -> p.getFileName().toString().startsWith("T-0001")).findFirst().orElseThrow()
                     .getFileName());
-            Files.writeString(file, Files.readString(file).replace("  policy: v2\n", "  policy: v1\n"));
+            Files.writeString(file, Files.readString(file).replace("  policy: v3\n", "  policy: v1\n"));
             revise("--run", "RUN-0001");
 
             assertEquals("[" + analysis + " r1→r2]", restart());
@@ -726,8 +726,8 @@ class PreflightPinCliTest {
             var done = preflighted("{\"title\": \"Build\", \"role\": \"coder\", \"preflight\": {}}");
             var file = fileOf(done);
             var text = Files.readString(file);
-            assertTrue(text.contains("preflight-validation:\n  revision: 3\n  policy: v2\n"), text);
-            Files.writeString(file, text.replace("preflight-validation:\n  revision: 3\n  policy: v2\n",
+            assertTrue(text.contains("preflight-validation:\n  revision: 3\n  policy: v3\n"), text);
+            Files.writeString(file, text.replace("preflight-validation:\n  revision: 3\n  policy: v3\n",
                     "preflight-pin:\n  revision: 3\n  refs: {}\n  matches: []\n"));
 
             var next = refused(5, "next");
@@ -778,7 +778,7 @@ class PreflightPinCliTest {
 
             var done = task("finish", "T-0001");
 
-            assertEquals(Map.of("revision", 3L, "policy", "v2", "run", "RUN-0001"), validation(done));
+            assertEquals(Map.of("revision", 3L, "policy", "v3", "run", "RUN-0001"), validation(done));
         }
 
         @Test

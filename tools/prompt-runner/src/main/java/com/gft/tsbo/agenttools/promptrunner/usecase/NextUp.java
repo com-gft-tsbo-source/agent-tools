@@ -22,7 +22,8 @@ import java.util.Set;
  * at-prompt-runner next; Interaction Modes in the Tools): the tickets an open Blocker names, a Task an Agent approves
  * or reviews, a Ready Task, the tickets that otherwise concern a Task, once the Task List is empty the next Group of
  * the Transformation Plan, then the frontier, last the Maps. Within a step an agent-driven ticket goes out before
- * a human-driven one. Which Task is ready and which ticket takeable is the stores' own answer. Limited to one Group
+ * a human-driven one. A Task held back only by tickets the human has to triage stops it, and no ticket goes out beside
+ * it (Open tickets that amend a Task's inputs item 7). Which Task is ready and which ticket takeable is the stores' own answer. Limited to one Group
  * it hands out nothing but the Group's Tasks (Tickets in a loop over one Group).
  */
 public final class NextUp {
@@ -62,6 +63,8 @@ public final class NextUp {
             case TaskQueue.Ready ready -> new HandOut(task(ready));
             case TaskQueue.Running running -> new Stop(StopReason.BUSY, Map.of("running", running.handles()));
             case TaskQueue.Waiting waiting -> waiting(waiting);
+            case TaskQueue.Untriaged untriaged -> new Stop(StopReason.WAITING_FOR_HUMAN,
+                    Map.of(WAITING_FOR_HUMAN, trees(untriaged.tickets().stream().map(NextUp::triage).toList())));
             case TaskQueue.Empty empty when oneGroup -> new Stop(StopReason.DONE, Map.of());
             case TaskQueue.Empty empty -> nextGroup().orElseGet(this::frontier);
         };
@@ -78,6 +81,14 @@ public final class NextUp {
                 : "; back to its Preflight, since its preconditions changed: " + String.join("; ", ready.stale()));
         return new NextItem(Kind.TASK, ready.handle(), ready.title(), NextItem.AGENT, reason,
                 ready.stage() == null ? Map.of() : Map.of("stage", ready.stage()));
+    }
+
+    private static NextItem triage(TaskQueue.Triage t) {
+        var more = new LinkedHashMap<String, Object>();
+        more.put("ticket-status", t.status());
+        more.put("amends", t.amends());
+        more.put("triage", t.tasks());
+        return new NextItem(Kind.TICKET, t.ticket(), t.title(), NextItem.HUMAN, t.reason(), more);
     }
 
     /** An open Blocker, or nothing ready: the tickets that concern the Tasks, then what the human has to do. */

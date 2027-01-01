@@ -684,7 +684,44 @@ public final class DocumentStore {
         return locked(() -> updateLocked(idOrHandle, expectedRevision, change, line));
     }
 
+    /** One change of {@link #updateAll}: {@code revision} must match the stored one. */
+    public record Change(String idOrHandle, long revision, UnaryOperator<Document> change) {
+    }
+
+    /**
+     * Changes several Documents in place, all or none: every change is checked as {@link #update} checks it before the
+     * first one is written. Each Document is changed once.
+     *
+     * @throws ToolException conflict (exit 4) on a stale revision, rejected (exit 5) on broken rules
+     */
+    public List<Stored> updateAll(List<Change> changes) {
+        if (changes.isEmpty()) {
+            return List.of();
+        }
+        return locked(() -> {
+            var ready = changes.stream().map(c -> checked(c.idOrHandle(), c.revision(), c.change(), null)).toList();
+            var written = ready.stream().map(r -> persist(r.id(), r.handle(), r.path(), r.document())).toList();
+            saveIndex();
+            return written;
+        });
+    }
+
+    /** A Document as it will be written, its rules checked. */
+    private record Ready(DocumentId id, Handle handle, Path path, Document document) {
+    }
+
     private Stored updateLocked(String idOrHandle, long expectedRevision, UnaryOperator<Document> change,
+            HistoryLine line) {
+        return written(checked(idOrHandle, expectedRevision, change, line));
+    }
+
+    private Stored written(Ready ready) {
+        var stored = persist(ready.id(), ready.handle(), ready.path(), ready.document());
+        saveIndex();
+        return stored;
+    }
+
+    private Ready checked(String idOrHandle, long expectedRevision, UnaryOperator<Document> change,
             HistoryLine line) {
         var stored = read(idOrHandle);
         Revisions.require(stored.entry().handle(), stored.revision(), expectedRevision);
@@ -713,7 +750,7 @@ public final class DocumentStore {
                     List.of(), line.text());
         }
         var path = workspace.root().resolve(stored.entry().path());
-        return write(stored.entry().id(), stored.entry().handle(), path, new Document(fm, body),
+        return checked(stored.entry().id(), stored.entry().handle(), path, new Document(fm, body),
                 writtenRefs(stored));
     }
 
@@ -797,15 +834,18 @@ public final class DocumentStore {
      *                     {@link Pins#stamps} says so; {@code null} stamps nothing
      */
     private Stored write(DocumentId id, Handle handle, Path path, Document document, Set<String> previousRefs) {
+        return written(checked(id, handle, path, document, previousRefs));
+    }
+
+    /** The Document as {@link #write} writes it, refused when it breaks a rule. */
+    private Ready checked(DocumentId id, Handle handle, Path path, Document document, Set<String> previousRefs) {
         var violations = new ArrayList<String>();
         var result = prepared(handle, path, document, violations, previousRefs, Set.of());
         if (!violations.isEmpty()) {
             throw new ToolException(Problem.rejected(handle + " breaks the rules of its Document Type.")
                     .with("violations", violations));
         }
-        var stored = persist(id, handle, path, result);
-        saveIndex();
-        return stored;
+        return new Ready(id, handle, path, result);
     }
 
     /**

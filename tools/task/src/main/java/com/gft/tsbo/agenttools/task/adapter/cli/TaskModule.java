@@ -26,6 +26,7 @@ import com.gft.tsbo.agenttools.task.adapter.roadmap.AtRoadmapTickets;
 import com.gft.tsbo.agenttools.task.adapter.system.ProcessShell;
 import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.InteractionMode;
+import com.gft.tsbo.agenttools.task.domain.NotWaiting;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
 import com.gft.tsbo.agenttools.task.domain.TaskType;
 import com.gft.tsbo.agenttools.task.usecase.PinMigration;
@@ -48,12 +49,12 @@ public final class TaskModule implements ToolModule, TaskPrompts {
 
     /**
      * The Task List's {@link StorePolicy} (Detailing the neutral store): the fields the store writes and the
-     * Preflight Pin with its Validation Record, and every Task frozen in {@code lint}, since a Task never is a
+     * Preflight Pin with its Validation Record, the answers of triage, and every Task frozen in {@code lint}, since a Task never is a
      * draft; it keeps the types {@code at-task} owns.
      */
     private static final StorePolicy POLICY = new StorePolicy(
-            Stream.concat(StorePolicy.STORE_FIELDS.stream(), Stream.of(Preflight.PIN, Preflight.VALIDATION))
-                    .toList(), fm -> true,
+            Stream.concat(StorePolicy.STORE_FIELDS.stream(), Stream.of(Preflight.PIN, Preflight.VALIDATION,
+                    NotWaiting.FIELD)).toList(), fm -> true,
             (stored, frozen) -> List.of(), Set.of(EXECUTABLE));
 
     private final GsonJsonCodec json = new GsonJsonCodec();
@@ -143,6 +144,9 @@ public final class TaskModule implements ToolModule, TaskPrompts {
         });
         h.put("release", ok((list, r) -> list.release(task(r), r.string("run").orElse(null),
                 r.string("outcome").orElseThrow(), r.string("reason").orElse(null))));
+        h.put("triage", (r, c) -> Result.ok(taskList(c).triage(ticket(r), r.strings("waits"),
+                r.strings("not-waiting"), r.string("reason").orElse(null), c.actsAsAgent())));
+        h.put("affected", ok((list, r) -> list.affected(ticket(r))));
         h.put("recover", ok((list, r) -> list.recover()));
         h.put("redo", ok((list, r) -> list.redo(r.string("entry").orElse(null), r.string("group").orElse(null),
                 r.strings("status"), r.string("to").orElse(null), r.flag("dry-run"))));
@@ -272,6 +276,10 @@ public final class TaskModule implements ToolModule, TaskPrompts {
 
     private static String task(OperationRequest request) {
         return request.string("task").orElseThrow();
+    }
+
+    private static String ticket(OperationRequest request) {
+        return request.string("ticket").orElseThrow();
     }
 
     private static String group(OperationRequest request) {

@@ -8,8 +8,11 @@ import com.gft.tsbo.agenttools.task.domain.Entry;
 import com.gft.tsbo.agenttools.task.domain.ObservedInputs;
 import com.gft.tsbo.agenttools.task.domain.Operations;
 import com.gft.tsbo.agenttools.task.domain.Preflight;
+import com.gft.tsbo.agenttools.task.domain.TaskBody;
 import com.gft.tsbo.agenttools.task.domain.TaskState;
+import com.gft.tsbo.agenttools.task.port.Tickets;
 import com.gft.tsbo.agenttools.task.usecase.RenderTask.RenderException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -33,7 +36,9 @@ import java.util.Set;
  * Document's too (A Run on at-doc writes, A History for at-doc's Documents). What a Preflight pins is what its
  * {@code start} observed ({@link ObservedInputs}; An input that changes during its Task's Preflight), not what its end
  * finds, and the end of an Execute Run names what changed since. A new match one of the Task's own Runs created is no
- * change either and joins the Pin (A new glob match created by a Task's own Run).
+ * change either and joins the Pin (A new glob match created by a Task's own Run). The resolved tickets that amend what
+ * the Task builds on are pinned on {@code amended-by} refs; one the Pin does not hold makes it stale (Open tickets that
+ * amend a Task's inputs item 9, Amending tickets in the Preflight Pin).
  */
 final class PreflightPins {
 
@@ -41,13 +46,17 @@ final class PreflightPins {
     static final String INPUT = "input";
     /** The Materialized Reference of a Detail ticket naming the Task. */
     static final String DETAILED_BY = "detailed-by";
+    /** The Materialized Reference of a resolved ticket that amends what the Task builds on. */
+    static final String AMENDED_BY = "amended-by";
     /** The Pin Context of the Preflight. */
     static final String CONTEXT = "preflight";
     /**
-     * The comparison rules the Pins are written for: {@code v2} reads a Document's History as a ticket's (A History for
-     * at-doc's Documents); a {@code v1} record keeps comparing a Document by its content revision.
+     * The comparison rules the Pins are written for: {@code v3} holds every resolved amending ticket; {@code v2} and
+     * {@code v1} hold none, so there only one resolved after the Preflight counts (Amending tickets in the Preflight
+     * Pin). From {@code v2} on a Document's History is read as a ticket's (A History for at-doc's Documents); a
+     * {@code v1} record keeps comparing a Document by its content revision.
      */
-    static final String POLICY = "v2";
+    static final String POLICY = "v3";
     static final String V1 = "v1";
     /** The selections in {@code via}, in this order. */
     private static final String VIA_ID = "id";
@@ -66,30 +75,38 @@ final class PreflightPins {
 
     /** What {@code start} records of the Task's inputs as they are now. */
     ObservedInputs observe(Entry t) {
-        return observed(selection(t.handle().toString(), t.fm()));
+        return observed(selection(t));
     }
 
     private static ObservedInputs observed(Selection now) {
         var revisions = new LinkedHashMap<String, Long>();
         now.refs().forEach((handle, r) -> revisions.put(handle, r.revision()));
-        return new ObservedInputs(revisions, now.matches(), now.details());
+        return new ObservedInputs(revisions, now.matches(), now.details(), statuses(now));
+    }
+
+    private static Map<String, String> statuses(Selection now) {
+        var statuses = new LinkedHashMap<String, String>();
+        now.amending().values().forEach(a -> statuses.put(a.handle(), a.status()));
+        return statuses;
     }
 
     /**
      * The record of the running Preflight after a {@code refine} (Inputs a Preflight adds, creates or loses item 1):
-     * what the changed inputs and {@code awaits} newly select is observed now, and what they no longer select is
-     * dropped. Empty when the Run has no record.
+     * what the changed inputs, {@code awaits} and description newly select is observed now, and what they no longer
+     * select is dropped. Empty when the Run has no record.
      *
-     * @param before the Task's frontmatter before the change
-     * @param after  the one after it
+     * @param before      the Task's frontmatter before the change
+     * @param after       the one after it
+     * @param description the description after it, {@code null} when it stays
      */
-    Optional<ObservedInputs> refined(Entry t, Map<String, Object> before, Map<String, Object> after) {
+    Optional<ObservedInputs> refined(Entry t, Map<String, Object> before, Map<String, Object> after,
+            String description) {
         var record = ObservedInputs.of(before).orElse(null);
         if (record == null) {
             return Optional.empty();
         }
-        var old = selection(t.handle().toString(), before);
-        var now = selection(t.handle().toString(), after);
+        var old = selection(t.handle().toString(), before, description(t));
+        var now = selection(t.handle().toString(), after, description != null ? description : description(t));
         var revisions = new LinkedHashMap<String, Long>(record.revisions());
         old.selected().stream().filter(h -> !now.selected().contains(h) && !record.details().contains(h))
                 .forEach(revisions::remove);
@@ -98,7 +115,17 @@ final class PreflightPins {
         var matches = new LinkedHashSet<String>(record.matches());
         old.matches().stream().filter(h -> !now.matches().contains(h)).forEach(matches::remove);
         now.matches().stream().filter(h -> !old.matches().contains(h)).forEach(matches::add);
-        return Optional.of(new ObservedInputs(revisions, List.copyOf(matches), record.details()));
+        Map<String, String> amending = null;
+        if (record.amending() != null) {
+            amending = new LinkedHashMap<>(record.amending());
+            amending.keySet().removeIf(h -> old.amending().containsKey(h) && !now.amending().containsKey(h));
+            for (var a : now.amending().values()) {
+                if (!old.amending().containsKey(a.handle())) {
+                    amending.putIfAbsent(a.handle(), a.status());
+                }
+            }
+        }
+        return Optional.of(new ObservedInputs(revisions, List.copyOf(matches), record.details(), amending));
     }
 
     /**
@@ -120,7 +147,7 @@ final class PreflightPins {
      * @param revision the one its {@code finish} writes
      */
     Written pin(Entry t, long revision) {
-        var now = selection(t.handle().toString(), t.fm());
+        var now = selection(t);
         var start = ObservedInputs.of(t.fm()).orElseGet(() -> observed(now));
         var own = ownRuns(t);
         var asked = new LinkedHashSet<String>(start.revisions().keySet());
@@ -145,7 +172,7 @@ final class PreflightPins {
         var refs = new ArrayList<Object>();
         for (var ref : Entry.maps(t.fm().get("refs"))) {
             String rel = String.valueOf(ref.get("rel"));
-            if (INPUT.equals(rel) || DETAILED_BY.equals(rel)) {
+            if (INPUT.equals(rel) || DETAILED_BY.equals(rel) || AMENDED_BY.equals(rel)) {
                 continue;
             }
             var kept = new LinkedHashMap<String, Object>(ref);
@@ -175,6 +202,12 @@ final class PreflightPins {
                 .forEach(details::add);
         details.stream().filter(pinned::containsKey)
                 .forEach(h -> refs.add(materialized(resolved.get(h), DETAILED_BY, null, pinned.get(h))));
+        // One resolved meanwhile by somebody else gets no ref, so the next start finds it.
+        now.amending().values().stream().filter(a -> Amendments.RESOLVED.equals(a.status()))
+                .map(Tickets.Amending::handle).filter(pinned::containsKey)
+                .filter(h -> start.amending() == null || Amendments.RESOLVED.equals(start.amending().get(h))
+                        || resolvedBy(h, own))
+                .forEach(h -> refs.add(materialized(resolved.get(h), AMENDED_BY, null, pinned.get(h))));
         if (!gone.isEmpty()) {
             return new Written(refs, null, gone);
         }
@@ -239,7 +272,7 @@ final class PreflightPins {
     /** Adds the new glob matches the Task's own Runs created to {@code refs}; whether there was one. */
     private boolean joinOwnMatches(Entry t, List<Object> refs, Set<String> own, boolean v1) {
         var pinned = pinnedMatches(Entry.maps(refs));
-        var now = selection(t.handle().toString(), t.fm());
+        var now = selection(t);
         boolean joined = false;
         for (var handle : now.matches()) {
             if (pinned.contains(handle) || !createdBy(handle, own)) {
@@ -298,24 +331,73 @@ final class PreflightPins {
         var refs = Entry.maps(t.fm().get("refs"));
         var pinnedRefs = new LinkedHashMap<String, Long>();
         refs.forEach(ref -> pinned(ref).ifPresent(pin -> pinnedRefs.merge(target(ref), pin, Math::min)));
-        changes.addAll(changes(t, pinnedRefs, pinnedMatches(refs), V1.equals(policy(t))));
+        var now = selection(t);
+        changes.addAll(changes(t, now, pinnedRefs, pinnedMatches(refs), V1.equals(policy(t))));
+        changes.addAll(amendedSince(t, now, pinnedRefs.keySet(), pinnedRevision.longValue()));
         return changes;
+    }
+
+    /**
+     * The resolved amending tickets the Pin holds in no way, neither as one nor as an input or awaited, those the
+     * Task's own Runs resolved left out. A record before {@code v3} could hold none, so there only one resolved after
+     * its Preflight counts.
+     */
+    private List<String> amendedSince(Entry t, Selection now, Set<String> pinned, long revision) {
+        var candidates = now.amending().values().stream()
+                .filter(a -> Amendments.RESOLVED.equals(a.status()) && !pinned.contains(a.handle())).toList();
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        if (!POLICY.equals(policy(t))) {
+            var preflight = History.parsed(context.tasks().read(t.id()).document().body()).stream()
+                    .filter(line -> Long.valueOf(revision).equals(line.revision())).findFirst()
+                    .map(line -> Instant.parse(line.instant())).orElse(Instant.EPOCH);
+            candidates = candidates.stream().filter(a -> a.resolved() == null
+                    || Instant.parse(a.resolved()).isAfter(preflight)).toList();
+        }
+        var own = ownRuns(t);
+        return candidates.stream().filter(a -> !resolvedBy(a.handle(), own)).map(PreflightPins::named).toList();
+    }
+
+    private static String named(Tickets.Amending ticket) {
+        return "amending ticket " + ticket.handle() + " (" + ticket.status() + ")";
+    }
+
+    /** Whether one of the Runs {@code own} resolved the ticket. */
+    private boolean resolvedBy(String ticket, Set<String> own) {
+        return !own.isEmpty() && History.parsed(context.tickets().body(ticket)).stream()
+                .anyMatch(line -> "ticket resolve".equals(line.operation()) && own.contains(line.run()));
     }
 
     /**
      * What changed in the Task's inputs since its running Run started, in the words of {@link #stale}, the changes of
      * the Task's own Runs left out (An input that changes during its Task's Preflight item 3); empty for a Run without
-     * a record.
+     * a record. An amending ticket that came up or was resolved meanwhile is named too, unless an own Run did it (Open
+     * tickets that amend a Task's inputs item 10).
      */
     List<String> changedSinceStart(Entry t) {
-        return ObservedInputs.of(t.fm()).map(start -> changes(t, start.revisions(), start.matches(), false))
-                .orElse(List.of());
+        var start = ObservedInputs.of(t.fm()).orElse(null);
+        if (start == null) {
+            return List.of();
+        }
+        var now = selection(t);
+        var changes = new ArrayList<>(changes(t, now, start.revisions(), start.matches(), false));
+        if (start.amending() != null) {
+            var own = ownRuns(t);
+            now.amending().values().stream().filter(a -> !start.revisions().containsKey(a.handle())
+                            && !now.matches().contains(a.handle()))
+                    .filter(a -> Amendments.RESOLVED.equals(a.status())
+                            ? !Amendments.RESOLVED.equals(start.amending().get(a.handle())) && !resolvedBy(a.handle(), own)
+                            : !start.amending().containsKey(a.handle()) && !createdBy(a.handle(), own))
+                    .map(PreflightPins::named).forEach(changes::add);
+        }
+        return changes;
     }
 
     /** What the Task's inputs differ in from {@code revisions} and {@code matches}, its own Runs' changes left out. */
-    private List<String> changes(Entry t, Map<String, Long> revisions, List<String> matches, boolean v1) {
+    private List<String> changes(Entry t, Selection now, Map<String, Long> revisions, List<String> matches,
+            boolean v1) {
         var changes = new ArrayList<String>();
-        var now = selection(t.handle().toString(), t.fm());
         var own = ownRuns(t);
         for (var match : now.matches()) {
             if (matches.contains(match)) {
@@ -453,21 +535,36 @@ final class PreflightPins {
      * @param matches the Handles the input globs match, in glob order
      * @param awaited the tickets the Task {@code awaits}, by the Handle on their ref
      * @param details the Detail tickets naming the Task
+     * @param amending the open, claimed and resolved tickets that amend what the Task builds on, by Handle; only the
+     *                 resolved ones are in {@code refs}
      */
     private record Selection(Map<String, Resolution> refs, List<String> named, List<String> matches,
-            List<String> awaited, List<String> details) {
+            List<String> awaited, List<String> details, Map<String, Tickets.Amending> amending) {
 
         /** What the Task's own fields select. */
         Set<String> selected() {
             var all = new LinkedHashSet<String>(named);
             all.addAll(matches);
             all.addAll(awaited);
+            amending.values().stream().filter(a -> Amendments.RESOLVED.equals(a.status()))
+                    .forEach(a -> all.add(a.handle()));
             return all;
         }
     }
 
-    /** What the Task {@code task} with {@code fm} selects: its rendered inputs, the stored ones when none render. */
-    private Selection selection(String task, Map<String, Object> fm) {
+    private Selection selection(Entry t) {
+        return selection(t.handle().toString(), t.fm(), description(t));
+    }
+
+    private String description(Entry t) {
+        return TaskBody.description(context.tasks().read(t.id()).document().body());
+    }
+
+    /**
+     * What the Task {@code task} with {@code fm} and this description selects: its rendered inputs, the stored ones
+     * when none render.
+     */
+    private Selection selection(String task, Map<String, Object> fm, String description) {
         List<Map<String, Object>> inputs;
         try {
             inputs = context.render(fm, "", context.order()).maps("inputs");
@@ -491,6 +588,13 @@ final class PreflightPins {
         asked.addAll(candidates);
         asked.addAll(awaited);
         asked.addAll(details);
+        var amending = new LinkedHashMap<String, Tickets.Amending>();
+        new Amendments(context).of(fm, description, context.order()).stream().map(Amendments.Amendment::ticket)
+                .filter(a -> Amendments.RESOLVED.equals(a.status()) || !TicketWaits.DECIDED.contains(a.status()))
+                .forEach(a -> amending.put(a.handle(), a));
+        var decided = amending.values().stream().filter(a -> Amendments.RESOLVED.equals(a.status()))
+                .map(Tickets.Amending::handle).toList();
+        asked.addAll(decided);
         var resolved = resolve(asked);
         var refs = new LinkedHashMap<String, Resolution>();
         var named = new ArrayList<String>();
@@ -509,10 +613,10 @@ final class PreflightPins {
                 matches.add(r.handle());
             }
         }
-        for (var tickets : List.of(awaited, details)) {
+        for (var tickets : List.of(awaited, details, decided)) {
             tickets.stream().filter(h -> found(resolved.get(h))).forEach(h -> refs.putIfAbsent(h, resolved.get(h)));
         }
-        return new Selection(refs, named, matches, awaited, details);
+        return new Selection(refs, named, matches, awaited, details, amending);
     }
 
     private static boolean found(Resolution r) {

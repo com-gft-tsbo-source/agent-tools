@@ -14,18 +14,23 @@ import java.util.Optional;
  * @param revisions the revision of each Document and ticket the Preflight Pin covers, by Handle
  * @param matches   the Handles the input globs match
  * @param details   the Handles of the Detail tickets naming the Task
+ * @param amending  the status of each open, claimed or resolved ticket that amends what the Task builds on, by Handle
+ *                  (Open tickets that amend a Task's inputs items 9 and 10); {@code null} in a record from before
  */
-public record ObservedInputs(Map<String, Long> revisions, List<String> matches, List<String> details) {
+public record ObservedInputs(Map<String, Long> revisions, List<String> matches, List<String> details,
+                             Map<String, String> amending) {
 
     public static final String FIELD = "inputs-at-start";
     private static final String REVISIONS = "revisions";
     private static final String MATCHES = "matches";
     private static final String DETAILS = "details";
+    private static final String AMENDING = "amending";
 
     public ObservedInputs {
         revisions = new LinkedHashMap<>(revisions);
         matches = List.copyOf(matches);
         details = List.copyOf(details);
+        amending = amending == null ? null : new LinkedHashMap<>(amending);
     }
 
     /** The record in a Task's frontmatter; empty when no Run lasts or its {@code start} wrote none. */
@@ -40,12 +45,24 @@ public record ObservedInputs(Map<String, Long> revisions, List<String> matches, 
                 revisions.put(handle, n.longValue());
             }
         });
-        return Optional.of(new ObservedInputs(revisions, strings(tree.get(MATCHES)), strings(tree.get(DETAILS))));
+        Map<String, String> amending = null;
+        if (tree.containsKey(AMENDING)) {
+            amending = new LinkedHashMap<>();
+            for (var e : Entry.map(tree.get(AMENDING)).entrySet()) {
+                amending.put(e.getKey(), String.valueOf(e.getValue()));
+            }
+        }
+        return Optional.of(new ObservedInputs(revisions, strings(tree.get(MATCHES)), strings(tree.get(DETAILS)),
+                amending));
     }
 
     public Map<String, Object> toTree() {
-        return Entry.ordered(REVISIONS, new LinkedHashMap<String, Object>(revisions), MATCHES, matches, DETAILS,
+        var tree = Entry.ordered(REVISIONS, new LinkedHashMap<String, Object>(revisions), MATCHES, matches, DETAILS,
                 details);
+        if (amending != null) {
+            tree.put(AMENDING, new LinkedHashMap<String, Object>(amending));
+        }
+        return tree;
     }
 
     private static List<String> strings(Object raw) {

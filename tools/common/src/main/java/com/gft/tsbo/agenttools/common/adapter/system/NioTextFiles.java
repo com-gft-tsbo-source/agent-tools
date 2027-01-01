@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemException;
-import java.nio.file.FileSystems;
 import java.nio.file.FileVisitResult;
 import java.nio.file.FileVisitor;
 import java.nio.file.Files;
@@ -179,10 +178,7 @@ public final class NioTextFiles implements TextFiles {
      */
     @Override
     public List<Path> glob(Path root, String glob) {
-        var matcher = FileSystems.getDefault().getPathMatcher("glob:" + glob);
-        // A leading **/ also matches no directory at all, as in most glob dialects.
-        var topLevel = glob.startsWith("**/")
-                ? FileSystems.getDefault().getPathMatcher("glob:" + glob.substring(3)) : matcher;
+        var matches = TextFiles.matcher(glob);
         try {
             if (!is(root, BasicFileAttributes::isDirectory)) {
                 return List.of();
@@ -190,9 +186,7 @@ public final class NioTextFiles implements TextFiles {
             var files = new ArrayList<Path>();
             for (var path : walk(root)) {
                 var relative = Path.of(root.relativize(path).toString().replace('\\', '/'));
-                if (!relative.startsWith(".agent-tools")
-                        && (matcher.matches(relative) || topLevel.matches(relative))
-                        && is(path, BasicFileAttributes::isRegularFile)) {
+                if (matches.test(relative) && is(path, BasicFileAttributes::isRegularFile)) {
                     files.add(path);
                 }
             }

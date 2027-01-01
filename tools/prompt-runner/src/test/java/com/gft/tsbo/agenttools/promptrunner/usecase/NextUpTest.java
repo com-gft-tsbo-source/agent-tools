@@ -238,6 +238,23 @@ class NextUpTest {
         assertHandsOut("D-2", "awaited by T-2, matched by the input d/D-2* of T-3");
     }
 
+    /** Not even an agent-driven ticket another Task awaits goes out beside it. */
+    @Test
+    void aTicketToTriageStandsAlone() {
+        open("D-1", "human");
+        open("D-2", "agent");
+        awaits("T-3", "D-2");
+        answer = new TaskQueue.Untriaged(List.of(new TaskQueue.Triage("D-1", "Another parser", "open",
+                List.of("D-0"), List.of("T-1", "T-2"), "amends D-0")));
+
+        var stop = stop(StopReason.WAITING_FOR_HUMAN);
+
+        assertEquals(List.of(Map.of("kind", "ticket", "handle", "D-1", "title", "Another parser", "driver", "human",
+                "reason", "amends D-0", "ticket-status", "open", "amends", List.of("D-0"), "triage",
+                List.of("T-1", "T-2"))), stop.data().get("waiting-for-human"));
+        assertFalse(roadmapRead);
+    }
+
     @Test
     void theOwnBlockersOfATicketComeBeforeIt() {
         open("D-1", "human", "D-2");

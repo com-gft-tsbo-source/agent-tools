@@ -10,7 +10,8 @@ import java.util.Map;
  * @param handle a Group's key, as it has no Handle before it is created
  * @param driver {@code agent} or {@code human}
  * @param more   what only some items have: a Task's {@code stage}, a Blocker's id and ticket, a Dialogue,
- *               the {@code task-status} and the {@code waits-for} of one that waits, a Group's {@code plan}
+ *               the {@code task-status} and the {@code waits-for} of one that waits, a Group's {@code plan}, the
+ *               {@code ticket-status}, {@code amends} and {@code triage} (its Tasks) of a ticket to triage
  */
 public record NextItem(Kind kind, String handle, String title, String driver, String reason,
                        Map<String, ?> more) {

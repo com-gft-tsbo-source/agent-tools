@@ -210,9 +210,19 @@ final class ReadModel {
             }
             if (e.state() != TaskState.DONE && e.state() != TaskState.CANCELLED) {
                 var waits = readiness.waits().of(e, inputs);
+                var reasons = new ArrayList<>(waits.stream().map(TicketWaits.Wait::reason).toList());
+                readiness.amendments().untriaged(e, order).forEach(a -> reasons.add(a.reason()));
+                if (!reasons.isEmpty()) {
+                    view.put("waits", reasons);
+                }
                 if (!waits.isEmpty()) {
-                    view.put("waits", waits.stream().map(TicketWaits.Wait::reason).toList());
                     view.put("waits-on", waits.stream().map(TicketWaits.Wait::toTree).toList());
+                }
+                if (e.isTask()) {
+                    var triage = readiness.amendments().shown(e, order);
+                    if (!triage.isEmpty()) {
+                        view.put("triage", triage);
+                    }
                 }
             }
             view.put("blockers", e.blockers());
@@ -764,6 +774,7 @@ final class ReadModel {
                 .orElse(Map.of("key", t.group(), "title", t.group())));
         data.put("vars", rendered.vars());
         data.put("inputs", context.inputData(rendered.maps("inputs")));
+        data.put("amending", readiness.amendments().prompted(t, order));
         String description = group.map(g -> History.description(context.tasks().read(g.id())
                 .document().body()).strip()).orElse("");
         var withDescription = new LinkedHashMap<>(Entry.map(data.get("group")));

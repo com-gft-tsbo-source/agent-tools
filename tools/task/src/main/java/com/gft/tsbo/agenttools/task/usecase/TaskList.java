@@ -49,6 +49,7 @@ public final class TaskList {
                            Map<String, Object> configVars) {
     }
 
+    private final Amendments amendments;
     private final ReadModel read;
     private final Planning planning;
     private final Transitions transitions;
@@ -63,6 +64,7 @@ public final class TaskList {
         var context = new TaskListContext(workspace, tasks, documents, tickets, files, clock, settings, searchPath,
                 codec, json, shell);
         var readiness = new TaskReadiness(context);
+        this.amendments = readiness.amendments();
         this.read = new ReadModel(context, readiness);
         this.planning = new Planning(context, read);
         this.recovery = new Recovery(context, read);
@@ -240,6 +242,21 @@ public final class TaskList {
 
     public Map<String, Object> qualityCheck(String ref, long revision, String reason, boolean asAgent) {
         return transitions.requestQualityCheck(ref, revision, reason, asAgent);
+    }
+
+    /**
+     * @param waits      the Tasks that wait for the ticket
+     * @param notWaiting the Tasks that do not, which takes a {@code reason}
+     * @param asAgent    whether an Agent calls, which only lets Tasks wait
+     */
+    public Map<String, Object> triage(String ticket, List<String> waits, List<String> notWaiting, String reason,
+            boolean asAgent) {
+        return amendments.triage(ticket, waits, notWaiting, reason, asAgent);
+    }
+
+    /** The Tasks that build on a ticket this one amends, done ones included. */
+    public Map<String, Object> affected(String ticket) {
+        return amendments.affected(ticket);
     }
 
     // --- recovery

@@ -213,6 +213,34 @@ class DocumentStoreTest {
             assertEquals(1L, e.problem().extensions().get("revision"));
         }
 
+        private DocumentStore.Change summary(String handle, long revision, String field) {
+            return new DocumentStore.Change(handle, revision, doc -> withField(doc, field, "short"));
+        }
+
+        @Test
+        void severalAreWrittenAtOnce() {
+            var store = store();
+            createNote(store, "One");
+            createNote(store, "Two");
+            var updated = store.updateAll(List.of(summary("NOTE-0001", 1, "summary"),
+                    summary("NOTE-0002", 1, "summary")));
+            assertEquals(List.of(2L, 2L), updated.stream().map(DocumentStore.Stored::revision).toList());
+            assertEquals("short", store.read("NOTE-0002").document().frontmatter().get("summary"));
+            assertEquals(List.of(), store().updateAll(List.of()));
+        }
+
+        @Test
+        void noneOfSeveralIsWrittenWhenOneIsRefused() {
+            var store = store();
+            createNote(store, "One");
+            createNote(store, "Two");
+            assertThrows(ToolException.class, () -> store.updateAll(List.of(summary("NOTE-0001", 1, "summary"),
+                    summary("NOTE-0002", 7, "summary"))));
+            assertThrows(ToolException.class, () -> store.updateAll(List.of(summary("NOTE-0001", 1, "summary"),
+                    summary("NOTE-0002", 1, "colour"))));
+            assertEquals(1L, store.read("NOTE-0001").revision());
+        }
+
         @Test
         void anUnknownDocumentIsNotFound() {
             var e = assertThrows(ToolException.class, () -> store().read("NOTE-0009"));

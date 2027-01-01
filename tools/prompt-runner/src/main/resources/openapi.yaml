@@ -109,7 +109,8 @@ paths:
       description: |
         The first of these that there is:
         1. a ticket an open Blocker names;
-        2. the Task at-task next hands out, unless a Task is running (exit 14): one whose approval or review an
+        2. the Task at-task next hands out, unless a Task is running (exit 14) or a ticket has to be triaged for the
+           Task whose turn it is (exit 10): one whose approval or review an
            Agent may do, with action approve or review, else a Ready Task, without action;
         3. a ticket a Task not done awaits or an input glob of it matches;
         4. with the Task List empty, the next Group of the approved Transformation Plan: the first one whose key no
@@ -137,7 +138,9 @@ paths:
         Task's item has its blocker and the ticket it names, or its task-status (draft, awaiting-approval,
         awaiting-human with the stage and the dialogue entry it holds, or in-review), or in waits-for the Tasks
         outside the Group it waits for (only loop --group); the list is empty when Tasks are left that nobody can act
-        on now. Exit 14: running, the Tasks in progress, or claimed, the claimed tickets, when nothing else is left to
+        on now. A ticket that amends what Tasks build on and that the human has to triage (at-task triage) is an item
+        with its ticket-status, amends, the tickets the Tasks build on, and triage, the Tasks it holds back; it stands
+        alone, no ticket is handed out beside it, and the Tasks after it wait too. Exit 14: running, the Tasks in progress, or claimed, the claimed tickets, when nothing else is left to
         wait for. Exit 11: the Task List is empty and no Map is active. Where there are any, the data also has
         claimed, disabled-groups, blocked ([{handle, open-blockers}], open tickets blocked from outside their Map) and
         skipped ([{handle, reason}], tickets whose expired Lease stayed over a hand edit).
@@ -181,7 +184,8 @@ paths:
         --group limits the loop to one Group, as at-task next --group: only its Tasks are run, approved and reviewed.
         It starts no ticket: one that a Task of the Group awaits, an input glob of it matches or an open Blocker of any
         Group names is listed in waiting-for-human, with driver agent when run --ticket can take it. A Task that
-        waits for one of another Group is listed there too, waits-for naming that one. When nothing of the Group is
+        waits for one of another Group is listed there too, waits-for naming that one. A ticket to triage stops it as
+        it stops next. When nothing of the Group is
         left it stops with exit 11, whatever else there is to do.
 
         --parallel <n> grants Parallel Mode for this call only: up to n Runs of Tasks are active at once, their

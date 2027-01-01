@@ -64,11 +64,22 @@ public final class AtTaskQueue implements TaskQueue {
         return switch (stopped.reason()) {
             case DONE -> new Empty();
             case BUSY -> new Running(strings(data.get("running")));
-            case WAITING_FOR_HUMAN -> new Waiting(maps(data.get("waiting-for-human")).stream()
-                    .filter(e -> !AWAITS.equals(e.get("kind"))).map(AtTaskQueue::entry).toList(),
-                    strings(data.get("disabled-groups")));
+            case WAITING_FOR_HUMAN -> waiting(data);
             default -> throw new IllegalStateException("at-task stopped with " + stopped.reason().slug() + ".");
         };
+    }
+
+    private static Answer waiting(Map<?, ?> data) {
+        var entries = maps(data.get("waiting-for-human"));
+        var triage = entries.stream().filter(e -> "triage".equals(e.get("kind"))).map(AtTaskQueue::triage).toList();
+        return !triage.isEmpty() ? new Untriaged(triage) : new Waiting(entries.stream()
+                .filter(e -> !AWAITS.equals(e.get("kind"))).map(AtTaskQueue::entry).toList(),
+                strings(data.get("disabled-groups")));
+    }
+
+    private static Triage triage(Map<?, ?> given) {
+        return new Triage(text(given, "ticket"), text(given, "title"), text(given, "ticket-status"),
+                strings(given.get("amends")), strings(given.get("tasks")), text(given, "reason"));
     }
 
     private static Entry entry(Map<?, ?> given) {

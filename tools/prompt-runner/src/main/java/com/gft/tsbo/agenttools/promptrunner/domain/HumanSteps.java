@@ -104,7 +104,7 @@ public final class HumanSteps {
         var handle = String.valueOf(item.get(HANDLE));
         return switch (String.valueOf(item.get("kind"))) {
             case "task" -> ofTask(handle, item);
-            case "ticket" -> "agent".equals(item.get("driver"))
+            case "ticket" -> item.get("triage") != null ? ofTriage(handle, item) : "agent".equals(item.get("driver"))
                     ? ofTicket("agent-ticket", handle, item, "") : ofTicket("ticket", handle, item, " --interactive");
             case "group" -> step("group", item, "at-task group create --key " + handle + " --title "
                             + quoted(item.get("title")),
@@ -117,6 +117,22 @@ public final class HumanSteps {
                             + " --kind <kind> --title \"<title>\" --question \"<question>\"",
                     "at-roadmap reach " + handle + REVISION);
         };
+    }
+
+    /** The answer for the Tasks, either way, or the decision of the ticket, which makes it unnecessary. */
+    private static Map<String, Object> ofTriage(String handle, Map<?, ?> item) {
+        var commands = new ArrayList<>(List.of("at-roadmap ticket show " + handle + MD,
+                "at-task affected " + handle + MD,
+                "at-task triage " + handle + flags("--waits", item.get("triage")),
+                "at-task triage " + handle + flags("--not-waiting", item.get("triage")) + " --reason \"<reason>\""));
+        if (!"claimed".equals(item.get("ticket-status"))) {
+            commands.add("at-prompt-runner run --ticket " + handle + " --interactive");
+        }
+        return step("triage", item, commands.toArray(String[]::new));
+    }
+
+    private static String flags(String name, Object values) {
+        return items(values).stream().map(v -> " " + name + " " + v).collect(Collectors.joining());
     }
 
     /** In a Run, which needs a Prompt Template for the ticket, or without one. */

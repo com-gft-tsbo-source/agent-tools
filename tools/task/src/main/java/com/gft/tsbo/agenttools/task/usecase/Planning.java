@@ -525,7 +525,8 @@ final class Planning {
                 }
             });
             // What it newly selects is observed now, since start could not (Inputs a Preflight adds, creates or loses).
-            new PreflightPins(context).refined(e, stored.frontmatter(), fm)
+            new PreflightPins(context).refined(e, stored.frontmatter(), fm,
+                            changed.contains("description") ? (String) body.get("description") : null)
                     .ifPresent(observed -> fm.put(ObservedInputs.FIELD, observed.toTree()));
         }, changed.contains("description") ? (String) body.get("description") : null, true);
     }

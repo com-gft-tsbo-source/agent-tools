@@ -31,6 +31,7 @@ Read the inputs before you change anything. They decide the rules; {{ if $alone 
 decide only within the limits below.{{ else }}decide nothing they leave open or
 contradict, ask the human with `at-task blocker add` instead.{{ end }}
 {{- end }}
+{{- template "_partials/amending-tickets" . }}
 {{- if $alone }}
 
 {{ template "_partials/agent-decides" . }}
