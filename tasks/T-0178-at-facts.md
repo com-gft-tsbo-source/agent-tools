@@ -4,14 +4,17 @@ handle: T-0178
 type: task
 title: at-facts
 status: draft
-revision: 1
+revision: 2
 created: 2026-12-31T15:21:59.738308494Z
-updated: 2026-12-31T15:21:59.738308494Z
+updated: 2027-01-01T20:34:42.913415581Z
 author: agent:meta
 refs:
   - id: T-01MB6B3254ZYA2FHRQ7Z0428GN
     rel: depends-on
     handle: T-0177
+  - id: TICKET-01MB7244GD8WHQQ9E7PBB5MA5Q
+    rel: awaits
+    handle: TICKET-0221
 group: p8
 role: coder
 template: work-on-task
@@ -40,3 +43,4 @@ Tests: each operation on a fixture; `at-source-inventory` offers none of the thr
 ## History
 
 - 2026-12-31T15:21:59.689201714Z r1 agent:meta create content — created
+- 2027-01-01T20:34:42.912845819Z r2 agent:meta update content {awaits} — updated
