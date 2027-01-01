@@ -58,7 +58,7 @@ agent-tools/
 ├── dist/                   assembled distribution — gitignored
 │   ├── bin/                generated launchers (put on PATH)
 │   ├── contracts/          JSON copies of the contracts, each named by the hash of its openapi.yaml
-│   ├── lib/                Tool jars + Whitelist jars, shared
+│   ├── lib/                Tool jars + Whitelist jars, shared; agent-tools.jsa, the class archive for a faster start
 │   ├── prompts/
 │   └── types/
 └── workspaces/             development Workspaces — gitignored
